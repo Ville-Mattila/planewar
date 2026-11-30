@@ -39,7 +39,7 @@ func test_a_team_outside_u8_is_not_recorded_as_a_team() -> void:
 
 
 func test_ai_state_round_trips_the_hit_record_and_refuses_the_previous_format() -> void:
-	assert_int(AiState.FORMAT).is_equal(8)   # AI-16: FORMAT 8 (+ the ground block); the hit record is unchanged
+	assert_int(AiState.FORMAT).is_equal(9)   # AI-53: FORMAT 9 (+ orbit_i); the hit record is unchanged
 	var st: AiState = AiState.new(32)
 	st.cls[5] = 1
 	st.eid[5] = _id(5)

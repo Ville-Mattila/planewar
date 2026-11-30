@@ -13,6 +13,10 @@ func test_the_nominal_hold_orbit_lies_inside_presence_reach_minus_the_slack() ->
 	assert_float(BookParams.cell_m()).is_equal_approx(Sphere.PLANET_RADIUS * PI * 0.5 / float(Sphere.GRID_BUILD), 0.001)
 	assert_float(p.reach_m(c.economy.outpost_presence_radius_m)).is_equal_approx(reach, 0.001)
 	assert_float(p.presence_slack_cells).is_greater_equal(3.0)
+	# AI-53: the Dart flies the order point's own AGL only at or above deck_alt_agl_m (DartModes.think_move; below it,
+	# default_move_agl_m 300 and a 390 m orbit), so the orbit below is the one it flies (autopilots.json ap_dart)
+	var deck: float = float(BridgeParams.autopilot_raw(Ai16Kit.content(), &"ap_dart")["deck_alt_agl_m"])
+	assert_float(p.move_agl_m).override_failure_message("move_agl_m %.0f < deck %.0f" % [p.move_agl_m, deck]).is_greater_equal(deck)
 	# the unit orbits `hold` m (horizontal) from the order point, `move_agl_m` above the site's ground point
 	assert_float(p.orbit_dist_m(hold)).is_equal_approx(sqrt(hold * hold + p.move_agl_m * p.move_agl_m), 0.001)
 	assert_float(p.orbit_dist_m(hold)).override_failure_message("orbit %.1f m > reach %.1f m" % [p.orbit_dist_m(hold), reach]).is_less_equal(reach)

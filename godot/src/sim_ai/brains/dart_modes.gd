@@ -14,6 +14,8 @@ class_name DartModes extends RefCounted
 ## AttackRun (mode BOMB) instead of DartCombat.
 
 const B_RUN_DONE: int = 2
+const MOVE_ENTRY: int = 1        ## AI-53 MOVE `sub`: arrived, on the entry line (past the point, it on the left)
+const MOVE_ORBIT: int = 2        ## AI-53 MOVE `sub`: orbiting the point
 
 var prm: DartParams
 var terrain: Terrain
@@ -72,7 +74,7 @@ func think_return(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: A
 			st.timer[s] = float(tick)   # LOITER: the last pad choice (05 s3.2: retry every no_pad_retry_s)
 			pad = landing.select_pad(id, view, 0, st)
 		if pad == 0:
-			return _orbit(id, s, st.home[s], prm.hold_orbit, prm.loiter_alt, view, st, AiTag.Tag.LOITER)
+			return _loiter(id, s, st.home[s], view, st)
 		landing.begin(id, pad, st)
 	landing.think(id, view, st)
 	return AiTag.Tag.RETURN
@@ -119,19 +121,36 @@ func think_attack(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: A
 	return think_patrol(id, s, AiTag.Tag.BOMB, null, -1, view, st, tick)
 
 
+## MOVE (05 s3.2): fly to the point in its band, then orbit it. AI-53: the approach passes the point at half the arrival
+## radius with it on the left (the orbit's sense, so the orbit starts tangent), and within two hold radii it slows to
+## `hold_speed`; the orbit starts past the closest approach with a fresh integrator.
 func think_move(id: int, s: int, head: OrderSpec, view: SimView, st: AiState) -> int:
 	var to: Vector3 = head.point
 	var agl_pt: float = to.length() - Sphere.PLANET_RADIUS - terrain.height_at(to)
 	var band: float = prm.move_agl if agl_pt < prm.deck_agl else agl_pt
-	if (head.flags & OrderSpec.FLAG_LOW) != 0:
+	var low: bool = (head.flags & OrderSpec.FLAG_LOW) != 0
+	if low:
 		band = prm.deck_agl
 	var p: Vector3 = view.pos(id)
-	if Guidance.ground_dist(p, to) <= prm.arrival:
-		st.sub[s] = 1                                  # arrived: orbit the point (completion is the sim's, C4)
-	if st.sub[s] != 0:
+	var up: Vector3 = p.normalized()
+	var gd: float = Guidance.ground_dist(p, to)
+	var dir: Vector3 = Guidance.toward(p, to, up)
+	if st.sub[s] == 0 and gd <= prm.arrival:
+		st.sub[s] = MOVE_ENTRY                         # arrived (completion is the sim's, C4)
+	if st.sub[s] == MOVE_ENTRY and view.vel(id).dot(dir) <= 0.0:
+		st.sub[s] = MOVE_ORBIT
+		st.orbit_i[s] = 0.0
+	if st.sub[s] == MOVE_ORBIT:
 		return _orbit(id, s, to, prm.hold_orbit, band, view, st, AiTag.Tag.MOVE)
-	var speed: float = prm.deck_speed if (head.flags & OrderSpec.FLAG_LOW) != 0 else prm.cruise_speed
-	return _fly(id, s, Guidance.toward(p, to, p.normalized()), band, view, st, AiTag.Tag.MOVE, speed)
+	dir = dir.rotated(up, -asin(minf(prm.arrival * 0.5 / maxf(gd, 1.0), 1.0)))
+	var speed: float = prm.cruise_speed if gd > prm.hold_orbit * 2.0 else _slow_to_hold(view.vel(id).length())
+	return _fly(id, s, dir, band, view, st, AiTag.Tag.MOVE, prm.deck_speed if low else speed)
+
+
+# AI-53: the speed command that slows to `hold_speed`: above it, more than the flight controller's `brake_overspeed`
+# below the speed (the controller brakes; with no drag a command only at the hold speed would coast), then the hold speed.
+func _slow_to_hold(u: float) -> float:
+	return prm.hold_speed - combat.gains.brake_overspeed - 1.0 if u > prm.hold_speed + 1.0 else prm.hold_speed
 
 
 ## AUTO patrol around home, ordered PATROL legs, HOLD and GUARD orbits; the choice point; combat once engaged.
@@ -232,8 +251,12 @@ func _fly(id: int, s: int, dir: Vector3, band: float, view: SimView, st: AiState
 	return m
 
 
-## Orbit of `radius` around `c` (counter-clockwise from above): tangent plus the radial error, closed at full rate one
-## radius out.
+## Orbit of `radius` around `c` (counter-clockwise from above) at `hold_speed` (AI-53): tangent plus the radial
+## correction, the relative radial error (closed at full rate one radius out) plus its integral `AiState.orbit_i`, which
+## carries the steady heading lag of the turn so the orbit holds its radius. The lag only ever drifts a ship outward, so
+## the integral is inward only, in [-0.5, 0] (no wind-up inside the circle); it runs at 2 v / radius (twice the orbit's
+## angular rate) per second of relative error within half a radius of the circle and is cleared when the orbit mode
+## starts. The speed is `_orbit_speed`'s.
 func _orbit(id: int, s: int, c: Vector3, radius: float, band: float, view: SimView, st: AiState, m: int) -> int:
 	var p: Vector3 = view.pos(id)
 	var up: Vector3 = p.normalized()
@@ -241,8 +264,37 @@ func _orbit(id: int, s: int, c: Vector3, radius: float, band: float, view: SimVi
 	r -= up * r.dot(up)
 	var d: float = r.length()
 	var rh: Vector3 = r / d if d > 1.0 else Sphere.tangent_frame(up).x
-	var dir: Vector3 = (up.cross(rh) + rh * clampf((radius - d) / radius, -1.0, 1.0)).normalized()
-	return _fly(id, s, dir, band, view, st, m)
+	var e: float = (radius - d) / radius
+	if st.mode[s] != m:
+		st.orbit_i[s] = 0.0
+	elif absf(e) < 0.5:
+		st.orbit_i[s] = clampf(st.orbit_i[s] + e * 2.0 * prm.hold_speed / radius * prm.think_s, -0.5, 0.0)
+	var dir: Vector3 = (up.cross(rh) + rh * clampf(e + st.orbit_i[s], -1.0, 1.0)).normalized()
+	return _fly(id, s, dir, band, view, st, m, _orbit_speed(id, s, p, band, view, st))
+
+
+# AI-53: the orbit's speed command: `hold_speed` along the ground (the band hold's climb rate adds to it, so a climbing
+# orbit keeps its energy), and never a brake in the turn (at most `brake_overspeed` below the speed: a fast ship slows
+# in the turn itself).
+func _orbit_speed(id: int, s: int, p: Vector3, band: float, view: SimView, st: AiState) -> float:
+	var u: float = maxf(view.vel(id).length(), 1.0)
+	var alt: float = p.length() - Sphere.PLANET_RADIUS
+	var vz: float = Guidance.band_vz(alt - st.ground_h[s], band, alt, prm.max_alt, prm.kp_alt, prm.vz_max)
+	return maxf(prm.hold_speed * sqrt(1.0 + vz * vz / (u * u)), u - combat.gains.brake_overspeed)
+
+
+## LOITER over home with no pad (05 s3.2 NO_PAD): the pre-AI-53 orbit law, kept on purpose: the P radial term at
+## v_cruise, no integral (no radius is promised; a held 250 m orbit at the hold speed is a different no-pad behaviour,
+## which the C-06 / C-08 balance records measure: AI-53 PR).
+func _loiter(id: int, s: int, c: Vector3, view: SimView, st: AiState) -> int:
+	var p: Vector3 = view.pos(id)
+	var up: Vector3 = p.normalized()
+	var r: Vector3 = p - c
+	r -= up * r.dot(up)
+	var d: float = r.length()
+	var rh: Vector3 = r / d if d > 1.0 else Sphere.tangent_frame(up).x
+	var dir: Vector3 = (up.cross(rh) + rh * clampf((prm.hold_orbit - d) / prm.hold_orbit, -1.0, 1.0)).normalized()
+	return _fly(id, s, dir, prm.loiter_alt, view, st, AiTag.Tag.LOITER)
 
 
 ## True on the think phase of `s` that runs the choice point (every `choice_period_thinks`, staggered by slot).

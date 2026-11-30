@@ -2,16 +2,16 @@ class_name AiState extends RefCounted
 ## AI state proper, structure of arrays indexed by entity slot (05 s4.3; the entity store holds only `ai_tag`, R0 C2-07).
 ## Beyond the 05 s4.3 fields: the driver's scheduling data (`cls`, `eid`, `stagger`, ...), the landing (AI-09), overlay
 ## (AI-08), escort (AI-11) and brain fields (AI-13 FORMAT 5), `lock_tick` (AI-14, FORMAT 6), the last HIT each entity
-## landed (AI-17, FORMAT 7: `hits`) and the ground follower's state (AI-16, FORMAT 8: `ground`); `tower_target_count` is derived.
-## `serialize` writes only registered slots (`cls != NO_CLASS`), ascending, so bytes are a function of state.
+## landed (AI-17, FORMAT 7: `hits`), the ground follower (AI-16, FORMAT 8: `ground`), the orbit integrator (AI-53, FORMAT 9:
+## `orbit_i`); `tower_target_count` is derived. `serialize` writes only registered slots (`cls != NO_CLASS`), ascending.
 
 const NO_CLASS: int = 255
-const FORMAT: int = 8
+const FORMAT: int = 9
 const WAKE_NEVER: int = -1000000
 const LAND_BUSY: int = 1                ## land_flags: the pad is occupied, queued or claimed by another ship
 const LAND_THREAT: int = 2              ## land_flags: an enemy projectile is inbound to the pad
 const LAND_FOREIGN: int = 4             ## land_flags: the pad is no longer this ship's team's
-const RECORD_MIN: int = 293             ## slot u32, 17 u8, 15 i32, 27 f32 (9 Vector3), 11 f32, AiHitLog 21, AiGround 35, path count i32
+const RECORD_MIN: int = 297             ## slot u32, 17 u8, 15 i32, 27 f32 (9 Vector3), 12 f32, AiHitLog 21, AiGround 35, path count i32
 const ROSTER_WIDTH: int = 8             ## form_roster entries per escortee (class slots are at most this many)
 const NO_SLOT: int = 255                ## form_slot: no formation slot assigned
 const OV_PULL_UP: int = 1               ## `ov_flags` bits (AI-08): PULL_UP running,
@@ -69,6 +69,7 @@ var home: PackedVector3Array = PackedVector3Array()       ## AI-13: patrol centr
 var goal: PackedVector3Array = PackedVector3Array()       ## AI-13: last known aim point of the order (ATTACK target, MOVE point)
 var aim_err: PackedVector2Array = PackedVector2Array()    ## AI-13: per-burst aim error (yaw, pitch rad), drawn from the AI RNG
 var rtb_floor: PackedFloat32Array = PackedFloat32Array()  ## AI-13: cached RTB fuel floor (LandingPilot.fuel_floor), 0 = unset
+var orbit_i: PackedFloat32Array = PackedFloat32Array()    ## AI-53: DartModes orbit radial integrator (inward only, in [-0.5, 0])
 var target_count: PackedByteArray = PackedByteArray()     ## AI-13: by slot, registered entities whose `target` is that slot (derived, not in the S4 bytes; saturates 255)
 var ground_h: PackedFloat32Array = PackedFloat32Array()   ## terrain height under the ship at the last think (m)
 var lift: PackedFloat32Array = PackedFloat32Array()       ## TerrainProbe lift of the last think (m/s)
@@ -100,7 +101,7 @@ func ensure_capacity(slots: int) -> void:
 		sub.resize(slots), passes.resize(slots), prev_mode.resize(slots), wp.resize(slots), bflags.resize(slots),
 		seen_tick.resize(slots), mark_tick.resize(slots), burst_tick.resize(slots), order_tick.resize(slots),
 		hp_mark.resize(slots), clear_m.resize(slots), home.resize(slots), goal.resize(slots), aim_err.resize(slots),
-		target_count.resize(slots), tower_target_count.resize(slots), rtb_floor.resize(slots), lock_tick.resize(slots)]
+		target_count.resize(slots), tower_target_count.resize(slots), rtb_floor.resize(slots), lock_tick.resize(slots), orbit_i.resize(slots)]
 	hits.resize(slots)
 	ground.resize(slots)
 	capacity = slots
@@ -168,6 +169,7 @@ func _clear_brain(s: int) -> void:
 	goal[s] = Vector3.ZERO
 	aim_err[s] = Vector2.ZERO
 	rtb_floor[s] = 0.0
+	orbit_i[s] = 0.0
 	hits.clear(s)
 	ground.clear(s)
 
@@ -248,7 +250,7 @@ func _write_slot(b: StreamPeerBuffer, s: int) -> void:
 		b.put_float(p.y)
 		b.put_float(p.z)
 	for f: float in [tti[s], timer[s], integ[s].x, integ[s].y, ground_h[s], lift[s], hp_mark[s], clear_m[s], aim_err[s].x,
-			aim_err[s].y, rtb_floor[s]]:
+			aim_err[s].y, rtb_floor[s], orbit_i[s]]:
 		b.put_float(f)
 	hits.write(b, s)
 	ground.write(b, s)
@@ -376,6 +378,7 @@ func _read_slot(b: StreamPeerBuffer) -> bool:
 	var ex: float = b.get_float()
 	aim_err[s] = Vector2(ex, b.get_float())
 	rtb_floor[s] = b.get_float()
+	orbit_i[s] = b.get_float()
 	hits.read(b, s)
 	ground.read(b, s)
 	var m: int = b.get_32()

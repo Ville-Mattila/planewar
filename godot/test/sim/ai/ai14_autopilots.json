@@ -193,7 +193,8 @@
         "pull_up_sample_s": 1.0,
         "pull_up_min_hold_s": 0.5,
         "launch_tilt_deg": 45,
-        "deck_speed_mps": 160
+        "deck_speed_mps": 160,
+        "hold_orbit_speed_mps": 70
       },
       "intercept": {
         "boost_close_m": 600,
@@ -366,7 +367,8 @@
         "pull_up_sample_s": 1.0,
         "pull_up_min_hold_s": 0.5,
         "launch_tilt_deg": 45,
-        "deck_speed_mps": 115
+        "deck_speed_mps": 115,
+        "hold_orbit_speed_mps": 80
       },
       "intercept": {
         "boost_close_m": 600,
@@ -569,7 +571,8 @@
         "pull_up_sample_s": 1.0,
         "pull_up_min_hold_s": 0.5,
         "launch_tilt_deg": 45,
-        "deck_speed_mps": 95
+        "deck_speed_mps": 95,
+        "hold_orbit_speed_mps": 70
       },
       "intercept": {
         "boost_close_m": 600,
@@ -729,7 +732,8 @@
         "pull_up_sample_s": 1.0,
         "pull_up_min_hold_s": 0.5,
         "launch_tilt_deg": 45,
-        "deck_speed_mps": 190
+        "deck_speed_mps": 190,
+        "hold_orbit_speed_mps": 80
       },
       "intercept": {
         "boost_close_m": 600,
