@@ -8774,6 +8774,44 @@
     "notes": "foundry_standard deferred contested pair at t>=300; SC-41 hand-over t_s capped one tick below book_end_s."
   },
   {
+    "id": "CONTENT-7",
+    "title": "content: bulwark_standard's home-trap move back to 05's form (no ore>=520) (AI-51 / AI-53 follow-up)",
+    "lane": "content",
+    "tier": "Haiku",
+    "size_days": 0.25,
+    "depends_on": [
+      "AI-53"
+    ],
+    "milestone": "M3",
+    "acceptance": "build_orders.json bulwark_standard's home-trap move drops the ore>=520 gate added by AI-51 and reads as 05 s7.3 gives it; no other book changes (foundry_standard's contested pair stays CONTENT-6's, A-168); SC-41 passes on all six books and both slots; test_shipped_books.gd green; validate_content green; no godot/src change",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/226",
+      "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
+      "05 s7.3"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
+    "id": "CONTENT-8",
+    "title": "content+docs: name guidance.hold_orbit_speed_mps in 05 s4.4 / s3.1 and the fixtures; required when the guidance block is present if the owner confirms (AI-53 Architect F1)",
+    "lane": "content",
+    "tier": "Haiku",
+    "size_days": 0.25,
+    "depends_on": [
+      "AI-53"
+    ],
+    "milestone": "M3",
+    "acceptance": "05 s4.4's autopilots example and its key-count sentence name guidance.hold_orbit_speed_mps (nine keys), and the 05 s3.1 HOLD / GUARD rows cite it; the canonical fixture and the ai13/ai14 fixtures carry it; owner decision (Architect recommends yes, default no): if confirmed, tools/schemas/autopilots.schema.json lists it in guidance.required with an R0 row per A-93; no godot/src change; validate_content and pytest tools/tests green; Architect ack (10 s4.3)",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
+      "05 s4.4",
+      "05 s3.1"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
     "id": "UX-48",
     "title": "input: ground mapper for the three input classes (drive, steer, BRAKE, FIRE1, barrel holds) so GROUND mode stops sampling the flight mappers (06 s3.2, R0 B.31 A-154)",
     "lane": "input+ui",
@@ -9304,6 +9342,24 @@
     "notes": "TeamViews extracted from LocalSimView; derived site/queue lists rebuilt in read_state (not in S4 bytes). ~30-47 us/call on the canonical scene. sim/MODULE.md now 300/300 -> PM-08."
   },
   {
+    "id": "GD-58",
+    "title": "test/sim: the C-06 two-Flak leg records deaths before and after the abort separately (AI-53 Architect F3)",
+    "lane": "test",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "AI-53"
+    ],
+    "milestone": "M3",
+    "acceptance": "The C-06 record and its JSON split released / killed inbound / killed after abort; the existing floor stays on the sum; the 02 s18.3 C-06 row notes that GD-34 must not tune against deaths after the abort (A-139's 98 % is mostly aborted Bombers dying in the loiter); C-06 / C-08 green; Architect ack for the 02 row (10 s4.3). Follow-on F4 (no-pad LOITER flies the DB9 orbit law) is held for an owner decision",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
+      "02 s18.3"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
     "id": "AI-50",
     "title": "sim_ai: OpeningBook default when = affordable, a funds wait is never a stall; SC-41 exempts only an Expansion pair that waits on the clock (R0 B.33 A-162, A-163)",
     "lane": "sim_ai",
@@ -9384,8 +9440,10 @@
       "05 s7.3",
       "godot/src/sim_ai/brains/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 226,
+    "notes": "Inward-only radial integral orbit_i (AiState FORMAT 9); hold speed autopilots.json guidance.hold_orbit_speed_mps (optional, Architect ruling); MOVE slows to hold speed in the last two hold radii (all classes); LOITER keeps old law. Presence 155/158. Follow-ups CONTENT-7, CONTENT-8, AI-55, GD-58."
   },
   {
     "id": "AI-54",
@@ -9406,5 +9464,23 @@
     "merged": "2026-11-30",
     "pr": 218,
     "notes": "Test-only; MODULE.md test entry added in the WAVE commit."
+  },
+  {
+    "id": "AI-55",
+    "title": "sim_ai Commander: book move and presence use the resolved Outpost build site, not the token anchor (AI-53 Architect F2)",
+    "lane": "sim_ai",
+    "tier": "Opus",
+    "size_days": 0.5,
+    "depends_on": [
+      "AI-53"
+    ],
+    "milestone": "M3",
+    "acceptance": "Per the AI-53 ruling (the resolved build site is canonical, 05 s7.3, BP1): CommanderHost.presence (commander_host.gd ~:133) and the book move target measure from the step's resolved Outpost site; test: with ring 0 blocked the escort reports presence and the sim accepts the Outpost with zero NO_PRESENCE rejects; SC-40, SC-41, SC-43 and test_sc41_book_move_presence.gd pass; commander MODULE.md updated; perf note",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
+      "05 s7.3"
+    ],
+    "status": "todo",
+    "merged": null
   }
 ]
