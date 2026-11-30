@@ -191,6 +191,9 @@ func _team_and_match() -> void:
 			and _v.stockpile(1).is_equal_approx(Vector3(float(eco.start_ore), float(eco.start_ice), 1.0)) and _v.stockpile(99) == Vector3.ZERO)
 	_t(&"stockpile_cap", _v.stockpile_cap(0) == cap and _v.stockpile_cap(1) == Vector2i.ZERO)
 	_t(&"power_balance", _v.power_balance(0).is_equal_approx(power) and _v.power_balance(1) == Vector2.ZERO)
+	# GD-57 (R0 B.34 A-169): nothing in the scene is queued or unstarted, so every team owes 0; an invalid team too. The value
+	# clauses are in sim/test_team_owed.gd (a scripted queue would change the structure counts above).
+	_t(&"team_owed", _v.team_owed(0) == Vector2.ZERO and _v.team_owed(1) == Vector2.ZERO and _v.team_owed(-1) == Vector2.ZERO and _v.team_owed(PlayerTable.TEAMS) == Vector2.ZERO)
 	_t(&"tech_available", _v.tech_available(0, WorldTestKit.def_id(&"solar_array")) and _v.tech_available(0, WorldTestKit.def_id(&"outpost"))
 			and not _v.tech_available(1, WorldTestKit.def_id(&"solar_array")))
 	var harv: int = WorldTestKit.def_id(&"harvester")

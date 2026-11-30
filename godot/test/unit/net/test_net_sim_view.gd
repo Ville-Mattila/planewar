@@ -245,8 +245,10 @@ func test_replicable_part_of_exempt_clauses() -> void:
 	assert_bool(v.unknown(s.a)).is_true()
 	for f: StringName in [&"fuel01", &"ammo", &"boost_state", &"boost_cooldown01", &"basis", &"vel", &"ai_tag", &"radius", &"hp01", &"possessor"]:
 		assert_bool(v.field_unknown(s.a, f)).override_failure_message("a %s" % f).is_false()   # own possessed unit
-	for f: StringName in [&"overlay", &"cargo", &"cargo_kind", &"link", &"order_issuer", &"supply01", &"shield01", &"wreck_ore"]:
+	for f: StringName in [&"overlay", &"cargo", &"cargo_kind", &"link", &"order_issuer", &"supply01", &"shield01", &"wreck_ore", &"team_owed"]:
 		assert_bool(v.field_unknown(s.a, f)).override_failure_message("a %s" % f).is_true()    # exempt as not received
+	assert_bool(NetUnknown.NEVER.has("team_owed")).is_true()                 # GD-57 / A-169: not replicated, a Commander runs where the sim is (04 s3.7)
+	assert_vector(v.team_owed(0)).is_equal(Vector2.ZERO)
 	for f: StringName in [&"fuel01", &"flip_cooldown01", &"incoming_rockets", &"ai_tag"]:
 		assert_bool(v.field_unknown(s.b, f)).override_failure_message("b %s" % f).is_true()    # other team, not possessed
 	assert_bool(v.field_unknown(s.b, &"pos")).is_false()
