@@ -1,9 +1,7 @@
 class_name Salvage extends RefCounted
 ## Wrecks, salvage pods, tow slots and delivery credit (GD-19; 02 s13, 03 s5.7, R0 C3-17; contract: sim/salvage/MODULE.md).
-## `EconomyHub.on_death` calls `on_death` in step 9 (before the deferred free) and `EconomyHub.step` calls `step` in
-## step 10. A wreck is an `EntityStore` entity (`hp` = Ore, `spawn_tick`, `link` = the towing Hauler's EntityId, F_TETHERED on
-## both ends); its one saved state is the W12 held-DOCK latch `dock_latch` (GD-55, A-164). The tether follow motion is GD-37's.
-## No Nodes, no signals, no RNG; the pass is one loop over the live wreck list and one over the ships.
+## `EconomyHub.on_death` calls `on_death` in step 9 (before the deferred free), `EconomyHub.step` calls `step` in step 10. A wreck is an `EntityStore` entity (`hp` = Ore, `spawn_tick`, `link` = the towing Hauler's EntityId, F_TETHERED on
+## both ends); its one saved state is the W12 latch `dock_latch` (GD-55, A-164). Follow motion: GD-37. No Nodes, signals, RNG.
 
 enum Hook { OK, NOT_HAULER, NO_SLOT, BAD_WRECK, TOO_FAR }
 
@@ -181,6 +179,7 @@ func _link(hauler: int, wreck: int) -> void:
 	_store.dirty[hauler] |= EntityStore.DIRTY_CONTROL
 	_count(hauler, 1)
 	paths.lift(wreck)
+	var _e: SimEvent = _events.emit(SimEvent.Kind.TETHERED, _store.id_of(wreck), _store.id_of(hauler), _store.pos[wreck], 0.0, -1)
 
 
 func _count(hauler: int, by: int) -> void:
@@ -189,7 +188,7 @@ func _count(hauler: int, by: int) -> void:
 	_load[hauler] = maxi(_load[hauler] + by, 0)
 
 
-## W7: releases every wreck of `hauler`; returns the count.
+## W7: releases every wreck of `hauler` (UNTETHERED each, W13); returns the count.
 func drop(hauler: int) -> int:
 	var id: int = _store.id_of(hauler) if hauler > 0 and hauler < EntityId.WRECK_SLOT_MIN else 0
 	var n: int = 0
@@ -268,6 +267,7 @@ func _release(w: int) -> void:
 	_store.dirty[w] |= EntityStore.DIRTY_CONTROL
 	paths.rest(w)
 	_touch(hid)
+	var _e: SimEvent = _events.emit(SimEvent.Kind.UNTETHERED, _store.id_of(w), hid, _store.pos[w], 0.0, -1)
 
 
 func _touch(hauler_id: int) -> void:

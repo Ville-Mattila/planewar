@@ -14,7 +14,7 @@ const SCOPES: PackedInt32Array = [
 	Scope.TEAM, Scope.ROSTER, Scope.ROSTER, Scope.TEAM, Scope.TEAM, Scope.TEAM_ROSTER, Scope.TEAM, Scope.TEAM,
 	Scope.ALL, Scope.NEVER, Scope.TEAM, Scope.ROSTER, Scope.ROSTER, Scope.TEAM, Scope.TEAM, Scope.ALL,
 	Scope.LOCK, Scope.LOCK, Scope.ROSTER, Scope.ALL, Scope.TEAM, Scope.TEAM_ROSTER, Scope.ROSTER, Scope.POSSESSOR,
-	Scope.TEAM, Scope.TEAM,
+	Scope.TEAM, Scope.TEAM, Scope.ROSTER, Scope.ROSTER,
 ]
 ## Field sources per kind, same stride and order as `EventCodec.SCHEMA`.
 const SOURCES: PackedInt32Array = [
@@ -52,6 +52,8 @@ const SOURCES: PackedInt32Array = [
 	Src.REF_A, Src.RAW_B, 0, 0, 0, 0, 0, 0,                                 # 31 POSSESS_REQUESTED
 	Src.REF_A, Src.RAW_B, 0, 0, 0, 0, 0, 0,                                 # 32 CANISTER_DEPLOYED
 	Src.REF_A, Src.REF_B, 0, 0, 0, 0, 0, 0,                                 # 33 CANISTER_COLLECTED
+	Src.REF_A, Src.REF_B, 0, 0, 0, 0, 0, 0,                                 # 34 TETHERED (wreck, ship)
+	Src.REF_A, Src.REF_B, 0, 0, 0, 0, 0, 0,                                 # 35 UNTETHERED
 ]
 
 var packets_made: int = 0

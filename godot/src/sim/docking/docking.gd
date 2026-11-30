@@ -4,8 +4,9 @@ class_name Docking extends RefCounted
 ## of step 9 (`Touchdown`: PAD contacts -> grade, LANDING, damage / crash, DOCKED), `step` in step 10 after Production
 ## (one pass over the ships: service of every ship DOCKED on a live finished service pad (`PadService`), a ship whose pad
 ## is gone is released from it, the launch hold of a ship whose thrust stays >= launch_thrust_min (A-119: `timer_b`, then
-## LAUNCHED), the queue wishes, then `PadQueue.update`). State (S4, economy section, format 13): the
-## queue, the per-ship service record, `LandingLog`, `PilotTrack`. No Nodes, signals or RNG; constants from defs only.
+## LAUNCHED), the queue wishes, then `PadQueue.update`). A standing RETURN head is completed through `orders` (C4
+## ORDER_DONE) after the ship's SERVICED and after its LAUNCHED (R0 B.34 A-167, D15). State (S4, economy section, format
+## 13): the queue, the per-ship service record, `LandingLog`, `PilotTrack`. No Nodes, signals or RNG; constants from defs only.
 
 var queue: PadQueue
 var service: PadService
@@ -13,6 +14,7 @@ var landings: LandingLog
 var grade: LandingGrade                 ## scoring.json landing parameters; null when the content set has none (no landings graded)
 var pilots: PilotTrack
 var touchdown: Touchdown
+var orders: ControlOrders = null        ## A-167: completes a RETURN head at SERVICED / LAUNCHED; SimWorld sets it, null completes nothing
 
 var _store: EntityStore
 var _defs: WorldDefs
@@ -35,6 +37,8 @@ var _team_at: PackedInt32Array = PackedInt32Array()       ## TEAMS + 1 bucket st
 var _team_fill: PackedInt32Array = PackedInt32Array()     ## TEAMS fill cursors
 var _docked_s: PackedInt32Array = PackedInt32Array()    ## step scratch: DOCKED ship slots, ascending
 var _launching: PackedInt32Array = PackedInt32Array()   ## step scratch: ship slots whose launch hold completed this tick
+var _completing: PackedInt32Array = PackedInt32Array()  ## step scratch: ship slots whose RETURN head completes at this tick's SERVICED
+var _n_completing: int = 0
 var _n_wish: int = 0
 var _n_cand: int = 0
 var _n_docked: int = 0
@@ -62,6 +66,7 @@ func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, economy: E
 		pilots, hz)
 	var e: int = _wish_ship.resize(InputSlots.ENTITY_SLOTS) | _wish_pad.resize(InputSlots.ENTITY_SLOTS)
 	e |= _cand.resize(InputSlots.ENTITY_SLOTS) | _cand_mark.resize(InputSlots.ENTITY_SLOTS) | _docked_s.resize(InputSlots.ENTITY_SLOTS) | _launching.resize(InputSlots.ENTITY_SLOTS)
+	e |= _completing.resize(InputSlots.ENTITY_SLOTS)
 	e |= _cand_up.resize(InputSlots.ENTITY_SLOTS) | _cand_pos.resize(InputSlots.ENTITY_SLOTS) | _cand_team.resize(InputSlots.ENTITY_SLOTS) | _cand_id.resize(InputSlots.ENTITY_SLOTS)
 	e |= _dock_mark.resize(InputSlots.ENTITY_SLOTS) | _team_at.resize(PlayerTable.TEAMS + 1) | _team_fill.resize(PlayerTable.TEAMS)
 	assert(e == OK)
@@ -85,6 +90,7 @@ func land(t: int, collision: Collision) -> void:
 ## the service pass (`PadService.open` .. `close`), the queue.
 func step(_t: int, dt: float) -> void:
 	service.serviced = 0
+	_n_completing = 0
 	_n_wish = 0
 	_n_cand = 0
 	_n_docked = 0
@@ -105,6 +111,7 @@ func step(_t: int, dt: float) -> void:
 			_n_wish += 1
 	flags = PackedByteArray()                                # released before anything writes the store
 	gen = PackedInt32Array()
+	kinds = PackedByteArray()                                # (A-167 completions write order_kind)
 	if _n_docked > 0:
 		_serve_docked(dt)
 	if _n_wish > 0 or not queue.q_ship.is_empty():
@@ -192,7 +199,7 @@ func _serve_docked(dt: float) -> void:
 						continue                              # leaving: no service this tick
 			if _store.team[p] != _store.team[s]:
 				continue                                      # GD-23: a neutral or enemy-held Relay pad is landed on, never serves
-			service.serve(s, p, dt)
+			_serve_one(s, p, dt)
 			if _cand_mark[p] != _pass:
 				_cand_mark[p] = _pass
 				_cand[_n_cand] = p
@@ -201,12 +208,32 @@ func _serve_docked(dt: float) -> void:
 	if hold_dirty:
 		_store.timer_b = hold
 	hold = PackedFloat32Array()
+	for i: int in _n_completing:                              # after `close`: ORDER_DONE after every SERVICED of the pass
+		_complete_return(_completing[i])
 	for i: int in n_launch:                                   # after `close`: the launches write the store's own arrays
 		_launch(_launching[i])
 
 
+# One service tick of ship slot `s` on pad slot `p`; a RETURN head standing when this tick's SERVICED fires (the stay was
+# not done before the tick and is done after it) is noted for completion after the pass (A-167).
+func _serve_one(s: int, p: int, dt: float) -> void:
+	var ret: bool = orders != null and _store.order_kind[s] == OrderSpec.Kind.RETURN \
+			and (service.svc_gen[s] != _store.generation[s] or (service.svc_bits[s] & PadService.BIT_DONE) == 0)
+	service.serve(s, p, dt)
+	if ret and (service.svc_bits[s] & PadService.BIT_DONE) != 0:
+		_completing[_n_completing] = s
+		_n_completing += 1
+
+
+# A-167 (05 s2.3 C4): the standing head of ship slot `s`, when it is a RETURN (whatever pad it names), is complete:
+# ORDER_DONE (value RETURN), the next head leads; a POSSESSED ship's saved queue is popped and it stays POSSESSED.
+func _complete_return(s: int) -> void:
+	if orders != null and _store.order_kind[s] == OrderSpec.Kind.RETURN:
+		var _c: bool = orders.complete_head(s)
+
+
 # The launch (A-119): off the pad along its normal at launch_speed_mps, the stay closed at its fill (no refund, no
-# SERVICED), the pad free, LAUNCHED (a ship, b pad).
+# SERVICED), the pad free, LAUNCHED (a ship, b pad), then a standing RETURN head completed (A-167).
 func _launch(s: int) -> void:
 	var pad: int = _store.link[s]
 	_store.flags[s] &= ~(EntityStore.F_DOCKED | EntityStore.F_LANDED)
@@ -218,6 +245,7 @@ func _launch(s: int) -> void:
 	service.svc_gen[s] = -1
 	service.svc_bits[s] = 0
 	var _e: SimEvent = _events.emit(SimEvent.Kind.LAUNCHED, _store.id_of(s), pad, _store.pos[s], 0.0, _store.team[s])
+	_complete_return(s)                                       # A-167: a RETURN still standing at the launch (paused-fuel exit, early launch)
 
 
 func _on_service_pad(s: int) -> bool:

@@ -7,7 +7,7 @@ class_name EventCodec
 
 const POS: int = 8
 const ROW: int = 8                          # SCHEMA stride (max 7 fields + terminator)
-const KIND_COUNT: int = 34
+const KIND_COUNT: int = 36
 const HEADER_BYTES: int = 6
 const EVENT_HEADER_BYTES: int = 2
 const COUNT_MAX: int = 255
@@ -47,6 +47,8 @@ const SCHEMA: PackedInt32Array = [
 	2, 1, 0, 0, 0, 0, 0, 0,                 # 31 POSSESS_REQUESTED
 	2, 1, 0, 0, 0, 0, 0, 0,                 # 32 CANISTER_DEPLOYED
 	2, 2, 0, 0, 0, 0, 0, 0,                 # 33 CANISTER_COLLECTED
+	2, 2, 0, 0, 0, 0, 0, 0,                 # 34 TETHERED: wreck, ship (NET-63)
+	2, 2, 0, 0, 0, 0, 0, 0,                 # 35 UNTETHERED: wreck, ship
 ]
 
 

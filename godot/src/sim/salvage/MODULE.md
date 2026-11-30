@@ -11,7 +11,7 @@ change: contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check
 | May depend on | `core`, `content`, `sim` (incl. `sim/world/`: `WorldDefs`, `SimEvents`; `sim/orders/` `OrderQueue`; `sim/economy/` `Economy`; `sim/steer/` `Assist.dock_pick`, GD-55 A-165; `PilotInput`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads, RNG |
 | Autoloads used | None |
-| Status | implemented (GD-19, 2026-10-21); `EconomyHub.on_death` spawns, `EconomyHub.step` runs `step` after production. No saved wreck state (W9); the W12 held-DOCK latch `dock_latch` is the one saved array (GD-55, A-164, FORMAT 19, economy section) |
+| Status | implemented (GD-19, 2026-10-21; W13 tow events NET-63); `EconomyHub.on_death` spawns, `EconomyHub.step` runs `step` after production. No saved wreck state (W9); the W12 held-DOCK latch `dock_latch` is the one saved array (GD-55, A-164, FORMAT 19, economy section) |
 
 ## Public API
 
@@ -119,6 +119,7 @@ per owner so the Foundry doctrine gives 2). Slots in the API are entity slots; `
   section; `read_state` refuses sizes != 8 and ids out of range); the claim stays unsaved. The pick is `Assist.dock_pick(ship_pos, ids, pos,
   reach_m)` (sim/steer, pure; A-165): nearest free wreck by centre distance <= `reach_m()`, lowest slot on a tie, 0 none; `claim_docks` calls it,
   and the GD-40 suite passes unchanged. Tests: `test_salvage_dock_latch.gd` (e)-(i), `test_dock_pick.gd`.
+- W13 Tow events (NET-63; R0 B.34 A-165, B.23 A-116). `_link` (every hook: `try_attach`, the W6 order hook, the W12 DOCK hook) emits TETHERED(a = wreck id, b = ship id, pos = the wreck, team -1) once, after both flags are set; `_release` (a `drop`, or a towed wreck whose ship is dead or no longer a ship, W7) emits UNTETHERED(a = wreck id, b = the ship's id as it was linked, team -1) once per wreck. A tow that ends by delivery (W8: WRECK_SALVAGED, SALVAGE_DELIVERED) or by the wreck's death (W4: DEATH cause EXPIRED) emits neither: the client ends the pair on those. Event order inside step 10 follows the passes (release / delivery in slot order, then the DOCK hook, then the order hook). One event per hook or release, no allocation beyond the event itself; no saved state (W9). 04 s3.6 rows 34-35, roster scope on the wreck; 04 s3.3 flags bit 6 (wreck: towed; Hauler: cargo or tow) is the late joiner's source. Test: `test_salvage_tether_events.gd`.
 
 ## Data owned
 
@@ -126,7 +127,7 @@ Nothing of its own (W9): scratch lists `_gone`, `_touched`, the derived Refinery
 
 ## Events emitted / consumed
 
-Emits WRECK_SPAWNED (19), WRECK_SALVAGED (20), SALVAGE_DELIVERED (28) and DEATH (1) with cause 1 for an expired wreck.
+Emits WRECK_SPAWNED (19), WRECK_SALVAGED (20), SALVAGE_DELIVERED (28), TETHERED (34), UNTETHERED (35, W13) and DEATH (1) with cause 1 for an expired wreck.
 Consumes nothing.
 
 ## Performance budget
@@ -144,6 +145,7 @@ pods, Foundry-independent value, sites and Relay Station leave nothing, ground p
 `test_salvage_dock_hook.gd` (W12: edge hook, nearest, no salvage event, Foundry second press, Dart, restore; real ticks: claim honoured before a TOW order, no claim when the gap closes after step 4, claim kept after leaving reach, expiry, tie-break),
 `test_salvage_tow.gd` (W6, W7, W8: slots 1 / 2, hook order and reach, auto-hook by order, release on death, delivery
 credit, cap clamp, events, no hook without order),
+`test_salvage_tether_events.gd` (W13: one TETHERED per W6 / W12 / `try_attach` hook, UNTETHERED on `drop` and on the ship's death, none on delivery or expiry),
 `test_wreck_paths.gd` (W11: block / lift / restore, two on one cell, map bake restore, route before / after, S4), `test_wreck_paths_perf.gd` (W11 counters; PerfGate),
 `test_salvage_state.gd` (W9: save / restore / continue byte-exact mid-lifetime and mid-tow, FORMAT unchanged, refusal of a
 changed FORMAT), `test_salvage_perf.gd` (W10 counters; PerfGate).

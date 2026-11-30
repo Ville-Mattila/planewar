@@ -8727,8 +8727,10 @@
       "04 s3.7",
       "godot/src/sim/salvage/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 225,
+    "notes": "PROTOCOL_VERSION 3; NetTow pairs tied to roster entries (epoch); ClassFlags in net/client; no pair replay on join (own towing ship reads TETHERED clear). Production frame filler waits on NET-15."
   },
   {
     "id": "CONTENT-5",
@@ -9183,14 +9185,16 @@
       "PM-07"
     ],
     "milestone": "M3",
-    "acceptance": "R0 B.34 A-167: in step 10 Docking completes a ship's standing RETURN head through ControlOrders.complete_head (ORDER_DONE, value = RETURN; 05 s2.3 C4) (a) on the tick it emits SERVICED for that ship, after the SERVICED event, and (b) on the tick the ship LAUNCHES from a service pad (D13) with a RETURN head still standing, after the LAUNCHED event (the R0 B.24 A-119 paused-fuel exit, a pilot's early launch); only a head of kind RETURN is touched, whatever pad id it names and whenever it was issued; a D10 release (pad gone) completes nothing; a POSSESSED ship's saved queue is popped the same way and its control state stays POSSESSED; the seam, authorised by A-167 (PR flagged 'Contract impact: append'): sim/docking/MODULE.md 'May depend on' gains sim/control/ ControlOrders; Docking gains var orders: ControlOrders (append, _init signature unchanged) which SimWorld sets to _control.orders right after it builds EconomyHub (the Salvage.players / inputs pattern); with orders null nothing is completed; no CommandSinkBase, SimView or enum change, no FORMAT change, S4 round trip across the completion byte-exact. Sim tests (docking suite): SERVICED then ORDER_DONE(RETURN) once on the same tick with a PATROL behind it becoming the head; a head that is not RETURN is untouched; a possessed docked ship reaching SERVICED loses its saved RETURN and stays POSSESSED; an early launch emits LAUNCHED then ORDER_DONE(RETURN); a pad destroyed under a docked ship leaves the RETURN head; a RETURN issued to an already-docked ship (naming another pad) is completed at SERVICED, and at LAUNCHED if the ship leaves first. Tests in test/sim/ai/test_docked_mode.gd: (1) a Dart docked with a system RETURN (FLAG_PREPEND) ahead of a PATROL order launches once after SERVICED, emits ORDER_DONE(RETURN) once and resumes the PATROL: exactly 1 LAUNCHED and 0 further DOCKED in 120 s; (2) a Dart whose only order is RETURN goes AUTO and is tagged PATROL above launch_climb_agl_m; (3) a Bomber docked with a RETURN head and an ATTACK queued behind it (FLAG_QUEUE) launches on the ATTACK after SERVICED; (4) DockedMode's Bomber clause head.kind != RETURN becomes 'an order head exists'; (5) a Dart on the paused-fuel exit (Ore 0, fuel01 >= auto_launch_fuel01) emits ORDER_DONE(RETURN) once at LAUNCHED and makes 0 further DOCKED for that order in 60 s; sim/docking/MODULE.md gains the invariant (D15), sim/control/MODULE.md Open items names Docking as the RETURN caller, sim_ai/MODULE.md updated; perf note",
+    "acceptance": "R0 B.34 A-167: in step 10 Docking completes a ship's standing RETURN head through ControlOrders.complete_head (ORDER_DONE, value = RETURN; 05 s2.3 C4) (a) on the tick it emits SERVICED for that ship, after the SERVICED event, and (b) on the tick the ship LAUNCHES from a service pad (D13) with a RETURN head still standing, after the LAUNCHED event (the R0 B.24 A-119 paused-fuel exit, a pilot's early launch); only a head of kind RETURN is touched, whatever pad id it names and whenever it was issued; a D10 release (pad gone) completes nothing; a POSSESSED ship's saved queue is popped the same way and its control state stays POSSESSED; the seam, authorised by A-167 (PR flagged 'Contract impact: append'): sim/docking/MODULE.md 'May depend on' gains sim/control/ ControlOrders; Docking gains var orders: ControlOrders (append, _init signature unchanged) which SimWorld sets to _control.orders right after it builds EconomyHub (the Salvage.players / inputs pattern); with orders null nothing is completed; no CommandSinkBase, SimView or enum change, no FORMAT change, S4 round trip across the completion byte-exact. Sim tests (docking suite): SERVICED then ORDER_DONE(RETURN) once on the same tick with a PATROL behind it becoming the head; a head that is not RETURN is untouched; a possessed docked ship reaching SERVICED loses its saved RETURN and stays POSSESSED; an early launch emits LAUNCHED then ORDER_DONE(RETURN); a pad destroyed under a docked ship leaves the RETURN head; a RETURN issued to an already-docked ship (naming another pad) is completed at SERVICED, and at LAUNCHED if the ship leaves first. Tests in test/sim/ai/test_docked_mode.gd: (1) a Dart docked with a system RETURN (FLAG_PREPEND) ahead of a PATROL order launches once after SERVICED, emits ORDER_DONE(RETURN) once and resumes the PATROL: exactly 1 LAUNCHED and 0 further DOCKED in 120 s; (2) a Dart whose only order is RETURN goes AUTO and is tagged PATROL above launch_climb_agl_m; (3) a Bomber docked with a RETURN head and an ATTACK queued behind it (FLAG_QUEUE) launches on the ATTACK after SERVICED; (4) DockedMode's Bomber clause `head.kind != RETURN` becomes \"an order head exists that is not a RETURN still in service\": a head of any other kind leaves at once; a RETURN head leaves only when `service_progress` is full (a RETURN issued after SERVICED, which Docking then completes at LAUNCHED); a RETURN head over an unfinished service waits, Docking completes it at SERVICED and the order behind it, if any, leads the next think; no head: the Bomber stays docked (Architect ruling C-1, PR #224 issuecomment-7272158692); (5) a Dart on the paused-fuel exit (Ore 0, fuel01 >= auto_launch_fuel01) emits ORDER_DONE(RETURN) once at LAUNCHED and makes 0 further DOCKED for that order in 60 s; sim/docking/MODULE.md gains the invariant (D15), sim/control/MODULE.md Open items names Docking as the RETURN caller, sim_ai/MODULE.md updated; perf note",
     "docs": [
       "https://github.com/Ville-Mattila/planewar/pull/204",
       "05 s3.2",
       "05 s2.3"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 224,
+    "notes": "Clause (4) replaced per Architect ruling C-1 (PR #224 issuecomment-7272158692). ORDER_DONE after the pass's SERVICED events. Nits: _serve_docked 48 lines."
   },
   {
     "id": "GD-53",

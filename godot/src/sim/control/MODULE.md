@@ -7,7 +7,7 @@ A change to "Public API" or "Invariants" is a contract change: contract tests fi
 
 | Field | Value |
 |---|---|
-| Responsibility | Every control transition of 05 s2.3 (C1-C18): POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER, ORDER intake into the standing or pending queue, head completion and failure, the resume rule of a release, the silent-pilot rule (C13 / C14), ceiling release, invalidation, admin release, disconnect, death and match end; their guards (`CommandResult` codes of C6r and 04 V-REQ) and events. Sets overlays; does not execute them (`sim_ai` runs SAFETY / RECOVER_CEILING, `Assist.link_bridge` runs LINK_BRIDGE). Does not judge order completion (brains / AI-15 call `complete_head` / `fail_head`), does not own the queues' storage (`sim/orders/`) or the transport timeout (net, via `SimWorld.remove_player`). |
+| Responsibility | Every control transition of 05 s2.3 (C1-C18): POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER, ORDER intake into the standing or pending queue, head completion and failure, the resume rule of a release, the silent-pilot rule (C13 / C14), ceiling release, invalidation, admin release, disconnect, death and match end; their guards (`CommandResult` codes of C6r and 04 V-REQ) and events. Sets overlays; does not execute them (`sim_ai` runs SAFETY / RECOVER_CEILING, `Assist.link_bridge` runs LINK_BRIDGE). Does not judge order completion (`Docking` calls `complete_head` for RETURN, R0 B.34 A-167; brains / AI-15 the rest), does not own the queues' storage (`sim/orders/`) or the transport timeout (net, via `SimWorld.remove_player`). |
 | Lane owner tier | Opus (05 lane writes it, Opus reviews) |
 | May depend on | `core`, `content`, `sim` (incl. `sim/orders/`, `sim/world/` `PlayerTable`, `InputSlots`, `SimEvents`, `StateIO`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads (D2, D3) |
@@ -100,7 +100,9 @@ measure 15.5 µs per tick with 8 possessed ships (20,000-tick loop, owner's mach
 
 - `rules.json` `request_ttl_s` 10, `override_echo_s` 10 and `uplink_margin_m` 50 exist (R0 B.11 A-51); **TA-49** reads them in `configure(rules)` (a new method, so `_init` keeps its signature)
   and `REQUEST_TTL_S` / `ECHO_WINDOW_S` / `UPLINK_MARGIN_M` are the documented defaults (no symbol removed). Contract ratified as built (A-61).
-- Callers still to land (named in their acceptance by A-61): AI-15 / brains call `ControlOrders.complete_head` / `fail_head` (C4, C5);
+- RETURN caller (R0 B.34 A-167, BUG-7): `Docking` (sim/docking D15) calls `complete_head` in step 10 for a standing RETURN head at
+  the stay's SERVICED and at a LAUNCHED that leaves first; `SimWorld` hands it `orders` after `EconomyHub`. No `CommandSinkBase` path.
+- Callers still to land (named in their acceptance by A-61): AI-15 / brains call `ControlOrders.complete_head` / `fail_head` (C4, C5) for every kind but RETURN;
   Economy / GD-20 calls `release_team` when a team loses its last Core (C16); NET-19 maps `RELEASED` / `HANDOVER` to 04 messages and is
   the one owner of the C13 decay (server `InputBuffer` or sim C13, never both; both use 10 ticks); AI-08 executes the overlays.
 - The PilotInput RELEASE bit (04 s5.4 "INPUT with RELEASE bit") is not acted on by the sim; the client turns it into `Command.release`.

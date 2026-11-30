@@ -217,6 +217,9 @@ func _on_world(id: int, b: PackedByteArray) -> void:
 	elif id == Protocol.ROSTER_REMOVE:
 		if roster_sync.on_remove(b) < 0:
 			_bad()
+		else:
+			for i: int in roster_sync.removed_slots:
+				_view.on_roster_remove(i)                                # NET-63: a removed wreck / ship ends its tow pairs
 	elif id == Protocol.KEYFRAME:
 		_on_keyframe(b)
 	elif id == Protocol.TEAM_STATE:
@@ -274,6 +277,12 @@ func _on_events(b: PackedByteArray) -> void:
 			_view.set_possessor(e.v[0], e.v[1])
 		elif e.kind == Protocol.EventKind.RELEASED:
 			_view.set_possessor(e.v[0], NetSimView.NONE)
+		elif e.kind == Protocol.EventKind.TETHERED:
+			_view.on_tow(e.v[0], e.v[1], true, e.tick)                  # NET-63: wreck, ship (0xFFFF = ship not in the roster)
+		elif e.kind == Protocol.EventKind.UNTETHERED:
+			_view.on_tow(e.v[0], e.v[1], false, e.tick)
+		elif e.kind == Protocol.EventKind.WRECK_SALVAGED or e.kind == Protocol.EventKind.DEATH:
+			_view.on_tow(e.v[0], NetTow.NONE, false, e.tick)            # delivery / expiry ends a tow without UNTETHERED
 
 
 ## Held snapshot records whose ENTITY_META arrived (RosterSync), decoded in arrival order.

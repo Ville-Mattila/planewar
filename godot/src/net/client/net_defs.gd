@@ -13,6 +13,7 @@ var possessable: PackedByteArray = PackedByteArray()
 var pad: PackedByteArray = PackedByteArray()              ## 1 = structure with a service pad (pads > 0 and pad_radius_m > 0)
 var gravity_def: PackedByteArray = PackedByteArray()      ## 1 = projectile def with gravity (SnapshotDecoder.gravity_def)
 var kind: PackedInt32Array = PackedInt32Array()           ## NetSimView.K_* or -1
+var hauler: PackedByteArray = PackedByteArray()           ## 1 = ship def of the Hauler class (`cargo_ice` or `tow_slots` > 0; ClassFlags, NET-63)
 ## Ground barrel (NET-61, R0 B.31 A-151 / A-152), BarrelSlew's rule from the raw `barrel_*` keys: 1 = the def has a barrel
 ## (slew > 0 or a non-zero limit; SnapshotDecoder.barrel_def), limits in radians with min <= max.
 var barrel_def: PackedByteArray = PackedByteArray()
@@ -30,7 +31,7 @@ func _init(content: ContentSet = null) -> void:
 	var _e: int = pad.resize(n)
 	var _f: int = gravity_def.resize(n)
 	var _g: int = kind.resize(n)
-	var e: int = barrel_def.resize(n) | barrel_lo.resize(n) | barrel_hi.resize(n)
+	var e: int = barrel_def.resize(n) | barrel_lo.resize(n) | barrel_hi.resize(n) | hauler.resize(n)
 	assert(e == OK)
 	kind.fill(-1)
 	var _h: int = _requires.resize(n)
@@ -45,6 +46,7 @@ func _init(content: ContentSet = null) -> void:
 		var s: ShipDef = content.ships[k]
 		_unit(content, DefRanges.SHIP_BASE + k, NetSimView.K_SHIP, float(s.hp), s.bounding_radius, s.possessable, s.requires)
 		fuel_s[DefRanges.SHIP_BASE + k] = s.fuel_s
+		hauler[DefRanges.SHIP_BASE + k] = 1 if s.cargo_ice > 0 or s.tow_slots > 0 else 0
 	for k: int in content.ground_units.size():
 		var g: GroundUnitDef = content.ground_units[k]
 		_unit(content, DefRanges.GROUND_BASE + k, NetSimView.K_GROUND, float(g.hp), g.bounding_radius, g.possessable, g.requires)
