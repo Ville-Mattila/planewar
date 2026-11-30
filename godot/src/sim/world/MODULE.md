@@ -112,6 +112,9 @@ static func count_owned(store: EntityStore, player: int, live: PackedInt32Array)
 static func fill_team(v: TeamStateView, team: int, store: EntityStore, defs: WorldDefs, pl: PlayerTable, rules: MatchRules, state: MatchState) -> void   # (GD-18, A-73 extract)
 static func supply01(store: EntityStore, defs: WorldDefs, id: int) -> float   # (GD-41, A-73) LocalSimView.supply01 body
 static func visible_ids(store: EntityStore, team: int) -> PackedInt32Array   # (GD-15, A-73) LocalSimView.visible_ids body (allocates)
+class_name TeamViews extends RefCounted                                      # (GD-57, A-73) LocalSimView.team_state / player_state: the reused per-team and per-slot views (S3)
+func _init(store: EntityStore, defs: WorldDefs, players: PlayerTable, rules: MatchRules, state: MatchState)
+func team_state(team: int, shields: ShieldDomes, build: Build) -> TeamStateView;  func player_state(slot: int, build: Build) -> PlayerStateView   # null for an out-of-range team / slot; shields / build may be null
 class_name EconomyHub extends RefCounted                                     # (TA-19) composes Build, Economy, Construction, Production; routes their commands, deaths and step 10
 var build: Build; var economy: Economy; var construction: Construction; var production: Production; var supply: SupplyNet   # (GD-18) supply: step 10 after production; var salvage: Salvage   # (GD-19) wrecks: spawned in `on_death`, stepped after production (sim/salvage/MODULE.md)
 var docking: Docking                                                         # (GD-15) landing, pad queues, service: step 10 after production; SimWorld calls track (step 4) and land (end of step 9) (sim/docking/MODULE.md)

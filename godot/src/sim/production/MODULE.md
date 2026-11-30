@@ -20,7 +20,7 @@ class_name Production extends RefCounted
 const NO_ITEM: int;  const CAP_UNITS: int                                    # -1; 0 (CAP_REACHED `b`)
 func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, rules: MatchRules, events: SimEvents, economy: Economy, applier: CommandApplier)
 func queue_max() -> int;  func length(factory: int) -> int;  func queuer(factory: int, i: int) -> int   # factory = entity slot; queuer -1 when there is no item i
-func queue_of(factory: int) -> PackedInt32Array;  func progress01(factory: int) -> float               # unit def_ids head first; head progress
+func queue_of(factory: int) -> PackedInt32Array;  func progress01(factory: int) -> float;  func owed_by_team(team: int) -> Vector2i   # unit def_ids head first; head progress; GD-57: Ore / Ice of the team's unstarted items (P2), per queuer Doctrine; O(queued factories + items) over a derived list (rebuilt by `read_state`, no FORMAT change), never on the tick
 func can_make(factory_def: int, unit_def: int) -> bool                       # the unit's `produced_at`
 func is_factory(factory_def: int) -> bool                                    # (GD-17) some unit is produced at this structure def
 var launch: LaunchBay;  var replenish: AutoReplenish                         # (GD-17) owned here, stepped by `step`, serialized after the queue arrays

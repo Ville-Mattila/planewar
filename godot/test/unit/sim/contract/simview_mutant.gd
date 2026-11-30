@@ -220,6 +220,10 @@ func power_balance(_team: int) -> Vector2:
 	return _v2(&"power_balance", _inner.power_balance(_team))
 
 
+func team_owed(_team: int) -> Vector2:
+	return _v2(&"team_owed", _inner.team_owed(_team))
+
+
 func unit_count(_player: int) -> int:
 	return _i(&"unit_count", _inner.unit_count(_player))
 

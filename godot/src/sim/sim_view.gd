@@ -260,6 +260,14 @@ func barrel_elevation(_id: int) -> float:
 	return 0.0
 
 
+## GD-57 (R0 B.34 A-169): the Ore (x) and Ice (y) the sim will still charge for `team`'s QUEUED construction sites (sim/build B7)
+## and unstarted factory queue items (sim/production P2), each priced as charged, with the Doctrine of the slot it charges.
+## `stockpile(team)` minus this is what the team can still commit. ZERO for an invalid team and on a view that has no sim
+## (NetSimView: not replicated, field_unknown true).
+func team_owed(_team: int) -> Vector2:
+	return Vector2.ZERO
+
+
 func team_state(_team: int) -> TeamStateView:
 	return null
 
