@@ -25,6 +25,7 @@ var vision: Vision = null             ## set by SimWorld (TA-63): `visible_enemy
 var score: ScoreKeeper = null          ## set by SimWorld (GD-27): player_score
 var fields: OreFields = null           ## set by SimWorld (GD-12): field_remaining
 var docking: Docking = null           ## set by SimWorld (GD-15): service progress, pad queues, landing grades
+var construction: Construction = null  ## set by SimWorld (GD-57): team_owed reads the QUEUED sites
 var build: Build = null               ## set by SimWorld (GD-47): the early share lock reads (early_spend_left_ore, SPEND_LOCK_ACTIVE)
 var barrel: BarrelSlew = null         ## set by SimWorld (GD-50): barrel_elevation
 
@@ -277,6 +278,16 @@ func unit_count(player: int) -> int:
 
 func tech_available(_team: int, _def_id: int) -> bool:
 	return TeamStats.tech_available(_store, _defs, _team, _def_id)
+
+
+## GD-57: `Construction` and `Production` each sum their team's unpaid part; allocation-free beyond the returned value.
+func team_owed(_team: int) -> Vector2:
+	if _team < 0 or _team >= PlayerTable.TEAMS:
+		return Vector2.ZERO
+	var o: Vector2i = construction.owed_by_team(_team) if construction != null else Vector2i.ZERO
+	if production != null:
+		o += production.owed_by_team(_team)
+	return Vector2(o)
 
 
 func team_state(_team: int) -> TeamStateView:

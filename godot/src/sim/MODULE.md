@@ -142,7 +142,7 @@ func production_queue(factory: int) -> PackedInt32Array;  func production_progre
 func tech_available(team: int, def_id: int) -> bool;  func auto_replenish_target(player: int, def_id: int) -> int
 func player_score(slot: int) -> Vector2i                                     # pilot, commander (banked == total; no banking); GD-27 `ScoreKeeper` (sim/scoring/MODULE.md); match_result(): the 02 s17.1 result fields
 func landing_grade_last(id: int) -> int;  func barrel_elevation(id: int) -> float   # LandingGrade.Grade; GD-50: ground barrel radians above the horizontal (0.0 none / dead / not received; R0 B.31 A-152)
-func team_state(team: int) -> TeamStateView;  func player_state(slot: int) -> PlayerStateView                   # (03) reused per-slot views, refilled on call (S3)
+func team_state(team: int) -> TeamStateView;  func player_state(slot: int) -> PlayerStateView;  func team_owed(team: int) -> Vector2   # (03) reused per-slot views, refilled on call (S3); GD-57 (R0 B.34 A-169) team_owed: x Ore, y Ice the sim will still charge for the team's QUEUED sites (B7) and unstarted queue items (P2) at the charging slot's Doctrine; ZERO for an invalid team and on the base view; NetSimView ZERO with field_unknown true (never replicated); not called by the tick
 func terrain_height(dir: Vector3) -> float                                   # (03) convenience over Terrain
 func match_arc() -> int;  func match_phase() -> int;  func match_clock_s() -> float
 func read_poses(ids: PackedInt32Array, pos: PackedVector3Array, rot: PackedVector4Array) -> int   # R0 B.11 A-56: pos[i], rot[i] = quaternion (x, y, z, w) of basis(ids[i]); dead -> ZERO / identity; caller pre-sizes (S3); returns alive count

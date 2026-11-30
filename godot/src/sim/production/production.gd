@@ -35,6 +35,7 @@ var _cfg: EconomyDef
 var _qmax: int = 0
 var _flags: PackedByteArray = PackedByteArray()
 var _total: int = 0                                    ## items queued anywhere: step is a no-op at 0
+var _queued: PackedInt32Array = PackedInt32Array()     ## factory slots with q_len > 0 (derived, rebuilt by read_state): `owed_by_team`
 var _units: PackedInt32Array = PackedInt32Array()      ## scratch per player: live units this tick
 var _units_tick: int = -1
 
@@ -87,6 +88,18 @@ func queue_of(factory: int) -> PackedInt32Array:
 	return out
 
 
+## GD-57: the Ore and Ice that `team`'s unstarted queue items will be charged (P2: the head once started is paid), each at the
+## Doctrine of the player who queued it. O(queued factories + items); never called by the tick.
+func owed_by_team(team: int) -> Vector2i:
+	var sum: Vector2i = Vector2i.ZERO
+	for s: int in _queued:
+		if _store.team[s] != team:
+			continue
+		for i: int in range(1 if started[s] != 0 else 0, q_len[s]):
+			sum += _defs.cost(q_player[s * _qmax + i], q_def[s * _qmax + i])
+	return sum
+
+
 ## Head progress 0..1 (0 while unpaid or idle).
 func progress01(factory: int) -> float:
 	if q_len[factory] == 0 or started[factory] == 0:
@@ -126,6 +139,8 @@ func enqueue(factory: int, player: int, unit_def: int, count: int) -> bool:
 	var n: int = q_len[factory]
 	if count < 1 or n + count > _qmax:
 		return false
+	if n == 0:
+		var _a: bool = _queued.push_back(factory)
 	for k: int in count:
 		q_def[factory * _qmax + n + k] = unit_def
 		q_player[factory * _qmax + n + k] = player
@@ -151,6 +166,7 @@ func cancel(factory: int, i: int) -> void:
 	q_player[base + n - 1] = 0
 	q_len[factory] = n - 1
 	_total -= 1
+	_untrack(factory)
 
 
 ## The factory died: its queue is lost without refund (nothing was promised after destruction).
@@ -160,6 +176,7 @@ func forget(factory: int) -> void:
 	for i: int in q_len[factory]:
 		q_def[factory * _qmax + i] = NO_ITEM
 	q_len[factory] = 0
+	_untrack(factory)
 	_reset_head(factory)
 
 
@@ -184,8 +201,14 @@ func read_state(buf: StreamPeerBuffer) -> bool:
 	if not StateIO.get_props(buf, self, _STATE) or not launch.read_state(buf) or not replenish.read_state(buf):
 		return false
 	var n: int = EntityId.WRECK_SLOT_MIN
-	return q_def.size() == n * _qmax and q_player.size() == n * _qmax \
-			and StateIO.sizes_ok(self, ["q_len", "started", "paid_ore", "paid_ice", "_flags"], n) and _total >= 0
+	if not (q_def.size() == n * _qmax and q_player.size() == n * _qmax \
+			and StateIO.sizes_ok(self, ["q_len", "started", "paid_ore", "paid_ice", "_flags"], n) and _total >= 0):
+		return false
+	_queued.clear()
+	for s: int in n:
+		if q_len[s] != 0:
+			var _a: bool = _queued.push_back(s)
+	return true
 
 
 func _run(s: int, t: int, dt: float) -> void:
@@ -253,7 +276,16 @@ func _pop_head(s: int) -> void:
 	q_player[base + n - 1] = 0
 	q_len[s] = n - 1
 	_total -= 1
+	_untrack(s)
 	_reset_head(s)
+
+
+# Drops factory `s` from the derived `_queued` list once its queue is empty.
+func _untrack(s: int) -> void:
+	if q_len[s] == 0:
+		var at: int = _queued.find(s)
+		if at >= 0:
+			_queued.remove_at(at)
 
 
 func _block(s: int, player: int) -> void:

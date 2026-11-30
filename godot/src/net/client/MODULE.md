@@ -63,7 +63,7 @@ func nearest_friendly_pad(id: int) -> int;  func tech_available(t: int, d: int) 
 func read_poses(ids: PackedInt32Array, out_pos: PackedVector3Array, out_rot: PackedVector4Array) -> int   # R0 B.11 A-56 over the sampled mirror
 # inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, link, pad_queue, pad_occupant, order_head, order_issuer,
 #   pending_order, field_remaining, path_grid_version, supply01, shield01 (-1.0, GD-38), wreck_ore (-1.0, GD-41), production_queue,
-#   production_progress01, auto_replenish_target, player_score, landing_grade_last, team_state, player_state, match_arc, match_phase
+#   production_progress01, auto_replenish_target, player_score, landing_grade_last, team_owed (GD-57, A-169), team_state, player_state, match_arc, match_phase
 
 class_name NetUnknown                                 # net/client/net_unknown.gd; static: which accessor of which entity is not received
 const NEVER: PackedStringArray; const PILOT: PackedStringArray

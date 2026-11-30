@@ -11,7 +11,7 @@ const NEVER: PackedStringArray = [
 	"overlay", "cargo", "cargo_kind", "link",
 	"pad_queue", "pad_occupant", "order_head", "order_issuer", "pending_order", "supply01", "production_queue",
 	"production_progress01", "auto_replenish_target", "field_remaining", "player_score",
-	"shield01", "wreck_ore", "landing_grade_last",
+	"shield01", "wreck_ore", "landing_grade_last", "team_owed",
 ]
 ## Pilot block fields (own possessed unit only, 04 s3.7); dock_state falls back to flags bit 2 elsewhere but is unknown.
 const PILOT: PackedStringArray = [

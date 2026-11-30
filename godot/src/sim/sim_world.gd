@@ -338,6 +338,7 @@ func _wire(rules: MatchRules) -> void:
 	_view.shields = _combat.shields
 	_view.docking = _econ.docking
 	_view.build = _econ.build
+	_view.construction = _econ.construction
 	_view.barrel = _barrel
 	_judge = MatchJudge.new(_store, _players, _defs, rules, _events, _applier, _control, _econ.score, _state)
 	_combat.bind_judge(_judge)

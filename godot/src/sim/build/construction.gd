@@ -26,6 +26,7 @@ var _cfg: EconomyDef
 var applier: CommandApplier = null   ## the deferred free of a cancelled site (set by the wiring)
 
 var _sites: int = 0              ## live sites (queued + assembling): step is a no-op at 0
+var _site_slots: PackedInt32Array = PackedInt32Array()   ## the same sites by entity slot (derived, rebuilt by read_state): `owed_by_team`
 var _busy: PackedInt32Array = PackedInt32Array()      ## scratch per player: assembling count
 var _outposts: PackedInt32Array = PackedInt32Array()  ## scratch per player: finished Outposts
 var _outpost_def: int = -1
@@ -61,10 +62,21 @@ func enrol(s: int) -> void:
 	paid_ice[s] = 0
 	waiting[s] = 0
 	_sites += 1
+	var _a: bool = _site_slots.push_back(s)
 
 
 func is_site(s: int) -> bool:
 	return state[s] != State.NONE
+
+
+## GD-57: the Ore and Ice that `team`'s QUEUED sites will be charged when assembly starts (B7), each at its owner's Doctrine.
+## O(live sites); never called by the tick.
+func owed_by_team(team: int) -> Vector2i:
+	var sum: Vector2i = Vector2i.ZERO
+	for s: int in _site_slots:
+		if state[s] == State.QUEUED and _store.team[s] == team:
+			sum += _defs.cost(_store.owner[s], _store.def_id[s])
+	return sum
 
 
 ## Progress 0..1 of site `s` (0 while queued).
@@ -91,6 +103,9 @@ func cancel(s: int) -> int:
 func forget(s: int) -> void:
 	if state[s] != State.NONE:
 		_sites -= 1
+		var at: int = _site_slots.find(s)
+		if at >= 0:
+			_site_slots.remove_at(at)
 	state[s] = State.NONE
 	paid_ore[s] = 0
 	paid_ice[s] = 0
@@ -191,4 +206,10 @@ func write_state(buf: StreamPeerBuffer) -> void:
 func read_state(buf: StreamPeerBuffer) -> bool:
 	if not StateIO.get_props(buf, self, _STATE):
 		return false
-	return StateIO.sizes_ok(self, ["state", "paid_ore", "paid_ice", "waiting"], EntityId.WRECK_SLOT_MIN) and _sites >= 0
+	if not StateIO.sizes_ok(self, ["state", "paid_ore", "paid_ice", "waiting"], EntityId.WRECK_SLOT_MIN) or _sites < 0:
+		return false
+	_site_slots.clear()
+	for s: int in state.size():
+		if state[s] != State.NONE:
+			var _a: bool = _site_slots.push_back(s)
+	return _site_slots.size() == _sites

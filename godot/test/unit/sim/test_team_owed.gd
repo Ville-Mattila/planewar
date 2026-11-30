@@ -35,7 +35,8 @@ func _cost(slot: int, doctrine: StringName, id: StringName) -> Vector2:
 
 
 func _place_site(w: SimWorld, player: int, id: StringName, metres: float) -> int:
-	var s: int = EntityId.slot(w.economy().build.place(player, K.def(id), K.cell_west(metres), 0))
+	var s: int = EntityId.slot(w.economy().build.stamp(player, K.def(id), K.cell_west(metres), 0, false))   # unvalidated: the pool is drained
+	assert(s > 0)
 	w.economy().construction.enrol(s)
 	return s
 
@@ -95,12 +96,14 @@ func test_a_queued_site_rises_by_its_cost_when_placed_and_falls_when_assembly_st
 func test_a_queue_item_owes_until_it_starts_with_available_unchanged() -> void:
 	var w: SimWorld = K.solo_world()
 	var yard: int = w.store().id_of(K.find(w, &"shipyard"))
+	var _hangar: int = w.economy().build.stamp(0, K.def(&"hangar"), K.cell_west(300.0), 0, true)   # the Bomber's tech
 	var bomber: Vector2 = _cost(0, &"", &"bomber")
 	assert_float(bomber.y).is_greater(0.0)                                    # an Ice price, so y is tested
-	assert_int(K.code(w, Command.produce(0, yard, K.def(&"bomber"), 2))).is_equal(C.ACCEPTED)
+	assert_int(K.code(w, Command.produce(0, yard, K.def(&"lancer"), 1))).is_equal(C.ACCEPTED)
+	assert_int(K.code(w, Command.produce(0, yard, K.def(&"bomber"), 1))).is_equal(C.ACCEPTED)
 	assert_vector(_owed(w)).is_equal(Vector2.ZERO)
 	var _e: Array[SimEvent] = K.run(w, 1)
-	assert_vector(_owed(w)).is_equal(bomber)                                  # the head paid at its start; the second owes
+	assert_vector(_owed(w)).is_equal(bomber)                                  # the Lancer paid at its start; the Bomber owes
 	var ticks: int = 0
 	while _owed(w) != Vector2.ZERO and ticks < 4000:
 		var avail: Vector2 = _avail(w)
@@ -135,6 +138,7 @@ func test_two_slots_of_one_team_are_priced_with_their_own_doctrines() -> void:
 	assert_int(w.economy().construction.state[s0]).is_equal(Construction.State.QUEUED)
 	assert_vector(_owed(w)).is_equal(dart0 + dart1 + reactor0 + reactor1)
 	assert_vector(_owed(w, 1)).is_equal(Vector2.ZERO)                         # team 1 owes nothing: owed is per team
+	_drain(w, 1)
 	var s2: int = _place_site(w, 2, &"solar_array", 900.0)
 	_e = K.run(w, 1)
 	assert_int(w.economy().construction.state[s2]).is_equal(Construction.State.QUEUED)
@@ -168,7 +172,8 @@ func test_a_cancelled_site_or_item_leaves_the_sum() -> void:
 func test_the_value_is_identical_after_an_s4_save_and_restore() -> void:
 	var a: SimWorld = _two_doctrine_world()
 	var yard: int = a.store().id_of(K.find(a, &"shipyard"))
-	assert_int(K.code(a, Command.produce(0, yard, K.def(&"bomber"), 2))).is_equal(C.ACCEPTED)
+	assert_int(K.code(a, Command.produce(0, yard, K.def(&"lancer"), 1))).is_equal(C.ACCEPTED)
+	assert_int(K.code(a, Command.produce(0, yard, K.def(&"scout"), 1))).is_equal(C.ACCEPTED)
 	assert_int(K.code(a, Command.produce(1, yard, K.def(&"dart"), 1))).is_equal(C.ACCEPTED)
 	var _e: Array[SimEvent] = K.run(a, 1)
 	_drain(a, 0)
