@@ -5970,8 +5970,10 @@
       "02 s8.7",
       "https://github.com/Ville-Mattila/planewar/pull/210"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 221,
+    "notes": "Also s8.9 1v1 totals line and tools/econ_books/1v1.json doc values (Architect ack). H1 stays 1:10."
   },
   {
     "id": "DOC-07",
@@ -5988,8 +5990,10 @@
       "06 s3.2",
       "https://github.com/Ville-Mattila/planewar/pull/216"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 222,
+    "notes": "Doc follows shipped 260x140 widget (Architect ack); table lives in 06 s4.3. Overlap at 720x340 COMPACT -> UX-56."
   },
   {
     "id": "QA-01",
@@ -8927,6 +8931,25 @@
     "docs": [
       "https://github.com/Ville-Mattila/planewar/pull/217",
       "07 A11Y-13"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
+    "id": "UX-56",
+    "title": "ui/hud: at 720 x 340 COMPACT the status cluster clears the Landing guide and the barrel readout clears the reticle centre (DOC-07 Architect follow-up)",
+    "lane": "ui/hud",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "UX-51"
+    ],
+    "milestone": "M3",
+    "acceptance": "At the 720 x 340 reference rect in the COMPACT profile, ChaseLayout places the StatusClusterView so its drawn content does not intersect the Landing guide row (cluster y 207-332 vs guide y 234-298 today) and the barrel readout (y 151-199 today) clears the reticle centre; values from content/ui/hud.json (no new literals); a layout test at 720 x 340 (the existing test uses 800 x 450) asserts both clearances and the stick zone / BOMB clearances still hold; 06 s4.3 table rows updated if positions change (Architect ack); stale '06 s3.2' pointers in chase_hud.gd / chase_layout.gd comments read 's4.3'; screenshot at 720 x 340",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/222#issuecomment-7271557960",
+      "06 s4.3",
+      "godot/src/ui/hud/MODULE.md"
     ],
     "status": "todo",
     "merged": null
