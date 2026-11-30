@@ -28,8 +28,7 @@ func _join() -> void:
 
 ## The visible wreck: the client's team sees it (the scene's vision step may not have marked this one yet).
 func _show(wreck: int) -> void:
-	var st: EntityStore = _rig.world.store()
-	st.visible_mask[EntityId.slot(wreck)] |= 1
+	_world.store().visible_mask[EntityId.slot(wreck)] |= 1
 
 
 ## One tick: `act` already applied; step (the possessed ship holds `buttons`), then ENTITY_META + SNAPSHOT + EVENTS.
@@ -57,6 +56,7 @@ func _scene(refinery: bool = false) -> Vector3i:
 	var ref: int = K.put(w, &"refinery", 0, 0, 0.0, REFINERY_EAST) if refinery else 0
 	var h: int = K.put(w, &"hauler", 0, 0, 20.0, 3000.0)
 	var wr: int = K.wreck_at(w, &"dart", 60.0, K.at(0.0, 3000.0))
+	w.store().fwd[wr] = Sphere.tangent_frame(w.store().pos[wr]).y             # the kit's wreck has no heading: the wire needs one
 	assert_bool(DockingTestKit.possess(w, w.store().id_of(h), 0)).is_true()
 	_show(w.store().id_of(wr))
 	return Vector3i(h, wr, ref)
@@ -169,6 +169,7 @@ func test_loss_and_reorder_converge_to_the_local_answer() -> void:
 	var s: Vector3i = _scene()
 	var world: SimWorld = _world
 	_start(world, true, FaultModel.preset(FaultModel.Preset.BAD, 5))
+	_rig.pump(60)                                                              # the handshake takes a few round trips of 250 ms
 	var hid: int = world.store().id_of(s.x)
 	var wid: int = world.store().id_of(s.y)
 	for _i: int in 6:

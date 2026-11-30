@@ -177,6 +177,7 @@ func _link(hauler: int, wreck: int) -> void:
 	_store.dirty[hauler] |= EntityStore.DIRTY_CONTROL
 	_count(hauler, 1)
 	paths.lift(wreck)
+	var _e: SimEvent = _events.emit(SimEvent.Kind.TETHERED, _store.id_of(wreck), _store.id_of(hauler), _store.pos[wreck], 0.0, -1)
 
 
 func _count(hauler: int, by: int) -> void:
@@ -185,7 +186,7 @@ func _count(hauler: int, by: int) -> void:
 	_load[hauler] = maxi(_load[hauler] + by, 0)
 
 
-## W7: releases every wreck of `hauler`; returns the count.
+## W7: releases every wreck of `hauler` (UNTETHERED each, W13); returns the count.
 func drop(hauler: int) -> int:
 	var id: int = _store.id_of(hauler) if hauler > 0 and hauler < EntityId.WRECK_SLOT_MIN else 0
 	var n: int = 0
@@ -264,6 +265,7 @@ func _release(w: int) -> void:
 	_store.dirty[w] |= EntityStore.DIRTY_CONTROL
 	paths.rest(w)
 	_touch(hid)
+	var _e: SimEvent = _events.emit(SimEvent.Kind.UNTETHERED, _store.id_of(w), hid, _store.pos[w], 0.0, -1)
 
 
 func _touch(hauler_id: int) -> void:

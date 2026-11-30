@@ -43,13 +43,15 @@ func observe(server_tick: int, now_ms: float) -> void;  func observe_rtt(rtt: fl
 func advance(now_ms: float) -> void;  func render_tick() -> float;  func input_tick() -> int;  func note_input_timing(late_inputs: int, early_ticks: int) -> void
 
 class_name NetSimView extends SimView                 # net/client/net_sim_view.gd (04 s5.6, s3.7); every SimView accessor overridden except the ones listed below
-const K_STRUCTURE: int; const K_SHIP: int; const K_GROUND: int; const K_WRECK: int; const F_ALIVE: int; const F_DOCKED: int; const F_POSSESSABLE: int   # EntityStore mirrors
+const K_STRUCTURE: int; const K_SHIP: int; const K_GROUND: int; const K_WRECK: int; const F_ALIVE: int; const F_DOCKED: int; const F_POSSESSABLE: int; const F_TETHERED: int   # EntityStore mirrors
 const MASK_PROJECTILE: int; const BOOST_MASK: int; const SERVICE_DOCKED: int; const BYTE_MAX: float; const FUEL_DS: float; const NONE: int; const TEAMS: int
-var team_id: int; var slot_id: int; var possessed_index: int; var render_tick: float; var stale: bool; var team_wire: TeamStateWire; var pose: NetPose
+var team_id: int; var slot_id: int; var possessed_index: int; var render_tick: float; var stale: bool; var team_wire: TeamStateWire; var pose: NetPose; var tow: NetTow
 var roster: Roster; var decoder: SnapshotDecoder; var defs: NetDefs; var terrain: Terrain
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void;  func bind(net_defs: NetDefs, map_terrain: Terrain) -> void
 func sample(at_render_tick: float) -> void            # R0 C2-12 signature
 func set_possessor(index: int, player: int) -> void;  func set_team_state(w: TeamStateWire) -> void
+func on_tow(wreck_index: int, ship_index: int, tethered: bool, at_tick: int) -> void   # NET-63: TETHERED / UNTETHERED / WRECK_SALVAGED / wreck DEATH from ClientSession, applied by sample
+func link(id: int) -> int                             # NET-63: a wreck's towing ship from a TETHERED pair; 0 otherwise (the ship / pad ends are NET-39's)
 func team_flags(t: int) -> int;  func team_flags_known(t: int) -> bool;  func own_index() -> int;  func flags_byte(i: int) -> int   # NET-62: the sampled flags byte (was private, NetOwnReads.dock_state reads it)
 func unknown(id: int) -> bool;  func field_unknown(id: int, accessor: StringName) -> bool   # 04 s3.7 unknown bit: any field / one accessor (NetUnknown)
 func index_of(id: int) -> int;  func entry_of(id: int) -> int;  func live(i: int) -> bool;  func id_at(i: int) -> int   # roster index of a live unit / structure / wreck id (-1); of any live id incl. projectile entities (A-112); replicated entry; EntityId of an index
@@ -61,9 +63,16 @@ func ships() -> PackedInt32Array;  func structures() -> PackedInt32Array;  func 
 func visible_enemy_ships(t: int, out: PackedInt32Array) -> int;  func ids_in_cell(cell: int) -> PackedInt32Array;  func ids_near(p: Vector3, r: float, mask: int) -> PackedInt32Array;  func projectiles_near(p: Vector3, r: float, team_mask: int) -> PackedInt32Array
 func nearest_friendly_pad(id: int) -> int;  func tech_available(t: int, d: int) -> bool;  func stockpile(t: int) -> Vector3;  func stockpile_cap(t: int) -> Vector2i;  func power_balance(t: int) -> Vector2;  func unit_count(player: int) -> int
 func read_poses(ids: PackedInt32Array, out_pos: PackedVector3Array, out_rot: PackedVector4Array) -> int   # R0 B.11 A-56 over the sampled mirror
-# inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, link, pad_queue, pad_occupant, order_head, order_issuer,
+# inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, pad_queue, pad_occupant, order_head, order_issuer,
 #   pending_order, field_remaining, path_grid_version, supply01, shield01 (-1.0, GD-38), wreck_ore (-1.0, GD-41), production_queue,
 #   production_progress01, auto_replenish_target, player_score, landing_grade_last, team_owed (GD-57, A-169), team_state, player_state, match_arc, match_phase
+
+class_name NetTow extends RefCounted                  # net/client/net_tow.gd (NET-63): wreck <-> ship pairs from the tow events, stamped and applied at the render tick
+const NONE: int; const UNSEEN: int; const QUEUE_MAX: int
+func _init(roster: Roster) -> void
+static func is_wreck_index(i: int) -> bool
+func queue(wreck: int, ship: int, on: bool, at_tick: int) -> void;  func apply(render_tick: float) -> void
+func pair_of(w: int) -> int;  func tows(s: int) -> bool;  func tethered(i: int, flag_b: int) -> bool;  func link_unknown(w: int, flag_b: int) -> bool
 
 class_name NetUnknown                                 # net/client/net_unknown.gd; static: which accessor of which entity is not received
 const NEVER: PackedStringArray; const PILOT: PackedStringArray
@@ -93,6 +102,7 @@ static func fine_to_world(fine: int, cell: int) -> Vector3;  static func canonic
 class_name NetDefs extends RefCounted                 # net/client/net_defs.gd: per-def tables from a ContentSet (base defs)
 var tick_hz: int; var gravity: float; var hp: PackedFloat32Array; var fuel_s: PackedFloat32Array; var radius: PackedFloat32Array; var possessable: PackedByteArray; var pad: PackedByteArray; var gravity_def: PackedByteArray; var kind: PackedInt32Array
 var barrel_def: PackedByteArray; var barrel_lo: PackedFloat64Array; var barrel_hi: PackedFloat64Array   # NET-61: BarrelSlew's def rule, radians
+var hauler: PackedByteArray                           # NET-63: 1 = ship def with cargo_ice or tow_slots (ClassFlags)
 func barrel_byte(def_id: int, e: float) -> int;  func barrel_rad(def_id: int, held: int) -> float   # -1 no barrel (SnapshotFrame.set_barrel); 0.0 when not held
 func _init(content: ContentSet = null) -> void;  func valid(def_id: int) -> bool;  func kind_of(def_id: int, slot: int) -> int;  func requires_of(def_id: int) -> PackedInt32Array
 
@@ -174,7 +184,7 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 ## Test entry points
 
 `test/unit/net/test_client_clock.gd`, `test/unit/net/test_team_state_codec.gd`, `test/unit/net/test_session_codec.gd`,
-`test/unit/net/test_net_sim_view.gd` (with `known_blip_fixture.gd`, shared with `test_known_blip_presentation.gd`),
+`test/unit/net/test_net_sim_view.gd` (with `known_blip_fixture.gd`, shared with `test_known_blip_presentation.gd`), `test/unit/net/test_net_tow_view.gd` and `test/net/test_tow_replication.gd` (NET-63),
 `test/unit/sim/contract/factories/net_sim_view_factory.gd` (TEST-02), `test/net/test_client_session.gd`,
 `test/net/test_client_session_perf.gd`; helpers `test/net/net_view_rig.gd`, `test/unit/net/net_fuzz.gd`.
 
@@ -195,8 +205,11 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 - CQ-3 closed by A-113 (TEST-5): the scene's CONTROL is 2 and the factory's `tolerance` is one wire quantum (1 / 255)
   for the u8 fields of 04 s3.3; `control_state` and `flip_cooldown01` pass the contract unexempted.
 - CQ-4 closed by A-114: a split wreck's radius is the def radius with `field_unknown(radius)` (hull / n is not sent).
-- CQ-5 (Architect): `overlay`, `cargo`, `cargo_kind`, `link` have no 04 s3.7 row; listed in `NetUnknown.NEVER`. Ask: rows
-  (e.g. flags bit 6 for cargo, DOCKED / LAUNCHED events for link) or confirm non-replicated.
+- CQ-5 closed by R0 B.23 A-116: `overlay`, `cargo`, `cargo_kind` are not replicated (`NetUnknown.NEVER`); `link`: the wreck's tow end
+  is received since NET-63 (R0 B.34 A-165): `link(wreck)` = the towing ship from TETHERED / UNTETHERED pairs (events stamped with the packet
+  tick, applied by `sample`), `flags()` reports F_TETHERED on both ends from the pairs and never from bit 6 on a ship (a ferrying
+  Hauler is not TETHERED); a wreck with bit 6 and no pair reads TETHERED, link 0, `field_unknown(link)` true (a late joiner). The ship / pad
+  ends (DOCKED / LAUNCHED, TEAM_DETAIL) stay NET-39's: `field_unknown(link)` is true for every non-wreck.
 - A-115: every 03 budget row is p95; `test_client_session_perf.gd` gates p95 through PerfGate (report-only off the pinned
   runner). Dev box: ClientSession.tick p50 0.49-0.60 ms, p95 1.09-1.30 ms (hosted CI 0.92 / 1.97 ms; tier-C ticks);
   no row re-priced. NET-18 adds prediction to the same row.

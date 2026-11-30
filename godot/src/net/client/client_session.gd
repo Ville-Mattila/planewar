@@ -274,6 +274,12 @@ func _on_events(b: PackedByteArray) -> void:
 			_view.set_possessor(e.v[0], e.v[1])
 		elif e.kind == Protocol.EventKind.RELEASED:
 			_view.set_possessor(e.v[0], NetSimView.NONE)
+		elif e.kind == Protocol.EventKind.TETHERED:
+			_view.on_tow(e.v[0], e.v[1], true, e.tick)                  # NET-63: wreck, ship (0xFFFF = ship not in the roster)
+		elif e.kind == Protocol.EventKind.UNTETHERED:
+			_view.on_tow(e.v[0], e.v[1], false, e.tick)
+		elif e.kind == Protocol.EventKind.WRECK_SALVAGED or e.kind == Protocol.EventKind.DEATH:
+			_view.on_tow(e.v[0], NetTow.NONE, false, e.tick)            # delivery / expiry ends a tow without UNTETHERED
 
 
 ## Held snapshot records whose ENTITY_META arrived (RosterSync), decoded in arrival order.

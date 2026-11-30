@@ -20,7 +20,7 @@ Anything not listed is private (prefix `_`).
 
 ```gdscript
 class_name Protocol                                   # net/protocol.gd; all static (04 s2)
-const PROTOCOL_VERSION: int                           # 2 (NET-61 barrel byte, R0 B.31 A-152); bump on any layout change (04 s2.2)
+const PROTOCOL_VERSION: int                           # 3 (NET-63 tow events + flags bit 6; 2 = NET-61 barrel byte, R0 B.31 A-152); bump on any layout change (04 s2.2)
 const HELLO: int .. const DOCTRINE_PICK: int          # client -> server ids 0x01-0x0D (04 s2.3)
 const WELCOME: int .. const LOBBY_STATE: int          # server -> client ids 0x80-0x93
 const INVALID_ID: int; const SERVER_TO_CLIENT_MIN: int
@@ -48,8 +48,7 @@ static func channel_allows(channel: int, id: int) -> bool;  static func name_of(
 
 class_name Codec                                      # net/codec.gd; all static, allocation-free (04 s3.2-s3.3)
 const POS_EN_HALF: float; const POS_U_MIN: float; const POS_U_SPAN: float   # 1280 (A-23), -768, 4096 m
-const POS_LEVELS: int; const POS_EN_QUANTUM: float; const POS_U_QUANTUM: float   # 65536; 3.906 cm; 6.25 cm
-const POS_INVALID: int; const CELL_COUNT: int        # -1; 384 interest cells (Sphere.GRID_INTEREST)
+const POS_LEVELS: int; const POS_EN_QUANTUM: float; const POS_U_QUANTUM: float; const POS_INVALID: int; const CELL_COUNT: int   # 65536; 3.906 cm; 6.25 cm; -1; 384 interest cells (Sphere.GRID_INTEREST)
 const QUAT_FULL_MAX: int; const QUAT_COARSE_MAX: int; const QUAT_COARSE_SPARE_SHIFT: int; const QUAT_COARSE_SPARE_MASK: int
 const VEL_UNIT: float; const VEL_MAX: int; const HP_MAX: int; const FLAG_CONTROL_MASK: int; const FLAG_DOCKED: int; const FLAG_FIRING: int
 const FLAG_BOOSTING: int; const FLAG_BRAKING: int; const FLAG_CLASS_BIT: int; const FLAG_DYING: int
@@ -72,6 +71,8 @@ static func write_pos(buf: PackedByteArray, at: int, q: int) -> int;  static fun
 static func write_u32(buf: PackedByteArray, at: int, v: int) -> int;  static func read_u32(buf: PackedByteArray, at: int) -> int
 static func write_u24(buf: PackedByteArray, at: int, v: int) -> int;  static func read_u24(buf: PackedByteArray, at: int) -> int
     # writers return the next offset or -1 (nothing written); readers return -1 / POS_INVALID when short
+
+class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int) -> int   # net/class_flags.gd (NET-63)
 
 class_name Roster extends RefCounted                  # net/roster.gd (04 s3.1); 3,584 entries: index = slot 0-1,535 (A-54), 1,536 + slot - 4,096 for projectile slots (A-112)
 const CAPACITY: int; const REASON_COUNT: int; const NEVER: int; const ENTITY_SLOTS: int; const PROJECTILE_INDEX_MIN: int   # 3584 (1,536 + the 2,048 block); 3; -1; 1536; 1536
@@ -240,7 +241,7 @@ x y z w order (ties: lowest index), bits 2-11 / 12-21 / 22-31 the other three as
 Coarse = u24 LE: index bits 0-1, 5-bit codes (scale 15 * sqrt(2)) at bits 2, 7, 12, caller bits 17-23; the encoder may
 step one code to its other neighbour when that lowers the angular error (decoder unchanged). Velocity = i8 e, n, u at
 2 m/s in the ENU frame of the record's position cell (04 s3.5 `37 00 F4` = (110, 0, -24) m/s). hp = round(hp01 * 255).
-Flags = control state bits 0-1, then DOCKED, FIRING, BOOSTING, BRAKING, CLASS_BIT, DYING (bits 2-7). Tier-B coarse spare bits (A-24): spare 0-4 = flags 0-4, spare 5 = flags bit 6, spare 6 = flags bit 7; BRAKING is dropped.
+Flags = control state bits 0-1, then DOCKED, FIRING, BOOSTING, BRAKING, CLASS_BIT, DYING (bits 2-7). CLASS_BIT (bit 6, NET-63, `ClassFlags.bit`): a Hauler that carries cargo or tows, a wreck that is towed; the frame filler calls it per entity (the NET-15 adapter; `NetViewRig` today), 04 s3.3. Tier-B coarse spare bits (A-24): spare 0-4 = flags 0-4, spare 5 = flags bit 6, spare 6 = flags bit 7; BRAKING is dropped.
 `CHAT_RELAY` (0x8C) Max is 222, as in 04 s2.3 (A-26). `SessionPhase` is defined only in `Protocol` (A-28).
 
 SNAPSHOT (04 s3.4, s3.5; NET-06): header id, tick u32, baseline_tick u32 (0 = no baseline, FULL only), flags (bits 6-7 = packet index 0-3, LAST on the highest index, R0 B.10 A-36, NET-48); sections
@@ -273,11 +274,9 @@ POS_SMALL = 3 x i8 in 4-quanta steps (15.6 cm E/N, 25 cm U), POS_LARGE = 3 x i16
 - N11: a `SnapshotFrame` row has `barrel != 0` exactly when its def has a barrel by R0 B.31 A-151 (`NetDefs.barrel_def`, read as `SnapshotDecoder.barrel_def`); every filler calls `set_barrel(i, NetDefs.barrel_byte(def_id, elevation))` after `set_entity` for every row, with a `NetDefs` built from the same `ContentSet` the clients load. A row that disagrees makes every packet that carries it MALFORMED (R0 B.32 A-156).
 
 ## Data owned
-
 The wire catalogue and enums above. No def files are read by `Protocol`; `rules.gravity` / `tick_hz` reach the codec as arguments.
 
 ## Performance budget
-
 Bandwidth: 04 s4.6 (24 KB/s typical, 30 KB/s cap per client, 01 s8.3). CPU: the 03 s4.2 "events + interest + encode +
 replay" row (R0 B.7, 4.0 ms p95, 8 clients) covers `prepare_tick` and per-client encoding; `Protocol` lookups are O(1).
 NET-49 canonical bench (A-40: 940 entities, 8 clients, 04 s4.1 schedule + 3 refresh FULLs, desktop p50): prepare 2.8 ms
@@ -286,7 +285,7 @@ per tick). A/B deltas stay per client. NET-08 (real Interest, same scene, dev bo
 
 ## Test entry points
 
-`test/unit/net/test_protocol.gd` (NET-01 catalogue vs 04 s2.1/s2.3, enum ordinals, PROTOCOL_VERSION); `test/unit/net/test_codec_roundtrip.gd` (NET-02 codec_roundtrip_test: 10,000 points, cell corners, A-23 envelope, A-24 flags, quaternions, velocity, hp, sizes); `test/net/test_codec_full_records.gd`; `test/perf/bench_codec.gd` (BENCH_CODEC). NET-08: `godot/test/unit/net/test_interest.gd`, `godot/test/net/test_interest_codec.gd` (list in net/interest/MODULE.md). Planned: fuzz_test.gd (NET-23).
+`test/unit/net/test_class_flags.gd` (NET-63 bit 6 per def class); `test/unit/net/test_protocol.gd` (NET-01 catalogue vs 04 s2.1/s2.3, enum ordinals, PROTOCOL_VERSION); `test/unit/net/test_codec_roundtrip.gd` (NET-02 codec_roundtrip_test: 10,000 points, cell corners, A-23 envelope, A-24 flags, quaternions, velocity, hp, sizes); `test/net/test_codec_full_records.gd`; `test/perf/bench_codec.gd` (BENCH_CODEC). NET-08: `godot/test/unit/net/test_interest.gd`, `godot/test/net/test_interest_codec.gd` (list in net/interest/MODULE.md). Planned: fuzz_test.gd (NET-23).
 NET-06: `test/unit/net/test_snapshot_codec.gd` (04 s3.5 53 B example, masks, dead reckoning, blip, pilot block, A-24), `test_snapshot_malformed.gd` (20,000 mutations; NET-48 index rules), `test_c_blip_skip.gd` (NET-54), `test_known_blip_delta_base.gd` (NET-57), `test/net/test_snapshot_delta.gd` (3,000 ticks, random splits), `test_snapshot_budget.gd` (splitting, lost middle packet never acked, bandwidth, determinism, NET-49 cache bytes identical, rolling refresh); `test/perf/bench_snapshot.gd` (BENCH_SNAPSHOT canonical + all_tiers, `--history`); helper `test/net/snap_rig.gd`.
 NET-03: `test/unit/net/test_pilot_wire.gd` (all byte values round trip, reserved bytes, V-INP shape, 20,000 mutations), `test_input_buffer.gd` (window, duplicates, stale epoch, strikes, 10-tick decay then one bridge, hand-off, determinism), `test/net/test_input_link.gd` (LocalTransport: BAD preset recovers single/double loss, triple loss drops one tick, silence bridge once, slow client, determinism).; NET-04: `test/unit/net/test_command_codec.gd`, `test/perf/test_command_codec_perf.gd` (see commands/MODULE.md)
 `godot/test/unit/net/test_roster.gd` + `godot/test/net/test_roster_sync.gd` (NET-05: add/remove with every reason, meta/remove round trips and sizes, malformed rejected, held record applied after meta, timeout at exactly 30 ticks with one REQUEST_KEYFRAME, re-add in the hold window, determinism, LocalTransport pair); `godot/test/unit/net/test_roster_wrecks.gd` (NET-50, A-54: slot 1,535, wreck events to a filtered client, meta / remove / snapshot at 1,535, non-wreck bytes pinned); `godot/test/unit/net/test_transport_local.gd` (NET-11: channel ordering/reliability, determinism per seed, burst, stall, bandwidth, close, stats); `godot/test/net/test_fault_presets.gd` (NET-11: loss/latency/reorder/dup statistics per preset over 6,000 packets, MOBILE_SWITCH, TAB_STALL).

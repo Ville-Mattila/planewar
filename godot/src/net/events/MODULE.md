@@ -12,7 +12,7 @@ A change to "Public API" or "Invariants" is a contract change: contract tests fi
 | May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`); named `sim` types `SimEvent` (A-27, R0 B.9) |
 | Must never touch | Nodes, `await`, `Thread`; `Build` (not a named type; `Build.Reject` travels as an `int`); `server/`, `presentation`, `ui` |
 | Autoloads used | None |
-| Status | implemented (NET-10, 2026-10-14). The `SimEvent` field convention below is the router's input contract; the sim emits only some kinds today (POSSESSED, RELEASED, DEATH, SPAWN, ALERT, CAP_REACHED, CORE_EXPOSURE, CEILING_RELEASE); the rest follow their systems |
+| Status | implemented (NET-10, 2026-10-14). The `SimEvent` field convention below is the router's input contract; the sim emits only some kinds today (POSSESSED, RELEASED, DEATH, SPAWN, ALERT, CAP_REACHED, CORE_EXPOSURE, CEILING_RELEASE, TETHERED, UNTETHERED); the rest follow their systems |
 
 ## Public API
 
@@ -64,7 +64,7 @@ func remove_hit(attacker_ref: int, seed_value: int) -> bool;  func expire(now_ti
 ## Wire layout
 
 EVENTS: 04 s3.6 table (per-kind payload, scope). `kind u8, size u8` frame every event, `size` must equal the table's
-payload size; kind 17 (MATCH_END, message 0x8E) and kinds >= 34 are invalid here. `roster` fields are roster indices
+payload size; kind 17 (MATCH_END, message 0x8E) and kinds >= 36 are invalid here. `roster` fields are roster indices
 (`Roster` slot = `EntityId.slot`, units / structures / wrecks only: a projectile id is `0xFFFF`, NET-58), `0xFFFF` = not in the client's roster. HIT damage is u16 (clamped). Packets are
 split at 1,200 B or 255 events and keep sim order; channel 3 is reliable and ordered, so the client sees one stream.
 PROJECTILE_BATCH: 04 s2.3 row; direction is yaw / pitch i8 in 0.5 degree steps around the weapon boresight
@@ -78,13 +78,13 @@ extra[1] = seed; BOMB_IMPACT a = owner, b = projectile def, pos; ALERT a = `Aler
 STRUCTURE_LOST a, b = killer, extra[0..1] = def u16 LE; BUILD_STARTED extra[0] = player; ORDER_FAILED / SERVICED /
 HANDOVER / DEATH / RELEASED extra[0] = reason, what, to; LANDING a, b = pad, extra = grade, q, flags, v_vert, v_horiz;
 LOW_POWER value = ratio, team; CORE_EXPOSURE team = -1 for all; CAP_REACHED a = player, b = cap, team = -1 (to that player);
-LOCK_* a = shooter, b = target, team = shooter's team; CAPTURE_PROGRESS b = team, value = progress; others as the table.
+LOCK_* a = shooter, b = target, team = shooter's team; TETHERED / UNTETHERED a = wreck, b = ship, team -1 (roster scope on the wreck; NET-63); CAPTURE_PROGRESS b = team, value = progress; others as the table.
 
 ## Invariants
 
 - E1: an entity outside the client's roster (absent, or stale generation) is never named in any event for that client;
   its reference is 0xFFFF and a roster-scoped event about it is not sent (test_event_router.gd, 600 random events).
-- E2: every kind 0-33 except MATCH_END round-trips through route -> decode; sizes equal the 04 s3.6 table (test_event_codec.gd).
+- E2: every kind 0-35 except MATCH_END round-trips through route -> decode; sizes equal the 04 s3.6 table (test_event_codec.gd).
 - E3: `EventCodec.decode` and `ProjectileBatch.decode` validate the whole packet, return -1 on anything malformed, append nothing, never throw.
 - E4: no EVENTS or PROJECTILE_BATCH packet exceeds 1,200 B; events keep sim order inside and across packets.
 - E5: a shot batch is sent on its tick and once on the next; `ShotTracker` registers a (shooter, seed, tick) once; a flak shot is due at `tick + fuse`.
@@ -96,7 +96,7 @@ None. Scope and source tables are `const` in `EventRouter`; payload widths in `E
 
 ## Events emitted / consumed
 
-Consumes every `SimEvent.Kind` 0-33 (MATCH_END is message 0x8E, written by ServerSession). Emits nothing.
+Consumes every `SimEvent.Kind` 0-35 (MATCH_END is message 0x8E, written by ServerSession). Emits nothing.
 
 ## Performance budget
 

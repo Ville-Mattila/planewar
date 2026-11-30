@@ -9,8 +9,8 @@ const TICKS: int = 3600
 ## before NET-51 (a null ShotBuffer must change no byte); WITH_SHOTS adds the PROJECTILES frames.
 ## NET-61 re-pinned both (PROTOCOL_VERSION 1 -> 2, R0 B.31 A-152): the scene has no barrel def, so the only changed bytes
 ## are the header's protocol_version u16 at offset 4; with it written back to 1 the stream hashes to the pre-NET-61 pins.
-const SHA_WITHOUT_SHOTS: String = "d62b4c996e159bbd5324fcdb0a52b45f7a367a1c282c28b8cd83c63f28b63d00"
-const SHA_WITH_SHOTS: String = "799bd5b393480efc530ce440b611170c6cc1288e2c7e65f2a71c84ba2cc77eb0"
+const SHA_WITHOUT_SHOTS: String = "ceef2c23bf49254b32280cf8e31d5af93ee49118579eacb91f2056250d5c699e"
+const SHA_WITH_SHOTS: String = "4e525ff923e56085c722feb4c372c007cbf99ac7c52fc0d8864307b2b83ce5df"
 const SHA_WITHOUT_SHOTS_V1: String = "73d658684c2c272d06cfaf2172ba75ff9a58bf2451d964ab3d95d0e8280ba380"
 const SHA_WITH_SHOTS_V1: String = "9db458329c5c68ea8c129cd3e78368a8a85e703fab42e808a8025431c2eba0dd"
 
