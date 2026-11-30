@@ -8,7 +8,8 @@ class_name DartParams extends RefCounted
 ## AI-14: the same numbers drive the Lancer, Bomber and Scout brains (they extend DartBrain). Which blocks a class
 ## needs follows its ship def's weapons: top-level KEYS, `guidance`, `intercept`, `landing` and order_rules always;
 ## `gun`, `evade` and `rtb.ammo` with a gun primary; `bomb` with a bomb secondary; `attack_run` with a bomb or rocket
-## secondary (an absent, unneeded block leaves its fields 0).
+## secondary (an absent, unneeded block leaves its fields 0). AI-53: `guidance.hold_orbit_speed_mps` (the orbit speed) is
+## the one optional key: absent, the orbits fly at the ship's v_cruise, the speed they flew before it.
 
 const KEYS: PackedStringArray = ["think_period_ticks", "cruise_alt_agl_m", "deck_alt_agl_m", "max_alt_m", "patrol_radius_m",
 	"intercept_radius_m", "safety_clear_tti_s", "safety_pull_up_tti_s"]
@@ -34,6 +35,7 @@ const THREAT_MISSILE: int = 4
 
 var tick_hz: int = 0
 var think_ticks: int = 0                                   ## think_period_ticks (online; the R3 sight horizon)
+var think_s: float = 0.0                                   ## AI-53: think_ticks in seconds (the orbit integrator's step)
 var cruise_speed: float = 0.0                              ## ShipDef.v_cruise
 var boost_speed: float = 0.0                               ## ShipDef.v_boost
 var dt: float = 0.0
@@ -67,6 +69,7 @@ var sample_s: float = 0.0
 var pull_up_hold_ticks: int = 0
 var launch_tilt_rad: float = 0.0
 var deck_speed: float = 0.0
+var hold_speed: float = 0.0                                ## AI-53 guidance.hold_orbit_speed_mps: every DartModes orbit (absent: v_cruise)
 var vision_period: int = 1                                 ## ticks between two Vision passes of a team (rules.vision_hz, rung 2)
 var boost_close: float = 0.0
 var lost_ticks: int = 0
@@ -174,6 +177,7 @@ func ticks(s: float) -> int:
 
 func _top(d: Dictionary) -> void:
 	think_ticks = maxi(1, roundi(_f(d, "think_period_ticks")))
+	think_s = float(think_ticks) * dt
 	cruise_agl = _f(d, "cruise_alt_agl_m")
 	deck_agl = _f(d, "deck_alt_agl_m")
 	max_alt = _f(d, "max_alt_m")
@@ -219,6 +223,7 @@ func _guide(g: Dictionary, l: Dictionary) -> void:
 	pull_up_hold_ticks = ticks(_f(g, "pull_up_min_hold_s"))
 	launch_tilt_rad = deg_to_rad(_f(g, "launch_tilt_deg"))
 	deck_speed = _f(g, "deck_speed_mps")
+	hold_speed = _f(g, "hold_orbit_speed_mps") if g.has("hold_orbit_speed_mps") else cruise_speed
 	pitch_over_agl = _f(l, "pitch_over_agl_m")
 	launch_climb_agl = _f(l, "launch_climb_agl_m")
 	launch_max_speed = _f(l, "approach_min_speed_mps")
