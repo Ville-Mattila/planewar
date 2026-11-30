@@ -1,4 +1,5 @@
 extends GdUnitTestSuite
+## timing: runaway guards only (R0 B.17 A-97)
 ## GD-55 perf note (03 s4.2 step 4 row): the held-DOCK path of `AutoDock.step` (pad scan, `PadQueries.occupant`, one
 ## `Assist.auto_dock`) per call, 40 structures and 24 ships in the world, DOCK held, the landing engaged. Printed; the bound is a guard.
 
