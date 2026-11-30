@@ -4264,7 +4264,7 @@
       "NET-63"
     ],
     "milestone": "M4",
-    "acceptance": "prediction_test p95 < 1 m (TARGET), no hard snap; stale-epoch inputs dropped; 60 fps displacement variance < 10 %; predicted auto-dock matches the server with no extra reconciliation error (AI-10 parity check lives here)",
+    "acceptance": "prediction_test p95 < 1 m (TARGET), no hard snap; stale-epoch inputs dropped; 60 fps displacement variance < 10 %; predicted auto-dock matches the server with no extra reconciliation error (AI-10 parity check lives here); (GD-55, R0 B.34 A-164) the predicted step 4 skips AutoDock for player p while Salvage.dock_claimed(p) or dock_spent(p), as the server does",
     "docs": [
       "04 s5.2",
       " R0 C1-07",
@@ -8812,6 +8812,24 @@
     "merged": null
   },
   {
+    "id": "CONTENT-9",
+    "title": "content: ap_hauler gets a landing block so a possessed Hauler can auto-dock (GD-55 follow-up)",
+    "lane": "content",
+    "tier": "Haiku",
+    "size_days": 0.25,
+    "depends_on": [
+      "GD-55"
+    ],
+    "milestone": "M3",
+    "acceptance": "autopilots.json ap_hauler.landing carries the full landing block AutoDock / Assist.auto_dock read (today only auto_launch_fuel01; copy the Dart's keys and tune to the Hauler's mass and thrust with a _doc citing 02 / 05), schema-valid; test_assist_dock_wiring.gd (a)/(b) drop their test-time copy of the Dart block and pass on shipped values; SC-16 green; validate_content and pytest tools/tests green; no godot/src change",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/223",
+      "godot/src/sim/steer/MODULE.md"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
     "id": "UX-48",
     "title": "input: ground mapper for the three input classes (drive, steer, BRAKE, FIRE1, barrel holds) so GROUND mode stops sampling the flight mappers (06 s3.2, R0 B.31 A-154)",
     "lane": "input+ui",
@@ -9295,9 +9313,11 @@
       "godot/src/sim/salvage/MODULE.md",
       "godot/src/sim/steer/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null,
-    "acceptance_append": "; R0 B.34 A-164: Salvage owns the latch: per player slot the EntityId of the ship whose press hooked (0 = none; kept as dock_ship is), dock_spent(p) -> bool (append) = non-zero; set in step 10 when _dock_pass links p's claimed wreck; claim_docks clears it when players.possessed[p] is not that ship or that ship does not hold DOCK, for all 8 players and before its wrecks.is_empty() early return; no Salvage.clear_player and no ControlMachine change; the 8 ids are saved in S4 (FORMAT + 1, once, with the LandingState save; the claim stays unsaved); AssistStep skips p while dock_claimed(p) or dock_spent(p); a claim whose hook fails in step 10 sets no latch; tests: (e) setup (a) with DOCK held for 90 more ticks: no assist tick; release, then a press with no free wreck in reach: auto_dock acts; (f) a claimed wreck taken by another Hauler's W6 pass in step 10: auto_dock acts from the next tick; (g) save / restore mid-hold is byte-exact and the latch holds after it; (h) the hooked wreck is delivered while DOCK stays held and no wreck is left: the latch still holds, and clears on the release tick; (i) the player possesses another ship during the hold: the latch is clear on the next tick; R0 B.34 A-165: the pick rule (nearest free wreck with centre distance <= reach_m, lowest slot on a tie) is one pure static Assist.dock_pick (append; proposed (ship_pos: Vector3, ids: PackedInt64Array, pos: PackedVector3Array, reach_m: float) -> int, 0 = none) that claim_docks calls; the GD-40 suite passes unchanged"
+    "status": "done",
+    "merged": "2026-11-30",
+    "acceptance_append": "; R0 B.34 A-164: Salvage owns the latch: per player slot the EntityId of the ship whose press hooked (0 = none; kept as dock_ship is), dock_spent(p) -> bool (append) = non-zero; set in step 10 when _dock_pass links p's claimed wreck; claim_docks clears it when players.possessed[p] is not that ship or that ship does not hold DOCK, for all 8 players and before its wrecks.is_empty() early return; no Salvage.clear_player and no ControlMachine change; the 8 ids are saved in S4 (FORMAT + 1, once, with the LandingState save; the claim stays unsaved); AssistStep skips p while dock_claimed(p) or dock_spent(p); a claim whose hook fails in step 10 sets no latch; tests: (e) setup (a) with DOCK held for 90 more ticks: no assist tick; release, then a press with no free wreck in reach: auto_dock acts; (f) a claimed wreck taken by another Hauler's W6 pass in step 10: auto_dock acts from the next tick; (g) save / restore mid-hold is byte-exact and the latch holds after it; (h) the hooked wreck is delivered while DOCK stays held and no wreck is left: the latch still holds, and clears on the release tick; (i) the player possesses another ship during the hold: the latch is clear on the next tick; R0 B.34 A-165: the pick rule (nearest free wreck with centre distance <= reach_m, lowest slot on a tie) is one pure static Assist.dock_pick (append; proposed (ship_pos: Vector3, ids: PackedInt64Array, pos: PackedVector3Array, reach_m: float) -> int, 0 = none) that claim_docks calls; the GD-40 suite passes unchanged",
+    "pr": 223,
+    "notes": "Latch in Salvage (dock_spent, A-164), Assist.dock_pick (A-165), AutoDock in sim/docking called by SimWorld after AssistStep; FORMAT 19. Hauler has no landing block -> CONTENT-9. NET-18 must mirror the dock_claimed/dock_spent skip."
   },
   {
     "id": "GD-56",
