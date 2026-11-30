@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## (no LandingWorld). Docked brain ships tag DOCKED and drive nothing; they leave on SERVICED, or on a service pause
 ## (ALERT WAITING_FOR_ICE) with fuel01 >= landing.auto_launch_fuel01; LAUNCH drives thrust 1.0 along the pad normal and
 ## the sim's hold launches them; the Bomber leaves only on an order. SC-17 possess_while_docked_and_launch and SC-18
-## disconnect_while_docked (05 s16 table) run here.
+## disconnect_while_docked (05 s16 table) run here. BUG-7 (R0 B.34 A-167): Docking completes the RETURN head at SERVICED /
+## LAUNCHED, so the ship resumes the order behind it (or AUTO) and does not re-land.
 
 var _w: SimWorld
 var _d: AiDriver
@@ -224,3 +225,172 @@ func test_launch_timing_and_thrust_along_the_pad_normal() -> void:
 	assert_int(launched - first).is_less_equal(hold + 1)
 	var min_thrust: float = Def.num(DockingTestKit.common().raw.get("launch_thrust_min", 0.0))
 	assert_float(worst).is_greater(min_thrust)   # the nose stays on the pad normal, so the commanded thrust stays above the sim's minimum
+
+
+# --- BUG-7 (R0 B.34 A-167): Docking completes the RETURN head; the brains resume what follows it -------------------
+
+func _patrol_spec() -> OrderSpec:
+	var spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.PATROL)
+	spec.points = PackedVector3Array([DartKit.above(_w, Vector3(1, 0.3, 0), 600.0), DartKit.above(_w, Vector3(1, -0.3, 0), 600.0)])
+	return spec
+
+
+func _player_order(id: int, spec: OrderSpec) -> void:
+	var r: CommandResult = _w.apply_command(Command.order(0, PackedInt32Array([id]), spec))
+	assert_int(r.code).is_equal(CommandResult.Code.ACCEPTED)
+
+
+# The RTB rule's system RETURN (FLAG_PREPEND, issuer -1), through the sink the brains use (TA-59).
+func _system_return(id: int) -> void:
+	var spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.RETURN, 0, Vector3.ZERO, OrderSpec.FLAG_PREPEND)
+	var r: CommandResult = _w._sink.submit(Command.order(0, PackedInt32Array([id]), spec))
+	assert_int(r.code).is_equal(CommandResult.Code.ACCEPTED)
+
+
+func _returns_done(id: int) -> int:
+	var n: int = 0
+	for e: SimEvent in _log:
+		n += 1 if e.kind == SimEvent.Kind.ORDER_DONE and e.a == id and roundi(e.value) == OrderSpec.Kind.RETURN else 0
+	return n
+
+
+# Tick of the first logged event `kind` for `id`, -1 none.
+func _first(kind: SimEvent.Kind, id: int) -> int:
+	for e: SimEvent in _log:
+		if e.kind == kind and e.a == id:
+			return e.tick
+	return -1
+
+
+func _steps(n: int) -> void:
+	for _k: int in n:
+		_w.step()
+		_log.append_array(_w.drain_events())
+
+
+func _head_kind(id: int) -> int:
+	var head: OrderSpec = _w.view().order_head(id)
+	return head.kind if head != null else -1
+
+
+func test_bug7_a_dart_home_on_a_system_return_launches_once_and_resumes_its_patrol() -> void:
+	var id: int = _docked(&"dart", 0.6)
+	_player_order(id, _patrol_spec())
+	_system_return(id)
+	_steps(120 * _hz)
+	var serviced: int = _first(SimEvent.Kind.SERVICED, id)
+	assert_int(serviced).override_failure_message("no SERVICED").is_greater(0)
+	assert_int(_returns_done(id)).is_equal(1)
+	assert_int(_first(SimEvent.Kind.ORDER_DONE, id)).is_equal(serviced)          # the SERVICED tick
+	assert_int(_count(SimEvent.Kind.LAUNCHED, id)).is_equal(1)
+	assert_int(_first(SimEvent.Kind.LAUNCHED, id)).is_greater(serviced)
+	assert_int(_count(SimEvent.Kind.DOCKED, id)).override_failure_message("re-landed").is_equal(0)
+	assert_int(_head_kind(id)).is_equal(OrderSpec.Kind.PATROL)
+	assert_int(_w.view().control_state(id)).is_equal(ControlMachine.State.ORDERED)
+	assert_int(_w.view().ai_tag(id)).is_equal(AiTag.Tag.PATROL)
+
+
+func test_bug7_a_dart_whose_only_order_is_return_goes_auto_and_patrols_above_the_climb_height() -> void:
+	var id: int = _docked(&"dart", 0.6)
+	_player_order(id, OrderSpec.make(OrderSpec.Kind.RETURN, _pad))
+	_steps(1)
+	var p: DartParams = DartParams.from_content(Ai14Kit.ap(&"dart"), Ai14Kit.ship(&"dart"), Ai14Kit.content())
+	var pad_r: float = _w.view().pos(_pad).length()
+	var agl_at_patrol: float = -1.0
+	for _k: int in 60 * _hz:
+		_steps(1)
+		if _count(SimEvent.Kind.LAUNCHED, id) > 0 and _w.view().ai_tag(id) == AiTag.Tag.PATROL:
+			agl_at_patrol = _w.view().pos(id).length() - pad_r
+			break
+	assert_int(_returns_done(id)).is_equal(1)
+	assert_int(_w.view().control_state(id)).is_equal(ControlMachine.State.AUTO)
+	assert_int(_head_kind(id)).is_equal(-1)
+	assert_float(agl_at_patrol).override_failure_message("never tagged PATROL after the launch").is_greater_equal(p.launch_climb_agl)
+	_steps(30 * _hz)
+	assert_int(_count(SimEvent.Kind.DOCKED, id)).is_equal(0)
+	assert_int(_count(SimEvent.Kind.LAUNCHED, id)).is_equal(1)
+
+
+func test_bug7_a_bomber_with_an_attack_queued_behind_its_return_launches_on_it_after_serviced() -> void:
+	var id: int = _docked(&"bomber", 0.5)
+	_player_order(id, OrderSpec.make(OrderSpec.Kind.RETURN, _pad))
+	var tgt: Vector3 = DartKit.above(_w, Vector3(1, 0.35, 0), 0.0)
+	_player_order(id, OrderSpec.make(OrderSpec.Kind.ATTACK, 0, tgt, OrderSpec.FLAG_QUEUE))
+	_steps(1)
+	assert_int(_head_kind(id)).is_equal(OrderSpec.Kind.RETURN)
+	var launched: int = -1
+	for _k: int in 60 * _hz:
+		_steps(1)
+		if _count(SimEvent.Kind.LAUNCHED, id) > 0:
+			launched = _first(SimEvent.Kind.LAUNCHED, id)
+			break
+	var serviced: int = _first(SimEvent.Kind.SERVICED, id)
+	assert_int(serviced).override_failure_message("no SERVICED").is_greater(0)
+	assert_int(launched).override_failure_message("the Bomber never left on its ATTACK").is_greater(serviced)
+	assert_int(_returns_done(id)).is_equal(1)
+	assert_int(_first(SimEvent.Kind.ORDER_DONE, id)).is_equal(serviced)
+	assert_int(_head_kind(id)).is_equal(OrderSpec.Kind.ATTACK)
+
+
+func test_bug7_the_bomber_leaves_on_any_order_head_and_a_return_waits_for_the_service() -> void:
+	var id: int = _docked(&"bomber", 0.5)
+	_player_order(id, OrderSpec.make(OrderSpec.Kind.RETURN, _pad))
+	_steps(1)
+	var st: AiState = _d.state
+	var s: int = EntityId.slot(id)
+	assert_bool(DockedMode.leaves(id, s, _w.view(), st, true, -1.0)).override_failure_message("RETURN before service").is_false()
+	assert_int(_run(id, 40 * _hz, SimEvent.Kind.SERVICED)).is_greater(0)
+	assert_int(_head_kind(id)).is_equal(-1)                                       # completed by Docking
+	assert_bool(DockedMode.leaves(id, s, _w.view(), st, true, -1.0)).is_false()   # no head: stays (AUTO = DOCKED)
+	_player_order(id, OrderSpec.make(OrderSpec.Kind.RETURN, _pad))                 # a RETURN after SERVICED, the service full
+	_steps(1)
+	assert_bool(DockedMode.leaves(id, s, _w.view(), st, true, -1.0)).is_true()
+	assert_int(_run(id, 4 * _hz)).override_failure_message("the order head did not launch it").is_greater(0)
+	assert_int(_returns_done(id)).is_equal(2)                                     # the second one at LAUNCHED
+
+
+func test_bug7_a_paused_fuel_exit_completes_the_return_at_launched_and_does_not_reland() -> void:
+	_w._players.team_ore[0] = 0
+	var id: int = _docked(&"dart", 0.6)
+	var hp01: float = (1.0 + Def.num((Ai14Kit.ap(&"dart")["rtb"] as Dictionary)["hp01"])) * 0.5   # damaged, above rtb.hp01
+	_w.store().hp[EntityId.slot(id)] = float(Ai14Kit.ship(&"dart").hp) * hp01
+	_player_order(id, _patrol_spec())
+	_system_return(id)
+	var launched: int = -1
+	for _k: int in 20 * _hz:
+		_steps(1)
+		if _count(SimEvent.Kind.LAUNCHED, id) > 0:
+			launched = _first(SimEvent.Kind.LAUNCHED, id)
+			break
+	assert_int(launched).override_failure_message("the paused-fuel exit did not launch").is_greater(0)
+	assert_int(_count(SimEvent.Kind.SERVICED, id)).is_equal(0)
+	assert_int(_returns_done(id)).is_equal(1)
+	assert_int(_first(SimEvent.Kind.ORDER_DONE, id)).is_equal(launched)
+	_steps(60 * _hz)
+	assert_int(_count(SimEvent.Kind.DOCKED, id)).override_failure_message("re-landed for the completed RETURN").is_equal(0)
+	assert_int(_returns_done(id)).is_equal(1)
+	assert_int(_head_kind(id)).is_equal(OrderSpec.Kind.PATROL)
+
+
+# R0 B.34 "Not ruled here": a paused-fuel launch below rtb.hp01 returns to the same empty pool (A-119 as decided). Recorded:
+# the RTB rule sends a new system RETURN after the launch, so every later DOCKED belongs to a new order, and each RETURN
+# is completed at its own LAUNCHED (measured 2026-11-30: LAUNCHED + ORDER_DONE at +58, DOCKED at +1703, again at +1718).
+func test_bug7_below_rtb_hp_each_relanding_is_a_new_return_completed_at_its_launch() -> void:
+	_w._players.team_ore[0] = 0
+	var id: int = _docked(&"dart", 0.6)
+	var hp01: float = Def.num((Ai14Kit.ap(&"dart")["rtb"] as Dictionary)["hp01"]) * 0.75
+	_w.store().hp[EntityId.slot(id)] = float(Ai14Kit.ship(&"dart").hp) * hp01
+	_player_order(id, _patrol_spec())
+	_system_return(id)
+	_steps(60 * _hz)
+	var launches: PackedInt32Array = PackedInt32Array()
+	var dones: PackedInt32Array = PackedInt32Array()
+	for e: SimEvent in _log:
+		if e.a == id and e.kind == SimEvent.Kind.LAUNCHED:
+			var _a: bool = launches.push_back(e.tick)
+		elif e.a == id and e.kind == SimEvent.Kind.ORDER_DONE and roundi(e.value) == OrderSpec.Kind.RETURN:
+			var _b: bool = dones.push_back(e.tick)
+	assert_int(launches.size()).is_greater(0)
+	assert_array(Array(dones)).is_equal(Array(launches))                     # one RETURN completed at each launch, none else
+	assert_int(_count(SimEvent.Kind.DOCKED, id)).is_less(dones.size())        # every re-landing came on a newer RETURN
+	assert_int(_count(SimEvent.Kind.SERVICED, id)).is_equal(0)
