@@ -345,7 +345,8 @@ x: 0       90      180      270      360      450      540      630     720
 | BRAKE (hold) | bottom-right | centre (-176, -184) | 56 | amber |
 | DOCK (contextual) | bottom-right | centre (-76, -168) | 56 | green |
 | RELEASE | bottom-right | centre (-76, -236), above DOCK | 56 | amber |
-| Consumables | bottom-centre | (0, -8) | 160 x 40 | - |
+| Consumables (status cluster: rows and rings) | bottom-centre, content-centred | (0, -8) | 260 x 140 | - |
+| Barrel readout (ground units with a barrel) | centred above Consumables | bottom edge `chase_gap_du` (8) above the cluster's drawn top | 112 x 48 | - |
 | Landing guide | centre | (0, +96) | 220 x 64 | - |
 
 **Right-half budget.** FIRE, BOMB, BOOST, BRAKE, DOCK and RELEASE are six touch controls; at most one further contextual control may join the right half (a hard UI lint: no more than 7 touch controls on the right half of Chase). The wing orders ride the FIRE long-press radial and the ping wheel; PING sits in the top bar; FLIP is a gesture on the stick zone, so none of them adds a button.
