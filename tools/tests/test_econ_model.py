@@ -3,7 +3,7 @@
 Positive: the closed-form tables (8.2, 8.3, 8.6) and the 0-5 minute rows and checkpoints of 8.7 agree with the defs.
 Negative: a doc value changed in a copy of the text is flagged; a book step that can never run fails loudly; --check exits 1.
 NOTE: these tests pin live doc values. GD-48 (02 s8 revision) moved Dart #2 to 0:50 (6 s Core trickle in the 8.7
-ledger); the checkpoint test and the "-- checkpoint: 23/25" assertion pin that revision.
+ledger); the checkpoint test and the "-- checkpoint: 25/25" assertion pin that revision (DOC-06 moved Outpost #2 to 9:42 / 10:27).
 The later rows are reported discrepancies (see the PR), not asserted here: this test pins that they are *reported*.
 """
 
@@ -136,8 +136,8 @@ class Opening1v1(unittest.TestCase):
         miss = [r["name"] for r in cps if not r["ok"]]
         # GD-48: 02 s8.7 credits the first six seconds of Core trickle (Ore after 0:06 = 106), so Dart #2 is
         # affordable at 0:50, not 0:56. GD-54 (A-160): Field A priced as the driven leg of the cradle recipe (469 m, not
-        # 450 m) moves Outpost #2 by +11 s (9:31 -> 9:42, 10:16 -> 10:27); reported to docs as a 02 s8.7 revision request.
-        self.assertEqual(miss, ["Outpost #2 placed", "Outpost #2 done"])
+        # 450 m) moves Outpost #2 by +11 s; 02 s8.7 now reads 9:42 / 10:27 (DOC-06), so no checkpoint misses.
+        self.assertEqual(miss, [])
 
     def test_dart_airborne_checkpoint(self) -> None:
         self.assertAlmostEqual(self.sim.event_time("P0.dart1.airborne"), 28.0, delta=1.0)
@@ -153,7 +153,7 @@ class Opening1v1(unittest.TestCase):
     def test_rows_outside_tolerance_are_reported(self) -> None:
         out = cmp.render("1v1", self.sim, self.rows, False, False)
         self.assertIn("MISS", out)
-        self.assertIn("-- checkpoint: 23/25", out)
+        self.assertIn("-- checkpoint: 25/25", out)
 
 
 class Books(unittest.TestCase):
