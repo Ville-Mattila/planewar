@@ -62,7 +62,8 @@ func _assert_no_stall(book: OpeningBook, run: BookRun, slot: int, cb_waits: Pack
 
 func _copy(c: BookContext) -> BookContext:
 	var o: BookContext = BookContext.new()
-	o.t_s = c.t_s
+	# The interpreter ends the book at t_s >= book_end_s, so a gate equal to book_end_s never ran: judge the last instant of the book.
+	o.t_s = minf(c.t_s, Ai23Kit.params().book_end_s - 1.0 / float(HZ))
 	o.ore = c.ore
 	o.ice = c.ice
 	o.power01 = c.power01
