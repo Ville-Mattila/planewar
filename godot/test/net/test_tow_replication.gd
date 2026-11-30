@@ -165,6 +165,42 @@ func test_a_hauler_carrying_ice_with_no_tow_reads_tethered_clear() -> void:
 	_same([hid])
 
 
+## Roster churn: the wreck leaves the client's roster (OUT_OF_VISION), the tow ends while it is away (the UNTETHERED is
+## roster scope on the wreck, so the client never uses it), and the wreck re-enters with the same generation: free, not the
+## old pair; the ship is not TETHERED. A wreck that re-enters while still towed reads TETHERED with link unknown.
+func test_a_wreck_leaving_and_re_entering_the_roster_does_not_revive_the_pair() -> void:
+	var s: Vector3i = _scene()
+	var world: SimWorld = _world
+	_start(world)
+	var hid: int = world.store().id_of(s.x)
+	var wid: int = world.store().id_of(s.y)
+	assert_int(world.economy().salvage.try_attach(s.x, s.y)).is_equal(Salvage.Hook.OK)
+	_tick()
+	assert_int(_cs.view().link(wid)).is_equal(hid)
+	_rig.send_remove(0, s.y)
+	_rig.pump(3)
+	assert_int(_cs.view().flags(hid) & F_T).is_equal(0)                       # the pair ended with the roster entry
+	assert_int(world.economy().salvage.drop(s.x)).is_equal(1)                 # the tow ends while the wreck is away
+	_tick()
+	_tick()                                                                    # ENTITY_META again, then the snapshot (bit 6 clear)
+	assert_bool(_cs.view().alive(wid)).is_true()
+	assert_int(_cs.view().link(wid)).is_equal(0)
+	assert_int(_cs.view().flags(wid) & F_T).is_equal(0)
+	assert_int(_cs.view().flags(hid) & F_T).is_equal(0)
+	assert_bool(_cs.view().field_unknown(wid, &"link")).is_false()
+	_same([hid, wid])
+	assert_int(world.economy().salvage.try_attach(s.x, s.y)).is_equal(Salvage.Hook.OK)
+	_tick()
+	_rig.send_remove(0, s.y)
+	_rig.pump(3)
+	_tick()
+	_tick()                                                                    # back while still towed, no pair replayed
+	assert_int(_cs.view().flags(wid) & F_T).is_equal(F_T)
+	assert_int(_cs.view().link(wid)).is_equal(0)
+	assert_bool(_cs.view().field_unknown(wid, &"link")).is_true()
+	assert_int(_cs.view().flags(hid) & F_T).is_equal(0)
+
+
 func test_loss_and_reorder_converge_to_the_local_answer() -> void:
 	var s: Vector3i = _scene()
 	var world: SimWorld = _world

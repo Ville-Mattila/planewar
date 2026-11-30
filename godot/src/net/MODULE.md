@@ -72,8 +72,6 @@ static func write_u32(buf: PackedByteArray, at: int, v: int) -> int;  static fun
 static func write_u24(buf: PackedByteArray, at: int, v: int) -> int;  static func read_u24(buf: PackedByteArray, at: int) -> int
     # writers return the next offset or -1 (nothing written); readers return -1 / POS_INVALID when short
 
-class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int) -> int   # net/class_flags.gd (NET-63)
-
 class_name Roster extends RefCounted                  # net/roster.gd (04 s3.1); 3,584 entries: index = slot 0-1,535 (A-54), 1,536 + slot - 4,096 for projectile slots (A-112)
 const CAPACITY: int; const REASON_COUNT: int; const NEVER: int; const ENTITY_SLOTS: int; const PROJECTILE_INDEX_MIN: int   # 3584 (1,536 + the 2,048 block); 3; -1; 1536; 1536
 func add(slot: int, generation: int, def_id: int, owner: int, team: int, tag: String = "") -> bool   # replaces; false out of range
@@ -241,7 +239,7 @@ x y z w order (ties: lowest index), bits 2-11 / 12-21 / 22-31 the other three as
 Coarse = u24 LE: index bits 0-1, 5-bit codes (scale 15 * sqrt(2)) at bits 2, 7, 12, caller bits 17-23; the encoder may
 step one code to its other neighbour when that lowers the angular error (decoder unchanged). Velocity = i8 e, n, u at
 2 m/s in the ENU frame of the record's position cell (04 s3.5 `37 00 F4` = (110, 0, -24) m/s). hp = round(hp01 * 255).
-Flags = control state bits 0-1, then DOCKED, FIRING, BOOSTING, BRAKING, CLASS_BIT, DYING (bits 2-7). CLASS_BIT (bit 6, NET-63, `ClassFlags.bit`): a Hauler that carries cargo or tows, a wreck that is towed; the frame filler calls it per entity (the NET-15 adapter; `NetViewRig` today), 04 s3.3. Tier-B coarse spare bits (A-24): spare 0-4 = flags 0-4, spare 5 = flags bit 6, spare 6 = flags bit 7; BRAKING is dropped.
+Flags = control state bits 0-1, then DOCKED, FIRING, BOOSTING, BRAKING, CLASS_BIT, DYING (bits 2-7). CLASS_BIT (bit 6, NET-63, `ClassFlags.bit`, net/client): a Hauler that carries cargo or tows, a wreck that is towed; the frame filler calls it per entity (the NET-15 adapter; `NetViewRig` today), 04 s3.3. Tier-B coarse spare bits (A-24): spare 0-4 = flags 0-4, spare 5 = flags bit 6, spare 6 = flags bit 7; BRAKING is dropped.
 `CHAT_RELAY` (0x8C) Max is 222, as in 04 s2.3 (A-26). `SessionPhase` is defined only in `Protocol` (A-28).
 
 SNAPSHOT (04 s3.4, s3.5; NET-06): header id, tick u32, baseline_tick u32 (0 = no baseline, FULL only), flags (bits 6-7 = packet index 0-3, LAST on the highest index, R0 B.10 A-36, NET-48); sections

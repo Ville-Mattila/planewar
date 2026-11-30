@@ -50,6 +50,7 @@ var roster: Roster; var decoder: SnapshotDecoder; var defs: NetDefs; var terrain
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void;  func bind(net_defs: NetDefs, map_terrain: Terrain) -> void
 func sample(at_render_tick: float) -> void            # R0 C2-12 signature
 func set_possessor(index: int, player: int) -> void;  func set_team_state(w: TeamStateWire) -> void
+func on_roster_remove(index: int) -> void             # NET-63: ROSTER_REMOVE ends the removed wreck's pair / voids a removed ship's count
 func on_tow(wreck_index: int, ship_index: int, tethered: bool, at_tick: int) -> void   # NET-63: TETHERED / UNTETHERED / WRECK_SALVAGED / wreck DEATH from ClientSession, applied by sample
 func link(id: int) -> int                             # NET-63: a wreck's towing ship from a TETHERED pair; 0 otherwise (the ship / pad ends are NET-39's)
 func team_flags(t: int) -> int;  func team_flags_known(t: int) -> bool;  func own_index() -> int;  func flags_byte(i: int) -> int   # NET-62: the sampled flags byte (was private, NetOwnReads.dock_state reads it)
@@ -67,11 +68,14 @@ func read_poses(ids: PackedInt32Array, out_pos: PackedVector3Array, out_rot: Pac
 #   pending_order, field_remaining, path_grid_version, supply01, shield01 (-1.0, GD-38), wreck_ore (-1.0, GD-41), production_queue,
 #   production_progress01, auto_replenish_target, player_score, landing_grade_last, team_owed (GD-57, A-169), team_state, player_state, match_arc, match_phase
 
+class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int) -> int   # net/client/class_flags.gd (NET-63): flags bit 6 per def class
+
 class_name NetTow extends RefCounted                  # net/client/net_tow.gd (NET-63): wreck <-> ship pairs from the tow events, stamped and applied at the render tick
 const NONE: int; const UNSEEN: int; const QUEUE_MAX: int
 func _init(roster: Roster) -> void
 static func is_wreck_index(i: int) -> bool
 func queue(wreck: int, ship: int, on: bool, at_tick: int) -> void;  func apply(render_tick: float) -> void
+func on_remove(i: int) -> void
 func pair_of(w: int) -> int;  func tows(s: int) -> bool;  func tethered(i: int, flag_b: int) -> bool;  func link_unknown(w: int, flag_b: int) -> bool
 
 class_name NetUnknown                                 # net/client/net_unknown.gd; static: which accessor of which entity is not received
@@ -208,7 +212,9 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 - CQ-5 closed by R0 B.23 A-116: `overlay`, `cargo`, `cargo_kind` are not replicated (`NetUnknown.NEVER`); `link`: the wreck's tow end
   is received since NET-63 (R0 B.34 A-165): `link(wreck)` = the towing ship from TETHERED / UNTETHERED pairs (events stamped with the packet
   tick, applied by `sample`), `flags()` reports F_TETHERED on both ends from the pairs and never from bit 6 on a ship (a ferrying
-  Hauler is not TETHERED); a wreck with bit 6 and no pair reads TETHERED, link 0, `field_unknown(link)` true (a late joiner). The ship / pad
+  Hauler is not TETHERED); a pair ends when either roster entry leaves (ROSTER_REMOVE: the events that would end it are roster scope and
+  dropped), and re-entry falls back to bit 6; no join / KEYFRAME replay of pairs, so a reconnecting player's own towing ship reads
+  TETHERED clear until a new event; a wreck with bit 6 and no pair reads TETHERED, link 0, `field_unknown(link)` true (a late joiner). The ship / pad
   ends (DOCKED / LAUNCHED, TEAM_DETAIL) stay NET-39's: `field_unknown(link)` is true for every non-wreck.
 - A-115: every 03 budget row is p95; `test_client_session_perf.gd` gates p95 through PerfGate (report-only off the pinned
   runner). Dev box: ClientSession.tick p50 0.49-0.60 ms, p95 1.09-1.30 ms (hosted CI 0.92 / 1.97 ms; tier-C ticks);

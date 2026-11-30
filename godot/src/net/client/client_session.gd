@@ -217,6 +217,9 @@ func _on_world(id: int, b: PackedByteArray) -> void:
 	elif id == Protocol.ROSTER_REMOVE:
 		if roster_sync.on_remove(b) < 0:
 			_bad()
+		else:
+			for i: int in roster_sync.removed_slots:
+				_view.on_roster_remove(i)                                # NET-63: a removed wreck / ship ends its tow pairs
 	elif id == Protocol.KEYFRAME:
 		_on_keyframe(b)
 	elif id == Protocol.TEAM_STATE:

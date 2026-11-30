@@ -74,6 +74,11 @@ func on_tow(wreck_index: int, ship_index: int, tethered: bool, at_tick: int) -> 
 	tow.queue(wreck_index, ship_index, tethered, at_tick)
 
 
+## ROSTER_REMOVE of roster index `index` (ClientSession): its tow pair ends, a removed ship's count is voided (NetTow.on_remove).
+func on_roster_remove(index: int) -> void:
+	tow.on_remove(index)
+
+
 ## POSSESSED (player) / RELEASED (player NONE) for roster index `index`; the own slot's possession follows.
 func set_possessor(index: int, player: int) -> void:
 	if index < 0 or index >= Roster.CAPACITY:

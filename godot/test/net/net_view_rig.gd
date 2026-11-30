@@ -104,6 +104,16 @@ func send_events(events: Array[SimEvent]) -> void:
 		auds[k].clear_out()
 
 
+## Sends client k a ROSTER_REMOVE (`reason` = Protocol.RosterRemoveReason) for roster `index` and forgets that it knew it, so the
+## next `send_tick` that still shows the entity sends its ENTITY_META again (a same-generation re-entry). NET-63.
+func send_remove(k: int, index: int, reason: int = Protocol.RosterRemoveReason.OUT_OF_VISION) -> void:
+	var out: Array[PackedByteArray] = []
+	var _n: int = RosterCodec.encode_remove(PackedInt32Array([index]), PackedInt32Array([reason]), out)
+	for p: PackedByteArray in out:
+		server.send(conns[k], Protocol.CH_EVENTS, p, true)
+	known[k][index] = 0
+
+
 func _send_client(k: int) -> void:
 	var t: int = teams[k]
 	var vis: PackedInt32Array = codec.team_visible(t)          # V incl. projectiles via shooter / target (A-112)

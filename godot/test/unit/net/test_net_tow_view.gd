@@ -128,19 +128,79 @@ func test_a_pair_with_a_ship_outside_the_roster_reads_tethered_with_link_unknown
 	assert_bool(_view.field_unknown(_wreck(), &"link")).is_true()
 
 
+## ROSTER_REMOVE as ClientSession delivers it: the roster entry goes, then the view is told.
+func _remove(index: int) -> void:
+	var _r: bool = _roster.remove(index, 0)
+	_view.on_roster_remove(index)
+
+
 func test_a_reused_wreck_slot_does_not_inherit_the_pair() -> void:
 	_view.on_tow(WRECK_I, SHIP_I, true, 10)
 	_view.sample(10.0)
-	var _r: bool = _roster.remove(WRECK_I, 0)
+	_remove(WRECK_I)
 	var _a: bool = _roster.add(WRECK_I, 5, 9, 255, 255)
 	_frame(11, 0, 0, 0)
 	_view.sample(11.0)
 	var fresh: int = EntityId.make(WRECK_I, 5)
 	assert_int(_view.link(fresh)).is_equal(0)
 	assert_int(_view.flags(fresh) & F_T).is_equal(0)
-	assert_int(_view.flags(_ship()) & F_T).is_equal(F_T)                    # until UNTETHERED / death names the old wreck
-	_view.on_tow(WRECK_I, SHIP_I, false, 11)                                # the server's UNTETHERED / DEATH of the old wreck
+	assert_int(_view.flags(_ship()) & F_T).is_equal(0)                      # the old wreck left the roster: its pair ended with it
+
+
+func test_a_wreck_that_leaves_the_roster_ends_its_pair_and_a_same_generation_return_is_free() -> void:
+	_view.on_tow(WRECK_I, SHIP_I, true, 10)
+	_view.sample(10.0)
+	_remove(WRECK_I)                                                         # OUT_OF_VISION; the tow then ends: no event reaches us
+	assert_int(_view.flags(_ship()) & F_T).is_equal(0)
+	assert_int(_view.tow.pair_of(WRECK_I)).is_equal(NetTow.NONE)
+	var _a: bool = _roster.add(WRECK_I, 4, 9, 255, 255)                      # ENTITY_META again, same generation
+	_frame(12, 0, 0, 0)
+	_view.sample(12.0)
+	assert_int(_view.link(_wreck())).is_equal(0)
+	assert_int(_view.flags(_wreck()) & F_T).is_equal(0)
+	assert_bool(_view.field_unknown(_wreck(), &"link")).is_false()
+	assert_int(_view.flags(_ship()) & F_T).is_equal(0)
+
+
+func test_a_wreck_that_returns_still_towed_reads_tethered_with_link_unknown() -> void:
+	_view.on_tow(WRECK_I, SHIP_I, true, 10)
+	_view.sample(10.0)
+	_remove(WRECK_I)
+	var _a: bool = _roster.add(WRECK_I, 4, 9, 255, 255)
+	_frame(12, 0, Codec.FLAG_CLASS_BIT, 0)
+	_view.sample(12.0)
+	assert_int(_view.flags(_wreck()) & F_T).is_equal(F_T)
+	assert_int(_view.link(_wreck())).is_equal(0)
+	assert_bool(_view.field_unknown(_wreck(), &"link")).is_true()
+	assert_int(_view.flags(_ship()) & F_T).is_equal(0)                       # the ship's pair is not replayed
+
+
+func test_a_ship_removed_and_re_added_with_the_same_generation_is_not_tethered() -> void:
+	_view.on_tow(WRECK_I, SHIP_I, true, 10)
+	_view.sample(10.0)
+	_remove(SHIP_I)
+	var _a: bool = _roster.add(SHIP_I, 2, 9, 0, 0)
+	_frame(11, 0, 0, 0)
 	_view.sample(11.0)
+	assert_int(_view.flags(_ship()) & F_T).is_equal(0)
+	assert_int(_view.link(_wreck())).is_equal(0)                             # the ship end is gone: link unknown, not the old id
+	_view.on_tow(WRECK_I, SHIP_I, false, 11)                                 # the wreck is still in the roster, so UNTETHERED arrives
+	_view.sample(11.0)
+	assert_bool(_view.field_unknown(_wreck(), &"link")).is_false()
+	assert_int(_view.flags(_ship()) & F_T).is_equal(0)
+
+
+func test_a_tethered_applied_after_its_wreck_left_the_roster_counts_nothing() -> void:
+	_view.on_tow(WRECK_I, SHIP_I, true, 12)                                  # queued, not yet applied
+	_remove(WRECK_I)                                                         # its queued change is dropped
+	var _a: bool = _roster.add(WRECK_I, 4, 9, 255, 255)
+	_frame(12, 0, 0, 0)
+	_view.sample(12.0)
+	assert_int(_view.flags(_ship()) & F_T).is_equal(0)
+	assert_int(_view.link(_wreck())).is_equal(0)
+	var _r: bool = _roster.remove(WRECK_I, 0)                                # applied while the wreck is not in the roster
+	_view.on_tow(WRECK_I, SHIP_I, true, 13)
+	_view.sample(13.0)
 	assert_int(_view.flags(_ship()) & F_T).is_equal(0)
 
 
