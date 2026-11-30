@@ -5,44 +5,24 @@ extends GdUnitTestSuite
 
 const K: GDScript = preload("res://test/unit/sim/salvage/salvage_test_kit.gd")
 const DOCK: int = PilotInput.DOCK
-const ALT: float = 60.0                  ## over the pad plane: inside auto_dock_radius_m in the pad frame
-const OFF: float = 20.0                  ## east of the pad centre
+
+var _orig: Dictionary = {}
 
 
-var _hauler_raw: Dictionary = {}
-
-
-# needs content: ap_hauler has only `landing.auto_launch_fuel01` today, so no Hauler auto-docks in the shipped game. The
-# suite gives it the Dart's `landing` block (same ship rule: tail-down, a_thrust >= 2 g) for the duration of each test.
 func before_test() -> void:
-	var c: ContentSet = WorldTestKit.content()
-	var dart: Dictionary = BridgeParams.autopilot_raw(c, &"ap_dart")
-	var hauler: Dictionary = BridgeParams.autopilot_raw(c, &"ap_hauler")
-	_hauler_raw = hauler["landing"]
-	var block: Dictionary = (dart["landing"] as Dictionary).duplicate(true)
-	block["auto_launch_fuel01"] = _hauler_raw["auto_launch_fuel01"]
-	hauler["landing"] = block
+	_orig = AutoDockKit.patch_hauler()
 
 
 func after_test() -> void:
-	BridgeParams.autopilot_raw(WorldTestKit.content(), &"ap_hauler")["landing"] = _hauler_raw
+	AutoDockKit.unpatch_hauler(_orig)
 
 
-# A pad, a possessed `def` ship OFF east of it at ALT, and (with_wreck) a free wreck beside the ship, in hook reach.
 func _setup(def: StringName, with_wreck: bool) -> Dictionary:
-	var w: SimWorld = K.world()
-	var pad: int = DockingTestKit.pad(w)
-	var id: int = DockingTestKit.ship_over(w, def, 0, 0, pad, ALT, OFF)
-	var wreck: int = 0
-	if with_wreck:
-		wreck = K.wreck_at(w, &"dart", 60.0, w.store().pos[EntityId.slot(id)] + w.store().up[EntityId.slot(id)] * 2.0)
-	assert_bool(DockingTestKit.possess(w, id)).is_true()
-	DockingTestKit.pose(w, id, pad, ALT, OFF, Vector3.ZERO)      # the possess step moved it
-	return {"w": w, "id": id, "wreck": wreck, "pad": pad}
+	return AutoDockKit.setup(def, with_wreck)
 
 
 func _acting(w: SimWorld) -> bool:
-	return w._assist_dock.phase[0] >= LandingController.Phase.TRANSITION
+	return AutoDockKit.acting(w)
 
 
 func _slot_buttons(w: SimWorld, id: int) -> int:
@@ -57,7 +37,7 @@ func test_a_claimed_press_hooks_the_wreck_and_auto_dock_does_not_act() -> void:
 	assert_vector(w._econ.docking.pilots.h_pos[0]).is_equal(Vector3.ZERO)   # no assist tick recorded
 	assert_bool(K.tethered(w, c["wreck"])).is_true()
 	assert_bool(_acting(w)).is_false()
-	assert_int(w._assist_dock.spent[0]).is_equal(1)
+	assert_bool(w._econ.salvage.dock_spent(0)).is_true()
 	assert_int(_slot_buttons(w, c["id"]) & DOCK).is_equal(DOCK)  # DOCK stays in the entity slot (W12 edge)
 
 
@@ -69,7 +49,7 @@ func test_a_held_dock_after_a_hook_stays_off_until_a_fresh_press() -> void:
 		DockingTestKit.step_piloted(w, 0, DOCK)
 		assert_bool(_acting(w)).is_false()
 	DockingTestKit.step_piloted(w, 0, 0)                        # released: re-armed
-	assert_int(w._assist_dock.spent[0]).is_equal(0)
+	assert_bool(w._econ.salvage.dock_spent(0)).is_false()
 	DockingTestKit.step_piloted(w, 0, DOCK)                     # fresh press: no free wreck left in reach, no free slot
 	assert_bool(_acting(w)).is_true()
 
@@ -80,7 +60,7 @@ func test_without_a_wreck_auto_dock_acts_on_the_edge_tick() -> void:
 	w._econ.docking.pilots.h_pos[0] = Vector3.ZERO
 	DockingTestKit.step_piloted(w, 0, DOCK)
 	assert_bool(_acting(w)).is_true()
-	assert_int(w._assist_dock.spent[0]).is_equal(0)
+	assert_bool(w._econ.salvage.dock_spent(0)).is_false()
 	assert_int(_slot_buttons(w, c["id"]) & DOCK).is_equal(DOCK)
 	assert_vector(w._econ.docking.pilots.h_pos[0]).is_not_equal(Vector3.ZERO)   # note_assist stamped the acting tick
 	assert_float(w._inputs.e_thrust[EntityId.slot(c["id"])]).is_not_equal(0.0)
@@ -123,15 +103,39 @@ func test_s4_keeps_a_spent_press_spent() -> void:
 	DockingTestKit.step_piloted(w, 0, DOCK)
 	DockingTestKit.step_piloted(w, 0, DOCK)
 	var r: SimWorld = SimWorld.deserialize(w.serialize(), WorldTestKit.content(), null)
-	assert_int(r._assist_dock.spent[0]).is_equal(1)
+	assert_bool(r._econ.salvage.dock_spent(0)).is_true()
 	DockingTestKit.step_piloted(r, 0, DOCK)
 	assert_bool(r._assist_dock.phase[0] >= LandingController.Phase.TRANSITION).is_false()
 
 
 func test_bridge_params_carry_the_landing_block() -> void:
-	var table: Array[BridgeParams] = BridgeParams.table(DockingTestKit.content(), WorldTestKit.content().rules, 30)
-	var n: int = 0
-	for bp: BridgeParams in table:
-		if bp != null and bp.landing != null:
-			n += 1
-	assert_int(n).is_greater(0)
+	var c: ContentSet = WorldTestKit.content()
+	var h: int = WorldTestKit.def_id(&"hauler") - DefRanges.SHIP_BASE
+	var d: int = WorldTestKit.def_id(&"dart") - DefRanges.SHIP_BASE
+	var patched: Array[BridgeParams] = BridgeParams.table(c, c.rules, 30)
+	assert_object(patched[h].landing).is_not_null()
+	assert_object(patched[d].landing).is_not_null()
+	AutoDockKit.unpatch_hauler(_orig)                           # shipped content: the Hauler has no landing block yet (needs content)
+	var shipped: Array[BridgeParams] = BridgeParams.table(c, c.rules, 30)
+	assert_object(shipped[h].landing).is_null()
+	assert_object(shipped[d].landing).is_not_null()
+	_orig = AutoDockKit.patch_hauler()
+
+
+# Side finding 9: an engaged landing whose pad dies gives up (assist_off); it is not re-targeted to another pad.
+func test_an_engaged_landing_whose_pad_dies_gives_up_and_is_not_retargeted() -> void:
+	var c: Dictionary = _setup(&"hauler", false)
+	var w: SimWorld = c["w"]
+	var spare: int = DockingTestKit.pad(w, &"pad", 0, 0, 400.0)   # a second friendly pad, far from the ship
+	assert_int(spare).is_not_equal(0)
+	for _i: int in 3:
+		AutoDockKit.hold(c, DOCK)
+	assert_bool(_acting(w)).is_true()
+	assert_int(w._assist_dock.h_pad[0]).is_equal(c["pad"])
+	w._applier.kill(EntityId.slot(c["pad"]))
+	AutoDockKit.hold(c, DOCK)
+	AutoDockKit.hold(c, DOCK)
+	assert_int(w._assist_dock.flags[0] & 1).is_equal(1)           # assist_off
+	assert_int(w._assist_dock.h_pad[0]).is_not_equal(spare)
+	AutoDockKit.hold(c, 0)                                        # DOCK released: re-armed
+	assert_int(w._assist_dock.flags[0] & 1).is_equal(0)
