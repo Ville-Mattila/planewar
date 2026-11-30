@@ -52,3 +52,30 @@ static func shell(root: Control, min_width_du: float) -> VBoxContainer:
 	box.add_theme_constant_override(&"separation", 8)
 	margin.add_child(box)
 	return box
+
+
+## Inner padding for a focusable list inside a ScrollContainer (UX-53, A11Y-13): the focus stylebox's largest
+## expand_margin, read from the theme, so the offset focus ring is not clipped at the scroll rect. 0 without a focus style.
+static func focus_pad(host: Control) -> int:
+	return focus_pad_of(host.get_theme_stylebox(&"focus", &"Button"))
+
+
+static func focus_pad_of(sb: StyleBox) -> int:
+	var flat: StyleBoxFlat = sb as StyleBoxFlat
+	if flat == null:
+		return 0
+	var horiz: int = maxi(int(flat.expand_margin_left), int(flat.expand_margin_right))
+	var vert: int = maxi(int(flat.expand_margin_top), int(flat.expand_margin_bottom))
+	return maxi(horiz, vert)
+
+
+## Wraps `content` in a MarginContainer padded by focus_pad(host). Call once `host` is in the tree; the caller adds
+## the returned container to the ScrollContainer.
+static func padded_for_focus(host: Control, content: Control) -> MarginContainer:
+	var pad: int = focus_pad(host)
+	var margin: MarginContainer = MarginContainer.new()
+	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
+		margin.add_theme_constant_override(side, pad)
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(content)
+	return margin
