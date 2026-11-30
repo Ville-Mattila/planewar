@@ -4,7 +4,7 @@ class_name DockedMode extends RefCounted
 ## is complete (`SimView.service_progress` full, the state SERVICED announces), or an ALERT WAITING_FOR_ICE / WAITING_FOR_ORE
 ## named it (`note_alert` sets `AiState.OV_SVC_PAUSED`, fed by `AiDriver.on_event`) and `fuel01` has reached
 ## `landing.auto_launch_fuel01` (02 s2.3: an AUTO ship waits until fuel >= 50 %). Then the brain is in LAUNCH mode and
-## drives full thrust along the pad normal; the sim's thrust hold (flight_common, A-119) does the rest. The Bomber leaves only on an order (05 s2.5 row 3). All numbers are defs; static, no allocation.
+## drives full thrust along the pad normal; the sim's thrust hold (flight_common, A-119) does the rest. The Bomber leaves only on an order (05 s2.5 row 3). The sim completes a RETURN head at SERVICED or LAUNCHED (R0 B.34 A-167), so no brain pops it. All numbers are defs; static, no allocation.
 
 
 ## ALERT event (a = AlertKind, b = ship): remembers a service pause for a registered ship of a class that hears it
@@ -21,13 +21,17 @@ static func note_alert(st: AiState, ev: SimEvent, brains: Array[AiBrain]) -> voi
 
 
 ## True when the docked ship `id` (slot `s`) should launch now. `needs_order`: the Bomber, which only leaves on an
-## order. `auto_launch01`: the class's landing.auto_launch_fuel01 (negative: no pause exit).
+## order: an order head exists (BUG-7). A RETURN head is the one order that waits for the full service, as every class
+## does: Docking completes it at SERVICED (A-167) and the order behind it, if any, leads at the next think; one that is
+## still standing over a full service (issued after SERVICED) leaves and is completed at LAUNCHED. `auto_launch01`: the
+## class's landing.auto_launch_fuel01 (negative: no pause exit).
 static func leaves(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float) -> bool:
-	if needs_order:   # a RETURN head is the order that brought it home (05 s2.5: it completes on landing)
-		var head: OrderSpec = view.order_head(id)
-		return head != null and head.kind != OrderSpec.Kind.RETURN
 	var pr: Vector3 = view.service_progress(id)
-	if pr.x >= 1.0 and pr.y >= 1.0 and pr.z >= 1.0:
+	var full: bool = pr.x >= 1.0 and pr.y >= 1.0 and pr.z >= 1.0
+	if needs_order:
+		var head: OrderSpec = view.order_head(id)
+		return head != null and (head.kind != OrderSpec.Kind.RETURN or full)
+	if full:
 		return true
 	return (st.ov_flags[s] & AiState.OV_SVC_PAUSED) != 0 and auto_launch01 >= 0.0 and view.fuel01(id) >= auto_launch01
 

@@ -6,12 +6,12 @@ contract change: contract tests first, same PR (ADR-11); `tools/gen_module_api.p
 
 | Field | Value |
 |---|---|
-| Responsibility | Turning step 8's PAD contacts into landings (pad-free rule, hull damage of the damage band, crash, docked pose, grade inputs: manual / hot / dead stick, LANDING then DOCKED), the per-pad queue of waiting ships, the three parallel service timers with their Ice / Ore costs and pauses, SERVICED, releasing a ship whose pad is gone, the thrust-hold launch from a service pad (D13). Not here: the landing volume and band (`Collision`), the grade formula and per-ship log (`sim/scoring/`), points (GD-27), the Shipyard launch (`LaunchBay`), auto-dock steering (`Assist.auto_dock`, AI-10 / NET-18 wire it and call `PilotTrack.note_assist`). |
+| Responsibility | Turning step 8's PAD contacts into landings (pad-free rule, hull damage of the damage band, crash, docked pose, grade inputs: manual / hot / dead stick, LANDING then DOCKED), the per-pad queue of waiting ships, the three parallel service timers with their Ice / Ore costs and pauses, SERVICED, releasing a ship whose pad is gone, the thrust-hold launch from a service pad (D13), completing a standing RETURN head at SERVICED / LAUNCHED (D15). Not here: the landing volume and band (`Collision`), the grade formula and per-ship log (`sim/scoring/`), points (GD-27), the Shipyard launch (`LaunchBay`), auto-dock steering (`Assist.auto_dock`, AI-10 / NET-18 wire it and call `PilotTrack.note_assist`). |
 | Lane owner tier | Opus (sim lane); Sonnet against this file with an Opus review |
-| May depend on | `core`, `content`, `sim` (incl. `sim/world/` `WorldDefs`, `SimEvents`, `PlayerTable`, `InputSlots`, `PadQueries`, `StateIO`, `CommandApplier`; `sim/combat/` `DamageSink`; `sim/economy/` `Economy`; `sim/scoring/`; `sim/control/` `ControlMachine` enums; `sim/orders/` `OrderSpec`) |
+| May depend on | `core`, `content`, `sim` (incl. `sim/world/` `WorldDefs`, `SimEvents`, `PlayerTable`, `InputSlots`, `PadQueries`, `StateIO`, `CommandApplier`; `sim/combat/` `DamageSink`; `sim/economy/` `Economy`; `sim/scoring/`; `sim/control/` `ControlMachine` enums and `ControlOrders` (R0 B.34 A-167); `sim/orders/` `OrderSpec`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads, RNG |
 | Autoloads used | None |
-| Status | implemented (GD-15, 2026-10-23); composed by `EconomyHub` (`docking`), driven by `SimWorld`: `track` step 4, `land` end of step 9, `step` step 10 after Production. State in the economy section (format 13) |
+| Status | implemented (GD-15, 2026-10-23); composed by `EconomyHub` (`docking`), driven by `SimWorld`: `track` step 4, `land` end of step 9, `step` step 10 after Production. State in the economy section (format 13). BUG-7 (2026-11-30): D15 |
 
 ## Public API
 
@@ -21,6 +21,7 @@ Lane-internal: other lanes read docking through `SimView` (`dock_state`, `servic
 ```gdscript
 class_name Docking extends RefCounted                                        # EconomyHub.docking
 var queue: PadQueue; var service: PadService; var landings: LandingLog; var grade: LandingGrade; var pilots: PilotTrack; var touchdown: Touchdown
+var orders: ControlOrders                                                    # (BUG-7, A-167) SimWorld sets `_control.orders` after EconomyHub; null: no completion (D15)
 func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, economy: Economy, events: SimEvents, applier: CommandApplier, hz: int) -> void
 func track(inputs: InputSlots) -> void                                       # step 4, after AssistStep
 func land(t: int, collision: Collision) -> void                              # end of step 9 (after Combat, before the deferred deaths)
@@ -132,6 +133,15 @@ Constants: `flight_common` (landing_safe_* / landing_damage_* bands via `Collisi
   (`test_launch::test_save_mid_hold_reloads_exact_and_launches_on_the_same_tick`). The two def fields are the typed
   `FlightCommonDef.launch_thrust_min` / `launch_hold_s` (required; GD-44).
 - D14 Team gate (R0 B.30 A-147; 02 s5.3). Step 10 serves a DOCKED ship only while `team[pad] == team[ship]`, tested every tick. On a pad of another team (only a capturer on an open pad gets there, A-146) the stay opened at landing stands still: no timer advances, nothing is spent, no WAITING_FOR_ICE / WAITING_FOR_ORE, no SERVICED, and `service_progress` is ZERO. The launch hold (D13) is not gated. When the pad's team becomes the ship's (the capture completes after `Docking` in the same step 10) service starts on the next tick under D7-D9, D8's bonus included. A ship never queues for a pad of another team (D6 unchanged), and D1's queue-head and occupied-pad rules apply to a capturer as written. Tests: `test_service.gd`, `test_launch.gd`, `test_touchdown.gd`.
+- D15 RETURN completion (R0 B.34 A-167; 05 s2.3 C4, s3.2). Step 10 completes a ship's standing RETURN head through
+  `orders.complete_head` (ORDER_DONE a ship, b issuer, value RETURN): (a) on the tick its stay emits SERVICED (the stay was
+  not done before the tick), after the pass's SERVICED events; (b) on the tick it LAUNCHES (D13) with a RETURN head still
+  standing, right after its LAUNCHED (the A-119 paused-fuel exit, a pilot's early launch, a RETURN issued after SERVICED).
+  Only a head of kind RETURN (`order_kind`), whatever pad it names and whenever it was issued; the order behind it leads
+  (ORDERED), none: AUTO. A POSSESSED ship's saved queue is popped and it stays POSSESSED (`_settle`). A D10 release, a
+  crash or a death completes nothing; a ship on another team's pad (D14) completes only at LAUNCHED. With `orders` null
+  nothing is completed. No state: S4 (D11) and FORMAT unchanged; a reload before the completion continues byte-exact
+  (`test_return_completion.gd`, every clause; brains: `test/sim/ai/test_docked_mode.gd` `test_bug7_*`).
 
 ## Data owned
 
@@ -140,8 +150,8 @@ created here. A docked ship's `EntityStore.timer_a` holds its rearm line (0..1; 
 
 ## Events emitted / consumed
 
-Emits LANDING (29), DOCKED (4), SERVICED (5), ALERT (WAITING_FOR_ICE 22, WAITING_FOR_ORE 23) and, through `DamageSink`,
-HIT (landing damage). Consumes Collision's PAD contacts (step 8), Kinematics' terrain reports (via Collision).
+Emits LANDING (29), DOCKED (4), SERVICED (5), LAUNCHED (6), ALERT (WAITING_FOR_ICE 22, WAITING_FOR_ORE 23), through `DamageSink`
+HIT (landing damage) and, through `ControlOrders.complete_head`, ORDER_DONE (7, value RETURN; D15). Consumes Collision's PAD contacts (step 8), Kinematics' terrain reports (via Collision).
 
 ## Performance budget
 
@@ -149,12 +159,13 @@ HIT (landing damage). Consumes Collision's PAD contacts (step 8), Kinematics' te
 hard counters): one pass over the ships (~0.06 us per ship), ~2.5 us per ship in service, the queue O(wishes x same-team
 busy or queued pads) after the altitude filter; a landing costs one O(ships) hot scan (~30 us at 688 ships). Numbers and
 the `perf_tick.gd --full` delta in the GD-15 PR perf note. D13 adds one thrust compare per docked ship in the service loop
-(a `timer_b` write only while thrust is held or just dropped): no measurable change on the 48-in-service case.
+(a `timer_b` write only while thrust is held or just dropped): no measurable change on the 48-in-service case. D15 adds one
+`orders` null test and one `order_kind` compare per ship in service, and one `complete_head` per completion (BUG-7 PR perf note).
 
 ## Test entry points
 
 `godot/test/unit/sim/docking/test_touchdown.gd` (D1-D5), `test_pad_queue.gd` (D6), `test_service.gd` (D7-D10, the
-02 s2.3 table for every ship), `test_docking_s4.gd` (D11 against the original run, format 13 refusal), `test_launch.gd` (D13, D14 launch), D14 in `test_service.gd` and `test_touchdown.gd`, `test_docking_perf.gd` (D12, row 10 / 9),
+02 s2.3 table for every ship), `test_docking_s4.gd` (D11 against the original run, format 13 refusal), `test_launch.gd` (D13, D14 launch), `test_return_completion.gd` (D15), D14 in `test_service.gd` and `test_touchdown.gd`, `test_docking_perf.gd` (D12, row 10 / 9),
 helper `docking_test_kit.gd`; the SimView contract (`godot/test/unit/sim/contract/`) pins `service_progress`, `pad_queue`
 and `landing_grade_last`; `godot/test/unit/sim/test_collision.gd` (D2 impact speed).
 
