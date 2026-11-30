@@ -194,7 +194,7 @@ func lines() -> PackedStringArray; func font_size() -> int
 `godot/test/unit/ui/hud/test_chase_hud.gd` (UX-51: Crawler vs Dart in a LocalSimView world), `godot/test/unit/ui/test_threat_hud.gd` (U13, U14), `test_hud_social.gd` (U15, U16), `test_threat_overlay_scene.gd`; scripted views in `hud_scenario_view.gd`.
 
 ## Open items
-- UX-51: the 260 x 140 du cluster supersedes the 160 x 40 Consumables size in 06 s3.2 (rows plus rings; `needs docs`). The status cluster takes the 06 s3.2 Consumables row (bottom-centre); the barrel readout has no row in the table and sits centred 8 du above it. The cluster is shown for any possessed entity (its fields read 0 for units without them).
+- The status cluster is shown for any possessed entity (its fields read 0 for units without them).
 - `StatusMath.boost_fill(state)` deprecated by GD-46 (no caller); delete at a major version, by ADR (10 s4.1).
 
 needs app: refresh `ThreatData`, `TowerHint.from_view` (agl from terrain), `PilotedBadges` and the pip list at their rates, feed `SimEvent`s to `HandoverToast` / `BeaconTracker`, project badge positions through the camera, submit `HandoverToast.accept`; the roster names come from the lobby.
