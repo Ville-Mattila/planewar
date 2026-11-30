@@ -9049,6 +9049,25 @@
     "notes": "R0-amendments-28, register B.34 A-164..A-169: DOCK press that hooks is spent until release (latch per player, S4); client recomputes the claim, NET-63 puts TETHERED on the wire first; sticky paused service ratified; Docking completes RETURN at SERVICED/LAUNCHED (BUG-7); foundry contested pair a deferred tail at t>=300 (CONTENT-6); affordable = stockpile - SimView.team_owed(team) (GD-57, AI-52). Four review rounds. Owner questions with defaults in the doc."
   },
   {
+    "id": "PM-08",
+    "title": "Architect: split godot/src/sim/MODULE.md before the next contract append (at 300 / 300 lines after GD-57)",
+    "lane": "architect",
+    "tier": "Fable",
+    "size_days": 0.25,
+    "depends_on": [
+      "GD-57"
+    ],
+    "milestone": "M3",
+    "acceptance": "godot/src/sim/MODULE.md (300 / 300 lines, the ADR-14 cap) is split so the next SimView / SimEvent / Command append fits: move a cohesive block (e.g. the SimView accessor list and its replication notes, or the enum ordinal tables) into a named sub-contract (e.g. godot/src/sim/world/MODULE.md or a new sim/view section) with a pointer line left behind; no signature, ordinal or invariant changes meaning (moved text verbatim); tools/gen_module_api.py --check and check_deps D10 green; contract tests unchanged and green; 10 s4.3 / CLAUDE.md pointers updated if a path moves; R0 amendment note if any Part B reference names the old location",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/220#issuecomment-7271420426",
+      "10 s4.1",
+      "01 s7 ADR-14"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
     "id": "BUG-4",
     "title": "sim+sim_ai: start-kit Harvester spawns empty 500 m from Field A instead of already mining (R0 B.6), and the AI-16 brain picks a far-side mining spot (AI-24 finding)",
     "lane": "sim+sim_ai",
@@ -9252,8 +9271,10 @@
       "godot/src/sim/production/MODULE.md",
       "04 s3.7"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 220,
+    "notes": "TeamViews extracted from LocalSimView; derived site/queue lists rebuilt in read_state (not in S4 bytes). ~30-47 us/call on the canonical scene. sim/MODULE.md now 300/300 -> PM-08."
   },
   {
     "id": "AI-50",
