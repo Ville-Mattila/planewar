@@ -111,7 +111,7 @@ func test_h_delivery_with_dock_held_keeps_the_latch_until_release() -> void:
 func test_i_possessing_another_ship_clears_the_latch() -> void:
 	var c: Dictionary = AutoDockKit.setup(&"hauler", true)
 	var w: SimWorld = c["w"]
-	var other: int = WorldTestKit.spawn(w, &"dart", 0, 0, DockingTestKit.far(w))
+	var other: int = w.store().id_of(K.put(w, &"dart", 0, 0, 20.0, 1500.0))
 	AutoDockKit.hold(c, DOCK)
 	assert_bool(_sal(c).dock_spent(0)).is_true()
 	assert_bool(DockingTestKit.possess(w, other, 0)).is_true()

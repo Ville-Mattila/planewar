@@ -11,28 +11,28 @@ func _id(slot: int) -> int:
 
 func test_none_when_empty_or_out_of_reach() -> void:
 	assert_int(Assist.dock_pick(Vector3.ZERO, PackedInt64Array(), PackedVector3Array(), R)).is_equal(0)
-	assert_int(Assist.dock_pick(Vector3.ZERO, PackedInt64Array([_id(9000)]), PackedVector3Array([Vector3(100.5, 0, 0)]), R)).is_equal(0)
+	assert_int(Assist.dock_pick(Vector3.ZERO, PackedInt64Array([_id(1200)]), PackedVector3Array([Vector3(100.5, 0, 0)]), R)).is_equal(0)
 
 
 func test_the_reach_boundary_hooks() -> void:
-	var ids: PackedInt64Array = PackedInt64Array([_id(9000)])
+	var ids: PackedInt64Array = PackedInt64Array([_id(1200)])
 	assert_int(Assist.dock_pick(Vector3.ZERO, ids, PackedVector3Array([Vector3(R, 0, 0)]), R)).is_equal(ids[0])
 
 
 func test_the_nearest_wins_whatever_the_order() -> void:
-	var ids: PackedInt64Array = PackedInt64Array([_id(9000), _id(9001), _id(9002)])
+	var ids: PackedInt64Array = PackedInt64Array([_id(1200), _id(1201), _id(1202)])
 	var pos: PackedVector3Array = PackedVector3Array([Vector3(50, 0, 0), Vector3(10, 0, 0), Vector3(30, 0, 0)])
 	assert_int(Assist.dock_pick(Vector3.ZERO, ids, pos, R)).is_equal(ids[1])
 
 
 func test_the_lowest_slot_wins_a_tie_even_listed_last() -> void:
-	var ids: PackedInt64Array = PackedInt64Array([_id(9005), _id(9001), _id(9003)])
+	var ids: PackedInt64Array = PackedInt64Array([_id(1205), _id(1201), _id(1203)])
 	var pos: PackedVector3Array = PackedVector3Array([Vector3(0, 20, 0), Vector3(20, 0, 0), Vector3(0, 0, 20)])
 	assert_int(Assist.dock_pick(Vector3.ZERO, ids, pos, R)).is_equal(ids[1])
 
 
 func test_it_reads_only_its_arguments() -> void:
-	var ids: PackedInt64Array = PackedInt64Array([_id(9000)])
+	var ids: PackedInt64Array = PackedInt64Array([_id(1200)])
 	var pos: PackedVector3Array = PackedVector3Array([Vector3(5, 0, 0)])
 	assert_int(Assist.dock_pick(Vector3.ZERO, ids, pos, R)).is_equal(Assist.dock_pick(Vector3.ZERO, ids, pos, R))
 	assert_int(ids.size()).is_equal(1)

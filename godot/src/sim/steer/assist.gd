@@ -119,3 +119,32 @@ static func auto_dock(st: LandingState, ship: ShipSnapshot, pad: PadSnapshot, pr
 	if ed <= radius_m:
 		st.assist_near = true
 	return true
+
+
+## R0 B.34 A-165, the W12 pick rule: the id in `ids` whose `pos` is nearest `ship_pos` by centre distance, <= `reach_m`
+## (`<=` hooks), the lowest slot on a tie; 0 when none. Pure: `Salvage.claim_docks` (server) and NET-18's prediction call it.
+static func dock_pick(ship_pos: Vector3, ids: PackedInt64Array, pos: PackedVector3Array, reach_m: float) -> int:
+	var best: int = 0
+	var best_d: float = reach_m * reach_m
+	for i: int in ids.size():
+		var d: float = ship_pos.distance_squared_to(pos[i])
+		if d < best_d or (d <= best_d and (best == 0 or EntityId.slot(ids[i]) < EntityId.slot(best))):
+			best = ids[i]
+			best_d = d
+	return best
+
+
+## The landing law's view of a ship (`ShipSnapshot`, 05 s5.5): basis x right, y up, z = -forward; `bp` supplies the class
+## def, world rules and flight_common; `ground_h` = Terrain.height_at(p). Pure (GD-55).
+static func ship_snapshot(out: ShipSnapshot, fwd: Vector3, up: Vector3, p: Vector3, v: Vector3, ground_h: float,
+		bp: BridgeParams) -> void:
+	out.b = Basis(fwd.cross(up), up, -fwd)
+	out.p = p
+	out.v = v
+	out.a_thrust = bp.ship.a_thrust * Kinematics.ceiling_efficiency(p.length() - Sphere.PLANET_RADIUS, bp.rules)
+	out.eff_fade_start = bp.gains.common.eff_fade_start
+	out.bounding_radius = bp.ship.bounding_radius
+	out.v_cruise = bp.ship.v_cruise
+	out.ground_h = ground_h
+	out.lift_mps = 0.0
+	out.tti_s = INF

@@ -133,9 +133,9 @@ func test_an_engaged_landing_whose_pad_dies_gives_up_and_is_not_retargeted() -> 
 	assert_bool(_acting(w)).is_true()
 	assert_int(w._assist_dock.h_pad[0]).is_equal(c["pad"])
 	w._applier.kill(EntityId.slot(c["pad"]))
-	AutoDockKit.hold(c, DOCK)
-	AutoDockKit.hold(c, DOCK)
+	DockingTestKit.step_piloted(w, 0, DOCK)                     # the pad dies at the end of this step (the ship is not re-posed from a dead pad)
+	DockingTestKit.step_piloted(w, 0, DOCK)
 	assert_int(w._assist_dock.flags[0] & 1).is_equal(1)           # assist_off
 	assert_int(w._assist_dock.h_pad[0]).is_not_equal(spare)
-	AutoDockKit.hold(c, 0)                                        # DOCK released: re-armed
+	DockingTestKit.step_piloted(w, 0, 0)                          # DOCK released: re-armed
 	assert_int(w._assist_dock.flags[0] & 1).is_equal(0)

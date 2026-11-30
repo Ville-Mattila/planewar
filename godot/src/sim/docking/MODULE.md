@@ -59,6 +59,11 @@ func _init(store: EntityStore, players: PlayerTable) -> void
 func track(inputs: InputSlots) -> void;  func note_assist(s: int) -> void
 func manual(id: int, pad_pos: Vector3, pad_up: Vector3, window_m: float) -> bool
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
+
+class_name AutoDock extends RefCounted                                       # GD-55: step 4 driver of Assist.auto_dock; per player slot the LandingState record + pad id (saved, S4 FORMAT 19, after the economy section)
+func _init(store: EntityStore, defs: WorldDefs, terrain: Terrain, salvage: Salvage, docking: Docking) -> void
+func step(p: int, id: int, s: int, inputs: InputSlots, bp: BridgeParams) -> void   # a free possessed ship; skips p while Salvage.dock_claimed(p) / dock_spent(p); note_assist when it acts
+func forget(p: int) -> void;  func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
 ```
 
 Constants: `flight_common` (landing_safe_* / landing_damage_* bands via `Collision`, `crash_pad_damage`, `launch_thrust_min`, `launch_hold_s`, `launch_speed_mps`),
@@ -162,7 +167,7 @@ and `landing_grade_last`; `godot/test/unit/sim/test_collision.gd` (D2 impact spe
 
 - **A service kind:** a timer in `PadService.serve` with its own BIT_*, a def field per ship (ADR-09), a row in the
   test_service table and a bit in SERVICED `extra[0]` (04 s3.6 `what`).
-- **An assist that counts against manual (auto-dock wiring, AI-10 / NET-18):** call `Docking.pilots.note_assist(slot)` on
+- **An assist that counts against manual (`AutoDock` does it, GD-55; NET-18's prediction must):** call `Docking.pilots.note_assist(slot)` on
   every tick the assist substitutes the possessed ship's input.
 
 ## Open items

@@ -1,8 +1,8 @@
 class_name Salvage extends RefCounted
 ## Wrecks, salvage pods, tow slots and delivery credit (GD-19; 02 s13, 03 s5.7, R0 C3-17; contract: sim/salvage/MODULE.md).
 ## `EconomyHub.on_death` calls `on_death` in step 9 (before the deferred free) and `EconomyHub.step` calls `step` in
-## step 10. No state of its own: a wreck is an `EntityStore` entity (`hp` = Ore, `spawn_tick`, `link` = the towing
-## Hauler's EntityId, F_TETHERED on both ends), so S4 needs no section. The tether follow motion is GD-37's.
+## step 10. A wreck is an `EntityStore` entity (`hp` = Ore, `spawn_tick`, `link` = the towing Hauler's EntityId, F_TETHERED on
+## both ends); its one saved state is the W12 held-DOCK latch `dock_latch` (GD-55, A-164). The tether follow motion is GD-37's.
 ## No Nodes, no signals, no RNG; the pass is one loop over the live wreck list and one over the ships.
 
 enum Hook { OK, NOT_HAULER, NO_SLOT, BAD_WRECK, TOO_FAR }
@@ -14,6 +14,7 @@ var players: PlayerTable = null  ## GD-40: set by SimWorld with `inputs`: the po
 var inputs: InputSlots = null
 var dock_wreck: PackedInt64Array = PackedInt64Array()  ## per player: wreck EntityId claimed by this tick's DOCK edge (step 4), 0 none; scratch, never saved
 var dock_ship: PackedInt64Array = PackedInt64Array()   ## per player: the possessed ship id the claim was made for
+var dock_latch: PackedInt64Array = PackedInt64Array()  ## A-164 per player: EntityId of the ship whose held press hooked a wreck, 0 none; SAVED (S4)
 var paths: WreckPaths = null   ## GD-39: path weight 255 under resting wrecks; SimWorld sets `paths.pathing`
 
 var _store: EntityStore
@@ -33,6 +34,7 @@ var _refs: PackedInt32Array = PackedInt32Array()      ## derived: finished Refin
 var _refs_epoch: int = -1
 var _refs_count: int = -1
 var _spec: OrderSpec = OrderSpec.new()
+var _dc: DockClaims = DockClaims.new()                ## W12 helpers (latch clear, free-wreck pick)
 
 
 func _init(store: EntityStore, defs: WorldDefs, economy: Economy, events: SimEvents, terrain: Terrain, hz: int,
@@ -46,6 +48,8 @@ func _init(store: EntityStore, defs: WorldDefs, economy: Economy, events: SimEve
 	paths = WreckPaths.new(store)
 	var _r: int = _load.resize(EntityId.WRECK_SLOT_MIN)
 	_load.fill(0)
+	var _d: int = dock_latch.resize(PlayerTable.SLOTS)
+	dock_latch.fill(0)
 	if defs.economy != null:
 		_life_ticks = roundi(defs.economy.wreck_lifetime_s * float(hz))
 		_pod_max = maxi(defs.economy.salvage_pod_max_ore, 1)
@@ -309,6 +313,7 @@ func _dock_pass() -> void:
 		var w: int = EntityId.slot(wid)
 		if (_store.flags[w] & EntityStore.F_TETHERED) == 0 and (_store.flags[h] & EntityStore.F_DOCKED) == 0 				and towed_count(h) < tow_slots_of(h):
 			_link(h, w)
+			dock_latch[p] = sid                                   # A-164: the press hooked; held DOCK stays spent until released
 
 
 func _clear_claims() -> void:
@@ -316,16 +321,16 @@ func _clear_claims() -> void:
 	dock_ship.fill(0)
 
 
-## W12, step 4 (once per tick, `SimWorld._assist_substitution`): decides every player's DOCK claim from the state of that
-## moment: wreck EntityId of the nearest free wreck within `reach_m()` of the possessed ship (lowest slot on a tie) when the
-## DOCK edge went down this tick, the ship has a free tow slot and is not DOCKED; else 0. The `Assist.auto_dock` seam skips
-## player p exactly when `dock_claimed(p)`.
+## W12, step 4 (once per tick, `SimWorld._assist_substitution`, before `AutoDock`): the A-164 latch clear for all 8 slots (before the
+## empty-wreck early return), then every player's DOCK claim: the wreck `Assist.dock_pick` (A-165) chooses within `reach_m()` when
+## the DOCK edge went down this tick, the ship has a free tow slot and is not DOCKED; else 0.
 func claim_docks() -> void:
 	if inputs == null or players == null:
 		return
 	if dock_wreck.size() != PlayerTable.SLOTS:
 		var _e: int = dock_wreck.resize(PlayerTable.SLOTS) | dock_ship.resize(PlayerTable.SLOTS)
 	_clear_claims()
+	_dc.clear_latches(dock_latch, players, _store, inputs)
 	if _store.wrecks.is_empty():
 		return
 	for p: int in PlayerTable.SLOTS:
@@ -333,28 +338,28 @@ func claim_docks() -> void:
 		if inputs.dock_edge[p] == 0 or id == 0 or not _store.alive(id):
 			inputs.dock_edge[p] = 0
 			continue
-		var w: int = _nearest_free_wreck(EntityId.slot(id))
-		if w != 0:
-			dock_wreck[p] = _store.id_of(w)
-			dock_ship[p] = id
+		var h: int = EntityId.slot(id)
+		var slots: int = tow_slots_of(h)
+		if slots > 0 and (_store.flags[h] & EntityStore.F_DOCKED) == 0 and towed_count(h) < slots:
+			dock_wreck[p] = _dc.pick(_store, h, _reach)
+			dock_ship[p] = id if dock_wreck[p] != 0 else 0
 
 
 func dock_claimed(p: int) -> bool:
 	return p >= 0 and p < dock_wreck.size() and dock_wreck[p] != 0
 
 
-func _nearest_free_wreck(h: int) -> int:
-	var slots: int = tow_slots_of(h)
-	if slots <= 0 or (_store.flags[h] & EntityStore.F_DOCKED) != 0 or towed_count(h) >= slots:
-		return 0
-	var best: int = 0
-	var best_d: float = _reach * _reach
-	for w: int in _store.wrecks:
-		var d: float = _store.pos[h].distance_squared_to(_store.pos[w])
-		if (_store.flags[w] & EntityStore.F_TETHERED) == 0 and (d < best_d or (best == 0 and d <= best_d)):
-			best = w
-			best_d = d
-	return best
+## A-164: player p's held DOCK press hooked a wreck and is still held by the same possessed ship; `AutoDock` skips p while true.
+func dock_spent(p: int) -> bool:
+	return p >= 0 and p < dock_latch.size() and dock_latch[p] != 0
+
+
+func write_state(buf: StreamPeerBuffer) -> void:
+	StateIO.put_props(buf, self, ["dock_latch"])
+
+
+func read_state(buf: StreamPeerBuffer) -> bool:
+	return StateIO.get_props(buf, self, ["dock_latch"]) and DockClaims.latch_ok(dock_latch)
 
 
 func _can_hook(h: int, w: int) -> bool:

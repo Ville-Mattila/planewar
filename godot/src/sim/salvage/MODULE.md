@@ -11,7 +11,7 @@ change: contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check
 | May depend on | `core`, `content`, `sim` (incl. `sim/world/`: `WorldDefs`, `SimEvents`; `sim/orders/` `OrderQueue`; `sim/economy/` `Economy`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads, RNG |
 | Autoloads used | None |
-| Status | implemented (GD-19, 2026-10-21); `EconomyHub.on_death` spawns, `EconomyHub.step` runs `step` after production. No saved state of its own (W9): `SimSerialize.FORMAT` is unchanged |
+| Status | implemented (GD-19, 2026-10-21); `EconomyHub.on_death` spawns, `EconomyHub.step` runs `step` after production. No saved wreck state (W9); the W12 held-DOCK latch `dock_latch` is the one saved array (GD-55, A-164, FORMAT 19, economy section) |
 
 ## Public API
 
@@ -30,13 +30,21 @@ func reach_m() -> float;  func deliver_m() -> float                          # W
 func on_death(s: int, tick: int) -> int                                      # step 9, before the deferred free of slot `s`: spawns its wrecks, returns how many
 func step(t: int) -> void                                                    # step 10: expiry, release, delivery, then the auto-hook
 func claim_docks() -> void                                                   # W12: step 4, once per tick: every player's DOCK claim (nearest free wreck in reach) decided here
-func dock_claimed(p: int) -> bool                                            # W12: player p holds a claim this tick; the Assist.auto_dock seam skips p exactly then
+func dock_claimed(p: int) -> bool                                            # W12: player p holds a claim this tick; `AutoDock` (sim/docking) skips p then
+func dock_spent(p: int) -> bool                                              # A-164 (GD-55): p's held press hooked a wreck; `AutoDock` skips p while true
+var dock_latch: PackedInt64Array                                             # A-164: per player the EntityId of the ship whose press hooked (0 none); SAVED (S4)
+func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool   # the 8 latch ids (economy section; EconomyHub)
 var dock_wreck: PackedInt64Array;  var dock_ship: PackedInt64Array           # W12 per-player claim scratch (wreck id, possessed ship id), cleared in step 10, never saved
 func towed_count(hauler: int) -> int                                         # wrecks whose link is this ship (slot) and flagged TETHERED
 func tow_slots_of(hauler: int) -> int                                        # resolved ShipDef.tow_slots of a live ship slot, else 0
 func try_attach(hauler: int, wreck: int) -> Hook                             # slots; sets link and F_TETHERED on both
 func drop(hauler: int) -> int                                                # releases every wreck of the ship, returns the count
 # Reads: `SimView.wreck_ore(id)` = `hp` of a live K_WRECK, 0 otherwise, -1 on a view without data (GD-41, A-108; test_wreck_ore_view)
+
+class_name DockClaims extends RefCounted                                     # GD-55 W12 helpers owned by Salvage (file cap): the A-164 latch clear and the A-165 free-wreck pick
+func clear_latches(latch: PackedInt64Array, players: PlayerTable, store: EntityStore, inputs: InputSlots) -> void
+func pick(store: EntityStore, h: int, reach_m: float) -> int                 # nearest free wreck EntityId via Assist.dock_pick, 0 none
+static func latch_ok(latch: PackedInt64Array) -> bool                        # S4 range check
 
 class_name WreckPaths extends RefCounted                                     # GD-39 W11: owned by Salvage (`Salvage.paths`)
 var pathing: Pathing;  var sets: int;  var scans: int;  var reads: int      # pathing set by SimWorld; hard counters
@@ -84,7 +92,7 @@ per owner so the Foundry doctrine gives 2). Slots in the API are entity slots; `
   WRECK_SALVAGED(a = wreck id, b = hauler id, value = Ore) then SALVAGE_DELIVERED(a = hauler id, b = refinery id,
   value = Ore) with the hauler's team, and the wreck is freed without a DEATH. The Ore is the value, whatever the clamp
   kept. Wrecks are processed in ascending slot order.
-- W9 State. Salvage keeps no saved state and no `tether_target` table (R0 B.20 A-104; `link[wreck]` = the towing ship's EntityId while F_TETHERED): everything is in `EntityStore` (`link`, `flags`, `hp`, `spawn_tick`), so a
+- W9 State. Salvage keeps no saved wreck state (the one saved array is the W12 latch, A-164) and no `tether_target` table (R0 B.20 A-104; `link[wreck]` = the towing ship's EntityId while F_TETHERED): everything is in `EntityStore` (`link`, `flags`, `hp`, `spawn_tick`), so a
   save / restore / continue at any tick of a wreck's life is byte-exact (S4) and expiry lands on the same tick. The
   Refinery list it caches is derived (rebuilt when `Economy.structure_epoch` or the structure count moves) and never saved.
 - W10 Cost. `step` returns at once while no wreck lives; otherwise one pass over the wreck list plus one over the ships
@@ -101,7 +109,16 @@ per owner so the Foundry doctrine gives 2). Slots in the API are entity slots; `
   cache follow. No saved state: the weights are in the S4 path section, so `SimSerialize.FORMAT` is unchanged and a restore gives
   the same expiry restores. Cost per wreck event only (counters `sets`, `scans`, `reads`); no per-tick scan. Open: when Build
   blocks cells under structures (TA-19), the restore must not unblock a structure footprint.
-- W12 DOCK hook (GD-40; R0 B.20 A-108; 02 s13). The claim is decided once per tick and executed, never recomputed. Step 4 (`claim_docks`, first line of `SimWorld._assist_substitution`) gives every player a claim: the wreck EntityId of the nearest free wreck within `reach_m()` (centre distance at that moment, lowest slot on a tie, `<=` hooks) of the possessed ship, when the DOCK edge went down this tick (`InputSlots.dock_edge`, derived in step 2 by `copy_player_to_entity` from saved slots, so a restore continues byte-exact), the ship has a free tow slot and is not DOCKED; otherwise none. `dock_claimed(p)` is that fact: `AssistDock` (GD-55, `Assist.auto_dock`) skips player p exactly when it is true, and while that held press stays (PM-07), so a claimed press never also starts auto-dock; with no wreck in reach, no free slot (Dart: `tow_slots` 0) or no edge DOCK keeps its auto-dock meaning (SC-16). Step 10 `_dock_pass` runs after expiry / delivery / release and before the W6 auto-hook and hooks exactly the claimed wreck through `_link`, with no new reach test (the claim fixed the decision; a ship that moved out of reach in step 5 still tows it, GD-37's follow pulls it in): nothing is hooked, and the press is spent, if the wreck is gone (expired, freed, a new wreck reusing the slot has another id), already tethered, or the ship is gone, no longer possessed by that player, DOCKED or full. It never hooks an unclaimed wreck. WRECK_SALVAGED is not emitted until delivery (W8). Claims live only inside one `step()` (made in step 4, consumed and cleared in step 10 or by the empty-wreck path), so a save between ticks always sees zeros and a restore between claim and hook cannot happen; `dock_wreck` / `dock_ship` are not saved. The edge is DOCK down against the previous tick's entity-slot buttons: after `Assist.link_bridge` wrote 0 the first held tick counts as an edge, and `AssistDock` does not strip DOCK from the entity slot. A held DOCK is one edge. Not a predicted effect: the client sees F_TETHERED from the snapshot (NET-18's predicted step 4 would need the same claim to skip auto_dock). HUD prompt: `needs ui:`.
+- W12 DOCK hook (GD-40; R0 B.20 A-108; 02 s13). The claim is decided once per tick and executed, never recomputed. Step 4 (`claim_docks`, first line of `SimWorld._assist_substitution`) gives every player a claim: the wreck EntityId of the nearest free wreck within `reach_m()` (centre distance at that moment, lowest slot on a tie, `<=` hooks) of the possessed ship, when the DOCK edge went down this tick (`InputSlots.dock_edge`, derived in step 2 by `copy_player_to_entity` from saved slots, so a restore continues byte-exact), the ship has a free tow slot and is not DOCKED; otherwise none. `dock_claimed(p)` is that fact: `AutoDock` (GD-55, `Assist.auto_dock`) skips player p exactly when it is true, and while the A-164 latch holds (PM-07), so a claimed press never also starts auto-dock; with no wreck in reach, no free slot (Dart: `tow_slots` 0) or no edge DOCK keeps its auto-dock meaning (SC-16). Step 10 `_dock_pass` runs after expiry / delivery / release and before the W6 auto-hook and hooks exactly the claimed wreck through `_link`, with no new reach test (the claim fixed the decision; a ship that moved out of reach in step 5 still tows it, GD-37's follow pulls it in): nothing is hooked, and the press is spent, if the wreck is gone (expired, freed, a new wreck reusing the slot has another id), already tethered, or the ship is gone, no longer possessed by that player, DOCKED or full. It never hooks an unclaimed wreck. WRECK_SALVAGED is not emitted until delivery (W8). Claims live only inside one `step()` (made in step 4, consumed and cleared in step 10 or by the empty-wreck path), so a save between ticks always sees zeros and a restore between claim and hook cannot happen; `dock_wreck` / `dock_ship` are not saved. The edge is DOCK down against the previous tick's entity-slot buttons: after `Assist.link_bridge` wrote 0 the first held tick counts as an edge, and `AutoDock` does not strip DOCK from the entity slot. A held DOCK is one edge. Not a predicted effect: the client sees F_TETHERED from the snapshot (NET-18's predicted step 4 would need the same claim to skip auto_dock). HUD prompt: `needs ui:`.
+  **A-164 latch and A-165 pick (GD-55).** `dock_latch[p]` is the EntityId of the ship whose held press hooked a wreck; `dock_spent(p)` = non-zero.
+  Step 10 `_dock_pass` sets it when it links p's claimed wreck (a claim whose hook fails, the wreck gone or already tethered, the ship
+  DOCKED / full / no longer possessed, sets none: `AutoDock` acts from the next tick). `claim_docks` clears it every tick for all 8 slots,
+  before the empty-wreck early return, when `players.possessed[p]` is not that ship, the ship is gone, or its entity slot does not hold DOCK
+  (a LINK_BRIDGE zero ends the hold); no `clear_player`, no ControlMachine change. `AutoDock` skips p while `dock_claimed(p)` or `dock_spent(p)`
+  and never strips DOCK from the entity slot. The 8 ids are saved in S4 (FORMAT 19, one bump with the AutoDock landing records, economy
+  section; `read_state` refuses sizes != 8 and ids out of range); the claim stays unsaved. The pick is `Assist.dock_pick(ship_pos, ids, pos,
+  reach_m)` (sim/steer, pure; A-165): nearest free wreck by centre distance <= `reach_m()`, lowest slot on a tie, 0 none; `claim_docks` calls it,
+  and the GD-40 suite passes unchanged. Tests: `test_salvage_dock_latch.gd` (e)-(i), `test_dock_pick.gd`.
 
 ## Data owned
 

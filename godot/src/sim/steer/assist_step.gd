@@ -5,11 +5,11 @@ class_name AssistStep extends RefCounted
 ## AI-08): a ship with a `BridgeParams` entry that is not DOCKED / LANDED flies `Assist.link_bridge`, a ground unit
 ## gets `Assist.link_bridge_ground`; structures and ships without an entry keep the decayed input of step 2. At most
 ## one entity per player slot (<= 8 per tick), no allocation. `Assist.auto_dock` (AI-10, GD-55) joins here through `dock`
-## (`AssistDock`): a free ship not under LINK_BRIDGE and not DOCKED / LANDED whose entity input holds DOCK.
+## (`AutoDock`): a free ship not under LINK_BRIDGE and not DOCKED / LANDED whose entity input holds DOCK.
 
 
 static func run(store: EntityStore, players: PlayerTable, inputs: InputSlots, terrain: Terrain,
-		bridge: Array[BridgeParams], probe: ProbeResult, scratch: PilotInput, dock: AssistDock = null) -> void:
+		bridge: Array[BridgeParams], probe: ProbeResult, scratch: PilotInput, dock: AutoDock = null) -> void:
 	for p: int in PlayerTable.SLOTS:
 		var id: int = players.possessed[p]
 		if id == 0 or not store.alive(id):
@@ -35,7 +35,7 @@ static func run(store: EntityStore, players: PlayerTable, inputs: InputSlots, te
 		inputs.set_entity(s, scratch)
 
 
-static func _auto_dock(store: EntityStore, dock: AssistDock, bridge: Array[BridgeParams], p: int, id: int, s: int,
+static func _auto_dock(store: EntityStore, dock: AutoDock, bridge: Array[BridgeParams], p: int, id: int, s: int,
 		inputs: InputSlots) -> void:
 	var d: int = store.def_id[s] - DefRanges.SHIP_BASE
 	var parked: bool = (store.flags[s] & (EntityStore.F_DOCKED | EntityStore.F_LANDED)) != 0
