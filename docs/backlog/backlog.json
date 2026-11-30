@@ -8762,8 +8762,10 @@
       "docs/reviews/R0-amendments-28.md",
       "05 s7.3"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 219,
+    "notes": "foundry_standard deferred contested pair at t>=300; SC-41 hand-over t_s capped one tick below book_end_s."
   },
   {
     "id": "UX-48",
