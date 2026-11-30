@@ -21,7 +21,7 @@ Lane-internal: other lanes read docking through `SimView` (`dock_state`, `servic
 ```gdscript
 class_name Docking extends RefCounted                                        # EconomyHub.docking
 var queue: PadQueue; var service: PadService; var landings: LandingLog; var grade: LandingGrade; var pilots: PilotTrack; var touchdown: Touchdown
-var orders: ControlOrders                                                    # [planned: BUG-7] (A-167) SimWorld sets `_control.orders` after EconomyHub; null: no completion (D15)
+var orders: ControlOrders                                                    # (BUG-7, A-167) SimWorld sets `_control.orders` after EconomyHub; null: no completion (D15)
 func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, economy: Economy, events: SimEvents, applier: CommandApplier, hz: int) -> void
 func track(inputs: InputSlots) -> void                                       # step 4, after AssistStep
 func land(t: int, collision: Collision) -> void                              # end of step 9 (after Combat, before the deferred deaths)
