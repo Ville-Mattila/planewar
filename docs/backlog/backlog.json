@@ -9352,7 +9352,9 @@
       "https://github.com/Ville-Mattila/planewar/pull/215#issuecomment-7236730249",
       "docs/reviews/R0-amendments-27.md"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-11-30",
+    "pr": 218,
+    "notes": "Test-only; MODULE.md test entry added in the WAVE commit."
   }
 ]
