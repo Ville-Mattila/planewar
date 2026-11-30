@@ -1004,7 +1004,7 @@
         "guidance": {
           "type": "object",
           "additionalProperties": false,
-          "description": "R0 B.17 A-93 (AI-13 anchors, ai13_autopilots.json): guidance block, 8 keys, required on ap_dart, all keys required when present",
+          "description": "R0 B.17 A-93 (AI-13 anchors, ai13_autopilots.json): guidance block, 8 keys, required on ap_dart, all 8 required when present; AI-53 appends the optional hold_orbit_speed_mps",
           "properties": {
             "kp_alt": {
               "type": "number",
@@ -1045,6 +1045,12 @@
               "type": "number",
               "minimum": 60,
               "maximum": 400
+            },
+            "hold_orbit_speed_mps": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 400,
+              "description": "AI-53 (AI-51 review; Architect to confirm the file): the speed of every DartModes orbit (MOVE arrival, HOLD, GUARD, LOITER; 05 s3.2 gives the radius, no speed); a MOVE approach slows to it within two hold radii. Optional: absent = the ship's v_cruise (the pre-AI-53 speed)"
             }
           },
           "required": [
