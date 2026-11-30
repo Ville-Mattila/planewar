@@ -25,6 +25,9 @@ static func on(sig: Signal, cb: Callable) -> void
 static func label(text: String, size_du: int = 0, color: Color = UiTokens.UI_TEXT) -> Label
 static func button(text: String) -> Button
 static func shell(root: Control, min_width_du: float) -> VBoxContainer
+static func focus_pad(host: Control) -> int               # UX-53: focus stylebox expand_margin from the theme
+static func focus_pad_of(sb: StyleBox) -> int
+static func padded_for_focus(host: Control, content: Control) -> MarginContainer  # scroll-hosted focusable rows
 class_name ScreenBase extends Control        # the FlowScreen protocol (D1: ui may not name app)
 func enter(_args: Dictionary) -> void
 func exit() -> void
@@ -194,7 +197,7 @@ func refresh() -> void
 
 ## Test entry points
 
-`godot/test/unit/ui/screens/` (`test_reconnect_model.gd`, `test_rematch_vote.gd`, `test_results_math.gd`, `test_overlay_models.gd`, `test_screens_scene.gd`, `test_remap_screen.gd`).
+`godot/test/unit/ui/screens/` (`test_reconnect_model.gd`, `test_rematch_vote.gd`, `test_results_math.gd`, `test_overlay_models.gd`, `test_screens_scene.gd`, `test_remap_screen.gd`, `test_scroll_focus_pad.gd` (UX-53)).
 
 ## Open items
 

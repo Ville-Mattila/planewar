@@ -40,7 +40,7 @@ func _ready() -> void:
 	_box.add_child(scroll)
 	_rows_box = VBoxContainer.new()
 	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_rows_box)
+	scroll.add_child(ScreenKit.padded_for_focus(scroll, _rows_box))
 	var foot: HBoxContainer = HBoxContainer.new()
 	_box.add_child(foot)
 	_reset = ScreenKit.button(tr(&"ui.remap.reset"))
