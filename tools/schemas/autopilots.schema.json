@@ -1050,7 +1050,7 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "maximum": 400,
-              "description": "AI-53 (AI-51 review; Architect to confirm the file): the speed of every DartModes orbit (MOVE arrival, HOLD, GUARD, LOITER; 05 s3.2 gives the radius, no speed); a MOVE approach slows to it within two hold radii. Optional: absent = the ship's v_cruise (the pre-AI-53 speed)"
+              "description": "AI-53 (AI-51 review; Architect to confirm the file): the speed of the DartModes MOVE-arrival, HOLD and GUARD orbits (05 s3.2 gives the radius, no speed; the no-pad LOITER keeps v_cruise); a MOVE approach slows to it within two hold radii. Optional: absent = the ship's v_cruise (the pre-AI-53 speed)"
             }
           },
           "required": [
