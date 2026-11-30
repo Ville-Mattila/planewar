@@ -11,7 +11,7 @@ func _id(slot: int) -> int:
 
 
 func test_ai_state_format8_round_trips_the_ground_block_and_refuses_format7() -> void:
-	assert_int(AiState.FORMAT).is_equal(8)
+	assert_int(AiState.FORMAT).is_equal(9)   # AI-53: FORMAT 9 (orbit_i); the ground block is unchanged
 	var st: AiState = AiState.new(32)
 	st.cls[5] = 1
 	st.eid[5] = _id(5)

@@ -11,6 +11,8 @@ const SAVE_TEN_MIN: int = 600 * HZ   ## SC-47's "save at 10:00"
 const AFTER_TICKS: int = 300
 const FOE: int = DartKit.FOE
 
+var _orbits: int = 0   ## AI-53: registered slots with a non-zero orbit_i over the save points of the run
+
 
 func _skirmish(seed_value: int, ticks: int = SAVE_TICKS) -> Array:
 	var w: SimWorld = Ai14Kit.world(seed_value)
@@ -35,10 +37,11 @@ func _skirmish(seed_value: int, ticks: int = SAVE_TICKS) -> Array:
 
 ## Slots whose AI state is not default: landing phase or aux id set, a target held, a mode entered after the spawn.
 func _nondefault(d: AiDriver) -> Dictionary:
-	var n: Dictionary = {"land": 0, "aux": 0, "target": 0}
+	var n: Dictionary = {"land": 0, "aux": 0, "target": 0, "orbit": 0}
 	for s: int in d.state.cls.size():
 		if d.state.cls[s] == AiState.NO_CLASS:
 			continue
+		n["orbit"] += 1 if d.state.orbit_i[s] != 0.0 else 0   # AI-53: the orbit integrator (FORMAT 9) is in the bytes
 		n["land"] += 1 if d.state.land_phase[s] != 0 else 0
 		n["aux"] += 1 if d.state.aux_id[s] != 0 else 0
 		n["target"] += 1 if d.state.target[s] != 0 else 0
@@ -58,9 +61,12 @@ func _same_modes_targets(a: AiDriver, b: AiDriver) -> bool:
 
 
 func test_sc47_save_load_ai_state() -> void:
+	_orbits = 0
 	for save_ticks: int in [SAVE_TICKS, SAVE_TEN_MIN]:
 		for seed_value: int in [1, 2, 3]:
 			_check_skirmish(seed_value, save_ticks)
+	# AI-53: some save point holds a non-zero orbit integrator (a Lancer's AUTO GUARD orbit), so the S4 comparison covers it
+	assert_int(_orbits).override_failure_message("no save point held a non-zero AiState.orbit_i").is_greater(0)
 
 
 func _check_skirmish(seed_value: int, save_ticks: int) -> void:
@@ -76,6 +82,7 @@ func _check_skirmish(seed_value: int, save_ticks: int) -> void:
 		# The save point must hold non-default AI state, else a field left out of the bytes would go unseen.
 		var nd: Dictionary = _nondefault(da)
 		var held: int = int(nd["aux"]) + int(nd["land"])
+		_orbits += int(nd["orbit"])
 		assert_int(held).override_failure_message("seed %d @%d: no aux_id / land_phase set at the save" % [seed_value, save_ticks]).is_greater(0)
 		if save_ticks == SAVE_TEN_MIN:
 			assert_int(int(r[2])).override_failure_message("seed %d: no unit died by 10:00" % seed_value).is_greater(0)
