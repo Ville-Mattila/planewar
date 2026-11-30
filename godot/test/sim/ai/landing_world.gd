@@ -90,7 +90,12 @@ func step_ship(i: int, inp: PilotInput) -> void:
 		var rel: Vector3 = s.p - pad_pos[k]
 		var hh: float = rel.dot(pad_up[k])
 		var off: float = (rel - pad_up[k] * hh).length()
-		if off > pad_radius_by_def[PAD_DEF] or hh > defs[i].bounding_radius + 0.5 or hh < -(defs[i].bounding_radius + 0.5):
+		# A-158 (BUG-6): the upper bound follows the terrain where it rises above the deck; g = 0 on level ground.
+		var rise: float = 0.0
+		if off <= pad_radius_by_def[PAD_DEF] and hh > defs[i].bounding_radius + 0.5:
+			rise = maxf(0.0, (terrain.surface_point(s.p) - pad_pos[k]).dot(pad_up[k]))
+		if off > pad_radius_by_def[PAD_DEF] or hh > defs[i].bounding_radius + 0.5 + rise \
+				or hh < -(defs[i].bounding_radius + 0.5):
 			continue
 		var sink: float = -s.v.dot(pad_up[k])
 		var v_hor: float = (s.v + pad_up[k] * sink).length()
