@@ -93,4 +93,4 @@ func test_a_gate_at_or_after_the_hand_over_is_only_a_trailing_expansion_pair() -
 				var pair: bool = i == n - 2 and s["do"] == "order" and s.get("kind", "") == "move" \
 						and last["do"] == "build" and last.get("def", "") == "outpost" and last.get("near", "") == s.get("to", "")
 				assert_bool(pair).override_failure_message("%s step %d (%s): gated at or after %.0f s but not the trailing Expansion pair" % [id, i, str(s.get("when", "")), end_s]).is_true()
-	assert_int(n_deferred).is_equal(2)   # vanguard_standard t>=420|ore>=900, bulwark_standard t>=330
+	assert_int(n_deferred).is_equal(3)   # vanguard_standard t>=420|ore>=900, bulwark_standard t>=330, foundry_standard t>=300 (A-168)
