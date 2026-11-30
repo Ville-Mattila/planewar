@@ -174,12 +174,14 @@ func write_state(buf: StreamPeerBuffer) -> void:
 	score.write_state(buf)
 	harvest.fields.write_state(buf)
 	ice.nodes.write_state(buf)
+	salvage.write_state(buf)                                  # GD-55: the held-DOCK latch (A-164)
 
 
 func read_state(buf: StreamPeerBuffer) -> bool:
 	return build.read_state(buf) and economy.read_state(buf) and construction.read_state(buf) \
 			and production.read_state(buf) and docking.read_state(buf) \
-			and score.read_state(buf) and harvest.fields.read_state(buf) and ice.nodes.read_state(buf)
+			and score.read_state(buf) and harvest.fields.read_state(buf) and ice.nodes.read_state(buf) \
+			and salvage.read_state(buf)
 
 
 # The start kit's ground unit (sim/world W10). A Harvester (resolved `mine_rate` > 0) with an Ore Field at `toward` (Home

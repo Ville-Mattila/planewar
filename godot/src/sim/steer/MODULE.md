@@ -63,6 +63,7 @@ class_name BridgeParams extends RefCounted                                   # A
 const KEYS: PackedStringArray                                                # required top-level autopilot keys (+ the `flight` block)
 var gains: FlightGains; var probe: ProbeParams; var pull_up_tti_s: float     # safety_pull_up_tti_s (05 s2.4: 2.0 s)
 var ship: ShipDef; var rules: RulesDef                                       # base class def + world rules: the trim feed-forward's lift law
+var landing: LandingParams                                                   # GD-55 append: the class's `landing` block for Assist.auto_dock; null = no auto-dock
 static func from_autopilot(ap: Dictionary, def: ShipDef, rules_def: RulesDef, tick_hz: int, flight_common: FlightCommonDef) -> BridgeParams
 static func table(content: ContentSet, rules_def: RulesDef, tick_hz: int) -> Array[BridgeParams]   # by local ship index; null: no autopilot def
 static func autopilot_raw(content: ContentSet, id: StringName) -> Dictionary # AutopilotDef.raw of `id`, {} when absent
@@ -74,9 +75,11 @@ static func link_bridge_ground(out: PilotInput) -> void                      # g
 static func pull_up(b: Basis, v: Vector3, up_local: Vector3, g: FlightGains, out: PilotInput) -> void   # buttons 0 + FlightController.pull_up (R0 B.15 A-89, A-90)
 static func hold_velocity(b: Basis, v: Vector3, lift_mps: float, up_local: Vector3, g: FlightGains, lead: float, out: PilotInput) -> void   # v_cmd = v + up * lift, pitch integrator = lead
 static func trim_lead(v: Vector3, up_local: Vector3, bp: BridgeParams) -> float   # steady nose lead: sin = g_perp / (u k_up_effective), <= integ_max
+static func dock_pick(ship_pos: Vector3, ids: PackedInt64Array, pos: PackedVector3Array, reach_m: float) -> int   # R0 B.34 A-165: nearest id within reach (<=), lowest slot on a tie, 0 none; Salvage.claim_docks and NET-18
+static func ship_snapshot(out: ShipSnapshot, fwd: Vector3, up: Vector3, p: Vector3, v: Vector3, ground_h: float, bp: BridgeParams) -> void   # GD-55: the landing law's ship view
 
 class_name AssistStep extends RefCounted                                     # SimWorld step 4 driver, static only (A-73: SimWorld composes)
-static func run(store: EntityStore, players: PlayerTable, inputs: InputSlots, terrain: Terrain, bridge: Array[BridgeParams], probe: ProbeResult, scratch: PilotInput) -> void
+static func run(store: EntityStore, players: PlayerTable, inputs: InputSlots, terrain: Terrain, bridge: Array[BridgeParams], probe: ProbeResult, scratch: PilotInput) -> void   # unchanged; auto-dock is `AutoDock.run` (sim/docking), called by SimWorld right after
 
 class_name AimSolver extends RefCounted                                      # AI-12, 05 s6.2/s6.8, R0 C1-03: straight-line intercept, static only
 static func intercept_time(r: Vector3, u: Vector3, speed: float) -> float    # |r + u t| = speed t, r = p_t - p_s, u = v_t - v_s; INF if none
@@ -132,16 +135,8 @@ var p: Vector3; var n: Vector3; var radius_m: float; var valid: bool; var busy: 
 **Assist (AI-08).** `link_bridge` is LINK_BRIDGE (05 C10 hand-over until the new pilot's first input, C13 from the 11th
 silent tick, A-44 / A-45; R0 C2-08): one `TerrainProbe.probe` pass with h_req = `required_clearance(|v|)` into the caller's
 `probe` scratch, then `pull_up` when TTI < `pull_up_tti_s`, else `hold_velocity(v, drop_free_lift, trim_lead)`. Stateless
-(no hysteresis): the probe runs every tick. **Contract impact:** 05 s2.4 says "hold velocity"; a stateless hold with zero
-integrators carries no angle-of-attack trim and sags under gravity (a 15 s cradle stall hit terrain in 7-14 % of starts
-per class, still 1 % with the A-69 lift alone), so the hold gets the 05 s5.3 / A-69 lift (v_cmd.radial = v_r + lift) and
-the steady nose lead fed forward from the lift law (`trim_lead`, no new def key): 0 contacts (`test_long_bridge_*`).
-`TerrainProbe.drop_free_lift` (append) is A-69 for every lift caller; the worst sample is the ballistic one (`probe`
-unchanged). `SimWorld` step 4 calls `AssistStep.run` (one line, A-73): every possessed entity under LINK_BRIDGE, ships
-with a `BridgeParams` entry (not DOCKED / LANDED) fly `link_bridge`, ground units get `link_bridge_ground`, structures keep
-the decayed input. PULL_UP is the AI-38 best-climb law (05's nose-to-up killed the speed_scaled lift). `BridgeParams` comes from the
-class's autopilot def; **needs content (AI-19):** `autopilots.json` with the `flight`, probe and `safety_*` keys (fixture
-`test/sim/ai/ai08_autopilots.json`); until then every table entry is null and step 4 leaves the decayed input in place.
+(no hysteresis): the probe runs every tick. Rationale (the zero-trim sag, the A-69 lift, the AI-38 PULL_UP) and the step 4 wiring: ARCHIVE.md s1.
+`SimWorld` step 4 calls `AssistStep.run` (A-73): ships under LINK_BRIDGE with a `BridgeParams` entry (not DOCKED / LANDED) fly `link_bridge`, ground units `link_bridge_ground`, structures keep the decayed input; `BridgeParams` comes from the class's autopilot def (fixture `test/sim/ai/ai08_autopilots.json`).
 
 **FlightController.** `b` is the basis as `SimView.basis(id)` returns it (x right, y up, z = -forward), `v` the world velocity,
 `up_local` the unit radial; no body rates are needed (SimView has none). `track_velocity` points the nose at the velocity
@@ -246,14 +241,9 @@ numerical resolution, not tuning (A-90 appends; the table is within 2 degrees of
 ## Performance budget
 AI-08 (`test_overlays_perf.gd`, best of 6, owner's desktop): `Assist.link_bridge` 6.9-7.9 us/call (6 height samples +
 `track_velocity`); step 4 runs it at most once per player slot (<= 8 per tick, <= 65 us), outside the AI hook's budget row.
+GD-55 (03 s4.2 step 4, `AutoDock.step`): per possessed free ship one entity-slot read, returning unless DOCK is held (<= 8 per tick); held: one `store.structures` scan, `PadQueries.occupant` (one ship pass) and one `auto_dock` call (L4-L6), no allocation. perf_tick (scale=ab, no DOCK holder): ai_assist p95 0.782 ms, total p95 4.55 ms; held path 13.0 us/call (`test_auto_dock_perf.gd`, 40 pads, 24 ships, best of 6).
 
-05 s10 "act" row: one `track_velocity` or `track_thrust_vector` per AI ship per tick, no allocation (Vector3 / float locals,
-writes into the caller's `PilotInput`); budget 6 us per ship. Measured by `test_perf_cost_per_call` (best of 6 batches, owner's
-desktop, 4.7.2, shared with other jobs): track_velocity 5.7-7.8 us/call, track_thrust_vector 2.0-2.5 us/call. AI-38 same-session
-A/B (interleaved, laptop): track_velocity 4.14-4.65 -> 4.90-4.96 us (+0.8; cap / floor skipped when inert, cached constants);
-`pull_up` / `pull_up_loss` 7.4-7.6 us (pull-ups only); `FlightGains.from_dict` 9.4 ms per class and builder (load). At the top of
-that range the act row is over budget; the 05 s10 governor's rung 2 (act at 15 Hz for far ships) halves it. A Dart think in
-`test_perf_think_and_act` (probe + test guidance) costs about 51 us against the 25 us row: the guidance, not this module.
+05 s10 "act" row (track_velocity 5.7-7.8 us/call, track_thrust_vector 2.0-2.5 us/call; AI-38 A/B, the 51 us Dart think): ARCHIVE.md s2.
 
 05 s5.3 / s10 "terrain probe" row: **6 height samples per think** (`probe`, hit or clear, no extra samples; `test_probe_costs_exactly_the_probe_times`)
 and 1 per `sample_clearance` at act (every 3rd tick), about 375 samples per tick at 400 AI ships. No allocation: the only write is to
@@ -272,7 +262,7 @@ interface, purity, perf; `test_flight_controller_equivalence.gd`: track_velocity
 cost, purity); `godot/test/unit/sim/steer/test_landing_controller.gd` (transitions, aborts, bearing, L4-L6 law, purity,
 perf); `godot/test/sim/ai/test_landing_dock_sets.gd` (L4-L6 from the TA-30 dock sets, every class, both lift models);
 `godot/test/sim/ai/test_sc_landing.gd` (SC-02..SC-08 through `LandingPilot` on `LandingWorld`);
-`godot/test/unit/sim/steer/test_assist.gd` (AS1-AS3, BridgeParams parse); `godot/test/sim/ai/test_sc_overlays.gd` (SC-22, SC-25
+`godot/test/unit/sim/steer/test_assist.gd` (AS1-AS3, BridgeParams parse); `test_assist_dock_wiring.gd`, `test_dock_pick.gd`, `test_auto_dock_perf.gd` (GD-55; salvage latch (e)-(i): `test/unit/sim/salvage/test_salvage_dock_latch.gd`); `godot/test/sim/ai/test_sc_overlays.gd` (SC-22, SC-25
 through `SimWorld` step 4).
 
 ## How to add X (recipes for the cheapest tier)
@@ -297,4 +287,11 @@ horizontal distance in the pad frame <= `radius_m` (`flight_common.auto_dock_rad
 the latch: `st.release()`. The pad lost or taken sets `st.assist_off` until DOCK is released. No abort for horizontal error, sink or
 TTI (a human has no go-around). `LandingState.assist_near` is set by every acting tick within `radius_m` of the pad and survives
 `release()`: the sim reads it at the LANDING event (set = grade AUTO, unset = manual) and then calls `reset()`. Fill the snapshots with
-`tti_s` INF and `pad.threat` false. Wiring into `AssistStep`, `LANDING_ASSIST` and the grade itself wait for GD-15 and NET-18.
+`tti_s` INF and `pad.threat` false. Wiring into `AssistStep` is GD-55 (below); `LANDING_ASSIST` and the grade itself wait for NET-18.
+**Wiring (GD-55).** `AutoDock.run` (SimWorld, right after `AssistStep.run`) hands every possessed free ship (not LINK_BRIDGE, not DOCKED / LANDED, `BridgeParams.landing` set) to
+`AutoDock.step` (sim/docking owns the per-slot `LandingState`, pad id and S4 bytes: S8 keeps steer pure): entity input holds DOCK, pad = the
+landing's own while it lives (it gives up, `assist_off`, when that pad is gone) else the nearest friendly finished service pad (`pad.busy` =
+occupied or another ship heads its queue). It skips p while `Salvage.dock_claimed(p)` or `dock_spent(p)` (A-164 latch: Salvage sets it at the
+hook, `claim_docks` clears it), writes the entity slot only when `auto_dock` acted, never clears DOCK (W12 edge), calls `PilotTrack.note_assist`.
+**Contract impact (GD-55):** appends only: `BridgeParams.landing`, `Assist.dock_pick`, `Assist.ship_snapshot`; FORMAT 19.
+needs content: `ap_hauler.landing` has no landing block, so a Hauler never auto-docks.

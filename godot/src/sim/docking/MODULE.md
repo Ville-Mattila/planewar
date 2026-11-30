@@ -8,7 +8,7 @@ contract change: contract tests first, same PR (ADR-11); `tools/gen_module_api.p
 |---|---|
 | Responsibility | Turning step 8's PAD contacts into landings (pad-free rule, hull damage of the damage band, crash, docked pose, grade inputs: manual / hot / dead stick, LANDING then DOCKED), the per-pad queue of waiting ships, the three parallel service timers with their Ice / Ore costs and pauses, SERVICED, releasing a ship whose pad is gone, the thrust-hold launch from a service pad (D13), completing a standing RETURN head at SERVICED / LAUNCHED (D15). Not here: the landing volume and band (`Collision`), the grade formula and per-ship log (`sim/scoring/`), points (GD-27), the Shipyard launch (`LaunchBay`), auto-dock steering (`Assist.auto_dock`, AI-10 / NET-18 wire it and call `PilotTrack.note_assist`). |
 | Lane owner tier | Opus (sim lane); Sonnet against this file with an Opus review |
-| May depend on | `core`, `content`, `sim` (incl. `sim/world/` `WorldDefs`, `SimEvents`, `PlayerTable`, `InputSlots`, `PadQueries`, `StateIO`, `CommandApplier`; `sim/combat/` `DamageSink`; `sim/economy/` `Economy`; `sim/scoring/`; `sim/control/` `ControlMachine` enums and `ControlOrders` (R0 B.34 A-167); `sim/orders/` `OrderSpec`) |
+| May depend on | `core`, `content`, `sim` (incl. `sim/world/` `WorldDefs`, `SimEvents`, `PlayerTable`, `InputSlots`, `PadQueries`, `StateIO`, `CommandApplier`; `sim/combat/` `DamageSink`; `sim/economy/` `Economy`; `sim/scoring/`; `sim/steer/` (`Assist`, `LandingState`, `ShipSnapshot`, `PadSnapshot`, `BridgeParams`: `AutoDock`, GD-55), `sim/salvage/` `Salvage` (`dock_claimed` / `dock_spent`), `sim/control/` `ControlMachine` enums and `ControlOrders` (R0 B.34 A-167); `sim/orders/` `OrderSpec`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads, RNG |
 | Autoloads used | None |
 | Status | implemented (GD-15, 2026-10-23); composed by `EconomyHub` (`docking`), driven by `SimWorld`: `track` step 4, `land` end of step 9, `step` step 10 after Production. State in the economy section (format 13). BUG-7 (2026-11-30): D15 |
@@ -60,6 +60,12 @@ func _init(store: EntityStore, players: PlayerTable) -> void
 func track(inputs: InputSlots) -> void;  func note_assist(s: int) -> void
 func manual(id: int, pad_pos: Vector3, pad_up: Vector3, window_m: float) -> bool
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
+
+class_name AutoDock extends RefCounted                                       # GD-55: step 4 driver of Assist.auto_dock; per player slot the LandingState record + pad id (saved, S4 FORMAT 19, after the economy section)
+func _init(store: EntityStore, defs: WorldDefs, terrain: Terrain, salvage: Salvage, docking: Docking) -> void
+func run(players: PlayerTable, inputs: InputSlots, bridge: Array[BridgeParams]) -> void   # step 4 after AssistStep.run: every possessed free ship not under LINK_BRIDGE
+func step(p: int, id: int, s: int, inputs: InputSlots, bp: BridgeParams) -> void   # a free possessed ship; skips p while Salvage.dock_claimed(p) / dock_spent(p); note_assist when it acts
+func forget(p: int) -> void;  func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
 ```
 
 Constants: `flight_common` (landing_safe_* / landing_damage_* bands via `Collision`, `crash_pad_damage`, `launch_thrust_min`, `launch_hold_s`, `launch_speed_mps`),
@@ -173,7 +179,7 @@ and `landing_grade_last`; `godot/test/unit/sim/test_collision.gd` (D2 impact spe
 
 - **A service kind:** a timer in `PadService.serve` with its own BIT_*, a def field per ship (ADR-09), a row in the
   test_service table and a bit in SERVICED `extra[0]` (04 s3.6 `what`).
-- **An assist that counts against manual (auto-dock wiring, AI-10 / NET-18):** call `Docking.pilots.note_assist(slot)` on
+- **An assist that counts against manual (`AutoDock` does it, GD-55; NET-18's prediction must):** call `Docking.pilots.note_assist(slot)` on
   every tick the assist substitutes the possessed ship's input.
 
 ## Open items

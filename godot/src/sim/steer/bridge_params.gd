@@ -14,6 +14,7 @@ var probe: ProbeParams = null
 var pull_up_tti_s: float = 0.0      ## LINK_BRIDGE / SAFETY pull up below this time to impact (05 s2.4: 2.0 s)
 var ship: ShipDef = null            ## the base (not doctrine-resolved) class def: rates, lift law constants
 var rules: RulesDef = null          ## gravity, lift_model
+var landing: LandingParams = null   ## GD-55: the class's `landing` block for `Assist.auto_dock`; null when absent or incomplete (no auto-dock)
 
 
 ## From one autopilot def dictionary (`AutopilotDef.raw`), the ship class, the world constants and flight_common.
@@ -44,6 +45,9 @@ static func from_autopilot(ap: Dictionary, def: ShipDef, rules_def: RulesDef, ti
 	r.pull_up_tti_s = _as_float(ap["safety_pull_up_tti_s"])
 	r.ship = def
 	r.rules = rules_def
+	if ap.get("landing") is Dictionary:
+		var lk: Dictionary = ap["landing"]
+		r.landing = LandingParams.from_dict(lk, rules_def.gravity)
 	return r
 
 

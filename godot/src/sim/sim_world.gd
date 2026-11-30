@@ -48,6 +48,7 @@ var _restoring: bool = false           ## deserialize: the region graphs come fr
 var _match_seed: int = 0
 var _bridge: Array[BridgeParams] = []  ## step 4: LINK_BRIDGE parameters by local ship index (null: no autopilot def)
 var _assist_probe: ProbeResult = ProbeResult.new()
+var _assist_dock: AutoDock = null    ## step 4: Assist.auto_dock per player slot (GD-55; S4, FORMAT 19)
 var _assist_in: PilotInput = PilotInput.new()
 var _map_id: StringName = &""
 var _dt: float = 0.0
@@ -351,13 +352,15 @@ func _wire(rules: MatchRules) -> void:
 	vision = Vision.new(_store, _defs, rules.tick_hz)
 	_view.vision = vision
 	_bridge = BridgeParams.table(c, _defs.rules, rules.tick_hz)
+	_assist_dock = AutoDock.new(_store, _defs, _terrain, _econ.salvage, _econ.docking)
 
 
 # Step 4 (R0 B.5): assist substitution (`AssistStep`, sim/steer): LINK_BRIDGE (05 C10, C13; AI-08) through
-# `Assist.link_bridge`. Assist.auto_dock() joins with AI-10.
+# `Assist.link_bridge`, and the possessed ship's DOCK-held landing law (`Assist.auto_dock` through `AutoDock`, GD-55).
 func _assist_substitution() -> void:
 	_econ.salvage.claim_docks()                               # GD-40 W12: the DOCK claims are decided once, here, before auto_dock
 	AssistStep.run(_store, _players, _inputs, _terrain, _bridge, _assist_probe, _assist_in)
+	_assist_dock.run(_players, _inputs, _bridge)              # GD-55: the DOCK-held landing law, for the players AssistStep skipped
 	_econ.docking.track(_inputs)                              # GD-15: the manual-landing record, DOCK held
 
 
