@@ -26,6 +26,21 @@ func test_roster_scope_requires_subject_in_roster() -> void:
 	assert_int(out[0].v[1]).is_equal(EventCodec.NONE_REF)      # killer outside the roster is masked
 
 
+## NET-63 (04 s3.6 rows 34-35): TETHERED / UNTETHERED are roster scope on the wreck (a); the ship (b) is masked when absent.
+func test_tether_events_are_roster_scoped_on_the_wreck_and_mask_the_ship() -> void:
+	var known: SimEvent = EventRig.ev(SimEvent.Kind.TETHERED, EventRig.id(5), _enemy(), 0.0, -1)
+	var unknown_wreck: SimEvent = EventRig.ev(SimEvent.Kind.TETHERED, _enemy(), EventRig.id(5), 0.0, -1)
+	var drop: SimEvent = EventRig.ev(SimEvent.Kind.UNTETHERED, EventRig.id(6), EventRig.id(7), 0.0, -1)
+	var out: Array[WireEvent] = _route([known, unknown_wreck, drop])
+	assert_int(out.size()).is_equal(2)
+	assert_int(out[0].kind).is_equal(SimEvent.Kind.TETHERED)
+	assert_int(out[0].v[0]).is_equal(5)
+	assert_int(out[0].v[1]).is_equal(EventCodec.NONE_REF)
+	assert_int(out[1].kind).is_equal(SimEvent.Kind.UNTETHERED)
+	assert_int(out[1].v[0]).is_equal(6)
+	assert_int(out[1].v[1]).is_equal(7)
+
+
 func test_enemy_outside_vision_never_appears_in_any_event() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 77

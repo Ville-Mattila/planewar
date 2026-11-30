@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## NET-10 event_codec_test: every SimEvent.Kind 0-33 round-trips through EventRouter -> EVENTS -> EventCodec.decode
+## NET-10 event_codec_test: every SimEvent.Kind 0-35 round-trips through EventRouter -> EVENTS -> EventCodec.decode
 ## with the payload of 04 s3.6 (sizes included); HIT damage is u16; malformed packets are rejected.
 
 var _rig: EventRig
@@ -52,6 +52,8 @@ func _cases() -> Array:
 		[EventRig.ev(SimEvent.Kind.POSSESS_REQUESTED, i5, 3), [5, 3], 5],
 		[EventRig.ev(SimEvent.Kind.CANISTER_DEPLOYED, i5, 2), [5, 2], 5],
 		[EventRig.ev(SimEvent.Kind.CANISTER_COLLECTED, i5, i6), [5, 6], 6],
+		[EventRig.ev(SimEvent.Kind.TETHERED, i5, i6), [5, 6], 6],                 # NET-63: wreck, ship
+		[EventRig.ev(SimEvent.Kind.UNTETHERED, i5, i6), [5, 6], 6],
 	]
 
 
@@ -73,7 +75,7 @@ func test_every_kind_round_trips_with_table_sizes() -> void:
 				assert_int(w.v[f]).is_equal(want[f] as int)
 		assert_int(EventCodec.payload_bytes(e.kind) + EventCodec.EVENT_HEADER_BYTES).is_equal(c[2] as int)
 		var _a: bool = seen.append(e.kind)
-	assert_int(seen.size()).is_equal(33)                         # 0-33 without MATCH_END (message 0x8E)
+	assert_int(seen.size()).is_equal(35)                         # 0-35 without MATCH_END (message 0x8E)
 	assert_bool(seen.has(SimEvent.Kind.MATCH_END)).is_false()
 
 
@@ -95,11 +97,12 @@ func test_hit_damage_is_u16_and_clamped() -> void:
 
 
 func test_schema_covers_every_kind_and_matches_enum() -> void:
-	assert_int(EventCodec.KIND_COUNT).is_equal(SimEvent.Kind.CANISTER_COLLECTED + 1)
+	assert_int(EventCodec.KIND_COUNT).is_equal(SimEvent.Kind.UNTETHERED + 1)
 	assert_int(EventCodec.SCHEMA.size()).is_equal(EventCodec.KIND_COUNT * EventCodec.ROW)
 	assert_int(EventRouter.SOURCES.size()).is_equal(EventCodec.SCHEMA.size())
 	assert_int(EventRouter.SCOPES.size()).is_equal(EventCodec.KIND_COUNT)
-	assert_int(Protocol.EventKind.CANISTER_COLLECTED).is_equal(EventCodec.KIND_COUNT - 1)
+	assert_int(Protocol.EventKind.UNTETHERED).is_equal(EventCodec.KIND_COUNT - 1)
+	assert_int(Protocol.EventKind.TETHERED).is_equal(SimEvent.Kind.TETHERED)
 
 
 func test_malformed_packets_rejected_without_output() -> void:

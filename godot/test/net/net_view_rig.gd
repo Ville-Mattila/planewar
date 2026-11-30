@@ -24,6 +24,8 @@ var teams: PackedInt32Array = PackedInt32Array()
 var loaded: PackedByteArray = PackedByteArray()
 var stores: Array[BaselineStore] = []
 var known: Array[PackedByteArray] = []      ## per client: roster indices whose ENTITY_META was sent
+var router: EventRouter = EventRouter.new() ## NET-63: `send_events` routes SimWorld events through the real router
+var auds: Array[EventAudience] = []         ## per client (roster scope against the server roster)
 var bytes_snapshot: PackedInt64Array = PackedInt64Array()
 var tick: int = 0
 var snapshot_ticks: int = 0
@@ -55,6 +57,10 @@ func add_client(slot: int, team_id: int) -> ClientSession:
 	var _c: bool = teams.push_back(team_id)
 	var _d: bool = loaded.push_back(0)
 	stores.append(BaselineStore.new(team_id))
+	var aud: EventAudience = EventAudience.new(roster)
+	aud.team = team_id
+	aud.player = slot
+	auds.append(aud)
 	var k: PackedByteArray = PackedByteArray()
 	var _e: int = k.resize(Roster.CAPACITY)
 	known.append(k)
@@ -83,6 +89,19 @@ func send_tick(at_tick: int) -> void:
 	for k: int in sessions.size():
 		if loaded[k] != 0:
 			_send_client(k)
+
+
+## Routes `events` (a drain of the world, sim order) to every loaded client as reliable EVENTS packets stamped `tick`
+## (call after `send_tick`, so ENTITY_META of the tick's new entities is already on the wire). NET-63.
+func send_events(events: Array[SimEvent]) -> void:
+	for k: int in sessions.size():
+		if loaded[k] == 0:
+			continue
+		var one: Array[EventAudience] = [auds[k]]
+		router.route(tick, events, one)
+		for p: PackedByteArray in auds[k].outbox:
+			server.send(conns[k], Protocol.CH_EVENTS, p, true)
+		auds[k].clear_out()
 
 
 func _send_client(k: int) -> void:
@@ -146,6 +165,7 @@ func fill_frame() -> void:
 		if not roster.has(s) or roster.generation_of(s) != EntityId.gen(id):
 			var _a: bool = roster.add(s, EntityId.gen(id), local.def_id(id), local.owner(id) & 0xFF, local.team(id) & 0xFF)
 		var bits: int = Codec.FLAG_DOCKED if (local.flags(id) & EntityStore.F_DOCKED) != 0 else 0
+		bits |= ClassFlags.bit(defs, local.def_id(id), s, local.cargo(id), local.flags(id))     # NET-63: bit 6 per def class
 		var vis: int = 0
 		for t: int in 8:
 			vis |= (1 << t) if local.visible_to(t, id) else 0
