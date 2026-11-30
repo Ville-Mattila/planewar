@@ -601,7 +601,7 @@ Team caps are the sum over the team's structures: Core 3,000 Ore / 800 Ice, Refi
 | 7 | 162 | 275 | 5 | 1,260 | 1,150 | 45 / 0 | 49/39 | Lancer, Sensor Mast, H5, H6 |
 | 8 | 72 | 355 | 5 | 60 | 150 | 80 / 0 | 61/43 | Harvester lost 7:30 |
 | 9 | 180 | 340 | 5 | 960 | 852 | 0 / 15 | 61/49 | Autocannon #2, Pad #2, Missile Tower |
-| 10 | 82 | 350 | 5 | 660 | 758 | 80 / 70 | 61/55 | Outpost #2 placed toward the contested field 9:31 |
+| 10 | 82 | 350 | 5 | 660 | 758 | 80 / 70 | 61/55 | Outpost #2 placed toward the contested field 9:42 |
 
 By 10:00 the player has mined 4,800 Ore, spent 6,118 (structures 3,300, units 2,800, repair 18), and holds 5 Harvesters, 5 combat ships (3 Darts, 2 Lancers) and a Hauler.
 
@@ -653,7 +653,7 @@ The team's per-player income runs ahead of 1v1 (about 1,370 Ore/min per player a
 | 20-22 | 6 | 261 | 8 | 19 | 1,661 | 1,925 | 115 | 215 | 171/160 |
 | 22-24 | 52 | 431 | 8 | 20 | 1,410 | 1,375 | 230 | 145 | 151/185 |
 
-24-minute totals per player: Ore income 23,240 (mined 21,800 + trickle 1,440); spent on structures 13,780 (the pre-built Shipyard and Vehicle Bay are no longer bought), units 10,100, repair 120; Ice income 1,890 (+300 start), Ice spent on services 910 and builds 850. Milestones: Outpost #2 at 10:16, Hangar 11:04, Reactor 13:41, first Bomber airborne 14:29, Shield 14:52. Peak Ore stock 558 against a cap of >= 6,250: storage never binds in the Normal model (BAL-18).
+24-minute totals per player: Ore income 23,240 (mined 21,800 + trickle 1,440); spent on structures 13,780 (the pre-built Shipyard and Vehicle Bay are no longer bought), units 10,100, repair 120; Ice income 1,890 (+300 start), Ice spent on services 910 and builds 850. Milestones: Outpost #2 at 10:27, Hangar 11:04, Reactor 13:41, first Bomber airborne 14:29, Shield 14:52. Peak Ore stock 558 against a cap of >= 6,250: storage never binds in the Normal model (BAL-18).
 
 **4v4, per team (Normal).**
 
