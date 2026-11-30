@@ -8,7 +8,7 @@ change: contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check
 |---|---|
 | Responsibility | A dying ship, ground unit or finished structure leaves wrecks worth `wreck_fraction` of its Ore cost: one wreck for a unit, `ceil(value / salvage_pod_max_ore)` pods for a structure or the Core. A wreck lives `wreck_lifetime_s`, is hooked by a Hauler within tether reach (at most its `tow_slots`; Foundry 2) and is turned into Ore when its Hauler reaches a friendly Refinery. Not here: the tether follow motion, the 25 m / 8 m geometry, the towing turn-rate cap and "no collision while towed" (GD-37), scoring points for salvage (GD-26), completing the HAUL order (the Hauler brain does, from SALVAGE_DELIVERED). |
 | Lane owner tier | Sonnet against this file (Opus review) |
-| May depend on | `core`, `content`, `sim` (incl. `sim/world/`: `WorldDefs`, `SimEvents`; `sim/orders/` `OrderQueue`; `sim/economy/` `Economy`) |
+| May depend on | `core`, `content`, `sim` (incl. `sim/world/`: `WorldDefs`, `SimEvents`; `sim/orders/` `OrderQueue`; `sim/economy/` `Economy`; `sim/steer/` `Assist.dock_pick`, GD-55 A-165; `PilotInput`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads, RNG |
 | Autoloads used | None |
 | Status | implemented (GD-19, 2026-10-21); `EconomyHub.on_death` spawns, `EconomyHub.step` runs `step` after production. No saved wreck state (W9); the W12 held-DOCK latch `dock_latch` is the one saved array (GD-55, A-164, FORMAT 19, economy section) |

@@ -143,3 +143,29 @@ func test_the_latch_bytes_round_trip_and_bad_bytes_are_refused() -> void:
 	var cut: StreamPeerBuffer = StreamPeerBuffer.new()
 	cut.data_array = buf.data_array.slice(0, 4)
 	assert_bool(back._econ.salvage.read_state(cut)).is_false()
+
+
+# Two players claim the same wreck on one tick: both claims stand (a claim reserves nothing), step 10 links for the lower slot
+# only, and the other press hooks nothing and sets no latch.
+func test_two_players_claim_the_same_wreck_on_one_tick() -> void:
+	var c: Dictionary = AutoDockKit.setup(&"hauler", true)
+	var w: SimWorld = c["w"]
+	var fs: int = K.FOUNDRY_SLOT
+	var h2: int = K.put(w, &"hauler", fs, 0, 20.0, 0.0)
+	assert_bool(DockingTestKit.possess(w, w.store().id_of(h2), fs)).is_true()
+	var ss: int = EntityId.slot(c["id"])
+	var side: Vector3 = w.store().up[ss].cross(w.store().fwd[ss]).normalized()
+	w.store().pos[h2] = w.store().pos[ss] + side * 25.0           # clear of the first hauler, inside the wreck's hook reach
+	w.store().up[h2] = w.store().up[ss]
+	DockingTestKit.pose(w, c["id"], c["pad"], AutoDockKit.ALT, AutoDockKit.OFF, Vector3.ZERO)
+	var inp: PilotInput = PilotInput.new()
+	inp.buttons = DOCK
+	for pl: int in [0, fs]:
+		var _r: CommandResult = w.apply_command(Command.pilot(pl, w.tick() + 1, inp))
+	w.step()
+	var sal: Salvage = w._econ.salvage
+	assert_bool(K.tethered(w, c["wreck"])).is_true()
+	assert_int(w.store().link[c["wreck"]]).is_equal(c["id"])    # the lower player slot linked first
+	assert_bool(sal.dock_spent(0)).is_true()
+	assert_bool(sal.dock_spent(fs)).is_false()
+	assert_int(sal.towed_count(h2)).is_equal(0)

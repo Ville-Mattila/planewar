@@ -62,7 +62,8 @@ static func drop_free_lift(r: ProbeResult, probe_params: ProbeParams, h_req: flo
 class_name BridgeParams extends RefCounted                                   # AI-08: LINK_BRIDGE / SAFETY law parameters per ship class, read-only
 const KEYS: PackedStringArray                                                # required top-level autopilot keys (+ the `flight` block)
 var gains: FlightGains; var probe: ProbeParams; var pull_up_tti_s: float     # safety_pull_up_tti_s (05 s2.4: 2.0 s)
-var ship: ShipDef; var rules: RulesDef                                       # base class def + world rules: the trim feed-forward's lift law   # GD-55 append: `var landing: LandingParams` (the `landing` block, null = no auto-dock for the class)
+var ship: ShipDef; var rules: RulesDef                                       # base class def + world rules: the trim feed-forward's lift law
+var landing: LandingParams                                                   # GD-55 append: the class's `landing` block for Assist.auto_dock; null = no auto-dock
 static func from_autopilot(ap: Dictionary, def: ShipDef, rules_def: RulesDef, tick_hz: int, flight_common: FlightCommonDef) -> BridgeParams
 static func table(content: ContentSet, rules_def: RulesDef, tick_hz: int) -> Array[BridgeParams]   # by local ship index; null: no autopilot def
 static func autopilot_raw(content: ContentSet, id: StringName) -> Dictionary # AutopilotDef.raw of `id`, {} when absent
@@ -78,7 +79,7 @@ static func dock_pick(ship_pos: Vector3, ids: PackedInt64Array, pos: PackedVecto
 static func ship_snapshot(out: ShipSnapshot, fwd: Vector3, up: Vector3, p: Vector3, v: Vector3, ground_h: float, bp: BridgeParams) -> void   # GD-55: the landing law's ship view
 
 class_name AssistStep extends RefCounted                                     # SimWorld step 4 driver, static only (A-73: SimWorld composes)
-static func run(store: EntityStore, players: PlayerTable, inputs: InputSlots, terrain: Terrain, bridge: Array[BridgeParams], probe: ProbeResult, scratch: PilotInput, dock: AutoDock = null) -> void   # GD-55: `dock` (sim/docking `AutoDock`) appended; null = no auto-dock
+static func run(store: EntityStore, players: PlayerTable, inputs: InputSlots, terrain: Terrain, bridge: Array[BridgeParams], probe: ProbeResult, scratch: PilotInput) -> void   # unchanged; auto-dock is `AutoDock.run` (sim/docking), called by SimWorld right after
 
 class_name AimSolver extends RefCounted                                      # AI-12, 05 s6.2/s6.8, R0 C1-03: straight-line intercept, static only
 static func intercept_time(r: Vector3, u: Vector3, speed: float) -> float    # |r + u t| = speed t, r = p_t - p_s, u = v_t - v_s; INF if none
@@ -135,7 +136,7 @@ var p: Vector3; var n: Vector3; var radius_m: float; var valid: bool; var busy: 
 silent tick, A-44 / A-45; R0 C2-08): one `TerrainProbe.probe` pass with h_req = `required_clearance(|v|)` into the caller's
 `probe` scratch, then `pull_up` when TTI < `pull_up_tti_s`, else `hold_velocity(v, drop_free_lift, trim_lead)`. Stateless
 (no hysteresis): the probe runs every tick. Rationale (the zero-trim sag, the A-69 lift, the AI-38 PULL_UP) and the step 4 wiring: ARCHIVE.md s1.
-`SimWorld` step 4 calls `AssistStep.run` (A-73); `BridgeParams` comes from the class's autopilot def (fixture `test/sim/ai/ai08_autopilots.json`).
+`SimWorld` step 4 calls `AssistStep.run` (A-73): ships under LINK_BRIDGE with a `BridgeParams` entry (not DOCKED / LANDED) fly `link_bridge`, ground units `link_bridge_ground`, structures keep the decayed input; `BridgeParams` comes from the class's autopilot def (fixture `test/sim/ai/ai08_autopilots.json`).
 
 **FlightController.** `b` is the basis as `SimView.basis(id)` returns it (x right, y up, z = -forward), `v` the world velocity,
 `up_local` the unit radial; no body rates are needed (SimView has none). `track_velocity` points the nose at the velocity
@@ -287,10 +288,10 @@ the latch: `st.release()`. The pad lost or taken sets `st.assist_off` until DOCK
 TTI (a human has no go-around). `LandingState.assist_near` is set by every acting tick within `radius_m` of the pad and survives
 `release()`: the sim reads it at the LANDING event (set = grade AUTO, unset = manual) and then calls `reset()`. Fill the snapshots with
 `tti_s` INF and `pad.threat` false. Wiring into `AssistStep` is GD-55 (below); `LANDING_ASSIST` and the grade itself wait for NET-18.
-**Wiring (GD-55).** `AssistStep.run` hands every possessed free ship (not LINK_BRIDGE, not DOCKED / LANDED, `BridgeParams.landing` set) to
+**Wiring (GD-55).** `AutoDock.run` (SimWorld, right after `AssistStep.run`) hands every possessed free ship (not LINK_BRIDGE, not DOCKED / LANDED, `BridgeParams.landing` set) to
 `AutoDock.step` (sim/docking owns the per-slot `LandingState`, pad id and S4 bytes: S8 keeps steer pure): entity input holds DOCK, pad = the
 landing's own while it lives (it gives up, `assist_off`, when that pad is gone) else the nearest friendly finished service pad (`pad.busy` =
 occupied or another ship heads its queue). It skips p while `Salvage.dock_claimed(p)` or `dock_spent(p)` (A-164 latch: Salvage sets it at the
 hook, `claim_docks` clears it), writes the entity slot only when `auto_dock` acted, never clears DOCK (W12 edge), calls `PilotTrack.note_assist`.
-**Contract impact (GD-55):** appends only: `AssistStep.run` `dock`, `BridgeParams.landing`, `Assist.dock_pick`, `Assist.ship_snapshot`; FORMAT 19.
+**Contract impact (GD-55):** appends only: `BridgeParams.landing`, `Assist.dock_pick`, `Assist.ship_snapshot`; FORMAT 19.
 needs content: `ap_hauler.landing` has no landing block, so a Hauler never auto-docks.

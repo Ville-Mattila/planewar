@@ -358,7 +358,8 @@ func _wire(rules: MatchRules) -> void:
 # `Assist.link_bridge`, and the possessed ship's DOCK-held landing law (`Assist.auto_dock` through `AutoDock`, GD-55).
 func _assist_substitution() -> void:
 	_econ.salvage.claim_docks()                               # GD-40 W12: the DOCK claims are decided once, here, before auto_dock
-	AssistStep.run(_store, _players, _inputs, _terrain, _bridge, _assist_probe, _assist_in, _assist_dock)
+	AssistStep.run(_store, _players, _inputs, _terrain, _bridge, _assist_probe, _assist_in)
+	_assist_dock.run(_players, _inputs, _bridge)              # GD-55: the DOCK-held landing law, for the players AssistStep skipped
 	_econ.docking.track(_inputs)                              # GD-15: the manual-landing record, DOCK held
 
 

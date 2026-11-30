@@ -60,6 +60,23 @@ func forget(p: int) -> void:
 	integ[p] = Vector3.ZERO
 
 
+## Step 4, right after `AssistStep.run` (SimWorld composes, A-73): every possessed ship slot not under LINK_BRIDGE (those are
+## `AssistStep`'s; the two are exclusive per player) goes to `step`; a possessed non-ship or a class without `BridgeParams` forgets.
+func run(players: PlayerTable, inputs: InputSlots, bridge: Array[BridgeParams]) -> void:
+	for p: int in PlayerTable.SLOTS:
+		var id: int = players.possessed[p]
+		if id == 0 or not _store.alive(id):
+			continue
+		var s: int = EntityId.slot(id)
+		if s >= InputSlots.ENTITY_SLOTS or _store.overlay[s] == ControlMachine.Overlay.LINK_BRIDGE:
+			continue
+		var d: int = _store.def_id[s] - DefRanges.SHIP_BASE
+		if _store.kind[s] != EntityStore.K_SHIP or d < 0 or d >= bridge.size() or bridge[d] == null:
+			forget(p)
+		elif (_store.flags[s] & (EntityStore.F_DOCKED | EntityStore.F_LANDED)) == 0:
+			step(p, id, s, inputs, bridge[d])
+
+
 ## One tick for player `p`, possessed ship `id` in entity slot `s` (a free ship, not under LINK_BRIDGE, not DOCKED / LANDED,
 ## with class parameters `bp`). Reads the entity input, writes it back only when the assist acted; DOCK stays in the slot
 ## (the W12 edge is read against it). Acting ticks are `PilotTrack.note_assist` ticks. A player whose press claimed a wreck
