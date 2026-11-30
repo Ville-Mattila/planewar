@@ -147,7 +147,7 @@ static func for_ship(ap: Dictionary, def: ShipDef, rules: RulesDef, tick_hz: int
 static func for_ground(ap: Dictionary, rules: RulesDef, tick_hz: int) -> OverlayParams              # safety_min_hold_s only
 class_name DockedMode extends RefCounted           # AI-45: DOCKED mode against the real Docking (R0 B.24 A-119), static
 static func note_alert(st: AiState, ev: SimEvent, brains: Array[AiBrain]) -> void   # ALERT WAITING_FOR_ICE / ORE (a = kind, b = ship of a class whose brain `hears_service_pause`) -> OV_SVC_PAUSED, kept across Overlays.enter / clear; AiDriver.on_event feeds it
-static func leaves(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float) -> bool   # service_progress full, or paused and fuel01 >= auto_launch01; the Bomber: an order head exists (a RETURN head waits for the full service; BUG-7)
+static func leaves(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float) -> bool   # service_progress full, or paused and fuel01 >= auto_launch01; the Bomber: an order head exists; a RETURN head only once the service is full (A-167)
 static func clear(st: AiState, s: int) -> void             # ends the pause memory (the ship flew)
 class_name Overlays extends RefCounted             # AI-08: 05 s2.4 overlays executed in step 3, static
 const NONE: int; const SAFETY: int; const RECOVER_CEILING: int   # = ControlMachine.Overlay ordinals

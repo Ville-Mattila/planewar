@@ -274,6 +274,31 @@ func test_a_return_issued_after_serviced_completes_at_launched() -> void:
 	assert_int(_standing(id)).is_equal(0)
 
 
+func test_on_an_open_pad_of_another_team_the_return_completes_only_at_launched() -> void:
+	var relay: int = DockingTestKit.pad(_w, &"relay_station", EntityStore.NONE_U8, EntityStore.NONE_U8, 700.0)
+	var id: int = DockingTestKit.direct(_w, &"hauler", 0, 0, DockingTestKit.far(_w))   # a capturer on an open pad (D14)
+	DockingTestKit.dock(_w, id, relay)
+	_w.store().fuel[EntityId.slot(id)] = DockingTestKit.ship_def(&"hauler").fuel_s * 0.5
+	_order(id, OrderSpec.make(OrderSpec.Kind.RETURN))
+	var all: Array[SimEvent] = []
+	for _k: int in 3 * _hz:
+		_w.step()
+		all.append_array(_w.drain_events())
+	assert_int(_count(all, SimEvent.Kind.SERVICED, id)).is_equal(0)
+	assert_int(_count(all, SimEvent.Kind.ORDER_DONE, id)).is_equal(0)
+	assert_int(_head_kind(id)).is_equal(OrderSpec.Kind.RETURN)
+	assert_bool(DockingTestKit.possess(_w, id, 0)).is_true()
+	var hit: Array[SimEvent] = []
+	for _k: int in _hz:
+		hit = _pilot_step(1.0)
+		all.append_array(hit)
+		if _at(hit, SimEvent.Kind.LAUNCHED, id) >= 0:
+			break
+	assert_int(_at(hit, SimEvent.Kind.ORDER_DONE, id)).is_greater(_at(hit, SimEvent.Kind.LAUNCHED, id))
+	assert_int(_count(all, SimEvent.Kind.ORDER_DONE, id)).is_equal(1)
+	assert_int(_standing(id)).is_equal(0)
+
+
 func test_without_the_orders_seam_nothing_is_completed() -> void:
 	_w.economy().docking.orders = null
 	var id: int = _docked(_pad)

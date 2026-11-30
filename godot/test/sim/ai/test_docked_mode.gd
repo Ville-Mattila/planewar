@@ -236,15 +236,13 @@ func _patrol_spec() -> OrderSpec:
 
 
 func _player_order(id: int, spec: OrderSpec) -> void:
-	var r: CommandResult = _w.apply_command(Command.order(0, PackedInt32Array([id]), spec))
-	assert_int(r.code).is_equal(CommandResult.Code.ACCEPTED)
+	assert_int(_w.apply_command(Command.order(0, PackedInt32Array([id]), spec)).code).is_equal(CommandResult.Code.ACCEPTED)
 
 
 # The RTB rule's system RETURN (FLAG_PREPEND, issuer -1), through the sink the brains use (TA-59).
 func _system_return(id: int) -> void:
 	var spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.RETURN, 0, Vector3.ZERO, OrderSpec.FLAG_PREPEND)
-	var r: CommandResult = _w._sink.submit(Command.order(0, PackedInt32Array([id]), spec))
-	assert_int(r.code).is_equal(CommandResult.Code.ACCEPTED)
+	assert_int(_w._sink.submit(Command.order(0, PackedInt32Array([id]), spec)).code).is_equal(CommandResult.Code.ACCEPTED)
 
 
 func _returns_done(id: int) -> int:
@@ -269,8 +267,7 @@ func _steps(n: int) -> void:
 
 
 func _head_kind(id: int) -> int:
-	var head: OrderSpec = _w.view().order_head(id)
-	return head.kind if head != null else -1
+	return _w.view().order_head(id).kind if _w.view().order_head(id) != null else -1
 
 
 func test_bug7_a_dart_home_on_a_system_return_launches_once_and_resumes_its_patrol() -> void:
@@ -336,24 +333,31 @@ func test_bug7_the_bomber_leaves_on_any_order_head_and_a_return_waits_for_the_se
 	var id: int = _docked(&"bomber", 0.5)
 	_player_order(id, OrderSpec.make(OrderSpec.Kind.RETURN, _pad))
 	_steps(1)
-	var st: AiState = _d.state
-	var s: int = EntityId.slot(id)
-	assert_bool(DockedMode.leaves(id, s, _w.view(), st, true, -1.0)).override_failure_message("RETURN before service").is_false()
+	assert_bool(DockedMode.leaves(id, EntityId.slot(id), _w.view(), _d.state, true, -1.0)).override_failure_message("RETURN before service").is_false()
 	assert_int(_run(id, 40 * _hz, SimEvent.Kind.SERVICED)).is_greater(0)
 	assert_int(_head_kind(id)).is_equal(-1)                                       # completed by Docking
-	assert_bool(DockedMode.leaves(id, s, _w.view(), st, true, -1.0)).is_false()   # no head: stays (AUTO = DOCKED)
+	assert_bool(DockedMode.leaves(id, EntityId.slot(id), _w.view(), _d.state, true, -1.0)).is_false()   # no head: stays (AUTO = DOCKED)
 	_player_order(id, OrderSpec.make(OrderSpec.Kind.RETURN, _pad))                 # a RETURN after SERVICED, the service full
 	_steps(1)
-	assert_bool(DockedMode.leaves(id, s, _w.view(), st, true, -1.0)).is_true()
+	assert_bool(DockedMode.leaves(id, EntityId.slot(id), _w.view(), _d.state, true, -1.0)).is_true()
 	assert_int(_run(id, 4 * _hz)).override_failure_message("the order head did not launch it").is_greater(0)
 	assert_int(_returns_done(id)).is_equal(2)                                     # the second one at LAUNCHED
+
+
+func test_bug7_a_bomber_with_a_head_of_another_kind_leaves_at_once_unserviced() -> void:
+	var id: int = _docked(&"bomber", 0.5)
+	_player_order(id, OrderSpec.make(OrderSpec.Kind.MOVE, 0, DartKit.above(_w, Vector3(1, 0.4, 0), 500.0)))
+	_steps(1)
+	assert_float(_w.view().service_progress(id).x).is_less(1.0)                    # the service is unfinished
+	assert_bool(DockedMode.leaves(id, EntityId.slot(id), _w.view(), _d.state, true, -1.0)).is_true()
+	assert_int(_run(id, 4 * _hz)).override_failure_message("a non-RETURN head must leave at once").is_greater(0)
+	assert_int(_count(SimEvent.Kind.SERVICED, id)).is_equal(0)
 
 
 func test_bug7_a_paused_fuel_exit_completes_the_return_at_launched_and_does_not_reland() -> void:
 	_w._players.team_ore[0] = 0
 	var id: int = _docked(&"dart", 0.6)
-	var hp01: float = (1.0 + Def.num((Ai14Kit.ap(&"dart")["rtb"] as Dictionary)["hp01"])) * 0.5   # damaged, above rtb.hp01
-	_w.store().hp[EntityId.slot(id)] = float(Ai14Kit.ship(&"dart").hp) * hp01
+	_w.store().hp[EntityId.slot(id)] = float(Ai14Kit.ship(&"dart").hp) * (1.0 + Def.num((Ai14Kit.ap(&"dart")["rtb"] as Dictionary)["hp01"])) * 0.5
 	_player_order(id, _patrol_spec())
 	_system_return(id)
 	var launched: int = -1
@@ -378,8 +382,7 @@ func test_bug7_a_paused_fuel_exit_completes_the_return_at_launched_and_does_not_
 func test_bug7_below_rtb_hp_each_relanding_is_a_new_return_completed_at_its_launch() -> void:
 	_w._players.team_ore[0] = 0
 	var id: int = _docked(&"dart", 0.6)
-	var hp01: float = Def.num((Ai14Kit.ap(&"dart")["rtb"] as Dictionary)["hp01"]) * 0.75
-	_w.store().hp[EntityId.slot(id)] = float(Ai14Kit.ship(&"dart").hp) * hp01
+	_w.store().hp[EntityId.slot(id)] = float(Ai14Kit.ship(&"dart").hp) * Def.num((Ai14Kit.ap(&"dart")["rtb"] as Dictionary)["hp01"]) * 0.75
 	_player_order(id, _patrol_spec())
 	_system_return(id)
 	_steps(60 * _hz)
