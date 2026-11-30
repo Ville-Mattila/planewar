@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 MAGIC = b"PWR1"
 END_MAGIC = b"PWRE"
-PROTOCOL_VERSION = 2
+PROTOCOL_VERSION = 3   # NET-63 (R0 B.34 A-165): tow events + flags bit 6; no record layout change
 FRAME_HEADER = 9
 FOOTER = 44
 KEYFRAME, DELTA, EVENTS, CHAT, INPUT_SUMMARY, PROJECTILES = 1, 2, 3, 4, 5, 6

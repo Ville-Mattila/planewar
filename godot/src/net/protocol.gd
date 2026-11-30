@@ -5,7 +5,7 @@ class_name Protocol
 ## (04 s2.2: bump PROTOCOL_VERSION on any layout change). Enumerations are append-only (R0 B.3).
 
 ## 04 s2.2. A mismatch is REFUSE(VERSION); there is no negotiation in v1.
-const PROTOCOL_VERSION: int = 2             # 2: NET-61 barrel u8 in FULL / A-DELTA records (R0 B.31 A-152)
+const PROTOCOL_VERSION: int = 3             # 3: NET-63 TETHERED / UNTETHERED events + flags bit 6 on Hauler / wreck (R0 B.34 A-165); 2: NET-61 barrel u8 (R0 B.31 A-152)
 
 # region message ids (04 s2.3). < 0x80 client -> server, >= 0x80 server -> client.
 const HELLO: int = 0x01
@@ -168,7 +168,7 @@ enum EventKind { SPAWN, DEATH, HIT, BOMB_IMPACT, DOCKED, SERVICED, LAUNCHED, ORD
 		POSSESSED, RELEASED, BUILD_STARTED, BUILD_DONE, STRUCTURE_LOST, LOW_POWER, ALERT, CORE_EXPOSURE,
 		MATCH_END, CAP_REACHED, WRECK_SPAWNED, WRECK_SALVAGED, CEILING_RELEASE, HANDOVER,
 		PLAYER_ELIMINATED, LOCK_ACQUIRED, LOCK_BROKEN, CAPTURE_PROGRESS, CAPTURED, SALVAGE_DELIVERED,
-		LANDING, SHIELD_COLLAPSE, POSSESS_REQUESTED, CANISTER_DEPLOYED, CANISTER_COLLECTED }
+		LANDING, SHIELD_COLLAPSE, POSSESS_REQUESTED, CANISTER_DEPLOYED, CANISTER_COLLECTED, TETHERED, UNTETHERED }
 enum ReleaseReason { PLAYER, DEATH, CEILING, HANDOVER, DISCONNECT, MATCH, INVALID, ADMIN }   # RELEASED.reason
 enum ControlState { AUTO, ORDERED, POSSESSED }                                 # snapshot flags bits 0-1
 enum DockState { FLYING, LANDING_ASSIST, DOCKED, LAUNCHING }                   # pilot block dock_state

@@ -11,6 +11,7 @@ const K_WRECK: int = 3
 const F_ALIVE: int = 1                      ## EntityStore.F_* (flags)
 const F_DOCKED: int = 2
 const F_POSSESSABLE: int = 8
+const F_TETHERED: int = 128                 ## NET-63: derived from the TETHERED pairs (NetTow), never from bit 6 of a ship
 const MASK_PROJECTILE: int = 16             ## Spatial.MASK_PROJECTILE (ids_near masks are 1 << kind)
 const BOOST_MASK: int = 3                   ## PilotBlock.boost_state bits 0-1 = SimView.boost_state
 const SERVICE_DOCKED: int = 1               ## SimView.service_state DOCKED
@@ -26,6 +27,7 @@ var render_tick: float = 0.0
 var stale: bool = false                     ## render_tick is more than 3 ticks past the newest snapshot: frozen
 var team_wire: TeamStateWire = TeamStateWire.new()
 var pose: NetPose
+var tow: NetTow                             ## NET-63: wreck <-> towing ship pairs from TETHERED / UNTETHERED
 var roster: Roster
 var decoder: SnapshotDecoder
 var defs: NetDefs = NetDefs.new()
@@ -39,6 +41,7 @@ func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void:
 	decoder = decoder_ref
 	pose = NetPose.new(decoder.store, roster)
 	pose.decoder = decoder
+	tow = NetTow.new(roster_ref)
 	var _a: int = _possessor.resize(Roster.CAPACITY)
 	_possessor.fill(NONE)
 	var _b: int = _possessor_gen.resize(Roster.CAPACITY)
@@ -60,8 +63,20 @@ func bind(net_defs: NetDefs, map_terrain: Terrain) -> void:
 ## Picks the frames for `render_tick` (04 s5.6): interpolation, dead reckoning <= 3 ticks, then frozen + stale.
 func sample(at_render_tick: float) -> void:
 	render_tick = at_render_tick
+	tow.apply(at_render_tick)
 	pose.sample(at_render_tick)
 	stale = pose.stale
+
+
+## TETHERED (`tethered`, wreck index, ship index) / UNTETHERED, WRECK_SALVAGED or a wreck's DEATH (not tethered) stamped
+## `at_tick` (the EVENTS packet tick); applied by `sample` once the render tick reaches it (NetTow). NET-63.
+func on_tow(wreck_index: int, ship_index: int, tethered: bool, at_tick: int) -> void:
+	tow.queue(wreck_index, ship_index, tethered, at_tick)
+
+
+## ROSTER_REMOVE of roster index `index` (ClientSession): its tow pair ends, a removed ship's count is voided (NetTow.on_remove).
+func on_roster_remove(index: int) -> void:
+	tow.on_remove(index)
 
 
 ## POSSESSED (player) / RELEASED (player NONE) for roster index `index`; the own slot's possession follows.
@@ -227,7 +242,17 @@ func flags(id: int) -> int:
 	var d: int = roster.def_of(i)
 	if defs.valid(d) and defs.possessable[d] != 0 and defs.kind_of(d, i) != K_WRECK:
 		out |= F_POSSESSABLE
+	if tow.tethered(i, flags_byte(i)):
+		out |= F_TETHERED
 	return out
+
+
+## The towing ship of a wreck from a TETHERED pair (R0 B.34 A-165); 0 for a free wreck, a late joiner's towed wreck (field_unknown)
+## and every other entity (the pad end of a ship's link is NET-39's).
+func link(id: int) -> int:
+	var i: int = index_of(id)
+	var s: int = tow.pair_of(i) if i >= 0 else NetTow.NONE
+	return id_at(s) if s >= 0 else 0
 
 
 func radius(id: int) -> float:

@@ -69,7 +69,7 @@ func _byte(deg: float) -> int:
 
 
 func test_protocol_version_is_bumped() -> void:
-	assert_int(Protocol.PROTOCOL_VERSION).is_equal(2)
+	assert_int(Protocol.PROTOCOL_VERSION).is_greater_equal(2)       # NET-63 raised it to 3
 	assert_int(Codec.BARREL_BYTES).is_equal(1)
 	assert_int(SnapshotCodec.MASK_BARREL).is_equal(0x40)
 	assert_int(SnapshotMasks.MASK_BARREL).is_equal(0x40)
