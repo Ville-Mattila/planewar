@@ -42,7 +42,7 @@ var _made_at: PackedInt32Array = PackedInt32Array()      ## unit def -> factory 
 var _unit_defs: PackedInt32Array = PackedInt32Array()    ## every ship / ground def id
 var _requires: Array[PackedInt32Array] = []              ## def -> the structure defs it needs finished (tech, 02 s5)
 var _have_done: PackedInt32Array = PackedInt32Array()    ## the think's finished counts by def (BookContext.have_done)
-var _ore: float = 0.0
+var _ore: float = 0.0                                    ## Ore the team can still spend: stockpile - SimView.team_owed (AI-52)
 var _ice: float = 0.0
 var _last_rej_def: int = -1
 var _last_rej_cell: int = -1
@@ -118,9 +118,11 @@ func bind_think(v: SimView, sink: CommandSink, perc: Perception, slot: int, tick
 		bind_doctrine(slot, v.player_state(slot).doctrine)
 	_cost_ore = _tbl_ore[slot]
 	_cost_ice = _tbl_ice[slot]
-	var sp: Vector3 = v.stockpile(v.player_state(slot).team)
-	_ore = sp.x
-	_ice = sp.y
+	var team: int = v.player_state(slot).team
+	var sp: Vector3 = v.stockpile(team)
+	var owed: Vector2 = v.team_owed(team)   # AI-52 (R0 B.34 A-169): the sim prices what it has not yet charged; never summed here
+	_ore = sp.x - owed.x
+	_ice = sp.y - owed.y
 	_v = v
 	_sink = sink
 	_perc = perc
@@ -148,6 +150,7 @@ func _present_at(dir: Vector3) -> bool:
 	return false
 
 
+## The Ore and Ice of `n` of `def_id` against stockpile minus what the team's QUEUED sites and unstarted queue items still owe.
 func affordable(_kind: int, def_id: int, n: int) -> bool:
 	return float(_cost_ore[def_id] * n) <= _ore and float(_cost_ice[def_id] * n) <= _ice
 
