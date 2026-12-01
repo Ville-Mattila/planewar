@@ -50,7 +50,7 @@
       "id": "bulwark_standard",
       "status": "core",
       "tags": [],
-      "_doc": "bulwark_standard: 05 s7.3 (as patched: the home-trap Outpost pair replaces the 2 Pylons, the Extractor waits have:outpost>=1) with 2 fits. (1) The home-trap move goes out when ore>=520 (Outpost 450 x bulwark cost_ore 1.15, rounded to 5 by DoctrineResolver), so the escort finds the Outpost paid when it arrives: the escort Dart orbits the site at 200-650 m and leaves on fuel (AI-24 PR), so a funds wait at the site loses presence. (2) The home steps end at flak_battery: measured, the Outpost is placed 2:26 and the Flak 3:12 in both slots, and the Flak is paid from the 4:20 delivery, so the next 05 steps cannot be paid by 5:00. Cut (reactive phase, 05 s7.5 Pads / Defence): pad, hangar (have:pad>=1, C2-14), produce lancer 1, set_replenish dart 2, sensor_mast. The contested Expansion pair (t>=330) is the deferred tail: pending at the hand-over, its gate is the reactive Expansion rule's time (A-163).",
+      "_doc": "bulwark_standard: 05 s7.3 (as patched: the home-trap Outpost pair replaces the 2 Pylons, the Extractor waits have:outpost>=1) with 2 fits. (1) The home-trap move carries no gate, as 05 s7.3 gives it (CONTENT-7, after the AI-53 review). (2) The home steps end at flak_battery: measured, the Outpost is placed 2:26 and the Flak 3:12 in both slots, and the Flak is paid from the 4:20 delivery, so the next 05 steps cannot be paid by 5:00. Cut (reactive phase, 05 s7.5 Pads / Defence): pad, hangar (have:pad>=1, C2-14), produce lancer 1, set_replenish dart 2, sensor_mast. The contested Expansion pair (t>=330) is the deferred tail: pending at the hand-over, its gate is the reactive Expansion rule's time (A-163).",
       "doctrine": "bulwark",
       "weight": 2,
       "steps": [
@@ -59,7 +59,7 @@
         {"do": "build", "def": "autocannon_turret", "near": "approach:nearest_enemy"},
         {"do": "produce", "def": "dart", "n": 1},
         {"do": "build", "def": "solar_array", "near": "core", "skip_if_have": "solar_array>=2"},
-        {"do": "order", "kind": "move", "unit": "dart|lancer", "to": "outpost_site:home_trap", "when": "ore>=520"},
+        {"do": "order", "kind": "move", "unit": "dart|lancer", "to": "outpost_site:home_trap"},
         {"do": "build", "def": "outpost", "near": "outpost_site:home_trap", "when": "presence"},
         {"do": "build", "def": "ice_extractor", "near": "cold_trap:home", "when": "have:outpost>=1"},
         {"do": "produce", "def": "hauler", "n": 1},
