@@ -114,6 +114,11 @@ func _check_compact(shield: bool) -> void:
 	assert_float(drawn.position.y - b.end.y).is_equal_approx(HudMath.param("chase_gap_du"), 0.01)
 	assert_bool(drawn.intersects(ChaseLayout.guide_rect(canvas))).is_false()
 	assert_float(drawn.position.y - ChaseLayout.guide_rect(canvas).end.y).is_greater_equal(HudMath.param("chase_gap_du") - 0.01)
+	var gd: Rect2 = Rect2(_hud.guide.position + _hud.guide.content_rect().position, _hud.guide.content_rect().size)   # what the guide really draws (UX-57)
+	assert_bool(ChaseLayout.guide_rect(canvas).encloses(gd)).is_true()
+	assert_bool(gd.intersects(drawn)).is_false()
+	for r: Rect2 in _reference_rects():
+		assert_bool(gd.intersects(r)).is_false()
 	for r: Rect2 in _reference_rects():
 		assert_bool(drawn.intersects(r)).is_false()
 		assert_bool(b.intersects(r)).is_false()
@@ -156,8 +161,95 @@ func test_regular_800x500_keeps_the_stack_anchor_and_badge_in_the_cluster() -> v
 	assert_float(drawn.position.y - ChaseLayout.guide_rect(canvas).end.y).is_greater_equal(HudMath.param("chase_gap_du"))
 
 
-func test_strip_fits_budget_in_en_at_12_du_text() -> void:
+## UX-57: COMPACT strip <= strip_max_w_du x strip_max_h_du with the shipped font at the strip text size, per locale.
+func test_strip_fits_budget_in_every_shipped_locale() -> void:
 	_hud.set_profile(UiScale.Profile.COMPACT)
 	assert_int(HudText.strip_font_size()).is_greater_equal(12)
-	assert_float(_hud.status.content_rect().size.x).is_less_equal(216.0)
-	assert_float(_hud.status.content_rect().size.y).is_less_equal(40.0)
+	var saved: String = TranslationServer.get_locale()
+	for loc: String in ["en", "fi"]:
+		TranslationServer.set_locale(loc)
+		var rc: Rect2 = _hud.status.content_rect()
+		print("UX-57 strip %s: %.1f x %.1f du" % [loc, rc.size.x, rc.size.y])
+		assert_float(rc.size.x).is_less_equal(HudMath.param("strip_max_w_du"))
+		assert_float(rc.size.y).is_less_equal(HudMath.param("strip_max_h_du"))
+	TranslationServer.set_locale(saved)
+
+
+## UX-57: the Landing guide is ship-only and yields to the barrel readout (06 s6.4).
+func _on_sphere(alt: float, east: float) -> Vector3:
+	return WorldTestKit.at(0.0, east).normalized() * (Sphere.PLANET_RADIUS + alt)
+
+
+func _near_pad_dart() -> int:
+	var _pad: int = WorldTestKit.spawn(_w, &"pad", 0, 0, _on_sphere(0.0, -2300.0))
+	return WorldTestKit.spawn(_w, &"dart", 0, 0, _on_sphere(150.0, -2200.0))
+
+
+func test_crawler_near_a_pad_shows_the_barrel_and_no_guide() -> void:
+	var _pad: int = WorldTestKit.spawn(_w, &"pad", 0, 0, _on_sphere(0.0, -2300.0))
+	_possess(_crawler)
+	assert_bool(LandingHudData.from_view(_w.view(), _crawler, 0.0, 0.0).visible).is_true()    # the pad rule alone would show it
+	assert_bool(_hud.barrel.visible).is_true()
+	assert_bool(_hud.guide.visible).is_false()
+
+
+func test_dart_near_a_pad_shows_the_guide_and_no_barrel() -> void:
+	var near: int = _near_pad_dart()
+	_possess(near)
+	assert_bool(_hud.guide.visible).is_true()
+	assert_bool(_hud.barrel.visible).is_false()
+
+
+func test_guide_hides_when_far_from_a_pad_and_after_release() -> void:
+	_possess(_dart)        # 500 m up, no pad: no guide
+	assert_bool(_hud.guide.visible).is_false()
+	var near: int = _near_pad_dart()
+	var _r: CommandResult = _w.apply_command(Command.release(0))
+	_w.step()
+	_possess(near)
+	assert_bool(_hud.guide.visible).is_true()
+	_r = _w.apply_command(Command.release(0))
+	_w.step()
+	_host.refresh()
+	assert_bool(_hud.guide.visible).is_false()
+
+
+func test_guide_in_chase_truth_table() -> void:
+	assert_bool(LandingMath.guide_in_chase(true, true, false)).is_true()
+	assert_bool(LandingMath.guide_in_chase(true, true, true)).is_false()
+	assert_bool(LandingMath.guide_in_chase(true, false, false)).is_false()
+	assert_bool(LandingMath.guide_in_chase(false, true, false)).is_false()
+
+
+## UX-57: the COMPACT Landing guide, measured with the shipped font at the strip text size, in every shipped locale:
+## labels, bars, wrapped cues (all phases) and the pad ring fit guide_rect and keep guide_min_gap_du between them.
+func test_compact_guide_text_fits_and_clears_in_every_shipped_locale() -> void:
+	_hud.set_profile(UiScale.Profile.COMPACT)
+	var saved: String = TranslationServer.get_locale()
+	var box: Rect2 = Rect2(0.0, 0.0, HudMath.param("landing_guide_w_du"), HudMath.param("landing_guide_h_du"))
+	for loc: String in ["en", "fi"]:
+		TranslationServer.set_locale(loc)
+		var labels: PackedStringArray = _hud.guide.worst_labels()
+		var ring: Rect2 = GuideLayout.ring_rect(labels)
+		assert_bool(box.encloses(ring)).is_true()
+		for i: int in labels.size():
+			var lab: Rect2 = GuideLayout.label_rect(i, labels[i])
+			var bar: Rect2 = GuideLayout.bar_rect(i)
+			assert_bool(box.encloses(lab)).override_failure_message("%s label %d %s" % [loc, i, lab]).is_true()
+			assert_bool(box.encloses(bar)).is_true()
+			assert_bool(GuideLayout.clear(lab, ring)).is_true()
+			assert_bool(GuideLayout.clear(bar, ring)).is_true()
+			assert_bool(GuideLayout.clear(lab, bar)).override_failure_message("%s label %d vs its own bar %s %s" % [loc, i, lab, bar]).is_true()
+			if i > 0:       # the label under a bar clears it
+				assert_bool(GuideLayout.clear(lab, GuideLayout.bar_rect(i - 1))).override_failure_message("%s label %d vs bar above" % [loc, i]).is_true()
+		for cue: String in _hud.guide.all_cues():
+			var cr: Rect2 = GuideLayout.cue_rect(cue, labels)
+			print("UX-57 guide %s: cue '%s' %s ring %s" % [loc, cue, cr, ring])
+			assert_bool(box.encloses(cr)).override_failure_message("%s cue '%s' %s outside %s" % [loc, cue, cr, box]).is_true()
+			for i: int in labels.size():
+				assert_bool(GuideLayout.clear(cr, GuideLayout.label_rect(i, labels[i]))).override_failure_message("%s cue '%s' vs label %d" % [loc, cue, i]).is_true()
+				assert_bool(GuideLayout.clear(cr, GuideLayout.bar_rect(i))).is_true()
+			if cue == TranslationServer.translate(&"hud.land.hover"):      # the ring only shows with the hover cue
+				assert_bool(GuideLayout.clear(cr, ring)).override_failure_message("%s hover cue %s vs ring %s" % [loc, cr, ring]).is_true()
+		assert_bool(box.encloses(_hud.guide.content_rect())).is_true()
+	TranslationServer.set_locale(saved)

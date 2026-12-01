@@ -347,7 +347,7 @@ x: 0       90      180      270      360      450      540      630     720
 | RELEASE | bottom-right | centre (-76, -236), above DOCK | 56 | amber |
 | Consumables (status cluster: rows and rings) | bottom-centre, content-centred | (0, -8) | COMPACT strip <= 216 x 40 drawn (12 du text, no badge); REGULAR stack 68 x 110 drawn (136 with the Core shield badge); control box 260 x 140 | - |
 | Barrel readout (ground units with a barrel) | centred above Consumables | bottom edge `chase_gap_du` (8) above the cluster's drawn top | 112 x 48 | - |
-| Landing guide | centre | (0, +82) | 220 x 64 | - |
+| Landing guide | centre | (0, +77) | 220 x 74 (y 210-284 at the reference rect; COMPACT draws 12 du text) | - |
 | Core shield chip (COMPACT only; REGULAR draws the badge in the cluster) | top-centre, right of the feed ticker | (+188, 52) | 120 x 20 | - |
 
 **Right-half budget.** FIRE, BOMB, BOOST, BRAKE, DOCK and RELEASE are six touch controls; at most one further contextual control may join the right half (a hard UI lint: no more than 7 touch controls on the right half of Chase). The wing orders ride the FIRE long-press radial and the ping wheel; PING sits in the top bar; FLIP is a gesture on the stick zone, so none of them adds a button.
@@ -1147,3 +1147,4 @@ Revised 2026-10-10 against R0 (binding), the owner decisions and 01 v1.1.
 | C3-24 | s13 pad-time telemetry |
 | R0 B.9 A-16, A-17, A-18 (CONTRACT-0 amendments 02, 2026-10-13) | s8 Pause (`pause_scope`); s9.1 and s9.3 Offline caps (`caps_web_mobile`); s11 locale keys `promise.<id>.audience` / `.human_target` live in `content/locale/*.json` (02 s15) |
 | R0 B.31 A-153, A-154 (CONTRACT-0 amendments 25, 2026-11-19) | s3.2 ground row and the Barrel paragraph: `pitch` = barrel elevation rate (+ raises, 0 holds); barrel controls per input class; ground mapper UX-48 |
+| UX-57 (PR #241, Architect ack 2026-12-01) | s4.3 Landing guide row: (0, +82), 220 x 64 -> (0, +77), 220 x 74 (y 210-284; bottom edge unchanged). Measured: three label-over-bar rows need 73 du in EN and FI at 12 du text (`test_compact_guide_text_fits_and_clears_in_every_shipped_locale`); mirrors `hud.json` `landing_guide_h_du` 74, `landing_guide_dy_du` 77 |
