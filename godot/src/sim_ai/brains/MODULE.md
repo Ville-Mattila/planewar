@@ -83,7 +83,7 @@ var pitch_over_agl: float; var launch_climb_agl: float; var launch_max_speed: fl
 var guard_orbit: float; var guard_engage: float; var loiter_alt: float; var ghost_ticks: int; var bomb_def: ProjectileDef; var bomb_damage: float; var bomb_interval: float; var rules: RulesDef
 var threat_kind: PackedByteArray; var threat_range: PackedFloat32Array; var threat_scan: float; var hp_by_def: PackedFloat32Array; var rtb_ammo: int
 var has_gun: bool; var has_bombs: bool; var has_rockets: bool; var secondary: WeaponDef; var no_pad_retry_ticks: int   # AI-14: the blocks a class needs follow its weapons; order_rules no_pad_retry_s
-var hold_speed: float; var think_s: float          # AI-53: guidance.hold_orbit_speed_mps (optional: absent = v_cruise), think_ticks in seconds
+var hold_speed: float; var think_s: float          # AI-53 / CONTENT-8 (R0 A-172): guidance.hold_orbit_speed_mps required with the guidance block (v_cruise fallback only for old saves / fixtures), think_ticks in seconds
 static func from_content(ap: Dictionary, def: ShipDef, c: ContentSet) -> DartParams;  func ticks(s: float) -> int;  static func block(d: Dictionary, k: String) -> Dictionary
 class_name LancerBrain extends DartBrain           # AI-14: 05 s6.4 Lancer (AUTO GUARD on the structure cluster, ground-first, rockets on the lock)
 var lp: LancerParams; var stats_lock_starts: int; var stats_fire2_acts: int; var stats_cluster_queries: int; var stats_weapon_acts: int; var stats_weapon_visible: int

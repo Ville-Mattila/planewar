@@ -49,7 +49,7 @@ func test_dart_params_read_the_hold_orbit_speed_and_fall_back_to_v_cruise() -> v
 	var bare: Dictionary = ap.duplicate(true)
 	var _e: bool = (bare["guidance"] as Dictionary).erase("hold_orbit_speed_mps")
 	var q: DartParams = DartParams.from_content(bare, dart, c)
-	assert_object(q).is_not_null()                          # optional: absent is not a missing key
+	assert_object(q).is_not_null()                          # required with the block (R0 A-172); the absent-key fallback is kept for old saves / fixtures
 	assert_float(q.hold_speed).is_equal(dart.v_cruise)
 	for id: StringName in [&"lancer", &"bomber", &"scout"]:
 		var sd: ShipDef = OrbitKit.ship(c, id)
