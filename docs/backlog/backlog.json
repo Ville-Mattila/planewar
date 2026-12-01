@@ -8813,8 +8813,10 @@
       "05 s4.4",
       "05 s3.1"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 234,
+    "notes": "autopilots.schema guidance.required gains hold_orbit_speed_mps (owner 2026-12-01); 05 s4.4 nine keys, s3.2 HOLD/GUARD rows (task said s3.1); R0 row A-172 reserved for the next PM batch"
   },
   {
     "id": "CONTENT-9",
@@ -9223,6 +9225,26 @@
     "notes": "SimView block moved verbatim to godot/src/sim/view/MODULE.md (parent 248/300); gen_module_api # owns: directive (owner defaults: keep it, stop at 248); R0 B.35 A-170; SimView appends now go to sim/view/MODULE.md"
   },
   {
+    "id": "PM-9",
+    "title": "Architect: R0 amendments batch for the 1 Dec run (A-171 AI-52 same-think deduction, A-172 hold_orbit_speed_mps required)",
+    "lane": "architect",
+    "tier": "Fable",
+    "size_days": 0.25,
+    "depends_on": [
+      "AI-52",
+      "CONTENT-8"
+    ],
+    "milestone": "M3",
+    "acceptance": "docs/reviews/R0-resolution-register.md and a new R0-amendments-30.md record A-171 (the AI-52 ruling on PR #229: CommanderHost deducts its own ACCEPTED build/produce cost from the think's cached Ore/Ice; owner defaults: other-slot same-tick commands uncovered in v1) and A-172 (CONTENT-8: guidance.hold_orbit_speed_mps required when guidance is present) using the row texts drafted in the PR #229 and #234 rulings; B.1 (~:249) and the A-93 row (~:577) say guidance has 9 keys; autopilots.schema.json's description cites R0 A-172; 10 s4 revision log row; validate_content and pytest tools/tests green. The A-139 cause-clause correction from the GD-58 ack waits for AI-56's re-measure and is not part of this batch",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/229#issuecomment-7302326782",
+      "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303062479",
+      "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303302341"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
     "id": "BUG-4",
     "title": "sim+sim_ai: start-kit Harvester spawns empty 500 m from Field A instead of already mining (R0 B.6), and the AI-16 brain picks a far-side mining spot (AI-24 finding)",
     "lane": "sim+sim_ai",
@@ -9470,6 +9492,26 @@
       "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
       "05 s3.1",
       "R0 B.27 A-128"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
+    "id": "AI-57",
+    "title": "sim_ai + docs: hold_orbit_speed_mps is required, not optional, everywhere it is described (CONTENT-8 review follow-up)",
+    "lane": "sim_ai",
+    "tier": "Haiku",
+    "size_days": 0.1,
+    "depends_on": [
+      "CONTENT-8"
+    ],
+    "milestone": "M3",
+    "acceptance": "godot/src/sim_ai/brains/MODULE.md (~:86), the dart_params.gd (~:72) comment and the test_ai53_contract.gd (~:52) comment say guidance.hold_orbit_speed_mps is required when the guidance block is present (R0 A-172), not optional; if a code path still falls back for a missing key, it stays (old saves / fixtures) but the comment says why; 05 s4.4's stale 'not in the example above until AI-19' sentence is removed and the 05 s3.2 MOVE row names the orbit-speed approach (Architect ack, 10 s4.3); gen_module_api --check and sim_ai suites green; no behaviour change",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303302341",
+      "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303062479",
+      "05 s4.4",
+      "05 s3.2"
     ],
     "status": "todo",
     "merged": null
