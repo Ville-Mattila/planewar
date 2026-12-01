@@ -6,17 +6,6 @@ extends GdUnitTestSuite
 const K: GDScript = preload("res://test/unit/sim/salvage/salvage_test_kit.gd")
 const DOCK: int = PilotInput.DOCK
 
-var _orig: Dictionary = {}
-
-
-func before_test() -> void:
-	_orig = AutoDockKit.patch_hauler()
-
-
-func after_test() -> void:
-	AutoDockKit.unpatch_hauler(_orig)
-
-
 func _setup(def: StringName, with_wreck: bool) -> Dictionary:
 	return AutoDockKit.setup(def, with_wreck)
 
@@ -113,13 +102,8 @@ func test_bridge_params_carry_the_landing_block() -> void:
 	var h: int = WorldTestKit.def_id(&"hauler") - DefRanges.SHIP_BASE
 	var d: int = WorldTestKit.def_id(&"dart") - DefRanges.SHIP_BASE
 	var patched: Array[BridgeParams] = BridgeParams.table(c, c.rules, 30)
-	assert_object(patched[h].landing).is_not_null()
+	assert_object(patched[h].landing).is_not_null()             # shipped ap_hauler carries the landing block (CONTENT-9)
 	assert_object(patched[d].landing).is_not_null()
-	AutoDockKit.unpatch_hauler(_orig)                           # shipped content: the Hauler has no landing block yet (needs content)
-	var shipped: Array[BridgeParams] = BridgeParams.table(c, c.rules, 30)
-	assert_object(shipped[h].landing).is_null()
-	assert_object(shipped[d].landing).is_not_null()
-	_orig = AutoDockKit.patch_hauler()
 
 
 # Side finding 9: an engaged landing whose pad dies gives up (assist_off); it is not re-targeted to another pad.
