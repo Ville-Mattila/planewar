@@ -50,6 +50,15 @@ class_name ChaseHud extends Control   # UX-51: scenes/ui/chase_hud.tscn; StatusC
 var status: StatusClusterView; var barrel: BarrelReadoutView; var chip: ShieldChipView; var profile: UiScale.Profile
 func layout(canvas_du: Vector2) -> void; func set_profile(p: UiScale.Profile) -> void; func hide_all() -> void
 func feed(v: SimView, id: int, ground: GroundUnitDef, shield_until_s: float) -> void   # id <= 0 or dead hides both; barrel shown only when BarrelReadoutData.from_view says so
+var hook_prompt: WreckHookPromptView; func set_input_context(kind: int, glyph_set: StringName, store: BindingStore) -> void   # UX-52: DOCK label source (InputClass.Kind, DeviceMonitor glyph set, bindings); needs app: the host calls it on class / glyph changes
+class_name WreckHookPrompt extends RefCounted   # UX-52 (02 s13, 06 s3.2): pure rule + text of the "{key}: hook wreck" prompt; content/ui/wreck_prompt.json; reads SimView only
+const KIND_SHIP: int; const FLAG_TETHERED: int   # mirrors of EntityStore.K_SHIP / F_TETHERED, test-pinned
+static func param(key: String) -> float; static func rect(canvas_du: Vector2) -> Rect2
+static func visible(received: bool, tow_slots: int, towed: int, free_dist_m: float, reach_m: float) -> bool   # received and tow_slots > towed and free_dist_m <= reach_m
+static func from_view(v: SimView, ship: int, tow_slots: int, reach_m: float) -> bool   # nearest free (not TETHERED) wreck, towed = wrecks linked to ship; hidden when wreck_ore < 0 (no data)
+static func binding_label(kind: int, glyph_set: StringName, store: BindingStore) -> String; static func text(label: String) -> String   # touch = the Dock button name, gamepad = glyph-set label, pointer = first bound key
+class_name WreckHookPromptView extends Control   # scenes/ui/wreck_hook_prompt.tscn; hidden until the ChaseHud shows it
+var message: String; func set_message(s: String) -> void
 class_name FlightHudData extends RefCounted   # plain data for the instruments
 static func from_state(pos: Vector3, vel: Vector3, b: Basis, ground_radius: float, home_dir: Vector3) -> FlightHudData
 class_name FlightInstruments extends Control  # scenes/ui/flight_instruments.tscn; ladder, limb tick, tape, blocks, uplink

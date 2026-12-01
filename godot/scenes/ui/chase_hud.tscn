@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/status_cluster.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/barrel_readout.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://scenes/ui/shield_chip.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/ui/wreck_hook_prompt.tscn" id="5"]
 
 [node name="ChaseHud" type="Control"]
 layout_mode = 3
@@ -18,4 +19,7 @@ layout_mode = 0
 layout_mode = 0
 
 [node name="ShieldChip" parent="." instance=ExtResource("4")]
+layout_mode = 0
+
+[node name="WreckHookPrompt" parent="." instance=ExtResource("5")]
 layout_mode = 0
