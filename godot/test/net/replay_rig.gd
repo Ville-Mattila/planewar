@@ -40,7 +40,7 @@ func add_shots(tick: int, shots: ShotBuffer) -> void:
 	_shots_at[tick] = shots
 
 
-## Runs `ticks` sim ticks; every tick whose number % save_every == 1 is remembered (written ticks are 1, 4, 7 ...).
+## Runs `ticks` sim ticks; every tick whose number % save_every == 1 is remembered (written ticks are 1, 4, 7 ...); save_every 1 remembers every tick (saved index = tick - 1).
 func run(ticks: int, save_every: int = 30, chat_at: int = -1, inputs_at: int = -1) -> void:
 	var _e: int = writer.open_memory(header)
 	var none: Array[SimEvent] = []
@@ -48,7 +48,7 @@ func run(ticks: int, save_every: int = 30, chat_at: int = -1, inputs_at: int = -
 		snap.step()
 		var ev: Array[SimEvent] = _events_at.get(snap.tick, none)
 		writer.record_tick(snap.codec, snap.tick, slots, snap.roster, ev, _shots_at.get(snap.tick, null))
-		if snap.tick % save_every == 1:
+		if save_every == 1 or snap.tick % save_every == 1:
 			var _a: bool = saved_ticks.push_back(snap.tick)
 			saved_pos.append(snap.frame.pos.duplicate())
 			saved_hp.append(snap.frame.hp01.duplicate())
