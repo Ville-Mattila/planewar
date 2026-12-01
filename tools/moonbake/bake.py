@@ -21,7 +21,8 @@ GRID_PATH = 256
 TILES = 16  # per face side, for stamp culling
 BIOME = {"mare": 0, "highland": 1, "crater_floor": 2, "rim_ejecta": 3, "cold_trap": 4, "ore_field": 5,
          "solar_plateau": 6, "rille_floor": 7}
-OUTPUT_KINDS = ("height.u16", "biome.u8", "slope.u8", "path.u8")
+OUTPUT_KINDS = ("height.u16", "biome.u8", "slope.u8", "path.u8", "pslope.u8")
+PSLOPE_CAP = 253  # Pathing keeps 254 = "no limit" and 255 = "not sampled" (sim/pathing PathGrid), so the bake caps below both
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Bake:
     biome: list = field(default_factory=list)    # 6 x (n, n) uint8
     slope: list = field(default_factory=list)    # 6 x (n, n) uint8, 0.5 degree steps
     path: list = field(default_factory=list)     # 6 x (256, 256) uint8
+    pslope: list = field(default_factory=list)   # 6 x (256, 256) uint8, max slope per path cell, 0.5 degree steps
     features: dict = field(default_factory=dict)
     seconds: float = 0.0
     raw_min: float = math.inf   # extremes before the relief clamp (M1)
@@ -107,6 +109,29 @@ def path_weights(slope: np.ndarray, biome: np.ndarray) -> np.ndarray:
     return w.astype(np.uint8)
 
 
+def pslope_range(n: int, g: int = GRID_PATH) -> tuple[np.ndarray, np.ndarray]:
+    """Inclusive texel range [lo, hi] along one axis covered by each of the g path cells of an n-texel face: texel x
+    sits at u = x / (n - 1), cell i spans [i, i + 1] / g, so lo = floor(i (n-1) / g), hi = min(n-1, ceil((i+1)(n-1) / g))
+    in integers. Shared with sim/pathing PathGrid.sample_slope, which this bake replaces (TA-54)."""
+    i = np.arange(g, dtype=np.int64)
+    return (i * (n - 1)) // g, np.minimum(n - 1, ((i + 1) * (n - 1) + g - 1) // g)
+
+
+def path_slopes(slope: np.ndarray) -> np.ndarray:
+    """Per GRID_PATH cell: the maximum of the face's slope.u8 over the texels the cell covers (0.5 degree steps,
+    capped at PSLOPE_CAP). Max is separable, so the rows are reduced first, then the columns."""
+    n = slope.shape[0]
+    lo, hi = pslope_range(n)
+    span = int((hi - lo).max()) + 1
+    cols = np.zeros((n, GRID_PATH), dtype=np.uint8)
+    for k in range(span):
+        cols = np.maximum(cols, slope[:, np.minimum(lo + k, hi)])
+    out = np.zeros((GRID_PATH, GRID_PATH), dtype=np.uint8)
+    for k in range(span):
+        out = np.maximum(out, cols[np.minimum(lo + k, hi), :])
+    return np.minimum(out, PSLOPE_CAP).astype(np.uint8)
+
+
 def bake(recipe: dict, progress=None) -> Bake:
     t0 = time.perf_counter()
     say = progress or (lambda msg: None)
@@ -150,6 +175,7 @@ def bake(recipe: dict, progress=None) -> Bake:
     seam(out.biome)  # biome ids depend on per-face slope; the shared edge texels still agree
     for f in range(6):
         out.path.append(path_weights(out.slope[f], out.biome[f]))
+        out.pslope.append(path_slopes(out.slope[f]))
     out.features = expand_features(out)
     out.seconds = time.perf_counter() - t0
     return out
@@ -219,6 +245,7 @@ def render_files(b: Bake) -> dict[str, bytes]:
         files[f"face{f}.biome.u8"] = b.biome[f].tobytes()
         files[f"face{f}.slope.u8"] = b.slope[f].tobytes()
         files[f"face{f}.path.u8"] = b.path[f].tobytes()
+        files[f"face{f}.pslope.u8"] = b.pslope[f].tobytes()
     files["features.json"] = (json.dumps(b.features, indent=1, sort_keys=True) + "\n").encode("utf-8")
     rec = b.plan.recipe
     outputs = {k: hashlib.sha256(v).hexdigest() for k, v in sorted(files.items())}
