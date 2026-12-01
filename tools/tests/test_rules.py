@@ -320,6 +320,11 @@ class D10TestPresence(RepoCase):
         self.write("godot/src/sim/build/MODULE.md", "# b\n\n## Test entry points\n`godot/test/unit/sim/test_k.gd`\n")
         self.assertClean()
 
+    def test_fail_nested_module_single_file_mode(self) -> None:
+        f = "godot/src/sim/build/MODULE.md"
+        self.write(f, "# b\n\n## Test entry points\n`godot/test/unit/sim/test_nope.gd`\n")
+        self.assertHas("D10", "sim/build/MODULE.md", files=[f])
+
     def test_pass_tools_tests_path(self) -> None:
         self.write("tools/tests/test_x.py", "x = 1\n")
         self.md("`tools/tests/test_x.py`")
