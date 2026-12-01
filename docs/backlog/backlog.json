@@ -9641,7 +9641,9 @@
       "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
       "05 s7.3"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 236,
+    "notes": "Outpost presence, retry move and the paired book order move aim at the resolve_site candidate the build will submit (anchor only when none resolves); BookHost gains site_def/site_k/site_issued (per-call, not saved); worst-case think mean 265 us on CI. Nit for a test-data pass: ai23_params.json _doc says 4 rings, code gives 3"
   }
 ]
