@@ -443,7 +443,7 @@ TEAM_DETAIL
 |---|---|---|
 | `pos`, `vel`, `basis`, `hp01`, `control_state` | snapshot records (A/B), blips (C, position only) | C tier: `basis`, `vel` |
 | `tick` | snapshot header; sampled at `render_tick` | never |
-| `fuel01`, `ammo`, `bombs`, `rockets`, `boost_state`, `flip_cooldown01`, `dock_state`, `service_progress`, `incoming_rockets` | pilot block (own possessed unit); `POSSESS_ACK` seed | any other entity (`dock_state` falls back to flags bit 2: DOCKED / FLYING) |
+| `fuel01`, `ammo`, `bombs`, `rockets`, `boost_state`, `boost_cooldown01`, `flip_cooldown01`, `dock_state`, `service_progress`, `incoming_rockets` | pilot block (own possessed unit; `boost_cooldown01` from the boost byte bits 2-7, 1/63 step, 1 while ACTIVE); `POSSESS_ACK` seed | any other entity (`dock_state` falls back to flags bit 2: DOCKED / FLYING; `boost_cooldown01` defaults 0.0) |
 | `service_state` | flags bits 2 and 6 + `DOCKED`/`LAUNCHED`/`CAPTURE_PROGRESS`/`BUILD_STARTED` events | enemy entities beyond NONE / DOCKED |
 | `possessor` | `POSSESSED`/`RELEASED` events, `ENTITY_META` tag | never for roster entities |
 | `ai_tag` | flags group (own team) | other teams |
