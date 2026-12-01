@@ -38,6 +38,7 @@ func player_count() -> int;  func to_bytes() -> PackedByteArray;  func parse(buf
 class_name ReplayWriter extends RefCounted                       # server / offline host; one writer per match
 var frames_written: int; var keyframes: int; var raw_bytes: int; var bytes_out: int; var deferred: int; var last_error: int
 var meta_us: int; var encode_us: int; var io_us: int                                                          # cumulative, perf notes
+var slow_c: bool;  var slow_def: PackedByteArray                                                       # NET-52: slow_def[def_id] = 1 entities written every 2nd frame (5 Hz) when slow_c; default off, bytes unchanged
 func open_file(path: String, header: ReplayHeader) -> int       # streams to path + ".part"; Error
 func open_memory(header: ReplayHeader) -> int
 func record_tick(codec: SnapshotCodec, tick: int, slots: PackedInt32Array, roster: Roster, events: Array[SimEvent], shots: ShotBuffer = null) -> void   # after prepare_tick(tick)
@@ -139,7 +140,7 @@ compressed, <= 20 MB per 30 min, ADR-10). Measured numbers: the NET-25 PR perf n
 
 `godot/test/net/test_replay.gd` (R1-R5, ReplayTransport, ReplayStore), `godot/test/net/test_replay_fixture.gd` (R6), `godot/test/net/test_replay_projectiles.gd` (NET-51: shots at their tick, no-frame-6 files, mutation, replay byte pin over live projectiles),
 `tools/tests/test_replay_inspect.py` (R3, R4, R6 in Python); helper `godot/test/net/replay_rig.gd`; perf
-`godot/test/perf/bench_replay.gd`. Regenerate the fixture with `PW_UPDATE_FIXTURES=1` and commit both files.
+`godot/test/perf/bench_replay.gd` (both `slow_c` settings, `BENCH_REPLAY_SIZE`, `--history`); `godot/test/net/test_replay_tier_c.gd` (NET-52). Regenerate the fixture with `PW_UPDATE_FIXTURES=1` and commit both files.
 
 ## How to add X (recipes for the cheapest tier)
 
@@ -154,7 +155,7 @@ compressed, <= 20 MB per 30 min, ADR-10). Measured numbers: the NET-25 PR perf n
 ## Open items
 
 - R0 B.12 A-77 size: the synthetic all-movers scene measured ~34 KB/s gzip, 61 MB per 30 min (ratio 1.3); ADR-10's 20 MB
-  target stands; **NET-52** builds the 04 s13.1 tier-C 5 Hz option (default off) and a `bench_replay` size row; S-SIM-1
+  target stands; **NET-52** built the 04 s13.1 tier-C 5 Hz option (`slow_c`, default off; the caller fills `slow_def` from the structure and Harvester defs, `needs server:`) and the `bench_replay` size row (all-movers scene, structures only: 61.09 -> 60.80 MB per 30 min, since structures barely change; the saving is for the canonical match, S-SIM-1); S-SIM-1
   (TA-22) records the canonical run's size and PM-01 decides. PROJECTILES adds ~6 B per shot (about 1 KB/s at 12 shooters x 10 rounds/s, before gzip).
 - `needs server:` call the writer from `ServerSession` (NET-15); `needs sim:` `SimEvent` convention as in `net/events/MODULE.md`.
 - `needs ClientSession (NET-17):` reset baselines on `keyframe_started`; accept `ReplayTransport` in place of a network transport.
