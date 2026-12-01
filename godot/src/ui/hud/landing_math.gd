@@ -69,6 +69,11 @@ static func guide_visible(pad_dist_m: float, agl_m: float, fuel01: float) -> boo
 	return agl_m < HudMath.param("landing_guide_agl_m") or fuel01 < HudMath.param("landing_guide_fuel01")
 
 
+## Chase HUD rule (06 s6.4, UX-57): the guide is ship-only and yields to the ground-only barrel readout, so the two never overlap.
+static func guide_in_chase(guide_vis: bool, ship_possessed: bool, barrel_shown: bool) -> bool:
+	return guide_vis and ship_possessed and not barrel_shown
+
+
 ## APPROACH until within flare_range_m; FLARE above flare_min_agl_m ("Pitch up, hold thrust"); HOVER below it.
 static func phase(pad_dist_m: float, agl_m: float) -> Phase:
 	if pad_dist_m < 0.0 or pad_dist_m > HudMath.param("flare_range_m"):

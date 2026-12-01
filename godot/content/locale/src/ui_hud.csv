@@ -55,10 +55,10 @@ hud.grade.auto,AUTO,AUTO,,"Grade stamp: LandingGrade.AUTO, assisted landing (UX-
 hud.grade.pts,pts,pist,,"Grade stamp: points suffix after the landing score (UX-18, 02 s17.1)",Haiku draft for owner review (06 s11).
 hud.grade.hot,HOT,KUUMA,5,"Grade stamp: hot landing x1.5 marker (UX-18, 02 s17.1)",Haiku draft for owner review (06 s11). max_len raised above the 1.4 x en default for Finnish length; owner to check the HUD width.
 hud.grade.dead_stick,DEAD STICK,LIUKULENTO,,"Grade stamp: landing flagged dead stick, engine off glide (UX-18, R0 B.24 A-121)",Haiku draft for owner review (06 s11).
-hud.cons.fuel,FUEL,POLTTO,6,"Consumables: fuel count (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11). max_len raised above the 1.4 x en default for Finnish length; owner to check the HUD width.
+hud.cons.fuel,FUEL,POLT,6,"Consumables: fuel count (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11). max_len raised above the 1.4 x en default for Finnish length; owner to check the HUD width.
 hud.cons.ammo,AMMO,AMMUS,,"Consumables: ammo count (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11).
 hud.cons.bombs,BOMBS,POMMIT,,"Consumables: bomb count (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11).
-hud.cons.rockets,ROCKETS,RAKETIT,,"Consumables: rocket count (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11).
+hud.cons.rockets,ROCKETS,RAKET,,"Consumables: rocket count (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11).
 hud.cd.flip,FLIP,VOLTTI,6,"Cooldown ring: flip ready timer (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11). max_len raised above the 1.4 x en default for Finnish length; owner to check the HUD width.
 hud.cd.boost,BOOST,VAUHTI,,"Cooldown ring: boost ready timer (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11).
 hud.shield,SHIELD,SUOJA,,"Core shield timer label (UX-18, GD-38 TeamStateView.CORE_SHIELD_UP)",Haiku draft for owner review (06 s11).

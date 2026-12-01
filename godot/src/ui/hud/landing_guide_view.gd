@@ -22,20 +22,40 @@ func set_data(d: LandingHudData) -> void:
 func _draw() -> void:
 	if not data.visible or data.docked:
 		return
-	var fs: int = HudText.font_size(profile)
+	var compact: bool = profile == UiScale.Profile.COMPACT
+	var fs: int = HudText.strip_font_size() if compact else HudText.font_size(profile)   # COMPACT: the 12 du floor, as the status strip
 	var w: float = HudMath.param("gauge_width_du")
-	var step: float = float(fs) * 2.4
+	var step: float = HudMath.param("guide_compact_step_du") if compact else float(fs) * 2.4
 	_gauge(0, &"hud.land.vert", data.v_vert, "vert", LandingMath.zone_vert(data.v_vert), fs, step)
 	_gauge(1, &"hud.land.horiz", data.v_horiz, "horiz", LandingMath.zone_horiz(data.v_horiz), fs, step)
 	_gauge(2, &"hud.land.nose", data.nose_deg, "nose", LandingMath.zone_nose(data.nose_deg), fs, step)
 	var y: float = 3.0 * step + float(fs)
+	var ring: Vector2 = Vector2(w + 60.0, step)
+	if compact:                      # cue and pad ring sit right of the gauges so the guide stays inside its 64 du row (UX-57)
+		var r: float = HudMath.param("drift_arrow_du")
+		y = float(fs)
+		ring = Vector2(w + 10.0 + r, HudMath.param("landing_guide_h_du") - r)
+	var x: float = w + 8.0 if compact else 0.0
 	if data.pad_occupied:
-		HudText.text(self, Vector2(0.0, y), tr(&"hud.land.occupied"), UiTokens.UI_TEXT_DIM, fs)
+		HudText.text(self, Vector2(x, y), tr(&"hud.land.occupied"), UiTokens.UI_TEXT_DIM, fs)
 	elif data.phase == LandingMath.Phase.FLARE:
-		HudText.text(self, Vector2(0.0, y), tr(&"hud.land.flare"), UiTokens.UI_ACCENT, fs)
+		HudText.text(self, Vector2(x, y), tr(&"hud.land.flare"), UiTokens.UI_ACCENT, fs)
 	elif data.phase == LandingMath.Phase.HOVER:
-		HudText.text(self, Vector2(0.0, y), tr(&"hud.land.hover"), UiTokens.UI_ACCENT, fs)
-		_draw_pad_ring(Vector2(w + 60.0, step))
+		HudText.text(self, Vector2(x, y), tr(&"hud.land.hover"), UiTokens.UI_ACCENT, fs)
+		_draw_pad_ring(ring)
+
+
+## Drawn extent in du from the control origin (UX-57): COMPACT = three gauge rows at `guide_compact_step_du` with the cue
+## and pad ring to their right (fits landing_guide_w_du x landing_guide_h_du); REGULAR = rows at 2.4 x text size, cue below.
+func content_rect() -> Rect2:
+	var w: float = HudMath.param("gauge_width_du")
+	if profile == UiScale.Profile.COMPACT:
+		var cfs: float = float(HudText.strip_font_size())
+		var r: float = HudMath.param("drift_arrow_du")
+		var rows_h: float = 2.0 * HudMath.param("guide_compact_step_du") + cfs + 3.0 + HudMath.param("gauge_height_du")
+		return Rect2(0.0, 0.0, w + 10.0 + 2.0 * r, maxf(rows_h, HudMath.param("landing_guide_h_du")))
+	var fs: float = float(HudText.font_size(profile))
+	return Rect2(0.0, 0.0, w + 60.0 + HudMath.param("drift_arrow_du"), 3.0 * fs * 2.4 + fs)
 
 
 func _gauge(row: int, key: StringName, value: float, kind: String, z: LandingMath.Zone, fs: int, step: float) -> void:
