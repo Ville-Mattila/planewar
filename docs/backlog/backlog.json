@@ -9506,8 +9506,10 @@
       "05 s3.1",
       "R0 B.27 A-128"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 244,
+    "notes": "_loiter removed; no-pad LOITER uses _orbit (250 m, no_pad_loiter_altitude_m, hold speed). C-06 re-measured: every run aborts, none releases, 1 Flak 3 deaths after abort, 2 Flak 0 -> both floors 0 by A-128 (split pin still guards). C-08 126/200 decided 64/62, band met, pin updated. Opus APPROVE. GD-34 needs an Architect re-rule (C-06 now measures abort-on-hit, not Flak lethality) - PM-10."
   },
   {
     "id": "AI-57",
@@ -9674,6 +9676,25 @@
       "docs/spikes/TA-20/REPORT.md s6",
       "03 s8.3",
       "godot/src/sim/pathing/MODULE.md P2 P9 P11"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "PM-10",
+    "title": "Architect: R0 amendments batch after AI-56 / GD-42 / TA-54 (A-139 cause-clause correction and GD-34 re-rule from the C-06 re-measure; A-110 footprint-column clarification; A-173 register row)",
+    "lane": "architect",
+    "tier": "Fable",
+    "size_days": 0.5,
+    "depends_on": [
+      "AI-56"
+    ],
+    "milestone": "M3",
+    "acceptance": "docs/reviews/R0-resolution-register.md and a new R0-amendments-31.md record: (1) the A-139 cause-clause correction parked in R0-amendments-30 until AI-56's re-measure (PR #244: every C-06 run aborts, none releases, 1 Flak 3 / 2 Flak 0 deaths after abort; floors 0/0) and a re-rule of GD-34's C-06 lever (the spread_deg sweep is likely unreachable because C-06 now measures the Bomber abort-on-hit rule, not Flak lethality) with any GD-34 acceptance patch text for the orchestrator; 02 s18.3 C-06 and C-08 rows updated to the PR #244 numbers; (2) the GD-42 below-deck ruling (PR #242 amended Architect ruling: one footprint column, no lower face, owner intent 2026-12-01) as the A-110 clarification row if GD-42 has merged; (3) the A-173 row (TA-54 ruling on PR #243, TA-76 follow-up) if TA-54 has merged; 10 s4 revision-log row; validate_content and pytest tools/tests green",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/244#issuecomment-7317832542",
+      "https://github.com/Ville-Mattila/planewar/pull/242#issuecomment-7316833379",
+      "https://github.com/Ville-Mattila/planewar/pull/243#issuecomment-7317482424",
+      "docs/reviews/R0-amendments-30.md"
     ],
     "status": "todo"
   }
