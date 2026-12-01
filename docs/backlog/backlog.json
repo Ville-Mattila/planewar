@@ -9162,8 +9162,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/233#issuecomment-7302534025",
       "01 s7 ADR-09"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 238,
+    "notes": "validate_content parses every content JSON with a duplicate-key object_pairs_hook (+ sweep over godot/content); screens.schema.json; loading weights rule: each >= 0, total > 0 (progress01). No duplicates on main. Opus round 2 APPROVE."
   },
   {
     "id": "PM-06",
