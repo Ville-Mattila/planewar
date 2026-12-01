@@ -219,3 +219,36 @@ func test_guide_in_chase_truth_table() -> void:
 	assert_bool(LandingMath.guide_in_chase(true, true, true)).is_false()
 	assert_bool(LandingMath.guide_in_chase(true, false, false)).is_false()
 	assert_bool(LandingMath.guide_in_chase(false, true, false)).is_false()
+
+
+## UX-57: the COMPACT Landing guide, measured with the shipped font at the strip text size, in every shipped locale:
+## labels, bars, wrapped cues (all phases) and the pad ring fit guide_rect and keep guide_min_gap_du between them.
+func test_compact_guide_text_fits_and_clears_in_every_shipped_locale() -> void:
+	_hud.set_profile(UiScale.Profile.COMPACT)
+	var saved: String = TranslationServer.get_locale()
+	var box: Rect2 = Rect2(0.0, 0.0, HudMath.param("landing_guide_w_du"), HudMath.param("landing_guide_h_du"))
+	for loc: String in ["en", "fi"]:
+		TranslationServer.set_locale(loc)
+		var labels: PackedStringArray = _hud.guide.worst_labels()
+		var ring: Rect2 = GuideLayout.ring_rect(labels)
+		assert_bool(box.encloses(ring)).is_true()
+		for i: int in labels.size():
+			var lab: Rect2 = GuideLayout.label_rect(i, labels[i])
+			var bar: Rect2 = GuideLayout.bar_rect(i)
+			assert_bool(box.encloses(lab)).override_failure_message("%s label %d %s" % [loc, i, lab]).is_true()
+			assert_bool(box.encloses(bar)).is_true()
+			assert_bool(GuideLayout.clear(lab, ring)).is_true()
+			assert_bool(GuideLayout.clear(bar, ring)).is_true()
+			if i > 0:       # the label under a bar clears it
+				assert_bool(GuideLayout.clear(lab, GuideLayout.bar_rect(i - 1))).override_failure_message("%s label %d vs bar above" % [loc, i]).is_true()
+		for cue: String in _hud.guide.all_cues():
+			var cr: Rect2 = GuideLayout.cue_rect(cue, labels)
+			print("UX-57 guide %s: cue '%s' %s ring %s" % [loc, cue, cr, ring])
+			assert_bool(box.encloses(cr)).override_failure_message("%s cue '%s' %s outside %s" % [loc, cue, cr, box]).is_true()
+			for i: int in labels.size():
+				assert_bool(GuideLayout.clear(cr, GuideLayout.label_rect(i, labels[i]))).override_failure_message("%s cue '%s' vs label %d" % [loc, cue, i]).is_true()
+				assert_bool(GuideLayout.clear(cr, GuideLayout.bar_rect(i))).is_true()
+			if cue == TranslationServer.translate(&"hud.land.hover"):      # the ring only shows with the hover cue
+				assert_bool(GuideLayout.clear(cr, ring)).override_failure_message("%s hover cue %s vs ring %s" % [loc, cr, ring]).is_true()
+		assert_bool(box.encloses(_hud.guide.content_rect())).is_true()
+	TranslationServer.set_locale(saved)

@@ -114,7 +114,13 @@ const GAUGE_UNIT: Dictionary
 var data: LandingHudData
 var profile: UiScale.Profile
 func set_data(d: LandingHudData) -> void
-func content_rect() -> Rect2   # drawn extent; COMPACT = 12 du text, cue and ring right of the gauges, inside landing_guide_{w,h}_du
+func content_rect() -> Rect2   # measured extent; COMPACT = 12 du text, wrapped cue and ring right of the widest label, inside landing_guide_{w,h}_du
+func worst_labels() -> PackedStringArray; func all_cues() -> PackedStringArray   # current-locale strings the layout is measured with
+class_name GuideLayout extends RefCounted   # UX-57: pure COMPACT guide layout, shipped font at the strip size; hud.json guide_* keys
+static func fs() -> int; static func text_w(s: String) -> float; static func baseline(i: int) -> float; static func label_rect(i: int, text: String) -> Rect2; static func bar_rect(i: int) -> Rect2
+static func col_w(labels: PackedStringArray) -> float; static func right_x(labels: PackedStringArray) -> float; static func right_w(labels: PackedStringArray) -> float
+static func cue_rect(cue: String, labels: PackedStringArray) -> Rect2; static func ring_rect(labels: PackedStringArray) -> Rect2
+static func all_rects(labels: PackedStringArray, cues: PackedStringArray) -> Array[Rect2]; static func extent(labels: PackedStringArray, cues: PackedStringArray) -> Rect2; static func clear(a: Rect2, b: Rect2) -> bool
 class_name ServicePanelView extends Control   # scenes/ui/service_panel.tscn; DOCKED: fuel / ammo / repair bars, waiting note, "thrust to launch"
 const BARS: Array[StringName]
 var data: LandingHudData
