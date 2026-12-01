@@ -9225,7 +9225,7 @@
     "notes": "SimView block moved verbatim to godot/src/sim/view/MODULE.md (parent 248/300); gen_module_api # owns: directive (owner defaults: keep it, stop at 248); R0 B.35 A-170; SimView appends now go to sim/view/MODULE.md"
   },
   {
-    "id": "PM-9",
+    "id": "PM-09",
     "title": "Architect: R0 amendments batch for the 1 Dec run (A-171 AI-52 same-think deduction, A-172 hold_orbit_speed_mps required)",
     "lane": "architect",
     "tier": "Fable",
