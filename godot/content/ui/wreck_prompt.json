@@ -1,7 +1,6 @@
 {
-  "_doc": "docs/02 s13 and 06 s3.2 (UX-52): the Chase HUD prompt to hook a wreck with DOCK. prompt_w_du / prompt_h_du / prompt_dy_du: the prompt box in canvas du, centred, prompt_dy_du above the screen centre; font_du: text size (never below hud.json font_du_min). The hook reach is economy.json salvage_hook_m, not repeated here.",
+  "_doc": "docs/02 s13 and 06 s3.2 (UX-52): the Chase HUD prompt to hook a wreck with DOCK. prompt_w_du / prompt_h_du: the prompt box in canvas du, centred, chase_gap_du above the Landing guide row (ChaseLayout.guide_rect); font_du: text size (never below hud.json font_du_min). The hook reach is economy.json salvage_hook_m, not repeated here.",
   "prompt_w_du": 260,
   "prompt_h_du": 24,
-  "prompt_dy_du": 96,
   "font_du": 16
 }

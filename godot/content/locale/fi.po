@@ -194,10 +194,10 @@ msgid "hud.cons.bombs"
 msgstr "POMMIT"
 
 msgid "hud.cons.fuel"
-msgstr "POLTTO"
+msgstr "POLT"
 
 msgid "hud.cons.rockets"
-msgstr "RAKETIT"
+msgstr "RAKET"
 
 msgid "hud.grade.ace"
 msgstr "ÄSSÄ"

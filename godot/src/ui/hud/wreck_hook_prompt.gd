@@ -8,6 +8,8 @@ const KIND_SHIP: int = 1          ## EntityStore.K_SHIP (SimView.def_kind); test
 const FLAG_TETHERED: int = 128    ## EntityStore.F_TETHERED (SimView.flags); test-pinned
 
 static var _data: Dictionary = {}
+static var _resolved: Dictionary[StringName, ResolvedDefs] = {}   ## doctrine -> resolved defs, valid for _hash
+static var _hash: String = ""
 
 
 static func param(key: String) -> float:
@@ -27,10 +29,34 @@ static func visible(received: bool, tow_slots: int, towed: int, free_dist_m: flo
 	return received and tow_slots > towed and free_dist_m <= reach_m
 
 
-## Prompt rect in canvas du: centred, prompt_dy_du above the centre.
+## Prompt rect in canvas du: centred, directly above the Landing guide row (06 s4.3 y 210-284 in COMPACT), `chase_gap_du` clear.
 static func rect(canvas_du: Vector2) -> Rect2:
 	var s: Vector2 = Vector2(param("prompt_w_du"), param("prompt_h_du"))
-	return Rect2(Vector2((canvas_du.x - s.x) * 0.5, canvas_du.y * 0.5 - param("prompt_dy_du") - s.y * 0.5), s)
+	var g: Rect2 = ChaseLayout.guide_rect(canvas_du)
+	return Rect2(Vector2((canvas_du.x - s.x) * 0.5, g.position.y - HudMath.param("chase_gap_du") - s.y), s)
+
+
+## The ship's tow slots as the sim resolves them (salvage.gd tow_slots_of): the owner's doctrine-resolved ShipDef.tow_slots, cached per
+## doctrine and content hash. Falls back to the base def when the player state is null, unknown or has no doctrine, or the
+## doctrine does not resolve (the prompt then under-reports, never over-reports). 0 for a non-ship.
+static func tow_slots_of(v: SimView, ship: int) -> int:
+	if v.def_kind(ship) != KIND_SHIP:
+		return 0
+	var def_id: int = v.def_id(ship)
+	var ps: PlayerStateView = v.player_state(v.owner(ship))
+	var sd: ShipDef = null
+	if ps != null and not ps.unknown and ps.doctrine != &"":
+		var h: String = ContentDB.content_hash_hex()
+		if h != _hash:
+			_resolved.clear()
+			_hash = h
+		if not _resolved.has(ps.doctrine):
+			_resolved[ps.doctrine] = ContentDB.resolve_for_doctrine(ps.doctrine)
+		var rd: ResolvedDefs = _resolved[ps.doctrine]
+		sd = rd.ship(def_id) if rd != null else null
+	if sd == null:
+		sd = ContentDB.ship(def_id)
+	return sd.tow_slots if sd != null else 0
 
 
 ## Whether `ship` (EntityId) should show the prompt in `v`. `tow_slots` = ShipDef.tow_slots looked up by the host (0 = none).
