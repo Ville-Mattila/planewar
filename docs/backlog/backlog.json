@@ -9045,8 +9045,10 @@
       "06 s6.4",
       "godot/src/ui/hud/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 241,
+    "notes": "ChaseHud Landing guide only for a possessed ship, hidden while the barrel readout shows; GuideLayout measures text (en/fi) with 2 du gaps; COMPACT guide 220x74 at y 210-284 (06 s4.3 updated, Architect ack); per-locale strip check (en 205, fi 212 du of 216); FI POLT / RAKET approved by the owner. Sonnet APPROVE round 3."
   },
   {
     "id": "ART-40",
