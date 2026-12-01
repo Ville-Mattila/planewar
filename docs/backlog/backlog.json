@@ -9093,6 +9093,26 @@
     "notes": "gdUnit4 sim split into sim-ai-a (5 heavy ai files), sim-ai-b (rest:ai minus those), sim-rest (rest, SHARD_DIRS=ai); p95 4:56/5:26/4:21 of 15 min; 159 cases unchanged; 23 checks per run (was 21), queueing under contention noted. Required checks: gdUnit4 sim-ai-a, sim-ai-b, sim-rest replace gdUnit4 sim."
   },
   {
+    "id": "TA-74",
+    "title": "tools (check_deps D10): check nested MODULE.md files too, as R0 A-21 / A-143 say (PM-08 review follow-up)",
+    "lane": "tools",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "PM-08"
+    ],
+    "milestone": "M3",
+    "acceptance": "check_deps.py D10 runs over every MODULE.md under godot/src (top-level and nested, e.g. sim/view, sim/steer, sim_ai/commander, ui/hud) with the same rules as top-level files; the 5 problems the PM-08 review found when running D10 over nested files are fixed in the owning MODULE.md files or listed as needs <lane> follow-ups if a fix is out of the tools lane; a tools/tests case with a nested MODULE.md that violates D10 fails; check_deps green on main; R0-amendments-29's claim that moving the sim view files would edit res:// paths corrected if the Architect agrees",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/231#issuecomment-7302406019",
+      "03 s12 (check_deps D10)",
+      "R0 A-21",
+      "R0 A-143"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
     "id": "PM-06",
     "title": "Architect: structure orientation and terrain follow-ups from BUG-3 (pad up vector, sloped decks, basin occlusion)",
     "lane": "architect",
@@ -9150,8 +9170,10 @@
       "10 s4.1",
       "01 s7 ADR-14"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 231,
+    "notes": "SimView block moved verbatim to godot/src/sim/view/MODULE.md (parent 248/300); gen_module_api # owns: directive (owner defaults: keep it, stop at 248); R0 B.35 A-170; SimView appends now go to sim/view/MODULE.md"
   },
   {
     "id": "BUG-4",
