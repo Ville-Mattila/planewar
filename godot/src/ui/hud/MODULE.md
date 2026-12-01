@@ -42,11 +42,12 @@ var data: BarrelReadoutData
 var profile: UiScale.Profile
 func set_data(d: BarrelReadoutData) -> void
 func lines() -> PackedStringArray
-class_name ChaseLayout extends RefCounted   # UX-51: pure Chase HUD anchors (06 s3.2); hud.json chase_margin_du, chase_gap_du
+class_name ChaseLayout extends RefCounted   # UX-51, UX-56: pure Chase HUD anchors (06 s4.3); hud.json chase_margin_du, chase_gap_du, landing_guide_{w,h,dy}_du, feed_{w,y}_du, chip_{w,h}_du; one bottom-centre anchor in both forms
 static func bottom_centre(canvas_du: Vector2, size: Vector2, lift: float = 0.0) -> Vector2
+static func guide_rect(canvas_du: Vector2) -> Rect2; static func chip_rect(canvas_du: Vector2) -> Rect2   # COMPACT shield chip, right of the feed ticker
 static func status_pos(canvas_du: Vector2, content: Rect2) -> Vector2; static func barrel_pos(canvas_du: Vector2, content: Rect2, barrel_size: Vector2) -> Vector2   # content = StatusClusterView.content_rect()
-class_name ChaseHud extends Control   # UX-51: scenes/ui/chase_hud.tscn; StatusCluster + BarrelReadout children, both hidden until fed a possessed id
-var status: StatusClusterView; var barrel: BarrelReadoutView; var profile: UiScale.Profile
+class_name ChaseHud extends Control   # UX-51: scenes/ui/chase_hud.tscn; StatusCluster + BarrelReadout + ShieldChip children, all hidden until fed a possessed id
+var status: StatusClusterView; var barrel: BarrelReadoutView; var chip: ShieldChipView; var profile: UiScale.Profile
 func layout(canvas_du: Vector2) -> void; func set_profile(p: UiScale.Profile) -> void; func hide_all() -> void
 func feed(v: SimView, id: int, ground: GroundUnitDef, shield_until_s: float) -> void   # id <= 0 or dead hides both; barrel shown only when BarrelReadoutData.from_view says so
 class_name FlightHudData extends RefCounted   # plain data for the instruments
@@ -104,6 +105,7 @@ var visible: bool; var pad_occupied: bool; var drift: Vector2; var docked: bool;
 var fuel01: float; var ammo: int; var bombs: int; var rockets: int; var flip_cd01: float; var boost: int; var boost_cd01: float
 static func from_view(v: SimView, id: int, agl: float, radius_m: float) -> LandingHudData
 class_name HudText extends RefCounted   # shared HUD text, bar and ring drawing
+static func strip_font_size() -> int   # UX-56: font_du (12 du), the COMPACT status strip text size
 static func font_size(profile: UiScale.Profile) -> int
 static func text(ci: CanvasItem, pos: Vector2, s: String, col: Color, fs: int, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void
 static func bar(ci: CanvasItem, r: Rect2, fill01: float, col: Color, tick01: float = -1.0) -> void; static func ring(ci: CanvasItem, c: Vector2, radius: float, fill01: float, col: Color) -> void
@@ -125,6 +127,8 @@ var profile: UiScale.Profile
 var left_s: float
 func show_event(e: SimEvent) -> bool
 func lines() -> PackedStringArray
+class_name ShieldChipView extends Control   # UX-56: scenes/ui/shield_chip.tscn; COMPACT Core shield chip (ring + SHIELD m:ss)
+func set_shield(left: float, ring: float) -> void
 class_name StatusClusterView extends Control   # scenes/ui/status_cluster.tscn; consumables, flip / boost rings, Core shield badge
 var data: LandingHudData
 var profile: UiScale.Profile
@@ -133,6 +137,7 @@ var shield_ring01: float
 var shield_shown: bool
 func set_data(d: LandingHudData) -> void
 func set_shield(team_flags: int, until_s: float, clock_s: float) -> void
+func strip() -> bool   # UX-56: COMPACT low strip (<= 216 x 40 du, HudText.strip_font_size() 12 du, no shield badge)
 func content_rect() -> Rect2   # UX-51: drawn extent in du from the control origin (rings and rows start at x 0)
 func rows() -> Array[PackedStringArray]
 class_name ThreatMath extends RefCounted   # pure statics (UX-19, 06 s6.1)

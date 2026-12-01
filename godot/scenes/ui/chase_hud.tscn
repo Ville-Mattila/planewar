@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/ui/hud/chase_hud.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/ui/status_cluster.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/barrel_readout.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/ui/shield_chip.tscn" id="4"]
 
 [node name="ChaseHud" type="Control"]
 layout_mode = 3
@@ -14,4 +15,7 @@ script = ExtResource("1")
 layout_mode = 0
 
 [node name="BarrelReadout" parent="." instance=ExtResource("3")]
+layout_mode = 0
+
+[node name="ShieldChip" parent="." instance=ExtResource("4")]
 layout_mode = 0
