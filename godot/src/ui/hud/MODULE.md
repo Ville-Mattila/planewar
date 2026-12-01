@@ -107,7 +107,6 @@ static func from_view(v: SimView, id: int, agl: float, radius_m: float) -> Landi
 class_name HudText extends RefCounted   # shared HUD text, bar and ring drawing
 static func strip_font_size() -> int   # UX-56: font_du (12 du), the COMPACT status strip text size
 static func font_size(profile: UiScale.Profile) -> int
-static func strip_font_size() -> int   # UX-56: font_du (12 du)
 static func text(ci: CanvasItem, pos: Vector2, s: String, col: Color, fs: int, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void
 static func bar(ci: CanvasItem, r: Rect2, fill01: float, col: Color, tick01: float = -1.0) -> void; static func ring(ci: CanvasItem, c: Vector2, radius: float, fill01: float, col: Color) -> void
 class_name LandingGuideView extends Control   # scenes/ui/landing_guide.tscn; three gauges, flare cue, pad ring and drift arrow

@@ -90,7 +90,7 @@ const _STICK_SLIVER_MAX_DU: float = 20.0     # the strip may enter the stick zon
 func _reference_rects() -> Array[Rect2]:
 	return [Rect2(150.0, 88.0, 420.0, 44.0), Rect2(180.0, 52.0, 360.0, 28.0), Rect2(150.0, 142.0, 120.0, 56.0),
 			Rect2(450.0, 142.0, 120.0, 56.0), Rect2(504.0, 264.0, 64.0, 64.0),
-			Rect2(508.0, 200.0, 56.0, 56.0)]
+			Rect2(508.0, 200.0, 56.0, 56.0), Rect2(616.0, 76.0, 56.0, 56.0)]   # last = RELEASE
 
 
 func _drawn(c: Rect2) -> Rect2:
@@ -139,10 +139,10 @@ func test_compact_720x340_shield_chip_clears_everything() -> void:
 	_check_compact(true)
 
 
-func test_regular_800x450_keeps_the_stack_anchor_and_badge_in_the_cluster() -> void:
+func test_regular_800x500_keeps_the_stack_anchor_and_badge_in_the_cluster() -> void:
 	_possess(_crawler)
 	_hud.status.shield_shown = true
-	var canvas: Vector2 = Vector2(800.0, 450.0)
+	var canvas: Vector2 = Vector2(800.0, 500.0)
 	_hud.layout(canvas)
 	var drawn: Rect2 = _drawn(_hud.status.content_rect())
 	var b: Rect2 = Rect2(_hud.barrel.position, _hud.barrel.size)
@@ -152,6 +152,8 @@ func test_regular_800x450_keeps_the_stack_anchor_and_badge_in_the_cluster() -> v
 	assert_float(drawn.end.y).is_equal_approx(canvas.y - HudMath.param("chase_margin_du"), 0.01)
 	assert_float(drawn.position.y - b.end.y).is_equal_approx(HudMath.param("chase_gap_du"), 0.01)
 	assert_bool(b.has_point(canvas * 0.5)).is_false()
+	assert_bool(drawn.intersects(ChaseLayout.guide_rect(canvas))).is_false()
+	assert_float(drawn.position.y - ChaseLayout.guide_rect(canvas).end.y).is_greater_equal(HudMath.param("chase_gap_du"))
 
 
 func test_strip_fits_budget_in_en_at_12_du_text() -> void:
