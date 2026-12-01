@@ -12,6 +12,7 @@ var _box: VBoxContainer
 var _rows_box: VBoxContainer
 var _prompt: Label
 var _tab_buttons: Dictionary[StringName, Button] = {}
+var _tab_row: HBoxContainer
 var _slot_buttons: Array[Button] = []
 var _reset: Button
 var _done: Button
@@ -23,7 +24,8 @@ func _ready() -> void:
 		var _e: Error = model.store.load_file()
 	_box = ScreenKit.shell(self, 520.0)
 	_box.add_child(ScreenKit.label(tr(&"ui.remap.title"), int(ScreenParams.param("title_font_du"))))
-	var tabs: HBoxContainer = HBoxContainer.new()
+	var tabs: HBoxContainer = ScreenKit.gap_row(self, HBoxContainer.new())
+	_tab_row = tabs
 	_box.add_child(tabs)
 	for d: StringName in [BindingStore.KBM, BindingStore.PAD]:
 		var t: Button = ScreenKit.button(tr(StringName("ui.remap.device." + String(d))))
@@ -41,7 +43,7 @@ func _ready() -> void:
 	_rows_box = VBoxContainer.new()
 	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(ScreenKit.padded_for_focus(scroll, _rows_box))
-	var foot: HBoxContainer = HBoxContainer.new()
+	var foot: HBoxContainer = ScreenKit.gap_row(self, HBoxContainer.new())
 	_box.add_child(foot)
 	_reset = ScreenKit.button(tr(&"ui.remap.reset"))
 	ScreenKit.on(_reset.pressed, func() -> void:
@@ -112,6 +114,11 @@ static func tab_step(event: InputEvent) -> int:
 	return 0
 
 
+## The device tab row (UX-55): its separation keeps a focused tab's ring clear of the neighbour.
+func tab_row() -> HBoxContainer:
+	return _tab_row
+
+
 func tab_pressed(d: StringName) -> bool:
 	return _tab_buttons[d].button_pressed
 
@@ -144,7 +151,7 @@ func refresh() -> void:
 
 func _row(action: StringName) -> Control:
 	var outer: VBoxContainer = VBoxContainer.new()
-	var row: HBoxContainer = HBoxContainer.new()
+	var row: HBoxContainer = ScreenKit.gap_row(self, HBoxContainer.new())
 	outer.add_child(row)
 	var name_l: Label = ScreenKit.label(tr(StringName("ui.remap.action." + String(action))))
 	name_l.custom_minimum_size = Vector2(ScreenParams.param("name_col_du"), 0.0)

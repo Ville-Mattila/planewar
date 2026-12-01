@@ -28,6 +28,8 @@ static func shell(root: Control, min_width_du: float) -> VBoxContainer
 static func focus_pad(host: Control) -> int               # UX-53: focus stylebox expand_margin from the theme
 static func focus_pad_of(sb: StyleBox) -> int
 static func padded_for_focus(host: Control, content: Control) -> MarginContainer  # scroll-hosted focusable rows
+static func row_gap(host: Control) -> int                 # UX-55: focus_gap_factor (screens.json) x focus_pad; separation of side-by-side buttons
+static func gap_row(host: Control, row: HBoxContainer) -> HBoxContainer  # sets row_gap(host) as the separation, returns row
 class_name ScreenBase extends Control        # the FlowScreen protocol (D1: ui may not name app)
 func enter(_args: Dictionary) -> void
 func exit() -> void
@@ -159,6 +161,7 @@ var model: RemapModel
 var glyph_set: StringName
 static func tab_step(event: InputEvent) -> int  # LB / PageUp -1, RB / PageDown +1, else 0 (06 s3.4)
 func tab_pressed(d: StringName) -> bool         # the tab drawn selected
+func tab_row() -> HBoxContainer                 # UX-55: device tabs; separation >= 2 x focus_pad keeps a focused tab's ring clear
 func set_glyph_set(p_set: StringName) -> void   # host calls on InputRouter.glyph_set_changed; labels swap at once
 func slot_button(action: StringName, slot: int) -> Button
 func prompt_text() -> String
@@ -197,7 +200,7 @@ func refresh() -> void
 
 ## Test entry points
 
-`godot/test/unit/ui/screens/` (`test_reconnect_model.gd`, `test_rematch_vote.gd`, `test_results_math.gd`, `test_overlay_models.gd`, `test_screens_scene.gd`, `test_remap_screen.gd`, `test_scroll_focus_pad.gd` (UX-53)).
+`godot/test/unit/ui/screens/` (`test_reconnect_model.gd`, `test_rematch_vote.gd`, `test_results_math.gd`, `test_overlay_models.gd`, `test_screens_scene.gd`, `test_remap_screen.gd`, `test_scroll_focus_pad.gd` (UX-53), `test_tab_row_gap.gd` (UX-55)).
 
 ## Open items
 

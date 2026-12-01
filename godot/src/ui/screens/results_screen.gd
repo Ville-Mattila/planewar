@@ -26,7 +26,7 @@ func _ready() -> void:
 	_box.add_child(_body)
 	_vote_label = ScreenKit.label("")
 	_box.add_child(_vote_label)
-	var row: HBoxContainer = HBoxContainer.new()
+	var row: HBoxContainer = ScreenKit.gap_row(self, HBoxContainer.new())
 	_yes = ScreenKit.button(tr(&"ui.results.rematch_yes"))
 	_no = ScreenKit.button(tr(&"ui.results.rematch_no"))
 	ScreenKit.on(_yes.pressed, func() -> void: _cast(true))

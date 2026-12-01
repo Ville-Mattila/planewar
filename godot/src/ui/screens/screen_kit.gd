@@ -69,6 +69,18 @@ static func focus_pad_of(sb: StyleBox) -> int:
 	return maxi(horiz, vert)
 
 
+## Separation for a row of side-by-side buttons (UX-55, A11Y-13): focus_gap_factor (screens.json) x focus_pad, so a
+## focused button's offset ring does not touch its neighbour's fill. Read from the theme of `host`, which must be in the tree.
+static func row_gap(host: Control) -> int:
+	return int(ScreenParams.param("focus_gap_factor")) * focus_pad(host)
+
+
+## Applies row_gap(host) as the separation of `row` and returns it.
+static func gap_row(host: Control, row: HBoxContainer) -> HBoxContainer:
+	row.add_theme_constant_override(&"separation", row_gap(host))
+	return row
+
+
 ## Wraps `content` in a MarginContainer padded by focus_pad(host). Call once `host` is in the tree; the caller adds
 ## the returned container to the ScrollContainer.
 static func padded_for_focus(host: Control, content: Control) -> MarginContainer:
