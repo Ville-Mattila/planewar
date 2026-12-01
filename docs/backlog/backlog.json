@@ -9538,8 +9538,10 @@
       "05 s4.4",
       "05 s3.2"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 246,
+    "notes": "Comment/doc text only: hold_orbit_speed_mps required with the guidance block (R0 B.36 A-172) in brains MODULE.md, dart_params.gd, test_ai53_contract.gd; 05 s3.2 MOVE row and s4.4 stale sentence per the Architect ack on PR #234 (comment 7303302341); ap_dart _doc and c08 _doc updated for AI-56. Sonnet APPROVE."
   },
   {
     "id": "AI-50",
@@ -9699,7 +9701,7 @@
       "AI-56"
     ],
     "milestone": "M3",
-    "acceptance": "docs/reviews/R0-resolution-register.md and a new R0-amendments-31.md record: (1) the A-139 cause-clause correction parked in R0-amendments-30 until AI-56's re-measure (PR #244: every C-06 run aborts, none releases, 1 Flak 3 / 2 Flak 0 deaths after abort; floors 0/0) and a re-rule of GD-34's C-06 lever (the spread_deg sweep is likely unreachable because C-06 now measures the Bomber abort-on-hit rule, not Flak lethality) with any GD-34 acceptance patch text for the orchestrator; 02 s18.3 C-06 and C-08 rows updated to the PR #244 numbers; (2) the GD-42 below-deck ruling (PR #242 amended Architect ruling: one footprint column, no lower face, owner intent 2026-12-01) as the A-110 clarification row if GD-42 has merged; (3) the A-173 row (TA-54 ruling on PR #243, TA-76 follow-up) if TA-54 has merged; 10 s4 revision-log row; validate_content and pytest tools/tests green",
+    "acceptance": "docs/reviews/R0-resolution-register.md and a new R0-amendments-31.md record: (1) the A-139 cause-clause correction parked in R0-amendments-30 until AI-56's re-measure (PR #244: every C-06 run aborts, none releases, 1 Flak 3 / 2 Flak 0 deaths after abort; floors 0/0) and a re-rule of GD-34's C-06 lever (the spread_deg sweep is likely unreachable because C-06 now measures the Bomber abort-on-hit rule, not Flak lethality) with any GD-34 acceptance patch text for the orchestrator; 02 s18.3 C-06 and C-08 rows updated to the PR #244 numbers; (2) the GD-42 below-deck ruling (PR #242 amended Architect ruling: one footprint column, no lower face, owner intent 2026-12-01) as the A-110 clarification row if GD-42 has merged; (3) the A-173 row (TA-54 ruling on PR #243, TA-76 follow-up) if TA-54 has merged; 10 s4 revision-log row; validate_content and pytest tools/tests green; (4) the A-172 row wording: the v_cruise fallback applies when the key is absent inside the guidance block (old saves / fixtures), not only when there is no guidance block (AI-57 review nit, PR #246)",
     "docs": [
       "https://github.com/Ville-Mattila/planewar/pull/244#issuecomment-7317832542",
       "https://github.com/Ville-Mattila/planewar/pull/242#issuecomment-7316833379",
