@@ -9403,8 +9403,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
       "02 s18.3"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 232,
+    "notes": "C-06 split (released / killed inbound / killed after abort / neither): one Flak 0/0/50/0, two Flak 0/0/49/1; no Bomber killed inbound; floor stays on the sum; 02 s18.3 row per Architect ack"
   },
   {
     "id": "AI-56",
