@@ -7868,7 +7868,10 @@
       "07 s4.2",
       "R0 B.1"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 242,
+    "notes": "Ship-vs-structure body = one footprint column for every team: RAM iff offset <= radius and alt <= height_m + r, no lower face (amended Architect ruling on #242, owner intent 2026-12-01: real gaps are flyable); height_m required in structures/towers (Refinery 16 approved by the owner); pre-check reach includes height. Opus APPROVE after round 3. Register row in PM-10. Possible follow-up (Architect, default not created): oriented-rectangle footprint instead of half-diagonal circle."
   },
   {
     "id": "AI-43",
