@@ -1004,7 +1004,7 @@
         "guidance": {
           "type": "object",
           "additionalProperties": false,
-          "description": "R0 B.17 A-93 (AI-13 anchors, ai13_autopilots.json): guidance block, 9 keys, required on ap_dart, all 9 required when present; AI-53 appends hold_orbit_speed_mps, required when the block is present (owner 2026-12-01, Architect F1; R0 register row in the next amendments batch)",
+          "description": "R0 B.17 A-93 (AI-13 anchors, ai13_autopilots.json): guidance block, 9 keys, required on ap_dart, all 9 required when present; AI-53 appends hold_orbit_speed_mps, required when the block is present (owner 2026-12-01, Architect F1; R0 B.36 A-172)",
           "properties": {
             "kp_alt": {
               "type": "number",

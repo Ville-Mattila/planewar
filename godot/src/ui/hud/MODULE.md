@@ -46,10 +46,10 @@ class_name ChaseLayout extends RefCounted   # UX-51, UX-56: pure Chase HUD ancho
 static func bottom_centre(canvas_du: Vector2, size: Vector2, lift: float = 0.0) -> Vector2
 static func guide_rect(canvas_du: Vector2) -> Rect2; static func chip_rect(canvas_du: Vector2) -> Rect2   # COMPACT shield chip, right of the feed ticker
 static func status_pos(canvas_du: Vector2, content: Rect2) -> Vector2; static func barrel_pos(canvas_du: Vector2, content: Rect2, barrel_size: Vector2) -> Vector2   # content = StatusClusterView.content_rect()
-class_name ChaseHud extends Control   # UX-51: scenes/ui/chase_hud.tscn; StatusCluster + BarrelReadout + ShieldChip children, all hidden until fed a possessed id
-var status: StatusClusterView; var barrel: BarrelReadoutView; var chip: ShieldChipView; var profile: UiScale.Profile
+class_name ChaseHud extends Control   # UX-51, UX-57: scenes/ui/chase_hud.tscn; StatusCluster + BarrelReadout + ShieldChip + LandingGuide children, all hidden until fed a possessed id
+var status: StatusClusterView; var barrel: BarrelReadoutView; var chip: ShieldChipView; var guide: LandingGuideView; var profile: UiScale.Profile
 func layout(canvas_du: Vector2) -> void; func set_profile(p: UiScale.Profile) -> void; func hide_all() -> void
-func feed(v: SimView, id: int, ground: GroundUnitDef, shield_until_s: float) -> void   # id <= 0 or dead hides both; barrel shown only when BarrelReadoutData.from_view says so
+func feed(v: SimView, id: int, ground: GroundUnitDef, shield_until_s: float) -> void   # id <= 0 or dead hides both; barrel shown only when BarrelReadoutData.from_view says so; the guide shows only for a possessed ship (not a ground unit or structure), never while the barrel shows (LandingMath.guide_in_chase)
 class_name FlightHudData extends RefCounted   # plain data for the instruments
 static func from_state(pos: Vector3, vel: Vector3, b: Basis, ground_radius: float, home_dir: Vector3) -> FlightHudData
 class_name FlightInstruments extends Control  # scenes/ui/flight_instruments.tscn; ladder, limb tick, tape, blocks, uplink
@@ -79,7 +79,7 @@ static func zone(value: float, safe: float, damage: float) -> Zone   # > limit i
 static func vert_speed(vel: Vector3, pad_up: Vector3) -> float; static func horiz_speed(vel: Vector3, pad_up: Vector3) -> float
 static func nose_from_vertical_deg(fwd: Vector3, pad_up: Vector3) -> float; static func zone_vert(v: float) -> Zone; static func zone_horiz(v: float) -> Zone
 static func zone_nose(deg: float) -> Zone; static func zone_color(z: Zone) -> Color; static func fill01(value: float, damage_limit: float) -> float
-static func safe_tick01(safe: float, damage_limit: float) -> float; static func guide_visible(pad_dist_m: float, agl_m: float, fuel01: float) -> bool
+static func safe_tick01(safe: float, damage_limit: float) -> float; static func guide_visible(pad_dist_m: float, agl_m: float, fuel01: float) -> bool; static func guide_in_chase(guide_vis: bool, ship_possessed: bool, barrel_shown: bool) -> bool
 static func phase(pad_dist_m: float, agl_m: float) -> Phase; static func pad_offset(pos: Vector3, pad_pos: Vector3, pad_up: Vector3, east: Vector3, north: Vector3) -> Vector2
 static func drift_arrow(offset_m: Vector2, pad_radius_m: float) -> Vector2; static func first_free(pads: PackedInt32Array, occupants: PackedInt32Array) -> int
 class_name LandingStamp extends RefCounted   # grade stamp data from a LANDING event (extra = grade, q, flags, v_vert, v_horiz); points from scoring.json landing_grade
@@ -114,6 +114,13 @@ const GAUGE_UNIT: Dictionary
 var data: LandingHudData
 var profile: UiScale.Profile
 func set_data(d: LandingHudData) -> void
+func content_rect() -> Rect2   # measured extent; COMPACT = 12 du text, wrapped cue and ring right of the widest label, inside landing_guide_{w,h}_du
+func worst_labels() -> PackedStringArray; func all_cues() -> PackedStringArray   # current-locale strings the layout is measured with
+class_name GuideLayout extends RefCounted   # UX-57: pure COMPACT guide layout, shipped font at the strip size; hud.json guide_* keys
+static func fs() -> int; static func text_w(s: String) -> float; static func baseline(i: int) -> float; static func label_rect(i: int, text: String) -> Rect2; static func bar_rect(i: int) -> Rect2
+static func col_w(labels: PackedStringArray) -> float; static func right_x(labels: PackedStringArray) -> float; static func right_w(labels: PackedStringArray) -> float
+static func cue_rect(cue: String, labels: PackedStringArray) -> Rect2; static func ring_rect(labels: PackedStringArray) -> Rect2
+static func all_rects(labels: PackedStringArray, cues: PackedStringArray) -> Array[Rect2]; static func extent(labels: PackedStringArray, cues: PackedStringArray) -> Rect2; static func clear(a: Rect2, b: Rect2) -> bool
 class_name ServicePanelView extends Control   # scenes/ui/service_panel.tscn; DOCKED: fuel / ammo / repair bars, waiting note, "thrust to launch"
 const BARS: Array[StringName]
 var data: LandingHudData

@@ -245,7 +245,7 @@ chunks inside the tier's detail range only; the pool holds 150 / 220 / 300 pairs
 - `godot/test/unit/presentation/planet/test_color_delta_e.gd` (CIEDE2000 vs Sharma pairs; ramp stops within dE00 of 07 s2.1 hex)
 - Goldens: `godot/test/golden/world/goldens.json` (look-dev scene `lookdev_shot.tscn` with `LOOKDEV_MEASURE` probes; TA-24 terrain, Earth probe and Z entries)
 - Demo: `godot/scenes/presentation/planet/planet_demo.tscn` (free camera; `--autofly`, `--lod`, `--frames`, `--shot`,
-  `--lat/--lon/--yaw`, `--sun=<deg>`, `--sky=0`, `--earth-probe`, `--hud=0`)
+  `--lat`, `--lon`, `--yaw`, `--sun=<deg>`, `--sky=0`, `--earth-probe`, `--hud=0`)
 
 ## How to add X (recipes for the cheapest tier)
 

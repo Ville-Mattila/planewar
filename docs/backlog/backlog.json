@@ -7101,13 +7101,14 @@
       "TA-50"
     ],
     "milestone": "M3",
-    "acceptance": "A baked slope-per-path-cell output named in 03 s8.3 with its byte layout and SHA in meta.json; Pathing.prepare on the three v1 maps completes in <= 0.2 s with identical region graphs to the sampled path; moonbake validate covers it",
+    "acceptance": "A baked slope-per-path-cell output named in 03 s8.3 with its byte layout and SHA in meta.json; on the three v1 maps Pathing.load_weights installs it and Pathing.prepare samples no texel (slope_q holds no SLOPE_UNKNOWN byte before or after prepare of both v1 masks), with slope bytes and region graphs identical to the sampled path; the baked and sampled prepare wall times on cradle are printed through PerfGate.check (report-only off the pinned runner, R0 B.17 A-97) and recorded in the PR perf note; moonbake validate covers it (R0 A-173)",
     "docs": [
       "R0-amendments-04 A-55",
       "docs/spikes/TA-20/REPORT.md s6",
       "03 s8.3"
     ],
-    "status": "todo"
+    "status": "todo",
+    "notes": "R0 A-173 (Architect ruling on PR #243): the original '<= 0.2 s' was an estimate; after baked slopes the remainder is label_cluster / link_cluster (TA-20 s3: 0.15-0.35 s per mask on the reference box; review: cradle both masks 2.92 s baked vs 7.59 s sampled on a loaded dev box). Lane grant for sim/pathing, 03 s8.2 / s8.3 and the one web_review exclude in export_presets.cfg. read_faces signature unchanged; read_slope_faces appended; P11. Region labels: TA-76."
   },
   {
     "id": "NET-50",
@@ -8973,7 +8974,8 @@
     "tier": "Sonnet",
     "size_days": 0.5,
     "depends_on": [
-      "UX-51"
+      "UX-51",
+      "UX-39"
     ],
     "milestone": "M3",
     "acceptance": "When a match runs, the app instantiates godot/scenes/ui/chase_hud.tscn under the HudRoot (hud_root.tscn), and ChaseHudHost is given view (the active SimView), possessed_id (on possess/release) and shield_until_s, with layout() and set_profile() called on resize and profile change; nothing possessed hides both widgets; a scene test drives a possess/release cycle through the host; windowed screenshot from a running match with a possessed Siege Crawler (barrel readout visible) and a Dart (hidden). If no match controller exists yet, depend on the task that creates it and say so",
@@ -8984,7 +8986,8 @@
       "godot/src/ui/hud/MODULE.md"
     ],
     "status": "todo",
-    "merged": null
+    "merged": null,
+    "notes": "Depends on UX-39 (app/match_controller.gd does not exist yet; found 2026-12-01)."
   },
   {
     "id": "UX-55",
@@ -9045,8 +9048,10 @@
       "06 s6.4",
       "godot/src/ui/hud/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 241,
+    "notes": "ChaseHud Landing guide only for a possessed ship, hidden while the barrel readout shows; GuideLayout measures text (en/fi) with 2 du gaps; COMPACT guide 220x74 at y 210-284 (06 s4.3 updated, Architect ack); per-locale strip check (en 205, fi 212 du of 216); FI POLT / RAKET approved by the owner. Sonnet APPROVE round 3."
   },
   {
     "id": "ART-40",
@@ -9140,8 +9145,10 @@
       "R0 A-21",
       "R0 A-143"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 237,
+    "notes": "D10 covers nested MODULE.md files (rules_repo glob + single-file mode); 5 nested files fixed (wording only); Opus APPROVE, nits fixed in round 2. R0-amendments-29 res:// claim corrected in PM-09."
   },
   {
     "id": "TA-75",
@@ -9160,8 +9167,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/233#issuecomment-7302534025",
       "01 s7 ADR-09"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 238,
+    "notes": "validate_content parses every content JSON with a duplicate-key object_pairs_hook (+ sweep over godot/content); screens.schema.json; loading weights rule: each >= 0, total > 0 (progress01). No duplicates on main. Opus round 2 APPROVE."
   },
   {
     "id": "PM-06",
@@ -9243,8 +9252,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303062479",
       "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303302341"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 240,
+    "notes": "R0 B.36 A-171 (AI-52 same-think deduction; other-slot same-tick uncovered in v1) and A-172 (hold_orbit_speed_mps required); R0-amendments-30; 10 s4.1 'Rulings given on a task PR' clause (narrowed in Opus round 2; owner item, default keep); 05 s7.3 affordable updated; R0-amendments-29 res:// claim corrected (TA-74 question)."
   },
   {
     "id": "BUG-4",
@@ -9645,5 +9656,25 @@
     "merged": "2026-12-01",
     "pr": 236,
     "notes": "Outpost presence, retry move and the paired book order move aim at the resolve_site candidate the build will submit (anchor only when none resolves); BookHost gains site_def/site_k/site_issued (per-call, not saved); worst-case think mean 265 us on CI. Nit for a test-data pass: ai23_params.json _doc says 4 rings, code gives 3"
+  },
+  {
+    "id": "TA-76",
+    "title": "tools (moonbake) + sim/pathing: bake the region labels and links of the v1 ground-unit masks so Pathing.prepare labels no cluster at load (R0 A-173; TA-20 REPORT s6)",
+    "lane": "tools+sim",
+    "tier": "Opus",
+    "size_days": 1.5,
+    "depends_on": [
+      "TA-54",
+      "TA-42"
+    ],
+    "milestone": "M3",
+    "acceptance": "Measure first: the PR opens with pathing.prepare_baked_cradle from the pinned runner (TA-42); if each prepare(mask) call is already <= 0.2 s there, the task closes as not needed with that figure in sim/pathing/MODULE.md. Otherwise: a baked region output per v1 mask named in 03 s8.3 with its byte layout, the mask list and SHA in meta.json; Pathing.load_weights installs it only for a mask the bake lists and only while weights and slopes are the bake's, else prepare labels at runtime as today; PathClusters.write_state bytes after prepare of both masks are identical to the runtime-labelled ones on the three v1 maps (builds == 0 on the baked path as the hard counter); S4 bytes and FORMAT unchanged; a unit def whose max_slope_deg no longer matches a baked mask falls back and validate_content names it; each prepare(mask) call <= 0.2 s on the pinned runner through PerfGate; moonbake validate covers it; web presets exclude it with path.u8",
+    "docs": [
+      "R0 A-173 (PR #243 Architect ruling)",
+      "docs/spikes/TA-20/REPORT.md s6",
+      "03 s8.3",
+      "godot/src/sim/pathing/MODULE.md P2 P9 P11"
+    ],
+    "status": "todo"
   }
 ]

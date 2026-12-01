@@ -44,7 +44,10 @@ in the parent is the API of the files that sit in `godot/src/sim/` itself.
    `sim/MODULE.md` are read as `sim/view/MODULE.md`; they are not edited (append-only register).
 
 **Alternatives not taken.** (a) Move the four files into `godot/src/sim/view/` so the A-21 form applies without a tool
-change: it edits `godot/src/**` and every `res://src/sim/*_view.gd` path for a documentation limit. (b) Move only prose
+change: it edits `godot/src/**` for a documentation limit (corrected 2026-12-01, PM-09, on TA-74's finding in PR #237: this
+sentence first said the move would also edit "every `res://src/sim/*_view.gd` path"; there are none under `godot/`, the four
+classes resolve by `class_name`. The real cost is a `git mv` of 4 `.gd` and 4 `.uid` files plus the path comments that name
+them. The decision and owner item 1 stand: the directive is built and tested, and the move stays the owner's alternative). (b) Move only prose
 (tick order, motion rules): 17 lines, and the next accessor still lands in the full block. (c) Raise the ADR-14 cap: an ADR
 amendment for one file, and the cap exists so a task agent can read a contract whole.
 
