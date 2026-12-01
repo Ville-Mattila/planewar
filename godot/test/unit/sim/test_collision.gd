@@ -400,8 +400,9 @@ func test_a_ship_flying_into_a_foundation_rams_for_every_team() -> void:
 	_kit.store.team[sh] = 0
 	_kit.detect(2)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
-	var _core: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 200.0), 52.0, 0, CollisionTestKit.PAD_DEF)
-	_kit.store.pos[sh] = _at(-7.0, 240.0)                              # own team, below the A-109 plane, inside the 52 m column
+	_kit = CollisionTestKit.new()                                      # own team against a Core-sized pad structure, below the A-109 plane
+	var _core: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 52.0, 0, CollisionTestKit.PAD_DEF)
+	var _own: int = _kit.entity(EntityStore.K_SHIP, _at(-7.0, 40.0), 6.0, 0)
 	_kit.detect(3)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
 
