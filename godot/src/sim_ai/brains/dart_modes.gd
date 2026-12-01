@@ -1,9 +1,9 @@
 class_name DartModes extends RefCounted
 ## The Dart's per-order thinks (05 s6.2, s3.2; AI-13), called by `DartBrain` once per think: RETURN (LandingPilot; no
-## pad: LOITER over home at `no_pad_loiter_altitude_m`, pad selection retried every `no_pad_retry_s`, AI-14), ESCORT (EscortPilot;
-## its engagements fly DartCombat), ATTACK (a ship: DartCombat on it; a structure / ground unit / point: AttackRun),
-## MOVE (band: Deck with FLAG_LOW at `deck_speed_mps`, else the point's AGL or `default_move_agl_m`; orbits the point
-## once arrived),
+## pad: LOITER, the hold orbit over home at `no_pad_loiter_altitude_m` (AI-56), pad selection retried every
+## `no_pad_retry_s`, AI-14), ESCORT (EscortPilot; its engagements fly DartCombat), ATTACK (a ship: DartCombat on it;
+## a structure / ground unit / point: AttackRun), MOVE (band: Deck with FLAG_LOW at `deck_speed_mps`, else the point's
+## AGL or `default_move_agl_m`; orbits the point once arrived),
 ## PATROL legs, HOLD / GUARD orbits (`order_rules.json` radii) and the AUTO patrol (6 points on `patrol_radius_m`
 ## around home at `cruise_alt_agl_m`). The target choice point (TargetChooser.choose_ship over the TeamPicture's visible
 ## enemy ships within the radius) runs every `choice_period_thinks`, staggered by slot (TC2: at most every other think).
@@ -73,8 +73,8 @@ func think_return(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: A
 			stats_pad_retries += 1
 			st.timer[s] = float(tick)   # LOITER: the last pad choice (05 s3.2: retry every no_pad_retry_s)
 			pad = landing.select_pad(id, view, 0, st)
-		if pad == 0:
-			return _loiter(id, s, st.home[s], view, st)
+		if pad == 0:   # NO_PAD (05 s3.1): LOITER over home on the DB9 orbit law (AI-56: one orbit law)
+			return _orbit(id, s, st.home[s], prm.hold_orbit, prm.loiter_alt, view, st, AiTag.Tag.LOITER)
 		landing.begin(id, pad, st)
 	landing.think(id, view, st)
 	return AiTag.Tag.RETURN
@@ -251,7 +251,8 @@ func _fly(id: int, s: int, dir: Vector3, band: float, view: SimView, st: AiState
 	return m
 
 
-## Orbit of `radius` around `c` (counter-clockwise from above) at `hold_speed` (AI-53): tangent plus the radial
+## Orbit of `radius` around `c` (counter-clockwise from above) at `hold_speed` (AI-53; every orbit: MOVE arrival, HOLD,
+## GUARD and, since AI-56, the no-pad LOITER over home at `no_pad_loiter_altitude_m`): tangent plus the radial
 ## correction, the relative radial error (closed at full rate one radius out) plus its integral `AiState.orbit_i`, which
 ## carries the steady heading lag of the turn so the orbit holds its radius. The lag only ever drifts a ship outward, so
 ## the integral is inward only, in [-0.5, 0] (no wind-up inside the circle); it runs at 2 v / radius (twice the orbit's
@@ -281,20 +282,6 @@ func _orbit_speed(id: int, s: int, p: Vector3, band: float, view: SimView, st: A
 	var alt: float = p.length() - Sphere.PLANET_RADIUS
 	var vz: float = Guidance.band_vz(alt - st.ground_h[s], band, alt, prm.max_alt, prm.kp_alt, prm.vz_max)
 	return maxf(prm.hold_speed * sqrt(1.0 + vz * vz / (u * u)), u - combat.gains.brake_overspeed)
-
-
-## LOITER over home with no pad (05 s3.2 NO_PAD): the pre-AI-53 orbit law, kept on purpose: the P radial term at
-## v_cruise, no integral (no radius is promised; a held 250 m orbit at the hold speed is a different no-pad behaviour,
-## which the C-06 / C-08 balance records measure: AI-53 PR).
-func _loiter(id: int, s: int, c: Vector3, view: SimView, st: AiState) -> int:
-	var p: Vector3 = view.pos(id)
-	var up: Vector3 = p.normalized()
-	var r: Vector3 = p - c
-	r -= up * r.dot(up)
-	var d: float = r.length()
-	var rh: Vector3 = r / d if d > 1.0 else Sphere.tangent_frame(up).x
-	var dir: Vector3 = (up.cross(rh) + rh * clampf((prm.hold_orbit - d) / prm.hold_orbit, -1.0, 1.0)).normalized()
-	return _fly(id, s, dir, prm.loiter_alt, view, st, AiTag.Tag.LOITER)
 
 
 ## True on the think phase of `s` that runs the choice point (every `choice_period_thinks`, staggered by slot).
