@@ -9,6 +9,12 @@ static func font_size(profile: UiScale.Profile) -> int:
 	return int(maxf(base, HudMath.param("font_du_min")))
 
 
+## COMPACT status strip text size: the REGULAR HUD size (font_du, 12 du), still above 06 s4.1's 12 du floor; the COMPACT
+## 14 du size would push the 216 du strip budget over (UX-56).
+static func strip_font_size() -> int:
+	return int(maxf(HudMath.param("font_du"), HudMath.param("font_du_min")))
+
+
 static func text(ci: CanvasItem, pos: Vector2, s: String, col: Color, fs: int,
 		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, w: float = -1.0) -> void:
 	ci.draw_string(ThemeDB.fallback_font, pos, s, align, w, fs, col)
