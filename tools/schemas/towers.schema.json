@@ -162,6 +162,12 @@
           "maxItems": 2,
           "$comment": "[w, h] build cells"
         },
+        "height_m": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "$comment": "REQUIRED. Structure body height in metres above the pad plane (07 s4.2 recipe cards and 1.2 scale chart; Core 30). Ship-vs-structure RAM tests the footprint puck: offset <= radius and -(r + 0.5) <= alt <= height_m + r (R0 B.21 A-110, GD-42)"
+        },
         "build_radius": {
           "type": "number",
           "minimum": 0,
@@ -452,7 +458,8 @@
         "cost_ice",
         "build_time_s",
         "power",
-        "sensor_radius"
+        "sensor_radius",
+        "height_m"
       ],
       "$comment": "R0 B.1 StructureDef (shared by structures.json and towers.json; towers carry a tower block); 02 s5. Fields shown as '-' in 02 are omitted (default 0 / null)."
     }

@@ -162,7 +162,7 @@ func test_a_ship_passes_through_a_dome_freely() -> void:
 	var p: int = K.projector(w, 300.0)
 	var _filled: int = K.fill(w, p)
 	var c: Vector3 = w.store().pos[p]
-	var dart: int = WorldTestKit.spawn(w, &"dart", 1, 1, c + c.normalized() * 30.0)
+	var dart: int = WorldTestKit.spawn(w, &"dart", 1, 1, c + c.normalized() * 60.0)   # clear of the 25 m body (GD-42: the column reaches height_m + r)
 	w.step()
 	assert_bool(w.store().alive(dart)).is_true()
 	assert_float(w.shields().charge_of(p)).is_equal_approx(1200.0, 1.0)

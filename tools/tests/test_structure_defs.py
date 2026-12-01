@@ -25,6 +25,21 @@ class StructureSpotValues(unittest.TestCase):
         self.assertNotIn("storage_silo", self.t)
         self.assertNotIn("storage_silo", (DEFS / "structures.json").read_text(encoding="utf-8"))
 
+    def test_height_m_is_required_by_both_schemas_and_set_on_every_def(self) -> None:
+        """GD-42 (R0 B.21 A-110): the footprint puck needs a body height per structure; Core 30."""
+        for stem, defs in (("structures", self.s), ("towers", self.t)):
+            sch = json.loads((ROOT / "tools" / "schemas" / f"{stem}.schema.json").read_text(encoding="utf-8"))
+            item = sch["properties"][stem]["items"]
+            item = sch["$defs"][item["$ref"].split("/")[-1]] if "$ref" in item else item
+            self.assertIn("height_m", item["required"])
+            prop = item["properties"]["height_m"]
+            self.assertEqual((prop["type"], prop["minimum"], prop["maximum"]), ("number", 1, 100))
+            self.assertIn("A-110", prop["$comment"])
+            for sid, d in defs.items():
+                self.assertTrue(1 <= d["height_m"] <= 100, sid)
+        self.assertEqual(self.s["core"]["height_m"], 30)
+        self.assertEqual(self.s["sensor_mast"]["height_m"], 90)
+
     def test_rail_lance_footprint_and_status(self) -> None:
         self.assertEqual(self.t["rail_lance"]["footprint"], [4, 5])
         self.assertEqual(self.t["rail_lance"]["status"], "core")

@@ -1,5 +1,5 @@
 {
-  "_doc": "02 s5.2 Towers and Shield Projector table; 02 s4.4 tower envelopes (h_rel, target_agl_min, turret_turn_dps, target_kinds) and target_priority; R0 B.1 towers.json (StructureDef with tower block); R0 B.7 rail_lance footprint and status core per 02 s5.2 row.",
+  "_doc": "02 s5.2 Towers and Shield Projector table; 02 s4.4 tower envelopes (h_rel, target_agl_min, turret_turn_dps, target_kinds) and target_priority; R0 B.1 towers.json (StructureDef with tower block); R0 B.7 rail_lance footprint and status core per 02 s5.2 row. height_m (GD-42, R0 B.21 A-110): body height above the pad plane from the 07 s4.2 1.2 scale chart (Autocannon 12, Flak 16, Missile 30, Shield 25, Rail 18).",
   "towers": [
     {
       "id": "autocannon_turret",
@@ -14,6 +14,7 @@
       "power": -4,
       "requires": ["refinery"],
       "footprint": [3, 3],
+      "height_m": 12,
       "sensor_radius": 1600,
       "max_per_player": 16,
       "possessable": true,
@@ -42,6 +43,7 @@
       "power": -6,
       "requires": ["refinery"],
       "footprint": [3, 3],
+      "height_m": 16,
       "sensor_radius": 1600,
       "max_per_player": 12,
       "possessable": true,
@@ -69,6 +71,7 @@
       "power": -6,
       "requires": ["shipyard"],
       "footprint": [3, 3],
+      "height_m": 30,
       "sensor_radius": 1600,
       "max_per_player": 12,
       "possessable": true,
@@ -97,6 +100,7 @@
       "power": -15,
       "requires": ["reactor", "sensor_mast"],
       "footprint": [4, 5],
+      "height_m": 18,
       "sensor_radius": 1600,
       "max_per_player": 2,
       "possessable": true,
@@ -125,6 +129,7 @@
       "power": -15,
       "requires": ["reactor"],
       "footprint": [3, 3],
+      "height_m": 25,
       "sensor_radius": 600,
       "max_per_player": 4,
       "possessable": false,

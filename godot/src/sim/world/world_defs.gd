@@ -14,6 +14,7 @@ var economy: EconomyDef
 var base: ResolvedDefs
 var projectile_radius: PackedFloat32Array = PackedFloat32Array()   ## by ProjectileStore.projectile_def (local index)
 var pad_radius_by_def: PackedFloat32Array = PackedFloat32Array()   ## by EntityStore.def_id; 0 = no pad
+var height_by_def: PackedFloat32Array = PackedFloat32Array()         ## by EntityStore.def_id: structures.height_m, 0 for a non-structure (R0 B.21 A-110, GD-42)
 var launch_pad_by_def: PackedByteArray = PackedByteArray()          ## by EntityStore.def_id: 1 = structures.launch_pad (A-19, A-87)
 var open_pad_by_def: PackedByteArray = PackedByteArray()            ## by EntityStore.def_id: 1 = structures.capture_s > 0, an open pad a capturer may land on (R0 B.30 A-146, A-148)
 var capture_s_by_def: PackedFloat32Array = PackedFloat32Array()      ## by EntityStore.def_id: structures.capture_s, 0 = not capturable (A-148)
@@ -48,7 +49,7 @@ func _init(cs: ContentSet) -> void:
 		_bind(p, base)
 	var np: int = cs.projectiles.size()
 	var e: int = projectile_radius.resize(np) | straight.resize(np) | turn_rad_per_s.resize(cs.weapons.size())
-	e |= pad_radius_by_def.resize(DefRanges.STRUCTURE_BASE + cs.structures.size())
+	e |= pad_radius_by_def.resize(DefRanges.STRUCTURE_BASE + cs.structures.size()) | height_by_def.resize(DefRanges.STRUCTURE_BASE + cs.structures.size())
 	e |= launch_pad_by_def.resize(DefRanges.STRUCTURE_BASE + cs.structures.size()) | open_pad_by_def.resize(DefRanges.STRUCTURE_BASE + cs.structures.size())
 	e |= capture_s_by_def.resize(DefRanges.STRUCTURE_BASE + cs.structures.size()) | contest_radius_by_def.resize(DefRanges.STRUCTURE_BASE + cs.structures.size())
 	e |= capturer_by_def.resize(DefRanges.SHIP_BASE + cs.ships.size())
@@ -66,6 +67,7 @@ func _init(cs: ContentSet) -> void:
 	for w: int in cs.weapons.size():
 		turn_rad_per_s[w] = deg_to_rad(cs.weapons[w].turn_rate_dps)
 	pad_radius_by_def.fill(0.0)
+	height_by_def.fill(0.0)
 	launch_pad_by_def.fill(0)
 	open_pad_by_def.fill(0)
 	capture_s_by_def.fill(0.0)
@@ -75,6 +77,7 @@ func _init(cs: ContentSet) -> void:
 	for k: int in cs.structures.size():
 		var sd: StructureDef = cs.structures[k]
 		pad_radius_by_def[DefRanges.STRUCTURE_BASE + k] = sd.pad_radius_m if sd.pads > 0 else 0.0
+		height_by_def[DefRanges.STRUCTURE_BASE + k] = sd.height_m
 		launch_pad_by_def[DefRanges.STRUCTURE_BASE + k] = 1 if sd.raw.get("launch_pad", false) == true else 0   # needs content: typed field
 		capture_s_by_def[DefRanges.STRUCTURE_BASE + k] = sd.capture_s
 		contest_radius_by_def[DefRanges.STRUCTURE_BASE + k] = sd.contest_radius_m

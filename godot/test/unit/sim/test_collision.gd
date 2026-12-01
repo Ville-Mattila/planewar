@@ -318,9 +318,12 @@ func test_approach_column_exempts_friendly_descent_from_ram_but_not_enemy_or_out
 	_kit.detect(3)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
 	_kit.store.pos[ps.y] = _at(-7.0, _kit.pad_radius + 0.1)            # beside the column and below the deck (BUG-1)
-	assert_float(_kit.pad_radius + 0.1).is_less(15.0 + 6.0)
+	assert_float(_kit.pad_radius + 0.1).is_less(15.0)                 # inside the footprint column (A-110 as amended)
 	_kit.detect(4)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit.store.pos[ps.y] = _at(5.0, _kit.pad_radius + 0.1)             # beside the pad volume, inside the puck (BUG-1: own team, above the deck)
+	_kit.detect(4)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
 	_kit.store.pos[ps.y] = _at(15.0, 3.0)
 	_kit.store.team[ps.y] = 1                                          # an enemy ship in the same column still rams
 	_kit.detect(5)
@@ -342,6 +345,97 @@ func test_core_sized_sphere_does_not_ram_a_friendly_ship_above_the_deck() -> voi
 	_kit.detect(3)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
 	assert_int(st).is_greater(0)
+
+
+func test_enemy_ship_far_above_a_core_takes_no_ram_but_20_m_above_does() -> void:
+	# GD-42 (R0 B.21 A-110): the body is the footprint puck, height_m 30 for the Core; a Dart has radius 6.
+	var _st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 52.0, 0, CollisionTestKit.PAD_DEF)
+	var dart: int = _kit.entity(EntityStore.K_SHIP, _at(45.0, 20.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)                # 45 > 30 + 6: the old 52 m sphere reached it
+	_kit.store.pos[dart] = _at(20.0, 20.0)
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit.store.pos[dart] = _at(20.0, 53.0)                             # beyond the puck's radius
+	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+
+
+func test_dart_20_m_above_a_refinery_rams_and_a_hauler_30_m_over_its_own_does_not() -> void:
+	var _st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 26.0, 0, CollisionTestKit.PLAIN_DEF)
+	var dart: int = _kit.entity(EntityStore.K_SHIP, _at(20.0, 5.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)                # 20 <= 16 + 6
+	_kit.store.team[dart] = 0
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)                # pad-free structure: own team rams too (A-109 unchanged)
+	_kit.store.pos[dart] = _at(30.0, 5.0)
+	_kit.store.radius[dart] = 8.0                                      # Hauler
+	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)                # 30 > 16 + 8
+
+
+func _plain_structure() -> void:
+	var _st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 26.0, 0, CollisionTestKit.PLAIN_DEF)
+
+
+func test_a_ship_in_the_gap_beside_a_foundation_below_the_deck_takes_no_ram() -> void:
+	_plain_structure()
+	var sh: int = _kit.entity(EntityStore.K_SHIP, _at(-7.0, 28.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)                # outside the footprint circle (the old sphere reached 32 m)
+	_kit.store.team[sh] = 0
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+	_kit.store.pos[sh] = _at(-20.0, 27.0)
+	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+
+
+func test_a_ship_flying_into_a_foundation_rams_for_every_team() -> void:
+	_plain_structure()
+	var sh: int = _kit.entity(EntityStore.K_SHIP, _at(-7.0, 20.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit.store.team[sh] = 0
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit = CollisionTestKit.new()                                      # own team against a Core-sized pad structure, below the A-109 plane
+	var _core: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 52.0, 0, CollisionTestKit.PAD_DEF)
+	var _own: int = _kit.entity(EntityStore.K_SHIP, _at(-7.0, 40.0), 6.0, 0)
+	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+
+
+func test_the_foundation_column_has_no_lower_face() -> void:
+	_plain_structure()
+	var _sh: int = _kit.entity(EntityStore.K_SHIP, _at(-40.0, 3.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)                # terrain is the floor in a real match
+
+
+func test_a_ship_beside_a_structure_at_deck_level_takes_no_ram() -> void:
+	_plain_structure()
+	var sh: int = _kit.entity(EntityStore.K_SHIP, _at(0.0, 28.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+	_kit.store.pos[sh] = _at(0.0, 25.0)
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+
+
+func test_enemy_dart_above_a_tall_pad_free_structure_rams_up_to_height_plus_radius() -> void:
+	# GD-42 review: the candidate pre-check must reach the puck top (a Sensor Mast, height_m 90, radius 12).
+	var _st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 12.0, 0, CollisionTestKit.MAST_DEF)
+	var dart: int = _kit.entity(EntityStore.K_SHIP, _at(40.0, 3.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit.store.pos[dart] = _at(95.0, 3.0)                              # 90 + 6 = 96 is the last metre
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit.store.pos[dart] = _at(97.0, 3.0)
+	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
 
 
 func test_pad_free_structure_still_rams_a_friendly_ship_above_its_deck() -> void:
@@ -379,10 +473,10 @@ func test_a_capturer_inside_an_open_pad_volume_gets_a_pad_contact() -> void:
 		var _f2: bool = _kit.store.free_slot(ps.y, 0)
 
 
-func test_a_non_capturer_is_rammed_by_an_open_pad_of_another_team_at_every_altitude() -> void:
+func test_a_non_capturer_is_rammed_by_an_open_pad_of_another_team_inside_its_body_at_any_altitude() -> void:
 	for pad_team: int in [EntityStore.NONE_U8, 1]:
 		var ps: Vector2i = _open_pad_and_ship(pad_team, 0, CollisionTestKit.PLAIN_DEF)
-		for alt: float in [6.0, 20.0, -3.0]:                              # in the volume, above the deck, inside the body
+		for alt: float in [6.0, 12.0, -3.0]:                              # in the volume, above the deck (<= 14 + 6), inside the body
 			_kit.store.pos[ps.y] = _at(alt, 3.0)
 			_kit.detect(1)
 			assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
@@ -413,7 +507,7 @@ func test_ship_pairs_ram_once_and_structures_from_the_ship_side() -> void:
 	var a: int = _kit.entity(EntityStore.K_SHIP, _at(300.0, 0.0), 6.0, 0)
 	var b: int = _kit.entity(EntityStore.K_SHIP, _at(300.0, 10.0), 6.0, 1)
 	var _far: int = _kit.entity(EntityStore.K_SHIP, _at(300.0, 40.0), 6.0, 1)
-	var st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(300.0, -20.0), 15.0, 1)
+	var st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(300.0, -10.0), 15.0, 1)   # inside its puck (offset 10 <= 15; A-110)
 	var _g: int = _kit.entity(EntityStore.K_GROUND, _at(300.0, 5.0), 4.5, 1)    # ground units collide with nothing
 	_kit.detect(1)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(2)

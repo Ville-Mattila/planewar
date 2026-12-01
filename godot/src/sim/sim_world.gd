@@ -84,6 +84,7 @@ func load_map(map: MapDef, _seed: int, rules: MatchRules) -> Result:
 		_econ.economy.set_plateaus(SunPath.load_plateaus(_MAPS_ROOT + String(_map_id)))   # GD-23: the Solar Plateau centres
 		var _relays: int = 0 if _restoring else MapRelays.spawn(_features_dir(), _defs, _terrain, _store, _applier, _state.tick)   # GD-51: its Relay Stations
 	collision.configure(_defs.projectile_radius, _defs.pad_radius_by_def, _defs.common, rules.tick_hz)
+	collision.height = _defs.height_by_def   # GD-42: the structure body puck (R0 B.21 A-110)
 	collision.launch_pad = _defs.launch_pad_by_def
 	collision.open_pad = _defs.open_pad_by_def   # GD-23: an open pad (capture_s > 0) ...
 	collision.capturer = _defs.capturer_by_def   # ... takes a capturer of any team (R0 B.30 A-146)

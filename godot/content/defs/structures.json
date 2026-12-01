@@ -1,5 +1,5 @@
 {
-  "_doc": "02 s5.1 Infrastructure table, s5 notes; R0 B.1 structures.json field list; R0 B.7 storage and pad radii; no Storage Silo (owner O-4, 02 s5.1 note). Per-value citations are the row ids in 02 s5.1.",
+  "_doc": "02 s5.1 Infrastructure table, s5 notes; R0 B.1 structures.json field list; R0 B.7 storage and pad radii; no Storage Silo (owner O-4, 02 s5.1 note). Per-value citations are the row ids in 02 s5.1. height_m (GD-42, R0 B.21 A-110): body height above the pad plane from the 07 s4.2 recipe cards and 1.2 scale chart (Core 30, Outpost 20, Relay Station 14, Pylon 30, Solar 3, Reactor 12, Ice Extractor 14, Pad 1 (0.8 floored to the schema minimum), Hangar 9, Shipyard 14, Vehicle Bay 9, Sensor Mast 90; Refinery 16 = process-hall 10 m plus the tanks and pipe boxes, the recipe lists no single height).",
   "structures": [
     {
       "id": "core",
@@ -14,6 +14,7 @@
       "power": 20,
       "requires": [],
       "footprint": [8, 8],
+      "height_m": 30,
       "build_radius": 600,
       "sensor_radius": 2000,
       "storage_ore": 3000,
@@ -44,6 +45,7 @@
       "power": 5,
       "requires": ["shipyard"],
       "footprint": [6, 6],
+      "height_m": 20,
       "build_radius": 400,
       "sensor_radius": 1200,
       "storage_ore": 250,
@@ -66,6 +68,7 @@
       "power": 0,
       "requires": ["core"],
       "footprint": [2, 2],
+      "height_m": 30,
       "build_radius": 250,
       "sensor_radius": 300,
       "max_per_player": 30
@@ -83,6 +86,7 @@
       "power": 12,
       "requires": ["core"],
       "footprint": [4, 4],
+      "height_m": 3,
       "sensor_radius": 400,
       "max_per_player": 20,
       "solar": true
@@ -100,6 +104,7 @@
       "power": 40,
       "requires": ["shipyard"],
       "footprint": [5, 5],
+      "height_m": 12,
       "sensor_radius": 400,
       "max_per_player": 4,
       "explode": {
@@ -120,6 +125,7 @@
       "power": -4,
       "requires": ["core"],
       "footprint": [6, 6],
+      "height_m": 16,
       "sensor_radius": 600,
       "storage_ore": 1500,
       "storage_ice": 500,
@@ -140,6 +146,7 @@
       "power": -3,
       "requires": ["refinery"],
       "footprint": [4, 4],
+      "height_m": 14,
       "sensor_radius": 600,
       "on_node": "cold_trap",
       "buffer_ice": 400
@@ -157,6 +164,7 @@
       "power": -2,
       "requires": ["refinery"],
       "footprint": [4, 4],
+      "height_m": 1,
       "sensor_radius": 400,
       "pads": 1,
       "pad_radius_m": 10,
@@ -175,6 +183,7 @@
       "power": -3,
       "requires": ["pad", "shipyard"],
       "footprint": [4, 4],
+      "height_m": 9,
       "sensor_radius": 400,
       "pads": 1,
       "pad_radius_m": 10,
@@ -198,6 +207,7 @@
       "power": -10,
       "requires": ["refinery"],
       "footprint": [8, 6],
+      "height_m": 14,
       "sensor_radius": 800,
       "launch_pad": true,
       "max_per_player": 3,
@@ -216,6 +226,7 @@
       "power": -6,
       "requires": ["refinery"],
       "footprint": [6, 6],
+      "height_m": 9,
       "sensor_radius": 600,
       "max_per_player": 2,
       "possessable": true
@@ -233,6 +244,7 @@
       "power": -4,
       "requires": ["refinery"],
       "footprint": [2, 2],
+      "height_m": 90,
       "sensor_radius": 3500,
       "deck_reveal_radius": 1200,
       "max_per_player": 6
@@ -250,6 +262,7 @@
       "power": 0,
       "requires": [],
       "footprint": [4, 4],
+      "height_m": 14,
       "sensor_radius": 3500,
       "deck_reveal_radius": 1200,
       "pads": 1,

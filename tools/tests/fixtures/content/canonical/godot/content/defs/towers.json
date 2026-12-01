@@ -21,6 +21,7 @@
     3,
     3
    ],
+   "height_m": 12,
    "sensor_radius": 1600,
    "max_per_player": 16,
    "possessable": true,
@@ -69,6 +70,7 @@
     3,
     3
    ],
+   "height_m": 16,
    "sensor_radius": 1600,
    "max_per_player": 12,
    "possessable": true,
@@ -116,6 +118,7 @@
     3,
     3
    ],
+   "height_m": 30,
    "sensor_radius": 1600,
    "max_per_player": 12,
    "possessable": true,
@@ -164,6 +167,7 @@
     4,
     5
    ],
+   "height_m": 18,
    "sensor_radius": 1600,
    "max_per_player": 2,
    "possessable": true,
@@ -212,6 +216,7 @@
     3,
     3
    ],
+   "height_m": 25,
    "sensor_radius": 600,
    "max_per_player": 4,
    "shield": {
