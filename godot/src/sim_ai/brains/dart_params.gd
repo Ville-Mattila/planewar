@@ -8,8 +8,9 @@ class_name DartParams extends RefCounted
 ## AI-14: the same numbers drive the Lancer, Bomber and Scout brains (they extend DartBrain). Which blocks a class
 ## needs follows its ship def's weapons: top-level KEYS, `guidance`, `intercept`, `landing` and order_rules always;
 ## `gun`, `evade` and `rtb.ammo` with a gun primary; `bomb` with a bomb secondary; `attack_run` with a bomb or rocket
-## secondary (an absent, unneeded block leaves its fields 0). AI-53: `guidance.hold_orbit_speed_mps` (the orbit speed) is
-## the one optional key: absent, the orbits fly at the ship's v_cruise, the speed they flew before it.
+## secondary (an absent, unneeded block leaves its fields 0). AI-53 / CONTENT-8 (R0 A-172): `guidance.hold_orbit_speed_mps`
+## (the orbit speed) is required when the `guidance` block is present. The v_cruise fallback in `from_content` is kept only for
+## old saves and fixtures that predate the key; no shipped autopilot def lacks it.
 
 const KEYS: PackedStringArray = ["think_period_ticks", "cruise_alt_agl_m", "deck_alt_agl_m", "max_alt_m", "patrol_radius_m",
 	"intercept_radius_m", "safety_clear_tti_s", "safety_pull_up_tti_s"]
@@ -69,7 +70,7 @@ var sample_s: float = 0.0
 var pull_up_hold_ticks: int = 0
 var launch_tilt_rad: float = 0.0
 var deck_speed: float = 0.0
-var hold_speed: float = 0.0                                ## AI-53 guidance.hold_orbit_speed_mps: MOVE / HOLD / GUARD orbits (absent: v_cruise)
+var hold_speed: float = 0.0                                ## AI-53 guidance.hold_orbit_speed_mps: MOVE / HOLD / GUARD orbits (required; v_cruise fallback for old saves / fixtures only)
 var vision_period: int = 1                                 ## ticks between two Vision passes of a team (rules.vision_hz, rung 2)
 var boost_close: float = 0.0
 var lost_ticks: int = 0
@@ -223,6 +224,7 @@ func _guide(g: Dictionary, l: Dictionary) -> void:
 	pull_up_hold_ticks = ticks(_f(g, "pull_up_min_hold_s"))
 	launch_tilt_rad = deg_to_rad(_f(g, "launch_tilt_deg"))
 	deck_speed = _f(g, "deck_speed_mps")
+	# Required with the guidance block (R0 A-172). The absent-key fallback to cruise_speed is kept only for old saves and fixtures.
 	hold_speed = _f(g, "hold_orbit_speed_mps") if g.has("hold_orbit_speed_mps") else cruise_speed
 	pitch_over_agl = _f(l, "pitch_over_agl_m")
 	launch_climb_agl = _f(l, "launch_climb_agl_m")
