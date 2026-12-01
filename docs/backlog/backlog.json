@@ -9140,8 +9140,10 @@
       "R0 A-21",
       "R0 A-143"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 237,
+    "notes": "D10 covers nested MODULE.md files (rules_repo glob + single-file mode); 5 nested files fixed (wording only); Opus APPROVE, nits fixed in round 2. R0-amendments-29 res:// claim corrected in PM-09."
   },
   {
     "id": "TA-75",
