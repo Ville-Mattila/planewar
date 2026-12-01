@@ -1058,7 +1058,7 @@ Performance: 6 x 1024^2 = 6.3 M texels; numpy vectorised per face; a 60-feature-
 | `meta.json` | ~1 KB | `{schema_version, id, radius_m, face_resolution, relief, recipe_sha256, outputs: {file: sha256}, map_hash, baker_version, bake_time_utc}`; `map_hash` = SHA-256 over the concatenated output hashes in file-name order; it enters the network handshake and replay header (ADR-07/10) |
 | `preview.png` | ~300 KB | 2,048 x 1,024 equirectangular shaded preview for the lobby and docs (not loaded by the game) |
 
-Total raw: 12.6 + 6.3 + 6.3 + 0.4 + 0.4 MB = 26.0 MB; the web map pack carries only height + biome + features + meta (18.9 MB raw, ~4 MB Brotli/zstd in the `.pck`, M10); slopes and path weights are recomputed by the client only if it hosts offline, and the server always loads the committed files. The 20 MB web budget of 01 s8.2 is for the core pack; map packs stream after (11.2).
+Total raw: 12.6 + 6.3 + 6.3 + 0.4 + 0.4 MB = 26.0 MB; `path.u8` and `pslope.u8` ship or are excluded together: `meta.json` lists both, and `Pathing.load_weights` fails with `ERR_FILE_CORRUPT` when a listed file is missing; the web map pack carries only height + biome + features + meta (18.9 MB raw, ~4 MB Brotli/zstd in the `.pck`, M10); slopes and path weights are recomputed by the client only if it hosts offline, and the server always loads the committed files. The 20 MB web budget of 01 s8.2 is for the core pack; map packs stream after (11.2).
 
 ### 8.4 Loader (`sim/terrain.gd` + `content/map_def.gd`)
 
