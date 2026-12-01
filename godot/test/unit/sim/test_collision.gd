@@ -440,7 +440,7 @@ func test_ship_pairs_ram_once_and_structures_from_the_ship_side() -> void:
 	var a: int = _kit.entity(EntityStore.K_SHIP, _at(300.0, 0.0), 6.0, 0)
 	var b: int = _kit.entity(EntityStore.K_SHIP, _at(300.0, 10.0), 6.0, 1)
 	var _far: int = _kit.entity(EntityStore.K_SHIP, _at(300.0, 40.0), 6.0, 1)
-	var st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(300.0, -20.0), 15.0, 1)
+	var st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(300.0, -10.0), 15.0, 1)   # inside its puck (offset 10 <= 15; A-110)
 	var _g: int = _kit.entity(EntityStore.K_GROUND, _at(300.0, 5.0), 4.5, 1)    # ground units collide with nothing
 	_kit.detect(1)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(2)

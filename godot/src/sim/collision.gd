@@ -46,6 +46,7 @@ const _RAM_CAP: int = 64                                 # rams per ship per tic
 var launch_pad: PackedByteArray = PackedByteArray()   ## by EntityStore.def_id: 1 = `launch_pad: true` structure (A-19, A-87); set by SimWorld
 var open_pad: PackedByteArray = PackedByteArray()     ## by EntityStore.def_id: 1 = an open pad (`capture_s` > 0, Relay Station); set by SimWorld (A-146)
 var capturer: PackedByteArray = PackedByteArray()     ## by EntityStore.def_id: 1 = a ship that captures (`captures: true`, Hauler); set by SimWorld (A-146)
+var height: PackedFloat32Array = PackedFloat32Array()  ## by EntityStore.def_id: StructureDef.height_m, the puck body height above the pad plane; set by SimWorld (R0 B.21 A-110, GD-42)
 var contact_count: int = 0
 var c_kind: PackedByteArray = PackedByteArray()
 var c_class: PackedByteArray = PackedByteArray()
@@ -265,10 +266,16 @@ func _capturer_on_open_pad(s: int, d: int) -> bool:
 	return d < open_pad.size() and open_pad[d] != 0 and sd < capturer.size() and capturer[sd] != 0
 
 
+## A-110 (GD-42): a structure's body is its footprint puck: pad-frame offset <= radius[o] and -(r + 0.5) <= alt <= height_m + r
+## (alt = altitude above the pad plane), for ships of every team. A-109/A-146 deck half-space and A-87 are unchanged.
 func _ship_structure(s: int, o: int, p: Vector3, r: float, docked: bool) -> void:
 	var d: int = _store.def_id[o]
 	if d < launch_pad.size() and launch_pad[d] != 0 and _store.team[o] == _store.team[s]:
 		return
+	var up_p: Vector3 = _store.up[o]
+	var rel: Vector3 = p - _store.pos[o]
+	var alt: float = rel.dot(up_p)
+	var off2: float = maxf(rel.length_squared() - alt * alt, 0.0)
 	var in_pad: bool = false
 	var in_col: bool = false
 	var pad_r: float = _pad_radius[d] if d < _pad_radius.size() else 0.0
@@ -276,16 +283,16 @@ func _ship_structure(s: int, o: int, p: Vector3, r: float, docked: bool) -> void
 		if docked:
 			in_pad = _store.link[s] == _store.id_of(o)
 		else:
-			var up_p: Vector3 = _store.up[o]
-			var rel: Vector3 = p - _store.pos[o]
-			var alt: float = rel.dot(up_p)
-			var off: float = (rel - up_p * alt).length()
+			var off: float = sqrt(off2)
 			in_col = alt >= -(r + 0.5)   # BUG-1: the whole half-space above the deck, not only the column over the pad
 			in_pad = in_col and off <= pad_r and (alt <= r + 0.5 or alt <= r + 0.5 + _rise(p, o, up_p))
 			if in_pad and (_pad_slot < 0 or off < _pad_off):
 				_pad_slot = o
 				_pad_off = off
-	if not (in_pad or in_col) and p.distance_to(_store.pos[o]) <= r + _store.radius[o]:
+	if in_pad or in_col:
+		return
+	var top: float = (height[d] if d < height.size() else INF) + r
+	if alt >= -(r + 0.5) and alt <= top and off2 <= _store.radius[o] * _store.radius[o]:
 		_add_ram(o)
 
 
