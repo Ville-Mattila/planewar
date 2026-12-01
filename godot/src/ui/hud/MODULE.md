@@ -42,9 +42,9 @@ var data: BarrelReadoutData
 var profile: UiScale.Profile
 func set_data(d: BarrelReadoutData) -> void
 func lines() -> PackedStringArray
-class_name ChaseLayout extends RefCounted   # UX-51: pure Chase HUD anchors (06 s3.2); hud.json chase_margin_du, chase_gap_du
+class_name ChaseLayout extends RefCounted   # UX-51, UX-56: pure Chase HUD anchors (06 s4.3); hud.json chase_margin_du, chase_gap_du, landing_guide_{w,h,dy}_du, reticle_clear_du; the cluster clears the Landing guide row and the screen centre
 static func bottom_centre(canvas_du: Vector2, size: Vector2, lift: float = 0.0) -> Vector2
-static func status_pos(canvas_du: Vector2, content: Rect2) -> Vector2; static func barrel_pos(canvas_du: Vector2, content: Rect2, barrel_size: Vector2) -> Vector2   # content = StatusClusterView.content_rect()
+static func guide_rect(canvas_du: Vector2) -> Rect2; static func drawn_pos(canvas_du: Vector2, content_size: Vector2) -> Vector2; static func status_pos(canvas_du: Vector2, content: Rect2) -> Vector2; static func barrel_pos(canvas_du: Vector2, content: Rect2, barrel_size: Vector2) -> Vector2   # content = StatusClusterView.content_rect()
 class_name ChaseHud extends Control   # UX-51: scenes/ui/chase_hud.tscn; StatusCluster + BarrelReadout children, both hidden until fed a possessed id
 var status: StatusClusterView; var barrel: BarrelReadoutView; var profile: UiScale.Profile
 func layout(canvas_du: Vector2) -> void; func set_profile(p: UiScale.Profile) -> void; func hide_all() -> void

@@ -1,5 +1,5 @@
 class_name ChaseHud extends Control
-## The Chase HUD widget host scene (scenes/ui/chase_hud.tscn; UX-51, 06 s3.2): the status cluster and the barrel
+## The Chase HUD widget host scene (scenes/ui/chase_hud.tscn; UX-51, 06 s4.3): the status cluster and the barrel
 ## readout at their anchors, fed each frame for the possessed entity. Both hide when nothing is possessed.
 ## Thin: data comes from LandingHudData / BarrelReadoutData, placement from ChaseLayout.
 

@@ -345,7 +345,7 @@ x: 0       90      180      270      360      450      540      630     720
 | BRAKE (hold) | bottom-right | centre (-176, -184) | 56 | amber |
 | DOCK (contextual) | bottom-right | centre (-76, -168) | 56 | green |
 | RELEASE | bottom-right | centre (-76, -236), above DOCK | 56 | amber |
-| Consumables (status cluster: rows and rings) | bottom-centre, content-centred | (0, -8) | 260 x 140 | - |
+| Consumables (status cluster: rows and rings) | bottom-centre, content-centred; where that would overlap the Landing guide row it lifts to `chase_gap_du` (8) above the guide and, if that covers the screen centre, starts `reticle_clear_du` (8) right of centre (UX-56) | (0, -8) | 260 x 140 | - |
 | Barrel readout (ground units with a barrel) | centred above Consumables | bottom edge `chase_gap_du` (8) above the cluster's drawn top | 112 x 48 | - |
 | Landing guide | centre | (0, +96) | 220 x 64 | - |
 
