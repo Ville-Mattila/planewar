@@ -318,7 +318,7 @@ func test_approach_column_exempts_friendly_descent_from_ram_but_not_enemy_or_out
 	_kit.detect(3)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
 	_kit.store.pos[ps.y] = _at(-7.0, _kit.pad_radius + 0.1)            # beside the column and below the deck (BUG-1)
-	assert_float(_kit.pad_radius + 0.1).is_less(15.0 + 6.0)
+	assert_float(_kit.pad_radius + 0.1).is_less(15.0)                 # inside the footprint column (A-110 as amended)
 	_kit.detect(4)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
 	_kit.store.pos[ps.y] = _at(5.0, _kit.pad_radius + 0.1)             # beside the pad volume, inside the puck (BUG-1: own team, above the deck)
@@ -375,18 +375,52 @@ func test_dart_20_m_above_a_refinery_rams_and_a_hauler_30_m_over_its_own_does_no
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)                # 30 > 16 + 8
 
 
-func test_below_the_pad_plane_the_structure_sphere_still_rams_every_team() -> void:
-	# A-110 as ruled: the puck replaces the sphere from alt = -(r + 0.5) upward only; below it the sphere stands.
+func _plain_structure() -> void:
 	var _st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 26.0, 0, CollisionTestKit.PLAIN_DEF)
+
+
+func test_a_ship_in_the_gap_beside_a_foundation_below_the_deck_takes_no_ram() -> void:
+	_plain_structure()
 	var sh: int = _kit.entity(EntityStore.K_SHIP, _at(-7.0, 28.0), 6.0, 1)
 	_kit.detect(1)
-	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)                # off 28 > 26 (outside a puck), inside the 32 m sphere
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)                # outside the footprint circle (the old sphere reached 32 m)
+	_kit.store.team[sh] = 0
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+	_kit.store.pos[sh] = _at(-20.0, 27.0)
+	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+
+
+func test_a_ship_flying_into_a_foundation_rams_for_every_team() -> void:
+	_plain_structure()
+	var sh: int = _kit.entity(EntityStore.K_SHIP, _at(-7.0, 20.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
 	_kit.store.team[sh] = 0
 	_kit.detect(2)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
-	_kit.store.pos[sh] = _at(-7.0, 33.0)
+	var _core: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 200.0), 52.0, 0, CollisionTestKit.PAD_DEF)
+	_kit.store.pos[sh] = _at(-7.0, 240.0)                              # own team, below the A-109 plane, inside the 52 m column
 	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+
+
+func test_the_foundation_column_has_no_lower_face() -> void:
+	_plain_structure()
+	var _sh: int = _kit.entity(EntityStore.K_SHIP, _at(-40.0, 3.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)                # terrain is the floor in a real match
+
+
+func test_a_ship_beside_a_structure_at_deck_level_takes_no_ram() -> void:
+	_plain_structure()
+	var sh: int = _kit.entity(EntityStore.K_SHIP, _at(0.0, 28.0), 6.0, 1)
+	_kit.detect(1)
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+	_kit.store.pos[sh] = _at(0.0, 25.0)
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
 
 
 func test_enemy_dart_above_a_tall_pad_free_structure_rams_up_to_height_plus_radius() -> void:
