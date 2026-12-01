@@ -5,7 +5,7 @@ PNGs are written with stdlib `zlib` (no Pillow).
 
 ```
 python -I tools/moonbake bake     <recipe.json> --out <dir> [--no-preview] [--ramp]
-python -I tools/moonbake validate <recipe.json>            # schema, M1-M12, bakes in memory; exit 1 on a failure
+python -I tools/moonbake validate <recipe.json>            # schema, M1-M13, bakes in memory; exit 1 on a failure
 python -I tools/moonbake preview  <recipe.json> --out <dir> # preview.png, faces_{height,slope,biome}.png, polar.png
 python -I tools/moonbake check    <recipe.json>            # re-bake and compare with the committed meta.json (CI)
 python -I tools/moonbake ramp     [--out P] [--ramps biome_ramps.json]   # moon_ramp.png hook (ART-14 / ART-31)
@@ -17,7 +17,7 @@ python tools/check_lfs.py                     # CI LFS check (TA-17): no Git LFS
 directory is the entry point: `tools/moonbake/__main__.py` adds its parent to the path.
 
 ## Outputs (03 s8.3)
-`face{0..5}.height.u16`, `.biome.u8`, `.slope.u8`, `.path.u8`, `features.json`, `meta.json` (+ `preview.png`).
+`face{0..5}.height.u16`, `.biome.u8`, `.slope.u8`, `.path.u8`, `.pslope.u8` (max slope per path cell, TA-54), `features.json`, `meta.json` (+ `preview.png`).
 Texel (x, y) samples u = x/(N-1), v = y/(N-1); the seam pass writes the lower face's value on every shared edge
 texel and at the 8 corners (bit-identical on both faces; same for biome ids).
 

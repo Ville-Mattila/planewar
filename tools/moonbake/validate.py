@@ -1,4 +1,4 @@
-"""Validation M1-M12 (docs/07 s9.5, docs/03 s8.2). Static checks need only the recipe; baked checks need a Bake."""
+"""Validation M1-M13 (docs/07 s9.5, docs/03 s8.2, s8.3). Static checks need only the recipe; baked checks need a Bake."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from . import sphere
-from .bake import BIOME, GRID_PATH, Bake
+from .bake import BIOME, GRID_PATH, PSLOPE_CAP, Bake
 from .recipe import Plan
 from .sphere import PLANET_RADIUS as R
 
@@ -365,8 +365,40 @@ def m8_connectivity(b: Bake) -> Result:
 # endregion
 
 
+M13_STRIDE = 97  # cells compared by the brute-force walk: every 97th of 393,216 (coprime to 256, so every column hit)
+
+
+def m13_path_slopes(b: Bake, files: dict[str, bytes]) -> Result:
+    """face<f>.pslope.u8 (03 s8.3, TA-54): 65,536 bytes per face, and every byte is the max of slope.u8 over the
+    texels its path cell covers (capped at 253). Checked on every M13_STRIDE-th cell by a scalar walk written
+    from the 03 s8.3 definition (u = x / (n - 1), cell i spans [i, i + 1] / 256), plus the bounds that follow:
+    never below the nearest-texel slope of the cell centre, never above the face maximum."""
+    bad: list[str] = []
+    n = b.n
+    for f in range(6):
+        data = files.get(f"face{f}.pslope.u8", b"")
+        if len(data) != GRID_PATH * GRID_PATH:
+            bad.append(f"face{f}.pslope.u8: {len(data)} bytes, expected {GRID_PATH * GRID_PATH}")
+            continue
+        ps = np.frombuffer(data, dtype=np.uint8).reshape(GRID_PATH, GRID_PATH)
+        sl = b.slope[f]
+        cx = np.minimum(n - 1, ((np.arange(GRID_PATH) * 2 + 1) * (n - 1)) // (2 * GRID_PATH))
+        near = sl[np.ix_(cx, cx)]
+        if np.any(ps < np.minimum(near, PSLOPE_CAP)) or int(ps.max()) > min(int(sl.max()), PSLOPE_CAP):
+            bad.append(f"face{f}.pslope.u8 lies outside [nearest-texel slope, face maximum]")
+        for c in range((f * 7) % M13_STRIDE, GRID_PATH * GRID_PATH, M13_STRIDE):
+            j, i = divmod(c, GRID_PATH)
+            x0, x1 = math.floor(i * (n - 1) / GRID_PATH), min(n - 1, math.ceil((i + 1) * (n - 1) / GRID_PATH))
+            y0, y1 = math.floor(j * (n - 1) / GRID_PATH), min(n - 1, math.ceil((j + 1) * (n - 1) / GRID_PATH))
+            want = min(int(sl[y0:y1 + 1, x0:x1 + 1].max()), PSLOPE_CAP)
+            if int(ps[j, i]) != want:
+                bad.append(f"face{f}.pslope.u8 cell ({i}, {j}): {int(ps[j, i])}, texels cover {want}")
+                break
+    return _res("M13", bad, "baked per-path-cell max slope matches the texels it covers")
+
+
 def validate_baked(b: Bake, files: dict[str, bytes]) -> list[Result]:
     s = Sampler(b)
     return [m1_relief(b), m2_slots(b, s), m3_ore(b, s), m4_depth(b, s), m5_symmetry(b, s), m8_connectivity(b),
-            m9_biomes(b), m10_size(b, files), m12_texel_step(b)]
+            m9_biomes(b), m10_size(b, files), m12_texel_step(b), m13_path_slopes(b, files)]
 # endregion

@@ -20,7 +20,7 @@ import gates  # noqa: E402
 try:
     import numpy as np
     from moonbake import noise, pngio, ramp, validate
-    from moonbake.bake import bake, render_files
+    from moonbake.bake import bake, path_slopes, render_files
     from moonbake.recipe import RecipeError, build_plan, load_recipe
 except ImportError as exc:  # numpy is installed by CI (tools/requirements.txt)
     gates.numpy_import_failed(exc)
@@ -80,6 +80,7 @@ class Determinism(unittest.TestCase):
             self.assertEqual(len(files[f"face{f}.biome.u8"]), 128 * 128)
             self.assertEqual(len(files[f"face{f}.slope.u8"]), 128 * 128)
             self.assertEqual(len(files[f"face{f}.path.u8"]), 256 * 256)
+            self.assertEqual(len(files[f"face{f}.pslope.u8"]), 256 * 256)
 
     def test_hash_vector(self) -> None:
         z = np.zeros(1, dtype=np.int64)
@@ -87,6 +88,26 @@ class Determinism(unittest.TestCase):
         self.assertNotEqual(float(noise.hash32(z, z, z, 0)[0]), float(noise.hash32(z + 1, z, z, 0)[0]))
         self.assertTrue(0.0 <= float(noise.hash32(z - 5, z + 7, z, 99)[0]) < 1.0)
         self.assertEqual(noise.SplitMix64(1).next_u64(), 10451216379200822465)  # reference splitmix64 output
+
+
+@unittest.skipIf(np is None, gates.NUMPY_SKIP)
+class PathSlope(unittest.TestCase):
+    """path_slopes (03 s8.3 pslope): max of slope.u8 over the covered texels, capped at 253."""
+
+    def test_matches_a_scalar_walk_on_random_faces(self) -> None:
+        rng = np.random.default_rng(5)
+        for n in (128, 1024):
+            sl = rng.integers(0, 181, size=(n, n), dtype=np.uint8)
+            got = path_slopes(sl)
+            for j, i in ((0, 0), (255, 255), (3, 250), (100, 17), (128, 128), (254, 1)):
+                x0, x1 = (i * (n - 1)) // 256, min(n - 1, ((i + 1) * (n - 1) + 255) // 256)
+                y0, y1 = (j * (n - 1)) // 256, min(n - 1, ((j + 1) * (n - 1) + 255) // 256)
+                self.assertEqual(int(got[j, i]), min(int(sl[y0:y1 + 1, x0:x1 + 1].max()), 253), (n, i, j))
+
+    def test_cap_and_flat(self) -> None:
+        self.assertEqual(int(path_slopes(np.full((128, 128), 180, dtype=np.uint8)).max()), 180)
+        self.assertEqual(int(path_slopes(np.zeros((128, 128), dtype=np.uint8)).max()), 0)
+        self.assertEqual(int(path_slopes(np.full((128, 128), 254, dtype=np.uint8)).max()), 253)  # sentinel guard
 
 
 def _rough() -> dict:
@@ -126,8 +147,26 @@ class Validation(unittest.TestCase):
         res = self.static(self.rec)
         res.update(results_by_code(validate.validate_baked(self.bake, self.files)))
         self.assertEqual({k: v.msg for k, v in res.items() if not v.ok}, {})
-        for code in ("M1", "M2", "M3", "M4a", "M4b", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12"):
+        for code in ("M1", "M2", "M3", "M4a", "M4b", "M5", "M6", "M7", "M8", "M9", "M10", "M11", "M12", "M13"):
             self.assertIn(code, res)
+
+    def test_m13_rejects_a_wrong_path_slope_byte(self) -> None:
+        files = dict(self.files)
+        bad = bytearray(files["face0.pslope.u8"])
+        bad[0] = (bad[0] + 5) % 200   # cell (0, 0): differs from the texels it covers whatever they hold
+        files["face0.pslope.u8"] = bytes(bad)
+        r = results_by_code(validate.validate_baked(self.bake, files))["M13"]
+        self.assertFalse(r.ok)
+        self.assertIn("face0.pslope.u8", r.msg)
+
+    def test_m13_rejects_a_short_file(self) -> None:
+        files = dict(self.files)
+        files["face0.pslope.u8"] = files["face0.pslope.u8"][:-1]
+        self.assertFalse(results_by_code(validate.validate_baked(self.bake, files))["M13"].ok)
+
+    def test_m13_rejects_a_missing_file(self) -> None:
+        files = {k: v for k, v in self.files.items() if k != "face5.pslope.u8"}
+        self.assertFalse(results_by_code(validate.validate_baked(self.bake, files))["M13"].ok)
 
     def test_m1_relief(self) -> None:
         res = self.baked(self.mutated(lambda r: r["base_noise"].update(amp_m=1200)))
@@ -336,7 +375,7 @@ class Cli(unittest.TestCase):
     def test_validate_tiny(self) -> None:
         r = self.run_cli("validate", str(TINY), "--quiet")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("14/14", r.stdout)
+        self.assertIn("15/15", r.stdout)
 
     def test_check_and_bake(self) -> None:
         gates.require_blobs(TINY_DIR)

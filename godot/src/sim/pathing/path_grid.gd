@@ -1,6 +1,7 @@
 class_name PathGrid extends RefCounted
 ## The 6 x 256^2 path grid of ADR-05 / 03 s3.6: per-cell weights (baked `face<f>.path.u8`, 1..254 cost, 0 and 255
-## impassable), the per-cell maximum slope (lazy, from `Terrain.slope_deg_at` over the covered texels), per-face
+## impassable), the per-cell maximum slope (baked `face<f>.pslope.u8`, TA-54; lazy from `Terrain.slope_deg_at` over
+## the covered texels when the map has none, e.g. test fixtures), per-face
 ## change counters, cell centre directions and the non-allocating 8-neighbour enumeration with the cube-edge table
 ## of `Sphere.neighbour_cell` (7 neighbours at the 24 cube-corner cells). Lane-internal to `Pathing`.
 
@@ -20,6 +21,7 @@ var slope_q: PackedByteArray = PackedByteArray()      ## CELLS bytes, max slope 
 var face_version: PackedInt32Array = PackedInt32Array()   ## bumped by every set_weight on that face (C1-05)
 var nb: PackedInt32Array = PackedInt32Array()         ## neighbours() output: 0 -u, 1 +u, 2 -v, 3 +v, 4..7 diagonals or -1
 var terrain: Terrain = null
+var baked_slope_hash: String = ""          ## map_hash of the bake whose pslope bytes fill slope_q ("" = lazy sampling)
 var weights_custom: bool = false           ## weights changed since load_weights (set_weight, set_weights): S4 writes them
 var slopes_custom: bool = false            ## override_slope used since the last set_terrain / set_weights: S4 writes slope_q
 var _tan: PackedFloat64Array = PackedFloat64Array()
@@ -55,6 +57,7 @@ func set_weights(bytes: PackedByteArray) -> bool:
 		return false
 	weights = bytes.duplicate()
 	slope_q.fill(SLOPE_UNKNOWN)
+	baked_slope_hash = ""
 	weights_custom = true
 	slopes_custom = false
 	_w_rev += 1
@@ -64,14 +67,19 @@ func set_weights(bytes: PackedByteArray) -> bool:
 ## The six `face<f>.path.u8` files of `map_dir` concatenated, each SHA-256 checked against meta.json; empty on any
 ## missing file, size or hash mismatch (a corrupt map on one peer would desync routes).
 static func read_faces(map_dir: String) -> PackedByteArray:
+	return _read_kind(map_dir, "path")
+
+
+## (TA-54) The six baked `face<f>.pslope.u8` files, checked like read_faces; empty when absent or corrupt.
+static func read_slope_faces(map_dir: String) -> PackedByteArray:
+	return _read_kind(map_dir, "pslope")
+
+
+static func _read_kind(map_dir: String, kind: String) -> PackedByteArray:
 	var all: PackedByteArray = PackedByteArray()
-	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(map_dir.path_join("meta.json")))
-	if not (meta is Dictionary):
-		return all
-	var m: Dictionary = meta
-	var outputs: Dictionary = m.get("outputs", {})
+	var outputs: Dictionary = meta_outputs(map_dir)
 	for f: int in FACES:
-		var file: String = "face%d.path.u8" % f
+		var file: String = "face%d.%s.u8" % [f, kind]
 		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(map_dir.path_join(file))
 		var ctx: HashingContext = HashingContext.new()
 		var _s: Error = ctx.start(HashingContext.HASH_SHA256)
@@ -82,11 +90,35 @@ static func read_faces(map_dir: String) -> PackedByteArray:
 	return all
 
 
-## Slope source; drops every memoised slope.
+## meta.json's `outputs` (file -> SHA-256) of `map_dir`; empty when unreadable.
+static func meta_outputs(map_dir: String) -> Dictionary:
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(map_dir.path_join("meta.json")))
+	if not (meta is Dictionary):
+		return {}
+	var m: Dictionary = meta
+	return m.get("outputs", {})
+
+
+## Installs the baked per-path-cell max slope (CELLS bytes of `read_faces(dir, "pslope")`, 0.5 degree steps) of the
+## map whose meta.json says `map_hash`; `set_terrain` keeps it while that map's Terrain is the slope source.
+func install_baked_slopes(bytes: PackedByteArray, map_hash: String) -> bool:
+	if bytes.size() != CELLS:
+		return false
+	slope_q = bytes.duplicate()
+	slopes_custom = false
+	baked_slope_hash = map_hash
+	return true
+
+
+## Slope source; drops every memoised slope unless they are the baked ones of this very map (same map_hash) and no
+## slope was overridden since.
 func set_terrain(t: Terrain) -> void:
 	terrain = t
+	if baked_slope_hash != "" and not slopes_custom and t != null and t.map_hash == baked_slope_hash:
+		return
 	slope_q.fill(SLOPE_UNKNOWN)
 	slopes_custom = false
+	baked_slope_hash = ""
 
 
 func version_of(face: int) -> int:
@@ -178,6 +210,7 @@ func sample_slope(cell: int) -> int:
 func override_slope(cell: int, slope_deg: int) -> void:
 	slope_q[cell] = mini(slope_deg * _SLOPE_Q_PER_DEG, SLOPE_NO_LIMIT - 1)
 	slopes_custom = true
+	baked_slope_hash = ""
 
 
 ## Slope limit in slope_q units for a request mask (bits 0-7 = max slope in whole degrees; 0 = no limit).
@@ -253,6 +286,7 @@ func read_state(buf: StreamPeerBuffer) -> bool:
 		if s.is_empty():
 			return false
 		slope_q = s
+		baked_slope_hash = ""
 	return true
 
 
