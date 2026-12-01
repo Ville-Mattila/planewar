@@ -59,6 +59,7 @@ func test_c06_control_without_a_flak_every_bomber_releases() -> void:
 	var r: Dictionary = C06Rig.sweep(0, 8, float(_cfg["bomber_rel_m"]))
 	assert_int(int(r["released"])).is_equal(8)
 	assert_int(int(r["died"])).is_equal(0)
+	assert_int(int(r["aborted"])).is_equal(0)
 	assert_array(Array(r["pre_fail"] as PackedStringArray)).is_empty()
 
 
@@ -123,3 +124,26 @@ func test_c06c_control_shipped_bands_dive_to_the_deck_under_the_flak_floor() -> 
 	assert_float(rel_hi).is_less_equal(float(pin["rel_in_range_max_m"]))
 	assert_float(seen_lo).is_greater_equal(float(pin["seen_min_m"]))
 	assert_float(seen_hi).is_less_equal(float(pin["seen_max_m"]))
+
+
+## GD-58 (AI-53 F3): the split of each leg. An aborted Bomber loiters inside Flak range, so A-139's "dies before release"
+## is mostly deaths AFTER the abort; GD-34 must not tune Flak data against those. The floors stay on the sum.
+func _split(r: Dictionary) -> Dictionary:
+	return {"released": int(r["released"]), "killed_inbound": int(r["killed_inbound"]), "killed_after_abort": int(r["killed_after_abort"])}
+
+
+func test_c06_the_split_adds_up_and_is_what_the_json_records() -> void:
+	for leg: String in ["one_flak", "two_flak"]:
+		var r: Dictionary = _one if leg == "one_flak" else _two
+		var rec: Dictionary = _cfg["measured"][leg + "_split"]
+		assert_int(int(r["killed_inbound"]) + int(r["killed_after_abort"])).is_equal(int(r["died"]))
+		var want: Dictionary = {"released": int(rec["released"]), "killed_inbound": int(rec["killed_inbound"]), "killed_after_abort": int(rec["killed_after_abort"])}
+		assert_dict(_split(r)).override_failure_message("%s split drifted from the JSON: %s" % [leg, _split(r)]).is_equal(want)
+		assert_int(int(r["neither"])).is_equal(int(rec["neither"]))
+		assert_int(int(rec["released"]) + int(rec["killed_inbound"]) + int(rec["killed_after_abort"]) + int(rec["neither"])).is_equal(int(_cfg["seeds"]))
+
+
+func test_c06_the_floor_stays_on_the_sum_of_both_kinds_of_death() -> void:
+	var rec: Dictionary = _cfg["measured"]["two_flak_split"]
+	var pct: float = _pct(int(rec["killed_inbound"]) + int(rec["killed_after_abort"]))
+	assert_float(pct).is_equal_approx(float(_cfg["measured"]["two_flak_die_pct"]), 0.5)
