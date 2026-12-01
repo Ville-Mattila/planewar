@@ -248,7 +248,8 @@ func _ship(s: int, tick: int) -> void:
 				if o > s and d2 <= (r + erad[o]) * (r + erad[o]):
 					_add_ram(o)
 			elif ko == EntityStore.K_STRUCTURE:
-				var lim: float = r + maxf(erad[o], _max_pad + 1.0)
+				var od: int = _store.def_id[o]
+				var lim: float = r + maxf(erad[o] + (height[od] if od < height.size() else 0.0), _max_pad + 1.0)   # A-110: the puck's top corner and the below-plane sphere
 				if d2 <= lim * lim:
 					_ship_structure(s, o, p, r, docked)
 	if not docked:

@@ -9,6 +9,7 @@ const PAD_DEF: int = 1
 const PLAIN_DEF: int = 2
 const LAUNCH_DEF: int = 3     ## a `launch_pad: true` structure (A-19, A-87)
 const OPEN_DEF: int = 4       ## an open pad (`capture_s` > 0, the Relay Station; A-146), with the fixture pad radius
+const MAST_DEF: int = 5       ## a pad-free tall structure (the Sensor Mast, height_m 90; GD-42)
 const CAPTURER_DEF: int = 0   ## a ship def with `captures: true` (the Hauler; A-146); every other ship def is not one
 
 var store: EntityStore
@@ -48,7 +49,7 @@ func _init(map_dir: String = "", with_terrain: Terrain = null) -> void:
 	collision.open_pad = PackedByteArray([0, 0, 0, 0, 1])
 	collision.capturer = PackedByteArray([1, 0, 0, 0, 0])
 	collision.height = PackedFloat32Array([0.0, fixture_height("core"), fixture_height("refinery"),
-		fixture_height("shipyard"), fixture_height("core")])   # GD-42: bodies of PAD, PLAIN, LAUNCH, OPEN
+		fixture_height("shipyard"), fixture_height("relay_station"), fixture_height("sensor_mast")])   # GD-42: bodies of PAD, PLAIN, LAUNCH, OPEN, MAST
 
 
 static func load_json(file: String) -> Dictionary:

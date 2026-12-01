@@ -389,6 +389,20 @@ func test_below_the_pad_plane_the_structure_sphere_still_rams_every_team() -> vo
 	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
 
 
+func test_enemy_dart_above_a_tall_pad_free_structure_rams_up_to_height_plus_radius() -> void:
+	# GD-42 review: the candidate pre-check must reach the puck top (a Sensor Mast, height_m 90, radius 12).
+	var _st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 12.0, 0, CollisionTestKit.MAST_DEF)
+	var dart: int = _kit.entity(EntityStore.K_SHIP, _at(40.0, 3.0), 6.0, 1)
+	_kit.detect(1)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit.store.pos[dart] = _at(95.0, 3.0)                              # 90 + 6 = 96 is the last metre
+	_kit.detect(2)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
+	_kit.store.pos[dart] = _at(97.0, 3.0)
+	_kit.detect(3)
+	assert_int(_kit.count(Collision.C_RAM)).is_equal(0)
+
+
 func test_pad_free_structure_still_rams_a_friendly_ship_above_its_deck() -> void:
 	var _st: int = _kit.entity(EntityStore.K_STRUCTURE, _at(0.0, 0.0), 52.0, 0, CollisionTestKit.PLAIN_DEF)
 	var _sh: int = _kit.entity(EntityStore.K_SHIP, _at(20.0, 30.0), 6.0, 0)
@@ -424,10 +438,10 @@ func test_a_capturer_inside_an_open_pad_volume_gets_a_pad_contact() -> void:
 		var _f2: bool = _kit.store.free_slot(ps.y, 0)
 
 
-func test_a_non_capturer_is_rammed_by_an_open_pad_of_another_team_at_every_altitude() -> void:
+func test_a_non_capturer_is_rammed_by_an_open_pad_of_another_team_inside_its_body_at_any_altitude() -> void:
 	for pad_team: int in [EntityStore.NONE_U8, 1]:
 		var ps: Vector2i = _open_pad_and_ship(pad_team, 0, CollisionTestKit.PLAIN_DEF)
-		for alt: float in [6.0, 20.0, -3.0]:                              # in the volume, above the deck, inside the body
+		for alt: float in [6.0, 12.0, -3.0]:                              # in the volume, above the deck (<= 14 + 6), inside the body
 			_kit.store.pos[ps.y] = _at(alt, 3.0)
 			_kit.detect(1)
 			assert_int(_kit.count(Collision.C_RAM)).is_equal(1)
