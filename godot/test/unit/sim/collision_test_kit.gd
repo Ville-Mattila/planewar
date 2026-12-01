@@ -47,6 +47,8 @@ func _init(map_dir: String = "", with_terrain: Terrain = null) -> void:
 	collision.launch_pad = PackedByteArray([0, 0, 0, 1])
 	collision.open_pad = PackedByteArray([0, 0, 0, 0, 1])
 	collision.capturer = PackedByteArray([1, 0, 0, 0, 0])
+	collision.height = PackedFloat32Array([0.0, fixture_height("core"), fixture_height("refinery"),
+		fixture_height("shipyard"), fixture_height("core")])   # GD-42: bodies of PAD, PLAIN, LAUNCH, OPEN
 
 
 static func load_json(file: String) -> Dictionary:
@@ -134,4 +136,14 @@ func _fixture_pad_radius() -> float:
 		if str(d["id"]) == "pad":
 			return float(d["pad_radius_m"])
 	assert(false, "fixture has no pad")
+	return 0.0
+
+
+## `height_m` of the fixture structure `id` (GD-42).
+static func fixture_height(id: String) -> float:
+	for e: Variant in load_json("structures.json")["structures"] as Array:
+		var d: Dictionary = e as Dictionary
+		if str(d["id"]) == id:
+			return float(d["height_m"])
+	assert(false, "fixture has no structure " + id)
 	return 0.0
