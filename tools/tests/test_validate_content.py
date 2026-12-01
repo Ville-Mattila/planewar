@@ -714,13 +714,20 @@ class Ta75DuplicateKeysAndScreens(Tree):
         code, out = run(self.root)
         self.assertEqual(code, 0, out)
 
+    def test_screens_unnormalised_weights_pass(self) -> None:
+        data = json.loads(SCREENS_REAL.read_text(encoding="utf-8"))
+        data.update({"loading_map_weight": 2, "loading_prewarm_weight": 1, "loading_ready_weight": 1})
+        self._put("godot/content/ui/screens.json", json.dumps(data))
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+
     def test_screens_unknown_missing_and_low_gap_factor_fail(self) -> None:
         good = json.loads(SCREENS_REAL.read_text(encoding="utf-8"))
         for label, mutate, needle in (
             ("unknown", lambda d: d.update({"bogus": 1}), "bogus"),
             ("missing", lambda d: d.pop("focus_gap_factor"), "focus_gap_factor"),
             ("low", lambda d: d.update({"focus_gap_factor": 1}), "focus_gap_factor"),
-            ("weights", lambda d: d.update({"loading_ready_weight": 0.5}), "sum to 1.0"),
+            ("zero weights", lambda d: d.update({"loading_map_weight": 0, "loading_prewarm_weight": 0, "loading_ready_weight": 0}), "total > 0"),
         ):
             data = copy.deepcopy(good)
             mutate(data)

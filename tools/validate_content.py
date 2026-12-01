@@ -83,7 +83,7 @@ def gravity_of(root: Path) -> Any:
     if not path.is_file():
         return None
     try:
-        rules = json.loads(path.read_text(encoding="utf-8"))
+        rules = parse_json(path.read_text(encoding="utf-8"))
     except ValueError:
         return None
     return rules.get("gravity") if isinstance(rules, dict) else None
@@ -594,7 +594,7 @@ SCREENS_JSON = "godot/content/ui/screens.json"
 
 
 def check_screens(val: Validator, rep: Report, root: Path, stems: set[str]) -> None:
-    """TA-75: godot/content/ui/screens.json against screens.schema.json; the three loading weights sum to 1.0."""
+    """TA-75: godot/content/ui/screens.json against screens.schema.json; the three loading weights are each >= 0 with a total > 0 (loading_model.gd progress01 divides by the total)."""
     path = root / SCREENS_JSON
     if not path.is_file():
         return
@@ -605,8 +605,8 @@ def check_screens(val: Validator, rep: Report, root: Path, stems: set[str]) -> N
         validate(val, rep, SCREENS_JSON, data, "screens")
     if isinstance(data, dict):
         weights = [data.get(k) for k in ("loading_map_weight", "loading_prewarm_weight", "loading_ready_weight")]
-        if all(isinstance(w, (int, float)) and not isinstance(w, bool) for w in weights) and abs(sum(weights) - 1.0) > 1e-9:
-            rep.add(f"{SCREENS_JSON}:/loading_map_weight", f"the three loading_*_weight values must sum to 1.0, got {sum(weights)}")
+        if all(isinstance(w, (int, float)) and not isinstance(w, bool) for w in weights) and sum(weights) <= 0.0:
+            rep.add(f"{SCREENS_JSON}:/loading_map_weight", f"the three loading_*_weight values need a total > 0 and each >= 0 (progress01 divides by the total)")
 
 
 def run_dup_sweep(rep: Report, root: Path, skip: set[str]) -> None:
@@ -615,7 +615,7 @@ def run_dup_sweep(rep: Report, root: Path, skip: set[str]) -> None:
     base = root / "godot/content"
     for path in sorted(base.rglob("*.json")) if base.is_dir() else []:
         rel = path.relative_to(root).as_posix()
-        if rel not in skip and not rel.startswith("godot/content/defs/") and not rel.endswith("/recipe.json"):
+        if rel not in skip and not rel.startswith("godot/content/defs/") and not (rel.startswith("godot/content/maps/") and rel.endswith("/recipe.json")):
             load_json(path, rep, rel)
 
 
