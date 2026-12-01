@@ -106,3 +106,13 @@ func test_a_move_to_another_site_than_the_build_after_it_aims_at_the_anchor() ->
 	_think(b, r, h, 2 * HZ)
 	var outpost: int = Ai23Kit.def(&"outpost")
 	assert_array(h.aims).is_equal(["order:-1:0:0", "order:%d:0:0" % outpost, "presence:%d:0:0" % outpost])
+
+
+func test_a_non_move_order_before_a_presence_build_aims_at_the_anchor() -> void:
+	var b: OpeningBook = _book([
+		{"do": "order", "kind": "patrol", "unit": "dart|scout", "to": "core", "when": "t>=1"},
+		{"do": "build", "def": "solar_array", "near": "core", "when": "presence"}])
+	var r: BookRun = BookRun.new(b)
+	var h: AimHost = AimHost.new()
+	_think(b, r, h, 2 * HZ)
+	assert_array(h.aims).is_equal(["order:-1:0:0", "presence:%d:0:0" % Ai23Kit.def(&"solar_array")])

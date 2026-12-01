@@ -202,13 +202,16 @@ func _pairs(i: int) -> bool:
 	return _paired[i] != 0
 
 
-# Marks each `order` whose next step is a `when: presence` build to the same site (the Outpost pair, OB4); compile time.
+# Marks each `order move` whose next step is a `when: presence` build to the same site (the Outpost pair, OB4, as
+# `_check_outposts` reads it); compile time.
 func _find_pairs() -> void:
 	var _r: int = _paired.resize(n_steps)
 	_paired.fill(0)
 	for i: int in n_steps - 1:
 		var j: int = i + 1
-		if _do[i] != Do.ORDER or _do[j] != Do.BUILD or not _when[j].uses_presence or _tok[i] == null or _tok[j] == null:
+		if _do[i] != Do.ORDER or _okind[i] != OrderSpec.Kind.MOVE or _do[j] != Do.BUILD or not _when[j].uses_presence:
+			continue
+		if _tok[i] == null or _tok[j] == null:
 			continue
 		_paired[i] = 1 if _tok[i].src == _tok[j].src else 0
 

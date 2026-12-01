@@ -8,7 +8,8 @@ class_name BookHost extends RefCounted
 var next_k: int = 0   ## after a REJECT from `build`: the candidate index the next attempt starts at
 ## AI-55 (05 s7.3: the resolved site is canonical): the `build` whose resolved site `presence` and a paired `order move`
 ## read, set by `OpeningBook` before it calls them: the step's def, candidate index (`BookRun.cand_k`) and `issued`;
-## `site_def` -1 = no build named (an unpaired `order`): the token's anchor.
+## `site_def` -1 = no build named (an unpaired `order`): the token's anchor. Per-call inputs, never run state: not S4
+## bytes (CB3), so they stay out of `BookRun.serialize`.
 var site_def: int = -1
 var site_k: int = 0
 var site_issued: int = 0
