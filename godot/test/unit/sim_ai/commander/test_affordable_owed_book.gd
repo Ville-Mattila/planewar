@@ -112,8 +112,8 @@ func test_the_deduction_does_not_survive_the_next_bind_think() -> void:
 func test_a_refused_build_deducts_nothing() -> void:
 	_setup(_solar(1), false, false)
 	_pool(300, 0)
-	_step(2)   # Perception of the team is filled
-	_cb.think_bot(0, 1, 2, _w.view(), CommandSink.new())   # an unbound sink refuses everything
+	_step(40)   # Perception of the team is filled
+	_cb.think_bot(0, 1, 40, _w.view(), CommandSink.new())   # an unbound sink refuses everything
 	var sp: Vector3 = _w.view().stockpile(0)
 	var owed: Vector2 = _w.view().team_owed(0)
 	assert_int(_cb.host.st_cmds).is_greater(0)
@@ -142,6 +142,8 @@ func test_a_teammates_queued_site_holds_a_book_step_pending_without_a_stall_unti
 		var run: BookRun = _cb.run_of(0)
 		if _w.view().team_owed(0).x <= 0.0:
 			break
+		if run == null:
+			continue   # the first think registers the run
 		assert_int(run.outcome[0]).is_equal(BookRun.PENDING)
 		assert_int(run.due_tick).is_equal(-1)   # a wait for funds is never a stall
 		held += 1

@@ -155,6 +155,13 @@ func affordable(_kind: int, def_id: int, n: int) -> bool:
 	return float(_cost_ore[def_id] * n) <= _ore and float(_cost_ice[def_id] * n) <= _ice
 
 
+# AI-52 (PR #229 ruling): an ACCEPTED build / produce sits in the intake until the next tick and `team_owed` cannot price it
+# yet, so its doctrine-resolved cost leaves this think's cached funds; `bind_think` overwrites them (private, one think only).
+func _deduct(def_id: int, n: int) -> void:
+	_ore -= float(_cost_ore[def_id] * n)
+	_ice -= float(_cost_ice[def_id] * n)
+
+
 # Not worth a command: the sim would answer COST or PREREQ (every think the same). The sim stays the judge otherwise.
 func _can_try(def_id: int, n: int) -> bool:
 	if not affordable(0, def_id, n):
@@ -182,6 +189,7 @@ func build(def_id: int, tok: SiteToken, k: int, issued: int) -> int:
 	var r: CommandResult = _submit(Command.build(_slot, def_id, cell, 0))
 	next_k = planner.last_k + 1
 	if r.code == CommandResult.Code.ACCEPTED:
+		_deduct(def_id, 1)
 		planner.add_own(def_id, dir, false)
 		return OpeningBook.Out.DONE
 	if r.code != CommandResult.Code.REJECTED_PLACEMENT:
@@ -204,7 +212,10 @@ func produce(def_id: int, count: int) -> int:
 	if factory == 0 or cmds_left <= 0 or not _can_try(def_id, count):
 		return OpeningBook.Out.WAIT
 	var r: CommandResult = _submit(Command.produce(_slot, factory, def_id, count))
-	return OpeningBook.Out.DONE if r.code == CommandResult.Code.ACCEPTED else _wait_or_fail(r.code)
+	if r.code == CommandResult.Code.ACCEPTED:
+		_deduct(def_id, count)
+		return OpeningBook.Out.DONE
+	return _wait_or_fail(r.code)
 
 
 func replenish(def_id: int, n: int) -> int:
