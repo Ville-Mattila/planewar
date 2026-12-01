@@ -9018,9 +9018,11 @@
       "06 s4.3",
       "godot/src/ui/hud/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null,
-    "acceptance_append": "; Architect ruling on PR #227 (https://github.com/Ville-Mattila/planewar/pull/227#issuecomment-7302111665): COMPACT uses a low strip form of StatusClusterView (<= 216 x 40 du drawn, shield badge included) at one bottom-centre (0, -8) anchor; the lift / shift / reticle_clear_du rule is deleted; landing_guide_dy_du 96 -> 82 (guide row (0, +82)); the 720 x 340 test covers the prompt / toast, feed ticker, speed / altitude blocks, BOOST and both badge states, plus an 800 x 450 REGULAR case; if the strip cannot fit, BLOCKED and owner decision; owner decision 2026-12-01 (PR #227 BLOCKED, strip 270-315 du with the badge): the Core shield badge leaves the COMPACT strip and shows as a chip in the top bar / toast row without overlapping the feed ticker or toast; the strip (no badge) meets <= 216 x 40 du; the test covers the chip's placement in both badge states"
+    "status": "done",
+    "merged": "2026-12-01",
+    "acceptance_append": "; Architect ruling on PR #227 (https://github.com/Ville-Mattila/planewar/pull/227#issuecomment-7302111665): COMPACT uses a low strip form of StatusClusterView (<= 216 x 40 du drawn, shield badge included) at one bottom-centre (0, -8) anchor; the lift / shift / reticle_clear_du rule is deleted; landing_guide_dy_du 96 -> 82 (guide row (0, +82)); the 720 x 340 test covers the prompt / toast, feed ticker, speed / altitude blocks, BOOST and both badge states, plus an 800 x 450 REGULAR case; if the strip cannot fit, BLOCKED and owner decision; owner decision 2026-12-01 (PR #227 BLOCKED, strip 270-315 du with the badge): the Core shield badge leaves the COMPACT strip and shows as a chip in the top bar / toast row without overlapping the feed ticker or toast; the strip (no badge) meets <= 216 x 40 du; the test covers the chip's placement in both badge states",
+    "pr": 227,
+    "notes": "COMPACT strip form of StatusClusterView (205 x 36 du at 12 du text) at one bottom-centre anchor; Core shield badge moved to a ShieldChipView chip (owner decision 2026-12-01); landing_guide_dy_du 82; three rounds (Architect redesign, BLOCKED -> owner, chip vs RELEASE); follow-up UX-57"
   },
   {
     "id": "UX-57",
