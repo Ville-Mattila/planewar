@@ -23,6 +23,10 @@ Planned-API markers (so planned-but-unimplemented API does not fail; see docs/te
   * Planned means "may be absent from the code". Once the code has the symbol it is compared like
     any other, so the marker should be deleted when the task lands (a stale marker is not an error).
 
+A nested MODULE.md may document files that sit directly in a parent module directory (PM-08, R0 B.35 A-170):
+a comment line `# owns: godot/src/<module>/<file>.gd, ...` inside its Public API block. Those files are then
+compared with that nested MODULE.md and no longer with the parent's (the parent neither lists nor demands them).
+
 Autoloads have no class_name: write `# autoload: godot/src/<module>/<file>.gd ...` (or a bare
 `Log` line) before their members; the `# planned:` directive accepts the autoload name.
 """
@@ -39,6 +43,7 @@ REPO = Path(__file__).resolve().parent.parent
 MARKER_RE = re.compile(r"\[(?:planned|owner-task)\b[^\]]*\]")
 PLANNED_DIRECTIVE_RE = re.compile(r"^\s*planned\s*:\s*(.+)$")
 AUTOLOAD_COMMENT_RE = re.compile(r"autoload:\s*(\S+\.gd)")
+OWNS_DIRECTIVE_RE = re.compile(r"^\s*owns\s*:\s*(.+)$")
 IDENT = r"[A-Za-z_]\w*"
 SKIP_DIRS = frozenset({"fixture", "fixtures"})
 
@@ -295,6 +300,27 @@ def public_api_blocks(md: Path):
             yield n, line
 
 
+def owned_files(md: Path, root: Path) -> tuple[list[Path], list[str]]:
+    """`# owns:` lines of a nested MODULE.md: (the parent-directory .gd files it documents, problems)."""
+    files: list[Path] = []
+    problems: list[str] = []
+    home = md.parent
+    src_root = root / "godot" / "src"
+    for n, line in public_api_blocks(md):
+        code, comment = split_comment(line)
+        m = None if code.strip() else OWNS_DIRECTIVE_RE.match(comment)
+        if not m:
+            continue
+        for name in (x for x in re.split(r"[,\s]+", m.group(1).strip()) if x):
+            gd = root.joinpath(*name.split("/"))
+            ok = gd.suffix == ".gd" and gd.is_file() and gd.parent in home.parents and src_root in gd.parents and gd.parent != src_root
+            if ok:
+                files.append(gd)
+            else:
+                problems.append(f"{md.relative_to(root).as_posix()}:{n}: GMA-5 `# owns:` names '{name}', which is not a .gd file directly in a parent module directory")
+    return files, problems
+
+
 def parse_doc(md: Path, rel: str, auto: dict[str, str]):
     """Return (doc classes keyed by class name or autoload path, problems, planned names)."""
     classes: dict[str, ClassInfo] = {}
@@ -427,9 +453,13 @@ def compare_module(module: str, root: Path) -> list[str]:
 
     code_by_name: dict[str, ClassInfo] = {}
     code_by_path: dict[str, ClassInfo] = {}
-    nested = [p.parent for p in src.rglob("MODULE.md") if p.parent != src]   # sub-modules (R0 B.9 A-21) have their own MODULE.md
-    for gd in sorted(src.rglob("*.gd")):
-        if any(n in gd.parents for n in nested):
+    nested_mds = [p for p in src.rglob("MODULE.md") if p.parent != src]
+    nested = [p.parent for p in nested_mds]   # sub-modules (R0 B.9 A-21) have their own MODULE.md
+    ceded = {gd for p in nested_mds for gd in owned_files(p, root)[0]}   # files a nested MODULE.md documents (`# owns:`, A-170)
+    owned, problems = owned_files(md, root)
+    findings += problems
+    for gd in sorted(src.rglob("*.gd")) + owned:
+        if any(n in gd.parents for n in nested) or gd in ceded:
             continue
         rel = gd.relative_to(root).as_posix()
         info, problems = parse_gd(gd, rel)

@@ -132,12 +132,39 @@ class Positive(Base):
         self.assertTrue(any("GMA-2" in f for f in gen_module_api.compare_module("m/sub", t.root)))
         self.assertEqual(t.check(), [])
 
+    def test_nested_contract_owns_parent_files(self) -> None:
+        # PM-08 / R0 B.35 A-170: m/view/MODULE.md documents m/bar.gd through `# owns:`; the parent neither lists nor demands it
+        t = self.tree(DOC)
+        bar = "class_name Bar extends RefCounted\n\nfunc go(n: int) -> int:\n\treturn n\n"
+        t.put("m/bar.gd", bar)
+        self.assertTrue(any("GMA-4" in f and "Bar" in f for f in t.check()))
+        t.put("m/view/MODULE.md", md("# owns: godot/src/m/bar.gd\nclass_name Bar extends RefCounted\nfunc go(n: int) -> int\n"))
+        self.assertEqual(t.check(), [])
+        self.assertEqual(gen_module_api.compare_module("m/view", t.root), [])
+        # the moved block is still checked from its new home: signature drift, and a new undocumented public func
+        t.put("m/bar.gd", bar.replace("-> int:", "-> float:"))
+        self.assertTrue(any("GMA-3" in f and "m/view/MODULE.md" in f for f in gen_module_api.compare_module("m/view", t.root)))
+        t.put("m/bar.gd", bar + "\nfunc extra() -> void:\n\tpass\n")
+        self.assertTrue(any("GMA-4" in f and "extra" in f and "m/view/MODULE.md" in f for f in gen_module_api.compare_module("m/view", t.root)))
+        self.assertEqual(t.check(), [])
+
     def test_real_repo_is_clean(self) -> None:
         found = [f for m in gen_module_api.modules(REPO, None) for f in gen_module_api.compare_module(m, REPO)]
         self.assertEqual(found, [])
 
 
 class Negative(Base):
+    def test_owns_rejects_files_outside_a_parent_module_directory(self) -> None:
+        # a missing file, a sibling sub-module's file and a non-.gd path are each GMA-5; nothing is ceded by a bad claim
+        t = self.tree(DOC)
+        t.put("m/other/thing.gd", "class_name Thing extends RefCounted\n")
+        t.put("m/other/MODULE.md", md("class_name Thing extends RefCounted\n"))
+        t.put("m/view/MODULE.md", md("# owns: godot/src/m/missing.gd, godot/src/m/other/thing.gd godot/src/m/MODULE.md\n"))
+        out = gen_module_api.compare_module("m/view", t.root)
+        self.assertEqual(len([f for f in out if "GMA-5" in f and "owns" in f]), 3, out)
+        self.assertEqual(t.check(), [])
+        self.assertEqual(gen_module_api.compare_module("m/other", t.root), [])
+
     def test_renamed_public_func_is_detected(self) -> None:
         out = self.tree(DOC, GD.replace("func add(", "func sum(")).check()
         self.assertTrue(any("GMA-2" in f and "add" in f and "MODULE.md:" in f for f in out), out)
