@@ -9,6 +9,9 @@ extends GdUnitTestSuite
 
 const SETTLE_S: int = 60
 const WINDOW_S: int = 60
+const LOITER_S: int = 120                                                       # AI-56 acceptance: 120 s
+const HOLD_SPEED_TOL_MPS: float = 5.0                                           # AI-56: the old Dart loiter flew v_cruise 110
+const SINK_MPS: float = 1.0                                                     # AI-56: steady radial speed floor (measured -0.05)
 const BEFORE_GUARD_ERR_M: Dictionary = {&"dart": 64.8, &"lancer": 43.6}   # main at 9ce09bc, this rig
 const BEFORE_L2B_ERR_M: float = 141.0225                                        # main at 9ce09bc, SC-06 second Dart (sim/steer law, unchanged)
 
@@ -74,6 +77,52 @@ func test_hold_and_guard_orbits_hold_their_radius() -> void:
 		assert_float(s.hi).override_failure_message(what).is_less_equal(radius + cell)
 		if guard:
 			assert_float(s.mean_err).override_failure_message(what).is_less_equal(float(BEFORE_GUARD_ERR_M[cls]))
+
+
+# AI-56 (AI-53 Architect F4): with no friendly pad a RETURN LOITERs over home on the DB9 orbit law (one orbit law). A
+# Dart and a Bomber spawned over the flat datum at no_pad_loiter_altitude_m hold that altitude (within one build cell,
+# never sinking faster than SINK_MPS), the hold speed (within HOLD_SPEED_TOL_MPS) and the hold radius (within one build
+# cell) for LOITER_S after a SETTLE_S settle. Before (main at 16c18b0, the P-only `_loiter` at v_cruise): Dart 313.3 m
+# at 109.7 m/s (63.3 m out), Bomber 285.0 m at 68.2 m/s (35.0 m out); after: both 250.0 m, Dart 69.8-70.1, Bomber
+# 67.7-67.8 m/s (its HOLD orbit flies the same 67.7), AGL 399.8-400.3 m, radial speed >= -0.05 m/s.
+func test_the_no_pad_loiter_holds_its_altitude_speed_and_radius_for_120_s() -> void:
+	var c: ContentSet = _shipped()
+	var alt: float = float(c.order_rules.raw["no_pad_loiter_altitude_m"])
+	var radius: float = float(c.order_rules.raw["hold_orbit_radius_m"])
+	var cell: float = BookParams.cell_m()
+	for cls: StringName in [&"dart", &"bomber"]:
+		var sd: ShipDef = OrbitKit.ship(c, cls)
+		var dp: DartParams = DartParams.from_content(BridgeParams.autopilot_raw(c, sd.autopilot), sd, c)
+		var d: AiDriver = AiDriver.new(Rng.new(3))
+		var w: SimWorld = OrbitKit.world_on(c, cls, d)
+		var id: int = OrbitKit.spawn(w, c, cls, Vector3(1, 0, 0), 0.0, alt)
+		OrbitKit.order(w, id, OrderSpec.make(OrderSpec.Kind.RETURN))
+		for _k: int in OrbitKit.HZ:
+			w.step()
+			var _e: Array[SimEvent] = w.drain_events()
+		var centre: Vector3 = d.state.home[EntityId.slot(id)]   # no pad: home = where the brain first thought
+		var s: OrbitKit.Stats = OrbitKit.measure(w, id, centre, radius, SETTLE_S, LOITER_S)
+		var what: String = s.text("%s no-pad LOITER at %.0f m AGL, hold %.0f m/s" % [cls, alt, dp.hold_speed], radius)
+		print(what)
+		assert_bool(s.left_order).override_failure_message(what).is_false()
+		assert_int(s.n).override_failure_message(what).is_equal(LOITER_S * OrbitKit.HZ)
+		assert_bool(s.tags.keys() == [AiTag.Tag.LOITER]).override_failure_message(what).is_true()
+		assert_float(s.lo).override_failure_message(what).is_greater_equal(radius - cell)
+		assert_float(s.hi).override_failure_message(what).is_less_equal(radius + cell)
+		assert_float(s.agl_lo).override_failure_message(what).is_greater_equal(alt - cell)
+		assert_float(s.agl_hi).override_failure_message(what).is_less_equal(alt + cell)
+		assert_float(s.vr_lo).override_failure_message(what).is_greater_equal(-SINK_MPS)
+		assert_float(s.v_lo).override_failure_message(what).is_greater_equal(dp.hold_speed - HOLD_SPEED_TOL_MPS)
+		assert_float(s.v_hi).override_failure_message(what).is_less_equal(dp.hold_speed + HOLD_SPEED_TOL_MPS)
+
+
+# AI-56: one orbit law: DartModes has no second (LOITER) orbit function; the no-pad LOITER calls `_orbit`.
+func test_dart_modes_has_one_orbit_law() -> void:
+	var names: PackedStringArray = PackedStringArray()
+	for m: Dictionary in (DartModes as Script).get_script_method_list():
+		var _ok: bool = names.append(str(m["name"]))
+	assert_bool(names.has("_orbit")).is_true()
+	assert_bool(names.has("_loiter")).override_failure_message(", ".join(names)).is_false()
 
 
 # The L2b hold (SC-06: two Darts RETURN to one pad 1 s apart, the second holds) is LandingController's orbit (sim/steer),

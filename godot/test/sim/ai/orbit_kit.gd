@@ -15,13 +15,16 @@ class Stats extends RefCounted:
 	var mean_err: float = 0.0          ## mean |d - radius| over the window
 	var agl_lo: float = INF
 	var agl_hi: float = 0.0
+	var v_lo: float = INF              ## AI-56: speed (|vel|) min / max over the window
+	var v_hi: float = 0.0
+	var vr_lo: float = INF             ## AI-56: radial (vertical) speed min over the window; < 0 = sinking
 	var n: int = 0
 	var left_order: bool = false       ## the head order changed (RTB) or the ship died during the run
 	var tags: Dictionary = {}
 
 	func text(what: String, radius: float) -> String:
-		return "%s: R %.0f, horizontal %.1f / %.1f / %.1f m (min / mean / max), mean |err| %.1f m, AGL %.0f-%.0f, n %d, left %s, tags %s" % [
-			what, radius, lo, mean, hi, mean_err, agl_lo, agl_hi, n, str(left_order), str(tags.keys())]
+		return "%s: R %.0f, horizontal %.1f / %.1f / %.1f m (min / mean / max), mean |err| %.1f m, AGL %.1f-%.1f, speed %.1f-%.1f, vr min %.2f, n %d, left %s, tags %s" % [
+			what, radius, lo, mean, hi, mean_err, agl_lo, agl_hi, v_lo, v_hi, vr_lo, n, str(left_order), str(tags.keys())]
 
 
 static func ship(c: ContentSet, id: StringName) -> ShipDef:
@@ -51,13 +54,17 @@ static func brain(c: ContentSet, id: StringName, t: Terrain) -> DartBrain:
 
 ## A flat-datum world on `c` (players 0 and 2 on team 0, 1 on team 1) whose hook runs the brain of `id`.
 static func world(c: ContentSet, id: StringName, seed_value: int = 53) -> SimWorld:
+	return world_on(c, id, AiDriver.new(Rng.new(3)), seed_value)
+
+
+## AI-56: `world` with the caller's driver `d` (to read its AiState, e.g. the `home` a no-pad LOITER orbits).
+static func world_on(c: ContentSet, id: StringName, d: AiDriver, seed_value: int = 53) -> SimWorld:
 	var w: SimWorld = SimWorld.new(c)
 	var res: Result = w.load_map(MapDef.new(), seed_value, DartKit.rules())
 	assert(res.ok, res.message)
 	w.add_player(0, 0, &"", PlayerTable.KIND_HUMAN)
 	w.add_player(1, DartKit.FOE, &"vanguard", PlayerTable.KIND_HUMAN)
 	w.add_player(2, 0, &"", PlayerTable.KIND_BOT)
-	var d: AiDriver = AiDriver.new(Rng.new(3))
 	var table: PackedByteArray = AiClassTable.from_content(c)
 	var cls: int = AiClassTable.class_of(table, def_id(c, id))
 	d.set_class_table(table)
@@ -131,6 +138,10 @@ static func measure(w: SimWorld, id: int, centre: Vector3, radius: float, settle
 		st.hi = maxf(st.hi, d)
 		st.agl_lo = minf(st.agl_lo, agl)
 		st.agl_hi = maxf(st.agl_hi, agl)
+		var vel: Vector3 = v.vel(id)
+		st.v_lo = minf(st.v_lo, vel.length())
+		st.v_hi = maxf(st.v_hi, vel.length())
+		st.vr_lo = minf(st.vr_lo, vel.dot(p.normalized()))
 		sum += d
 		err += absf(d - radius)
 		st.n += 1

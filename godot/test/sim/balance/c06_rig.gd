@@ -201,7 +201,8 @@ func released() -> bool:
 	return release_tick >= 0
 
 
-## GD-58 (AI-53 F3): the Bomber died on a tick after the run was aborted (an aborted Bomber loiters inside Flak range).
+## GD-58 (AI-53 F3): the Bomber died on a tick after the run was aborted (before AI-56 an aborted Bomber loitered inside
+## Flak range; since AI-56 it holds the DB9 hold orbit round home).
 func killed_after_abort() -> bool:
 	return death_tick >= 0 and abort_tick >= 0 and abort_tick < death_tick
 

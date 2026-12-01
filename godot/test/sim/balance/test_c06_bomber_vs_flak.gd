@@ -19,6 +19,10 @@ func before() -> void:
 	var rel: float = float(_cfg["bomber_rel_m"])
 	_one = C06Rig.sweep(1, seeds, rel)
 	_two = C06Rig.sweep(2, seeds, rel)
+	for leg: Dictionary in [_one, _two]:   # AI-56: the record's re-measurement, printed for the PR
+		print("C-06 %s Flak: released %d, died %d (inbound %d, after abort %d), aborted %d, neither %d" % [
+			"one" if leg == _one else "two", leg["released"], leg["died"], leg["killed_inbound"], leg["killed_after_abort"],
+			leg["aborted"], leg["neither"]])
 
 
 func _pct(n: int) -> float:
@@ -126,8 +130,9 @@ func test_c06c_control_shipped_bands_dive_to_the_deck_under_the_flak_floor() -> 
 	assert_float(seen_hi).is_less_equal(float(pin["seen_max_m"]))
 
 
-## GD-58 (AI-53 F3): the split of each leg. An aborted Bomber loiters inside Flak range, so A-139's "dies before release"
-## is mostly deaths AFTER the abort; GD-34 must not tune Flak data against those. The floors stay on the sum.
+## GD-58 (AI-53 F3): the split of each leg. Before AI-56 an aborted Bomber loitered inside Flak range, so A-139's "dies
+## before release" was all deaths AFTER the abort; GD-34 must not tune Flak data against those. The floors stay on the
+## sum. AI-56 (the LOITER on the DB9 orbit law) re-measured: one Flak 0 / 0 / 3 / 47, two Flak 0 / 0 / 0 / 50.
 func _split(r: Dictionary) -> Dictionary:
 	return {"released": int(r["released"]), "killed_inbound": int(r["killed_inbound"]), "killed_after_abort": int(r["killed_after_abort"])}
 

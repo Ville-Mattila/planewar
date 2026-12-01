@@ -1,5 +1,5 @@
 {
-  "_doc": "GD-26 C-06 band file (02 s18.3, R0 B.25 A-128). The 02 band is band.one_flak_survive_min 60 (% of Bombers that release with one Flak) and band.two_flak_die_min 80 (% that die before release with two). one_flak_survive_min / two_flak_die_min are the regression floors the test enforces: the 02 band for a half that is met (two Flak: measured 98 %), else the measured rate minus 10 points, floored at 0 (A-128; one Flak: measured 0 %), with the measured rates in `measured`. 'band open: GD-34' = the 02 band is missed under valid preconditions; GD-34 retunes the anchors by data and restores the floors to the band. Lives in test/sim/balance/, not test/sim/scenarios/: tools/schemas/sim_scenario.schema.json (additionalProperties false, the TA-33 runner) cannot hold these keys. bomber_rel_m overrides the brain's three attack_run band heights (deck_alt_agl_m, band_low_agl_m, band_high_agl_m) for the C-06 legs (A-139); the shipped bands are the control leg C-06c, pinned under measured.shipped_bands (A-138: the Deck dive under a known Flak is counterplay, 850-940 m is the Deck horizon of 02 s10.3).",
+  "_doc": "GD-26 C-06 band file (02 s18.3, R0 B.25 A-128). The 02 band is band.one_flak_survive_min 60 (% of Bombers that release with one Flak) and band.two_flak_die_min 80 (% that die before release with two). one_flak_survive_min / two_flak_die_min are the regression floors the test enforces: the 02 band for a half that is met, else the measured rate minus 10 points, floored at 0 (A-128), with the measured rates in `measured`. AI-56 re-measure (the no-pad LOITER on the DB9 orbit law): one Flak 0 % survive, two Flak 0 % die before release, both halves missed, so both floors are 0 (measured minus 10, floored at 0); before AI-56 the two-Flak half read 98 % (met, floor 80), all of it deaths after the abort in the old LOITER. 'band open: GD-34' = the 02 band is missed under valid preconditions; GD-34 retunes the anchors by data and restores the floors to the band. Lives in test/sim/balance/, not test/sim/scenarios/: tools/schemas/sim_scenario.schema.json (additionalProperties false, the TA-33 runner) cannot hold these keys. bomber_rel_m overrides the brain's three attack_run band heights (deck_alt_agl_m, band_low_agl_m, band_high_agl_m) for the C-06 legs (A-139); the shipped bands are the control leg C-06c, pinned under measured.shipped_bands (A-138: the Deck dive under a known Flak is counterplay, 850-940 m is the Deck horizon of 02 s10.3).",
   "seeds": 50,
   "bomber_rel_m": 600,
   "band": {
@@ -7,12 +7,12 @@
     "two_flak_die_min": 80
   },
   "one_flak_survive_min": 0,
-  "two_flak_die_min": 80,
+  "two_flak_die_min": 0,
   "measured": {
     "one_flak_survive_pct": 0,
-    "two_flak_die_pct": 98,
-    "one_flak_split": {"released": 0, "killed_inbound": 0, "killed_after_abort": 50, "neither": 0},
-    "two_flak_split": {"released": 0, "killed_inbound": 0, "killed_after_abort": 49, "neither": 1},
+    "two_flak_die_pct": 0,
+    "one_flak_split": {"released": 0, "killed_inbound": 0, "killed_after_abort": 3, "neither": 47},
+    "two_flak_split": {"released": 0, "killed_inbound": 0, "killed_after_abort": 0, "neither": 50},
     "shipped_bands": {
       "seeds": 10,
       "rel_in_range_max_m": 155,
@@ -20,6 +20,6 @@
       "seen_max_m": 940
     }
   },
-  "split_doc": "GD-58 (AI-53 F3): measured.*_split = per 50 seeds, released / killed_inbound (died before the AttackRun F_ABORTED flag was set) / killed_after_abort (died on a later tick) / neither (alive at MAX_S). The floors stay on the sum killed_inbound + killed_after_abort. GD-34 must not tune Flak data against killed_after_abort: no Bomber was killed inbound in either leg: the one-Flak 0 % is 50 aborted runs, and the deaths after the abort are, per AI-53 Q3, in the old LOITER inside Flak range (AI-56 moves it).",
+  "split_doc": "GD-58 (AI-53 F3): measured.*_split = per 50 seeds, released / killed_inbound (died before the AttackRun F_ABORTED flag was set) / killed_after_abort (died on a later tick) / neither (alive at MAX_S). The floors stay on the sum killed_inbound + killed_after_abort. GD-34 must not tune Flak data against killed_after_abort: no Bomber was killed inbound in either leg: the one-Flak 0 % is 50 aborted runs, and the deaths after the abort were, per AI-53 Q3, in the old LOITER inside Flak range. AI-56 (the LOITER on the DB9 orbit law: 250 m round home at no_pad_loiter_altitude_m and the hold speed) re-measured: every run in both legs aborts (50 / 50) and none releases; one Flak kills 3 after the abort (47 alive at MAX_S), two Flak 0 (50 alive). Before AI-56: one Flak 0 / 0 / 50 / 0, two Flak 0 / 0 / 49 / 1.",
   "band_open": "GD-34"
 }
