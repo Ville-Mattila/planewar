@@ -47,7 +47,7 @@ func load_weights(map_dir: String) -> Error:
 		return ERR_FILE_CORRUPT
 	var slopes: PackedByteArray = PackedByteArray()
 	if PathGrid.meta_outputs(map_dir).has("face0.pslope.u8"):
-		slopes = PathGrid.read_faces(map_dir, "pslope")
+		slopes = PathGrid.read_slope_faces(map_dir)
 		if slopes.is_empty():
 			return ERR_FILE_CORRUPT
 	if not set_weights(all):
@@ -57,7 +57,10 @@ func load_weights(map_dir: String) -> Error:
 	if not slopes.is_empty():
 		var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(map_dir.path_join("meta.json")))
 		var m: Dictionary = meta if meta is Dictionary else {}
-		var _ok: bool = grid.install_baked_slopes(slopes, str(m.get("map_hash", "")))
+		var hash_hex: String = str(m.get("map_hash", ""))
+		var t: Terrain = grid.terrain       # P11: a Terrain of another map already set keeps lazy sampling
+		if t == null or not t.is_loaded() or t.map_hash == hash_hex:
+			var _ok: bool = grid.install_baked_slopes(slopes, hash_hex)
 	return OK
 
 

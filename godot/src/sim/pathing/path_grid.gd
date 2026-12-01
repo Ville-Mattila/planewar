@@ -64,10 +64,18 @@ func set_weights(bytes: PackedByteArray) -> bool:
 	return true
 
 
-## The six `face<f>.<kind>.u8` files (kind "path" = weights, "pslope" = baked path-cell slope) of `map_dir`
-## concatenated, each SHA-256 checked against meta.json; empty on any missing file, size or hash mismatch (a corrupt
-## map on one peer would desync routes).
-static func read_faces(map_dir: String, kind: String = "path") -> PackedByteArray:
+## The six `face<f>.path.u8` files of `map_dir` concatenated, each SHA-256 checked against meta.json; empty on any
+## missing file, size or hash mismatch (a corrupt map on one peer would desync routes).
+static func read_faces(map_dir: String) -> PackedByteArray:
+	return _read_kind(map_dir, "path")
+
+
+## (TA-54) The six baked `face<f>.pslope.u8` files, checked like read_faces; empty when absent or corrupt.
+static func read_slope_faces(map_dir: String) -> PackedByteArray:
+	return _read_kind(map_dir, "pslope")
+
+
+static func _read_kind(map_dir: String, kind: String) -> PackedByteArray:
 	var all: PackedByteArray = PackedByteArray()
 	var outputs: Dictionary = meta_outputs(map_dir)
 	for f: int in FACES:
@@ -202,6 +210,7 @@ func sample_slope(cell: int) -> int:
 func override_slope(cell: int, slope_deg: int) -> void:
 	slope_q[cell] = mini(slope_deg * _SLOPE_Q_PER_DEG, SLOPE_NO_LIMIT - 1)
 	slopes_custom = true
+	baked_slope_hash = ""
 
 
 ## Slope limit in slope_q units for a request mask (bits 0-7 = max slope in whole degrees; 0 = no limit).
@@ -277,6 +286,7 @@ func read_state(buf: StreamPeerBuffer) -> bool:
 		if s.is_empty():
 			return false
 		slope_q = s
+		baked_slope_hash = ""
 	return true
 
 
