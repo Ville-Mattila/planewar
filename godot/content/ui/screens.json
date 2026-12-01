@@ -1,5 +1,5 @@
 {
-  "_doc": "docs/06 s8 match overlays (UX-27): The Reconnecting window (match_rules reconnect_grace_s) and the loading timeout (load_timeout_s) are read from ContentDB.match_rules, not copied here. Resync drop 60 s (06 s9.1 Stall detection), REMATCH_VOTE 20 s. Fonts in du, never below hud.json font_du_min.",
+  "_doc": "docs/06 s8 match overlays (UX-27): The Reconnecting window (match_rules reconnect_grace_s) and the loading timeout (load_timeout_s) are read from ContentDB.match_rules, not copied here. Resync drop 60 s (06 s9.1 Stall detection), REMATCH_VOTE 20 s. Fonts in du, never below hud.json font_du_min. focus_gap_factor (UX-55, 07 A11Y-13): separation of side-by-side button rows is focus_gap_factor x the focus stylebox expand_margin (ScreenKit.focus_pad), so a focused button's offset ring does not touch its neighbour's fill; the rule is 2 x focus expand_margin.",
   "reconnect_retry_s": 3,
   "resync_drop_s": 60,
   "rematch_vote_s": 20,
@@ -12,5 +12,6 @@
   "dim_alpha": 0.72,
   "name_col_du": 110,
   "num_col_du": 70,
-  "remap_list_h_du": 280
+  "remap_list_h_du": 280,
+  "focus_gap_factor": 2
 }
