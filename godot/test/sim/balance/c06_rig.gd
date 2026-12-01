@@ -24,6 +24,7 @@ var bombs0: int = 0
 var first_seen_m: float = INF          # Bomber-to-first-Flak distance on the tick the defenders first see it
 var release_tick: int = -1             # first tick a bomb left the Bomber alive
 var death_tick: int = -1
+var abort_tick: int = -1               # first tick the AttackRun F_ABORTED flag was seen set on the Bomber (-1: never)
 var rel_at_release: float = NAN        # the Bomber's height over the first Flak when it released
 var ticks_run: int = 0
 var rel_target_m: float = 0.0          # the forced band height (0 = the brain's own bands)
@@ -157,6 +158,8 @@ func run() -> void:
 			death_tick = k
 			_count_shells()
 			break
+		if abort_tick < 0 and (driver.state.bflags[EntityId.slot(bomber)] & AttackRun.F_ABORTED) != 0:
+			abort_tick = k                                                          # set after the death check: an abort on the death tick is killed inbound
 		var d: float = v.pos(bomber).distance_to(v.pos(ref))
 		for f: int in flaks:
 			d = minf(d, v.pos(bomber).distance_to(v.pos(f)))
@@ -198,10 +201,21 @@ func released() -> bool:
 	return release_tick >= 0
 
 
+## GD-58 (AI-53 F3): the Bomber died on a tick after the run was aborted (an aborted Bomber loiters inside Flak range).
+func killed_after_abort() -> bool:
+	return death_tick >= 0 and abort_tick >= 0 and abort_tick < death_tick
+
+
+func killed_inbound() -> bool:
+	return death_tick >= 0 and not killed_after_abort()
+
+
 ## One sweep over seeds 1..`seeds`: {released, died, pre_fail (messages), rel_lo / rel_hi (height over the Flak at release), seen_lo / seen_hi}. Run preconditions are checked when `n_flak` > 0.
 static func sweep(n_flak: int, seeds: int, rel_m: float) -> Dictionary:
 	var released_n: int = 0
 	var died_n: int = 0
+	var inbound_n: int = 0
+	var after_abort_n: int = 0
 	var pre_fail: PackedStringArray = PackedStringArray()
 	var rel_lo: float = INF
 	var rel_hi: float = -INF
@@ -223,4 +237,6 @@ static func sweep(n_flak: int, seeds: int, rel_m: float) -> Dictionary:
 		seen_hi = maxf(seen_hi, r.first_seen_m)
 		released_n += 1 if r.released() else 0
 		died_n += 1 if r.death_tick >= 0 else 0
-	return {"released": released_n, "died": died_n, "pre_fail": pre_fail, "rel_lo": rel_lo, "rel_hi": rel_hi, "seen_lo": seen_lo, "seen_hi": seen_hi}
+		inbound_n += 1 if r.killed_inbound() else 0
+		after_abort_n += 1 if r.killed_after_abort() else 0
+	return {"released": released_n, "died": died_n, "killed_inbound": inbound_n, "killed_after_abort": after_abort_n, "pre_fail": pre_fail, "rel_lo": rel_lo, "rel_hi": rel_hi, "seen_lo": seen_lo, "seen_hi": seen_hi}

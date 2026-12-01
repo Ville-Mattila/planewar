@@ -11,6 +11,8 @@
   "measured": {
     "one_flak_survive_pct": 0,
     "two_flak_die_pct": 98,
+    "one_flak_split": {"released": 0, "killed_inbound": 0, "killed_after_abort": 50, "neither": 0},
+    "two_flak_split": {"released": 0, "killed_inbound": 0, "killed_after_abort": 49, "neither": 1},
     "shipped_bands": {
       "seeds": 10,
       "rel_in_range_max_m": 155,
@@ -18,5 +20,6 @@
       "seen_max_m": 940
     }
   },
+  "split_doc": "GD-58 (AI-53 F3): measured.*_split = per 50 seeds, released / killed_inbound (died before the AttackRun F_ABORTED flag was set) / killed_after_abort (died on a later tick) / neither (alive at MAX_S). The floors stay on the sum killed_inbound + killed_after_abort. GD-34 must not tune Flak data against killed_after_abort: an aborted Bomber loiters inside Flak range on the old LOITER law (AI-53 Q3, fixed by AI-56).",
   "band_open": "GD-34"
 }
