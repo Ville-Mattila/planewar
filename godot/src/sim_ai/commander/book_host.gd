@@ -6,9 +6,15 @@ class_name BookHost extends RefCounted
 ## everything with FAIL.
 
 var next_k: int = 0   ## after a REJECT from `build`: the candidate index the next attempt starts at
+## AI-55 (05 s7.3: the resolved site is canonical): the `build` whose resolved site `presence` and a paired `order move`
+## read, set by `OpeningBook` before it calls them: the step's def, candidate index (`BookRun.cand_k`) and `issued`;
+## `site_def` -1 = no build named (an unpaired `order`): the token's anchor.
+var site_def: int = -1
+var site_k: int = 0
+var site_issued: int = 0
 
 
-## A friendly unit stands inside the presence radius of the site `tok` resolves to (02 AR-1; the Outpost rule).
+## A friendly unit stands inside the presence radius of the site `tok` resolves to for `def_id` at `site_k` (02 AR-1).
 func presence(_tok: SiteToken, _def_id: int) -> bool:
 	return false
 
@@ -33,7 +39,8 @@ func replenish(_def_id: int, _n: int) -> int:
 	return OpeningBook.Out.FAIL
 
 
-## Orders the nearest free own unit of `classes` (def ids) to `kind` toward the site `tok` names.
+## Orders the nearest free own unit of `classes` (def ids) to `kind` toward the site `tok` names (the resolved site of
+## `site_def` when it is >= 0).
 func order(_kind: int, _classes: PackedInt32Array, _tok: SiteToken) -> int:
 	return OpeningBook.Out.FAIL
 
