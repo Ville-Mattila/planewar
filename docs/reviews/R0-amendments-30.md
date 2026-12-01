@@ -74,12 +74,19 @@ register row for this batch. 10 s4.1 only described the `contract/<lane>-<short>
 table states the path that was used and its limit: invariant text, or a required def key the owner has confirmed; a signature
 change, a `deps.json` edge or an allowlist entry still takes the `contract/` branch.
 
+## Correction to `R0-amendments-29.md` (TA-74, PR #237)
+
+"Alternatives not taken (a)" of amendments 29 said that moving the four view files would edit every
+`res://src/sim/*_view.gd` path. TA-74 counted 0 such references under `godot/` (checked here: none in `godot/src`,
+`godot/test` or `tools`; the classes resolve by `class_name`). The sentence is corrected in place with a dated note. The
+cost of the alternative is a `git mv` of 4 `.gd` and 4 `.uid` files plus path comments; A-170 and its register row do not change.
+
 **Not in this batch.** The A-139 cause-clause correction from the GD-58 ack waits for AI-56's re-measure.
 
 | Field | Value |
 |---|---|
 | **Affected MODULE.md files** | None in this PR. `sim_ai/commander/MODULE.md` OB1 (PR #229, done); `sim_ai/brains/MODULE.md` comment (AI-57). |
-| **Affected docs** | R0 B.36 (new), B.1 and B.17 A-93 key counts; 10 s4.1 and revision log; 05 revision log. |
+| **Affected docs** | R0 B.36 (new), B.1 and B.17 A-93 key counts; 10 s4.1 and revision log; 05 revision log; `R0-amendments-29.md` (one sentence corrected). |
 | **Affected tools** | `tools/schemas/autopilots.schema.json` (one `description` string; no keyword changes). |
 | **Affected tasks** | None changes acceptance or size. AI-57 cites "R0 A-172", which now exists. No backlog patch. |
 | **Gate** | `python tools/validate_content.py`, `python -m pytest tools/tests`, `python tools/check_deps.py`, `python tools/gen_module_api.py --check`, `python tools/locale/check_locale.py` green. |
