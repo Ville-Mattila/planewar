@@ -22,13 +22,13 @@ static func baseline(i: int) -> float:
 	return float(i) * HudMath.param("guide_compact_step_du") + _font().get_ascent(fs())
 
 
-## Gauge label rect of row `i`: from the row top to the baseline (labels are upper case and digits).
+## Gauge label rect of row `i`: the full glyph box, row top to baseline plus the font's descent.
 static func label_rect(i: int, text: String) -> Rect2:
-	return Rect2(0.0, float(i) * HudMath.param("guide_compact_step_du"), text_w(text), _font().get_ascent(fs()))
+	return Rect2(0.0, float(i) * HudMath.param("guide_compact_step_du"), text_w(text), _font().get_ascent(fs()) + _font().get_descent(fs()))
 
 
 static func bar_rect(i: int) -> Rect2:
-	var y: float = baseline(i) + HudMath.param("guide_compact_bar_dy_du")
+	var y: float = baseline(i) + _font().get_descent(fs()) + HudMath.param("guide_compact_bar_dy_du")   # dy = gap below the label's descent
 	return Rect2(0.0, y, HudMath.param("gauge_width_du"), HudMath.param("guide_compact_bar_h_du"))
 
 

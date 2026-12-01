@@ -239,6 +239,7 @@ func test_compact_guide_text_fits_and_clears_in_every_shipped_locale() -> void:
 			assert_bool(box.encloses(bar)).is_true()
 			assert_bool(GuideLayout.clear(lab, ring)).is_true()
 			assert_bool(GuideLayout.clear(bar, ring)).is_true()
+			assert_bool(GuideLayout.clear(lab, bar)).override_failure_message("%s label %d vs its own bar %s %s" % [loc, i, lab, bar]).is_true()
 			if i > 0:       # the label under a bar clears it
 				assert_bool(GuideLayout.clear(lab, GuideLayout.bar_rect(i - 1))).override_failure_message("%s label %d vs bar above" % [loc, i]).is_true()
 		for cue: String in _hud.guide.all_cues():

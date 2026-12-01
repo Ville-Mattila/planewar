@@ -85,10 +85,10 @@ func _gauge(row: int, key: StringName, value: float, kind: String, z: LandingMat
 	var base: float = GuideLayout.baseline(row) - at.y if profile == UiScale.Profile.COMPACT else float(fs)
 	var col: Color = LandingMath.zone_color(z)
 	var compact: bool = profile == UiScale.Profile.COMPACT
-	var bar_dy: float = HudMath.param("guide_compact_bar_dy_du") if compact else HudMath.param("guide_bar_dy_du")
+	var bar_y: float = GuideLayout.bar_rect(row).position.y - at.y if compact else float(fs) + HudMath.param("guide_bar_dy_du")
 	var bar_h: float = HudMath.param("guide_compact_bar_h_du") if compact else HudMath.param("gauge_height_du")
 	HudText.text(self, at + Vector2(0.0, base), tr(key) + " " + str(int(roundf(value))), col, fs)
-	HudText.bar(self, Rect2(at + Vector2(0.0, base + bar_dy), Vector2(HudMath.param("gauge_width_du"), bar_h)),
+	HudText.bar(self, Rect2(at + Vector2(0.0, bar_y), Vector2(HudMath.param("gauge_width_du"), bar_h)),
 			LandingMath.fill01(value, damage), col, LandingMath.safe_tick01(safe, damage))
 
 
