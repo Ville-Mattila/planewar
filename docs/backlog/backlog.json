@@ -9247,8 +9247,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303062479",
       "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303302341"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 240,
+    "notes": "R0 B.36 A-171 (AI-52 same-think deduction; other-slot same-tick uncovered in v1) and A-172 (hold_orbit_speed_mps required); R0-amendments-30; 10 s4.1 'Rulings given on a task PR' clause (narrowed in Opus round 2; owner item, default keep); 05 s7.3 affordable updated; R0-amendments-29 res:// claim corrected (TA-74 question)."
   },
   {
     "id": "BUG-4",
