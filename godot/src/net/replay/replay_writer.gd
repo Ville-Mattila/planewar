@@ -5,8 +5,9 @@ class_name ReplayWriter extends RefCounted
 ## baseline) in chunks of CHUNK_ENTITIES, so a frame is any number of SNAPSHOT packets; a keyframe (no baseline,
 ## every record FULL, plus ENTITY_META for the whole roster) opens the file and repeats every 10 s. Events go
 ## through EventRouter with an unfiltered audience. Output is one streaming gzip; memory is the flush window only.
-## Option `slow_c` (NET-52, R0 B.12 A-77, default off): entities whose def is flagged in `slow_def` (structures, Harvesters)
-## are encoded only every 2nd written frame (5 Hz), staggered by slot; keyframes and a slot's first frame always include it.
+## Option `tier_c_every` (NET-52, R0 B.12 A-77, 0 = off): entities whose def is flagged in `tier_c_defs` (structures,
+## Harvesters) are encoded only when >= `tier_c_every` ticks passed since their last encode (6 = 5 Hz); keyframes and a
+## slot's first frame always include them and count as an encode (invariant R2b of MODULE.md).
 ## open_file() writes `<path>.part` and renames on finish(); open_memory() keeps the stream for tests.
 
 var frames_written: int = 0
@@ -18,8 +19,8 @@ var last_error: int = OK
 var meta_us: int = 0                        # cumulative microseconds: roster diff, snapshot encode, container + gzip
 var encode_us: int = 0
 var io_us: int = 0
-var slow_c: bool = false                    # NET-52: tier-C-class defs at 5 Hz (off: every written frame, bytes unchanged)
-var slow_def: PackedByteArray = PackedByteArray()   # def id -> 1 for tier-C-class defs (structures, Harvesters); read only when slow_c
+var tier_c_every: int = 0                   # NET-52: ticks between encodes of tier-C-class defs; 0 = every written frame (bytes unchanged)
+var tier_c_defs: PackedByteArray = PackedByteArray()   # def id -> 1 for tier-C-class defs (structures, Harvesters); read only when tier_c_every > 0
 var _store: BaselineStore = BaselineStore.new(ReplayFormat.REPLAY_TEAM)
 var _sent: Roster = Roster.new()
 var _router: EventRouter = EventRouter.new()
@@ -39,8 +40,8 @@ var _stamp: PackedInt32Array = PackedInt32Array()
 var _sent_gen: PackedInt32Array = PackedInt32Array()   # generation last sent per slot, -1 = not in the reader's roster
 var _live: PackedInt32Array = PackedInt32Array()
 var _cand: PackedInt32Array = PackedInt32Array()
-var _fresh: PackedInt32Array = PackedInt32Array()     # tick a slot's ENTITY_META was written (slow_c always encodes it that frame)
-var _snap_n: int = 0
+var _fresh: PackedInt32Array = PackedInt32Array()     # tick a slot's ENTITY_META was written (tier_c_every always encodes it that frame)
+var _last_enc: PackedInt32Array = PackedInt32Array()  # tick a tier-C-class slot was last a candidate
 var _packets: Array[PackedByteArray] = []
 var _scratch: Array[PackedByteArray] = []
 var _slots_a: PackedInt32Array = PackedInt32Array()
@@ -56,6 +57,8 @@ func _init() -> void:
 	_sent_gen.fill(-1)
 	var _f: int = _fresh.resize(Roster.CAPACITY)
 	_fresh.fill(-1)
+	var _g2: int = _last_enc.resize(Roster.CAPACITY)
+	_last_enc.fill(-1)
 	_aud.unfiltered = true
 	_auds.append(_aud)
 
@@ -173,7 +176,6 @@ func _encode(codec: SnapshotCodec, tick: int, roster: Roster, key: bool) -> bool
 	var saved_max: int = codec.max_packets
 	codec.max_packets = SnapshotCodec.MAX_PACKETS_PER_TICK
 	var at: int = 0
-	_snap_n += 1
 	var sorted: PackedInt32Array = _candidates(roster, tick, key)
 	sorted.sort()
 	while at < sorted.size():
@@ -191,17 +193,20 @@ func _encode(codec: SnapshotCodec, tick: int, roster: Roster, key: bool) -> bool
 	return any
 
 
-## The slots to encode this frame: all live ones, or with `slow_c` off-parity tier-C-class slots left out.
+## The slots to encode this frame (a member list, sorted in place by the caller): all live ones, or with `tier_c_every` set the
+## tier-C-class slots only on a keyframe, on their first frame, or when tier_c_every ticks passed since their last encode.
 func _candidates(roster: Roster, tick: int, key: bool) -> PackedInt32Array:
-	if not slow_c or key:
-		return _live.duplicate()
+	if tier_c_every <= 0:
+		return _live
 	_cand.clear()
 	for s: int in _live:
 		var d: int = roster.def_of(s)
-		var slow: bool = d >= 0 and d < slow_def.size() and slow_def[d] != 0
-		if not slow or _fresh[s] == tick or (_snap_n + s) % 2 == 0:
-			var _p: bool = _cand.push_back(s)
-	return _cand.duplicate()
+		if d >= 0 and d < tier_c_defs.size() and tier_c_defs[d] != 0:
+			if not key and _fresh[s] != tick and tick - _last_enc[s] < tier_c_every:
+				continue
+			_last_enc[s] = tick
+		var _p: bool = _cand.push_back(s)
+	return _cand
 
 
 ## CHAT frame (04 s10.7: the only copy of chat text).

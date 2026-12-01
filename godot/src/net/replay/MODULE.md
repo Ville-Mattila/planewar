@@ -114,9 +114,9 @@ write writes no frame and is not a baseline; the next frame is against the last 
   live position, hp and flags equal (`test_round_trip_two_minutes`, 3,600 ticks, bombs included).
 - R2b (append, NET-52): with `tier_c_every` = N > 0, a slot whose def is in `tier_c_defs` is written only when >= N ticks have passed
   since its previous write (strict, a KEYFRAME counts as a write, so the frame after a keyframe does not re-write it); a KEYFRAME and
-  a slot's first frame (its ENTITY_META tick) always write it. Between writes hp and flags may lag the live value by < N ticks and
+  a slot's first frame (its ENTITY_META tick) always write it, even earlier than N after its previous DELTA write, and restart the interval. Between writes hp and flags may lag the live value by < N ticks and
   `position_of` stays within 0.5 m (R2's bound, valid for flagged movers up to Harvester speed, 12 m/s). N = 0: R2 as written.
-  (`test_replay_tier_c.gd`: position bound, hp lag bound on, hp equal off, gap >= N between any two writes, bytes of off = default.)
+  (`test_replay_tier_c.gd`: position bound, hp lag bound on, hp equal off, gap >= N between a write and the next DELTA write, keyframes carry every slot, bytes of off = default.)
 - R3: `ReplayReader` never throws or stalls on any byte string: a truncated or footer-less file opens as RECOVERED with every
   complete frame; a bad frame ends the read with CORRUPT (`test_truncated_*`, `test_mutated_file_never_throws`, 1,500 mutations;
   Python: `tools/tests/test_replay_inspect.py`).

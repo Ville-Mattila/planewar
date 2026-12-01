@@ -6,7 +6,7 @@ extends SceneTree
 ## over all ticks (2 of 3 do nothing), `written` is p50 / p95 / p99 over the ticks that write a frame.
 ## godot --headless --path godot -s res://test/perf/bench_replay.gd [-- --ticks=N]
 ## Prints BENCH_REPLAY with us per tick, KB/s raw and gzip (no events, no chat) and the file size extrapolated to
-## 30 minutes (ADR-10 target <= 20 MB). NET-52: the scene is run twice, ReplayWriter.slow_c off and on (structures at
+## 30 minutes (ADR-10 target <= 20 MB). NET-52: the scene is run twice, ReplayWriter.tier_c_every 0 and 6 (structures at
 ## 5 Hz); BENCH_REPLAY_SIZE prints bytes per 30 minutes for both, and `--history[=path]` appends a row per setting to
 ## perf/history.jsonl (03 s14 row shape; p50 / p95 / p99 = bytes per 30 min, the size is deterministic).
 
@@ -27,7 +27,7 @@ func _init() -> void:
 			_history = arg.trim_prefix("--history=")
 	_run(false)
 	_run(true)
-	print("BENCH_REPLAY_SIZE ticks=%d bytes_per_30min_slow_c_off=%d bytes_per_30min_slow_c_on=%d saved_pct=%.1f" % [
+	print("BENCH_REPLAY_SIZE ticks=%d bytes_per_30min_tier_c_off=%d bytes_per_30min_tier_c_on=%d saved_pct=%.1f" % [
 		_ticks, _bytes_30min[0], _bytes_30min[1], 100.0 * (1.0 - float(_bytes_30min[1]) / maxf(float(_bytes_30min[0]), 1.0))])
 	quit(0)
 
@@ -36,9 +36,9 @@ func _run(slow: bool) -> void:
 	var rig: ReplayRig = ReplayRig.new()
 	rig.build(Vector3i(40, 200, 700), Vector3i(24, 70, 300), 4, 17)
 	var w: ReplayWriter = rig.writer
-	w.slow_c = slow
-	var _sz: int = w.slow_def.resize(SnapRig.DEF_BOMB + 1)
-	w.slow_def[SnapRig.DEF_STRUCTURE] = 1
+	w.tier_c_every = 6 if slow else 0
+	var _sz: int = w.tier_c_defs.resize(SnapRig.DEF_BOMB + 1)
+	w.tier_c_defs[SnapRig.DEF_STRUCTURE] = 1
 	var _e: int = w.open_memory(rig.header)
 	var none: Array[SimEvent] = []
 	var all: PackedInt32Array = PackedInt32Array()
@@ -64,10 +64,10 @@ func _run(slow: bool) -> void:
 	var per30: int = roundi(float(file.size()) * 1800.0 / secs)
 	var _ap: bool = _bytes_30min.push_back(per30)
 	if _history != "":
-		_append_row({"scenario": "bench_replay_canonical_slow_c_" + ("on" if slow else "off"), "row": "replay_bytes_per_30min",
+		_append_row({"scenario": "bench_replay_synthetic_tier_c_" + ("on" if slow else "off"), "row": "replay_bytes_per_30min",
 			"n": rig.snap.frame.count, "p50": per30, "p95": per30, "p99": per30, "ticks": WARMUP + _ticks,
 			"raw_bytes": raw_start, "us_per_tick_mean": total_us / _ticks, "target_bytes": 20000000})
-	print(("BENCH_REPLAY slow_c=%s n=%d ticks=%d us_per_tick_mean=%d written_frames=%d written_us_p50=%d p95=%d p99=%d "
+	print(("BENCH_REPLAY tier_c=%s n=%d ticks=%d us_per_tick_mean=%d written_frames=%d written_us_p50=%d p95=%d p99=%d "
 			+ "raw_kb_per_s=%.1f gzip_kb_per_s=%.1f ratio=%.1f mb_per_30min=%.1f keyframes=%d deferred=%d budget_us=4000 split_us_per_written_frame meta=%d encode=%d io=%d") % [
 		str(slow), rig.snap.frame.count, _ticks, total_us / _ticks, written.size(), _pct(written, 0.5), _pct(written, 0.95),
 		_pct(written, 0.99), raw_start / secs / 1000.0, gz_kbs, float(raw_start) / maxf(file.size(), 1.0),
