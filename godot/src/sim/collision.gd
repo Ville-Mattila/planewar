@@ -266,8 +266,8 @@ func _capturer_on_open_pad(s: int, d: int) -> bool:
 	return d < open_pad.size() and open_pad[d] != 0 and sd < capturer.size() and capturer[sd] != 0
 
 
-## A-110 (GD-42): a structure's body is its footprint puck: pad-frame offset <= radius[o] and -(r + 0.5) <= alt <= height_m + r
-## (alt = altitude above the pad plane), for ships of every team. A-109/A-146 deck half-space and A-87 are unchanged.
+## A-110 (GD-42), every team: at alt >= -(r + 0.5) (alt = altitude above the pad plane) the footprint puck, pad-frame offset <= radius[o]
+## and alt <= height_m + r; below that plane the sphere-sphere test as before (A-109). The A-109/A-146 deck half-space and A-87 are unchanged.
 func _ship_structure(s: int, o: int, p: Vector3, r: float, docked: bool) -> void:
 	var d: int = _store.def_id[o]
 	if d < launch_pad.size() and launch_pad[d] != 0 and _store.team[o] == _store.team[s]:
@@ -291,8 +291,11 @@ func _ship_structure(s: int, o: int, p: Vector3, r: float, docked: bool) -> void
 				_pad_off = off
 	if in_pad or in_col:
 		return
-	var top: float = (height[d] if d < height.size() else INF) + r
-	if alt >= -(r + 0.5) and alt <= top and off2 <= _store.radius[o] * _store.radius[o]:
+	var rad: float = _store.radius[o]
+	if alt >= -(r + 0.5):
+		if alt <= (height[d] if d < height.size() else INF) + r and off2 <= rad * rad:
+			_add_ram(o)
+	elif rel.length_squared() <= (r + rad) * (r + rad):
 		_add_ram(o)
 
 
