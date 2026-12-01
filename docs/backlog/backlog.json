@@ -7107,8 +7107,10 @@
       "docs/spikes/TA-20/REPORT.md s6",
       "03 s8.3"
     ],
-    "status": "todo",
-    "notes": "R0 A-173 (Architect ruling on PR #243): the original '<= 0.2 s' was an estimate; after baked slopes the remainder is label_cluster / link_cluster (TA-20 s3: 0.15-0.35 s per mask on the reference box; review: cradle both masks 2.92 s baked vs 7.59 s sampled on a loaded dev box). Lane grant for sim/pathing, 03 s8.2 / s8.3 and the one web_review exclude in export_presets.cfg. read_faces signature unchanged; read_slope_faces appended; P11. Region labels: TA-76."
+    "status": "done",
+    "notes": "R0 A-173 (Architect ruling on PR #243): the original '<= 0.2 s' was an estimate; after baked slopes the remainder is label_cluster / link_cluster (TA-20 s3: 0.15-0.35 s per mask on the reference box; review: cradle both masks 2.92 s baked vs 7.59 s sampled on a loaded dev box). Lane grant for sim/pathing, 03 s8.2 / s8.3 and the one web_review exclude in export_presets.cfg. read_faces signature unchanged; read_slope_faces appended; P11. Region labels: TA-76. | Merged: face{0..5}.pslope.u8 baked (moonbake M13, baker_version 2), read_slope_faces, P11; prepare samples no texel; cradle both masks 2.9-3.2 s baked vs 7.3-7.6 s sampled on dev box (PerfGate report-only); region labels -> TA-76. Opus APPROVE round 2.",
+    "merged": "2026-12-01",
+    "pr": 243
   },
   {
     "id": "NET-50",
