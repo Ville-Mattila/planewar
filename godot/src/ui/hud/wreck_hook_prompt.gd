@@ -6,6 +6,7 @@ class_name WreckHookPrompt extends RefCounted
 const PATH: String = "res://content/ui/wreck_prompt.json"
 const KIND_SHIP: int = 1          ## EntityStore.K_SHIP (SimView.def_kind); test-pinned
 const FLAG_TETHERED: int = 128    ## EntityStore.F_TETHERED (SimView.flags); test-pinned
+const FLAG_DOCKED: int = 2        ## EntityStore.F_DOCKED: Salvage.try_attach refuses a docked ship (NOT_HAULER); test-pinned
 
 static var _data: Dictionary = {}
 static var _resolved: Dictionary[StringName, ResolvedDefs] = {}   ## doctrine -> resolved defs, valid for _hash
@@ -61,8 +62,8 @@ static func tow_slots_of(v: SimView, ship: int) -> int:
 
 ## Whether `ship` (EntityId) should show the prompt in `v`. `tow_slots` = ShipDef.tow_slots looked up by the host (0 = none).
 static func from_view(v: SimView, ship: int, tow_slots: int, reach_m: float) -> bool:
-	if tow_slots <= 0 or v.def_kind(ship) != KIND_SHIP:
-		return false
+	if tow_slots <= 0 or v.def_kind(ship) != KIND_SHIP or (v.flags(ship) & FLAG_DOCKED) != 0:
+		return false      # mirrors try_attach: slots, ship kind, not docked; the wreck tests below mirror BAD_WRECK / TOO_FAR
 	var received: bool = false
 	var towed: int = 0
 	var best: float = INF

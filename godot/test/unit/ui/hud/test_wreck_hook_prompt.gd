@@ -13,6 +13,7 @@ func before_test() -> void:
 
 func test_constants_mirror_the_sim() -> void:
 	assert_int(WreckHookPrompt.FLAG_TETHERED).is_equal(EntityStore.F_TETHERED)
+	assert_int(WreckHookPrompt.FLAG_DOCKED).is_equal(EntityStore.F_DOCKED)
 	assert_int(WreckHookPrompt.KIND_SHIP).is_equal(EntityStore.K_SHIP)
 
 
@@ -86,6 +87,17 @@ func test_doctrine_resolved_tow_slots_foundry_base_and_unknown() -> void:
 	assert_int(WreckHookPrompt.tow_slots_of(stub, fid)).is_equal(1)
 	stub.ps = null
 	assert_int(WreckHookPrompt.tow_slots_of(stub, fid)).is_equal(1)
+
+
+func test_docked_hauler_hides_the_prompt() -> void:
+	var w: SimWorld = K.world()
+	var h: int = K.put(w, &"hauler", 0, 0, 20.0, 3000.0)
+	var _wr: int = K.wreck_at(w, &"dart", 60.0, K.at(20.0, 3015.0))
+	var hid: int = w.store().id_of(h)
+	assert_bool(WreckHookPrompt.from_view(w.view(), hid, 1, REACH)).is_true()
+	w.store().flags[h] |= EntityStore.F_DOCKED
+	assert_bool(WreckHookPrompt.from_view(w.view(), hid, 1, REACH)).is_false()
+	assert_int(w.economy().salvage.try_attach(h, w.store().wrecks[0])).is_equal(Salvage.Hook.NOT_HAULER)   # the sim refuses the same case
 
 
 func test_base_view_without_data_hides() -> void:

@@ -52,7 +52,7 @@ func layout(canvas_du: Vector2) -> void; func set_profile(p: UiScale.Profile) ->
 func feed(v: SimView, id: int, ground: GroundUnitDef, shield_until_s: float) -> void   # id <= 0 or dead hides both; barrel shown only when BarrelReadoutData.from_view says so; the guide shows only for a possessed ship (not a ground unit or structure), never while the barrel shows (LandingMath.guide_in_chase)
 var hook_prompt: WreckHookPromptView; func set_input_context(kind: int, glyph_set: StringName, store: BindingStore) -> void   # UX-52: DOCK label source (InputClass.Kind, DeviceMonitor glyph set, bindings); needs app: the host calls it on class / glyph changes
 class_name WreckHookPrompt extends RefCounted   # UX-52 (02 s13, 06 s3.2): pure rule + text of the "{key}: hook wreck" prompt; content/ui/wreck_prompt.json; reads SimView only
-const KIND_SHIP: int; const FLAG_TETHERED: int   # mirrors of EntityStore.K_SHIP / F_TETHERED, test-pinned
+const KIND_SHIP: int; const FLAG_TETHERED: int; const FLAG_DOCKED: int   # mirrors of EntityStore.K_SHIP / F_TETHERED / F_DOCKED, test-pinned
 static func param(key: String) -> float; static func rect(canvas_du: Vector2) -> Rect2
 static func visible(received: bool, tow_slots: int, towed: int, free_dist_m: float, reach_m: float) -> bool   # received and tow_slots > towed and free_dist_m <= reach_m
 static func tow_slots_of(v: SimView, ship: int) -> int   # the owner's doctrine-resolved ShipDef.tow_slots (cached per doctrine + content hash); base def when player state is null / unknown / no doctrine
