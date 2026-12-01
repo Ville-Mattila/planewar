@@ -7275,7 +7275,10 @@
       "R0-amendments-05 A-77",
       "04 s13.1"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 239,
+    "notes": "ReplayWriter.tier_c_every (ticks, 0 off) + tier_c_defs per R0 A-77; appended invariant R2b (strict cadence, keyframe/first frame restart, hp/flags lag < N, position within 0.5 m); off bytes identical to main. Synthetic all-movers scene 61.09 MB vs 61.07 MB per 30 min (structures barely change; canonical match measured by TA-22). needs server: caller fills tier_c_defs. Opus approve after round 3."
   },
   {
     "id": "TA-59",
