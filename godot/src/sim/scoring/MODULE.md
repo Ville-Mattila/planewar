@@ -140,7 +140,7 @@ float operations); the per-landing cost is `Touchdown`'s (sim/docking/MODULE.md)
 
 `godot/test/unit/sim/scoring/test_landing_grade.gd`: G1 (q terms and clamps), G2 (24-row grade table over the 8 m/s,
 15 m/s, 25 degree and pad_radius_m boundaries and the 15 / 25 m/s, 45 degree damage limits; threshold edges), G3, G4
-(record, stale slot, S4 round trip, refusal), G5 (from_def against the shipped `scoring.json`).
+(record, stale slot, S4 round trip, refusal), G5 (from_def against the shipped `godot/content/defs/scoring.json`).
 `godot/test/unit/sim/test_enums.gd` (`LandingGrade.Grade` ordinals, S14).
 `godot/test/unit/sim/scoring/test_score_kills.gd` (G6, G7: one test per kill / structure / assist event), `test_score_landing.gd` (landing points, hot, dead stick, typed `landing_grade`), `test_score_economy.gd` (salvage, Ice, Relay, Ore spent G8, match_win, split), `test_match_result.gd` (G9, S4 round trip).
 

@@ -307,6 +307,24 @@ class D10TestPresence(RepoCase):
         self.write("godot/src/sim/MODULE.md", "# sim\n")
         self.assertHas("D10", "sim/MODULE.md")
 
+    def test_fail_nested_module_missing_path(self) -> None:
+        self.write("godot/src/sim/build/MODULE.md", "# b\n\n## Test entry points\n`godot/test/unit/sim/test_nope.gd`\n")
+        self.assertHas("D10", "sim/build/MODULE.md")
+
+    def test_fail_nested_module_no_section(self) -> None:
+        self.write("godot/src/sim_ai/commander/MODULE.md", "# c\n\n## Tests\n`x.gd`\n")
+        self.assertHas("D10", "commander/MODULE.md")
+
+    def test_pass_nested_module(self) -> None:
+        self.write("godot/test/unit/sim/test_k.gd", "extends Node\n")
+        self.write("godot/src/sim/build/MODULE.md", "# b\n\n## Test entry points\n`godot/test/unit/sim/test_k.gd`\n")
+        self.assertClean()
+
+    def test_fail_nested_module_single_file_mode(self) -> None:
+        f = "godot/src/sim/build/MODULE.md"
+        self.write(f, "# b\n\n## Test entry points\n`godot/test/unit/sim/test_nope.gd`\n")
+        self.assertHas("D10", "sim/build/MODULE.md", files=[f])
+
     def test_pass_tools_tests_path(self) -> None:
         self.write("tools/tests/test_x.py", "x = 1\n")
         self.md("`tools/tests/test_x.py`")

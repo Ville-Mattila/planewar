@@ -61,6 +61,6 @@ func cells(anchor: int, w: int, h: int, rotation: int) -> PackedInt32Array;  fun
 - B9 The grid is saved sparsely (sorted occupied cells); `read_state` refuses unsorted, out-of-range or zero entries.
 - B10 (BUG-3) A structure stands on the terrain: `stamp` / `place` set `pos = c * (PLANET_RADIUS + Terrain.height_at(c))`, `c` = `BuildFootprint.centre_dir()` (03 s7.6 `surface_point` at the footprint centre; the renderer flattens the footprint to it), `up` = `c` (radial, the flatten plane, so the pad plane of Collision / Docking is level). R0 B.33 A-157: radial `up` is the one rule for every structure; `MapRelays` (GD-52) follows it. `can_place`'s 3-D checks (B3 presence, B4 sensor discs) measure from that same point. On the flat datum the placement is bit-identical to the datum radius. `spawn_start_kit` puts its ground unit on the terrain too.
 
-## Tests
+## Test entry points
 
 `godot/test/unit/sim/build/test_build.gd`: every Reject (PREREQ is team-wide, alive and finished: GD-16), cross-edge and corner footprints, Outpost presence and spacing, rotation, determinism, `place`. `godot/test/unit/sim/build/test_construction.gd`: B7-B9, S12 on real sites, S4 mid-construction. `godot/test/unit/sim/build/test_build_terrain.gd`: B10 on cradle (stamp / place / can_place site point, Outpost presence on terrain, flat datum unchanged); `godot/test/sim/structures/test_structures_on_terrain.gd` and `godot/test/sim/ai/test_bug3_cradle_cycle.gd`: the start kit on cradle's ground, Refinery reach, the mine-deliver cycle, S4 on terrain.
