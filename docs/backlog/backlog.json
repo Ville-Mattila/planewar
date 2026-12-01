@@ -9532,9 +9532,11 @@
       "https://github.com/Ville-Mattila/planewar/pull/193#issuecomment-7225502421",
       "05 s7.3"
     ],
-    "status": "todo",
-    "merged": null,
-    "acceptance_append": "; R0 B.34 A-169: owed = SimView.team_owed(team): the Ore and Ice of the team's sites and factory queue items that the sim has not yet charged (B7, P2), priced by the sim; the team's, not only the slot's own (the stockpile is the team's, 02 s1 item 9): the test adds a teammate's QUEUED site that holds the next build step PENDING; ore>=X and ice>=X terms stay on-hand amounts; the reactive managers call the same function; the sum is not computed in sim_ai: CommanderHost.affordable reads SimView.stockpile(team) - SimView.team_owed(team) (GD-57) and this task appends nothing to SimView"
+    "status": "done",
+    "merged": "2026-12-01",
+    "acceptance_append": "; R0 B.34 A-169: owed = SimView.team_owed(team): the Ore and Ice of the team's sites and factory queue items that the sim has not yet charged (B7, P2), priced by the sim; the team's, not only the slot's own (the stockpile is the team's, 02 s1 item 9): the test adds a teammate's QUEUED site that holds the next build step PENDING; ore>=X and ice>=X terms stay on-hand amounts; the reactive managers call the same function; the sum is not computed in sim_ai: CommanderHost.affordable reads SimView.stockpile(team) - SimView.team_owed(team) (GD-57) and this task appends nothing to SimView",
+    "pr": 229,
+    "notes": "CommanderHost.affordable = stockpile - team_owed (A-169) and, per the Architect ruling on #229, deducts its own ACCEPTED build/produce cost for the rest of the think (register row A-171, next PM batch); owner defaults: other-slot same-tick commands uncovered in v1"
   },
   {
     "id": "AI-53",
