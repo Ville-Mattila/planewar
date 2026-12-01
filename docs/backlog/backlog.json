@@ -8794,8 +8794,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
       "05 s7.3"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 235,
+    "notes": "bulwark_standard home-trap order move drops AI-51's ore>=520 gate (reads as 05 s7.3); SC-41 green on all six books after AI-52"
   },
   {
     "id": "CONTENT-8",
