@@ -1004,7 +1004,7 @@
         "guidance": {
           "type": "object",
           "additionalProperties": false,
-          "description": "R0 B.17 A-93 (AI-13 anchors, ai13_autopilots.json): guidance block, 8 keys, required on ap_dart, all 8 required when present; AI-53 appends the optional hold_orbit_speed_mps",
+          "description": "R0 B.17 A-93 (AI-13 anchors, ai13_autopilots.json): guidance block, 9 keys, required on ap_dart, all 9 required when present; AI-53 appends hold_orbit_speed_mps, required when the block is present (owner 2026-12-01, Architect F1; R0 register row in the next amendments batch)",
           "properties": {
             "kp_alt": {
               "type": "number",
@@ -1050,7 +1050,7 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "maximum": 400,
-              "description": "AI-53 (AI-51 review; Architect to confirm the file): the speed of the DartModes MOVE-arrival, HOLD and GUARD orbits (05 s3.2 gives the radius, no speed; the no-pad LOITER keeps v_cruise); a MOVE approach slows to it within two hold radii. Optional: absent = the ship's v_cruise (the pre-AI-53 speed)"
+              "description": "AI-53 (AI-51 review; Architect F1 confirmed the file): the speed of the DartModes MOVE-arrival, HOLD and GUARD orbits (05 s3.2 gives the radius; the no-pad LOITER keeps v_cruise); a MOVE approach slows to it within two hold radii. Required when the guidance block is present; the DartParams v_cruise fallback remains only for autopilots with no guidance block"
             }
           },
           "required": [
@@ -1061,7 +1061,8 @@
             "pull_up_sample_s",
             "pull_up_min_hold_s",
             "launch_tilt_deg",
-            "deck_speed_mps"
+            "deck_speed_mps",
+            "hold_orbit_speed_mps"
           ]
         },
         "intercept": {
