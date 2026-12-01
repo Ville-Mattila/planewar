@@ -9140,8 +9140,10 @@
       "R0 A-21",
       "R0 A-143"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 237,
+    "notes": "D10 covers nested MODULE.md files (rules_repo glob + single-file mode); 5 nested files fixed (wording only); Opus APPROVE, nits fixed in round 2. R0-amendments-29 res:// claim corrected in PM-09."
   },
   {
     "id": "TA-75",
@@ -9160,8 +9162,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/233#issuecomment-7302534025",
       "01 s7 ADR-09"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 238,
+    "notes": "validate_content parses every content JSON with a duplicate-key object_pairs_hook (+ sweep over godot/content); screens.schema.json; loading weights rule: each >= 0, total > 0 (progress01). No duplicates on main. Opus round 2 APPROVE."
   },
   {
     "id": "PM-06",
@@ -9243,8 +9247,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303062479",
       "https://github.com/Ville-Mattila/planewar/pull/234#issuecomment-7303302341"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 240,
+    "notes": "R0 B.36 A-171 (AI-52 same-think deduction; other-slot same-tick uncovered in v1) and A-172 (hold_orbit_speed_mps required); R0-amendments-30; 10 s4.1 'Rulings given on a task PR' clause (narrowed in Opus round 2; owner item, default keep); 05 s7.3 affordable updated; R0-amendments-29 res:// claim corrected (TA-74 question)."
   },
   {
     "id": "BUG-4",

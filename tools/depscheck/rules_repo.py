@@ -105,6 +105,6 @@ def check_module_tests(ctx: Context, module_md: Path) -> list[Violation]:
 def check_module_docs(ctx: Context) -> list[Violation]:
     out = []
     if ctx.src_dir.is_dir():
-        for md in sorted(ctx.src_dir.glob("*/MODULE.md")):
+        for md in sorted(ctx.src_dir.glob("**/MODULE.md")):
             out += check_module_tests(ctx, md)
     return out

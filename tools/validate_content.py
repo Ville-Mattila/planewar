@@ -54,9 +54,23 @@ class Report:
         self.errors.append(f"{where}: {msg}")
 
 
+def no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """object_pairs_hook (TA-75, ADR-09): json.loads keeps the last of two equal keys silently; a content file must not."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f"duplicate object key '{key}'")
+        out[key] = value
+    return out
+
+
+def parse_json(text: str) -> Any:
+    return json.loads(text, object_pairs_hook=no_duplicate_keys)
+
+
 def load_json(path: Path, rep: Report, rel: str) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return parse_json(path.read_text(encoding="utf-8"))
     except ValueError as exc:
         rep.add(rel, f"invalid JSON: {exc}")
     return None
@@ -69,7 +83,7 @@ def gravity_of(root: Path) -> Any:
     if not path.is_file():
         return None
     try:
-        rules = json.loads(path.read_text(encoding="utf-8"))
+        rules = parse_json(path.read_text(encoding="utf-8"))
     except ValueError:
         return None
     return rules.get("gravity") if isinstance(rules, dict) else None
@@ -518,7 +532,7 @@ def run_examples(val: Validator, rep: Report, root: Path, stems: set[str]) -> No
         text = (ex_dir / name).read_text(encoding="utf-8")
         member = spec.get("fragment_member")
         try:
-            data = json.loads("{" + text + "}")[member] if member else json.loads(text)
+            data = parse_json("{" + text + "}")[member] if member else parse_json(text)
         except (ValueError, KeyError) as exc:
             rep.add(rel, f"invalid JSON: {exc}")
             continue
@@ -576,6 +590,35 @@ def run_scenarios(val: Validator, rep: Report, root: Path, stems: set[str]) -> N
                     rep.add(f"{rel}:/{key}/{i}", f"tick {at} is after the end of the run ({ticks})")
 
 
+SCREENS_JSON = "godot/content/ui/screens.json"
+
+
+def check_screens(val: Validator, rep: Report, root: Path, stems: set[str]) -> None:
+    """TA-75: godot/content/ui/screens.json against screens.schema.json; the three loading weights are each >= 0 with a total > 0 (loading_model.gd progress01 divides by the total)."""
+    path = root / SCREENS_JSON
+    if not path.is_file():
+        return
+    data = load_json(path, rep, SCREENS_JSON)
+    if data is None:
+        return
+    if "screens" in stems:
+        validate(val, rep, SCREENS_JSON, data, "screens")
+    if isinstance(data, dict):
+        weights = [data.get(k) for k in ("loading_map_weight", "loading_prewarm_weight", "loading_ready_weight")]
+        if all(isinstance(w, (int, float)) and not isinstance(w, bool) for w in weights) and sum(weights) <= 0.0:
+            rep.add(f"{SCREENS_JSON}:/loading_map_weight", f"the three loading_*_weight values need a total > 0 and each >= 0 (progress01 divides by the total)")
+
+
+def run_dup_sweep(rep: Report, root: Path, skip: set[str]) -> None:
+    """TA-75: every other JSON under godot/content/ (ui, locale, maps meta/features, missions, ...) parses without a
+    duplicate object key; the files loaded above already did."""
+    base = root / "godot/content"
+    for path in sorted(base.rglob("*.json")) if base.is_dir() else []:
+        rel = path.relative_to(root).as_posix()
+        if rel not in skip and not rel.startswith("godot/content/defs/") and not (rel.startswith("godot/content/maps/") and rel.endswith("/recipe.json")):
+            load_json(path, rep, rel)
+
+
 def run(root: Path) -> Report:
     rep = Report()
     schema_dir = root / "tools/schemas"
@@ -584,6 +627,8 @@ def run(root: Path) -> Report:
     stems = run_schemas(store, rep, schema_dir)
     run_defs(val, rep, root, stems)
     check_ai_tags(val, rep, root, stems)
+    check_screens(val, rep, root, stems)
+    run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, "godot/content/biome_ramps.json"})
     run_examples(val, rep, root, stems)
     run_scenarios(val, rep, root, stems)
     return rep

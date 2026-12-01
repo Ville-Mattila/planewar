@@ -76,7 +76,7 @@ def run(root: Path, files: list[Path] | None = None) -> list[Violation]:
             rel = p.relative_to(godot).parts
             if p.name == "project.godot":
                 out += rules_repo.check_autoloads(ctx) + rules_repo.check_warning_config(ctx)
-            elif p.name == "MODULE.md" and len(rel) == 3 and rel[0] == "src":
+            elif p.name == "MODULE.md" and len(rel) >= 3 and rel[0] == "src":
                 out += rules_repo.check_module_tests(ctx, p)
             elif rel[0] == "addons":
                 out += rules_repo.check_addons(ctx)

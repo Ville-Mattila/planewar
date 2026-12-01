@@ -278,7 +278,7 @@ AI-18: `godot/test/unit/sim_ai/test_ai18_contract.gd` (CrawlerParams, the `follo
 
 AI-16: `godot/test/unit/sim_ai/test_harvester_brain.gd`, `test_harvester_perf.gd`, `test_ai16_contract.gd` (HarvesterParams, `pick_sticky`, HarvestSites); scenarios `godot/test/sim/ai/test_sc_harvester.gd` (SC-32, SC-33, SC-34) and `test_sc_ground_follow.gd` (SC-48, SC-51; kit `ai16_kit.gd`, which loads the shipped defs); BUG-4: `test_bug4_harvest_cycle.gd` (the cycle through the brain, the cradle start kit).
 
-GD-12: `godot/test/unit/sim_ai/test_harvest_picker.gd` (`HarvestPicker`: the 05 s6.6 utility, depletion / max_miners re-targeting, crowding, `avoid`). The mining cycle itself is `sim/harvest/MODULE.md`.
+GD-12: `godot/test/unit/sim_ai/test_harvest_picker.gd` (`HarvestPicker`: the 05 s6.6 utility, depletion / max_miners re-targeting, crowding, `avoid`). The mining cycle itself is `godot/src/sim/harvest/MODULE.md`.
 
 `godot/test/unit/sim_ai/test_dart_brain.gd`, `test_dart_perf.gd`, `test_dart_combat_aim.gd` (AI-46), C-08 `godot/test/sim/balance/test_c08_dart_duel.gd` (AI-13; fixtures `godot/test/sim/ai/dart_kit.gd`,
 `ai13_autopilots.json`); `godot/test/sim/ai/test_sc_dart.gd` (SC-01, SC-28, SC-29), `test_sc_dart_terrain.gd` (SC-09,

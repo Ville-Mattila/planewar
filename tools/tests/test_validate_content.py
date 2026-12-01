@@ -22,14 +22,14 @@ REPO = TOOLS.parent
 FIX = Path(__file__).resolve().parent / "fixtures" / "content"
 CANON = FIX / "canonical"
 # 03 CONTRACT-0 brief / R0 C1-10: the 15 schemas; GD-05 (R0 B.1 scoring.json) adds `scoring` -> 16; AI-01 (R0 B.1 order_rules.json) adds `order_rules` -> 17;
-# TA-47 (R0 B.9 A-22) adds `quality_tiers` -> 18; FEAT-01 (08 SL-2/3/5) adds wing, callsigns, barks, commander_verbs -> 22; ART-14 adds biome_ramps (content/biome_ramps.json, not a def file) -> 23; TA-33 adds sim_scenario (test/sim/scenarios/*.json, not a def file) -> 24; UX-43 adds ai_tags (content/ui/ai_tags.json, not a def file) -> 25; GD-28 adds medals and progression -> 27; AI-24 adds build_orders (opening books, 05 s7.3) -> 28.
+# TA-47 (R0 B.9 A-22) adds `quality_tiers` -> 18; FEAT-01 (08 SL-2/3/5) adds wing, callsigns, barks, commander_verbs -> 22; ART-14 adds biome_ramps (content/biome_ramps.json, not a def file) -> 23; TA-33 adds sim_scenario (test/sim/scenarios/*.json, not a def file) -> 24; UX-43 adds ai_tags (content/ui/ai_tags.json, not a def file) -> 25; GD-28 adds medals and progression -> 27; AI-24 adds build_orders (opening books, 05 s7.3) -> 28; TA-75 adds screens (content/ui/screens.json, not a def file) -> 29.
 CONTRACT0 = sorted("ships ground_units weapons projectiles structures towers doctrines economy match_rules modes "
                    "bot_promises bot_profiles autopilots build_orders map_recipe rules scoring order_rules quality_tiers "
-                   "wing callsigns barks commander_verbs biome_ramps sim_scenario ai_tags medals progression".split())
+                   "wing callsigns barks commander_verbs biome_ramps sim_scenario ai_tags medals progression screens".split())
 # Tools-only schemas: validated by their own tool, not def files; ART-22 sfx_recipe (tools/audio/recipes/*.json),
 # ART-05 asset_budgets (tools/art/asset_budgets.json, loaded and schema-checked by validate_glb.py).
 TOOLS_ONLY = ["asset_budgets", "sfx_recipe"]
-SINGLETONS = {"rules", "economy", "match_rules", "map_recipe", "scoring", "order_rules", "wing", "callsigns", "biome_ramps", "ai_tags", "progression"}
+SINGLETONS = {"rules", "economy", "match_rules", "map_recipe", "scoring", "order_rules", "wing", "callsigns", "biome_ramps", "ai_tags", "progression", "screens"}
 
 
 def run(root: Path) -> tuple[int, str]:
@@ -68,7 +68,7 @@ class SchemaSet(unittest.TestCase):
     def test_exactly_the_contract0_set(self) -> None:
         got = sorted(p.name[: -len(".schema.json")] for p in (TOOLS / "schemas").glob("*.schema.json"))
         self.assertEqual([g for g in got if g not in TOOLS_ONLY], CONTRACT0)
-        self.assertEqual(len(got) - len(TOOLS_ONLY), 28)
+        self.assertEqual(len(got) - len(TOOLS_ONLY), 29)
 
     def test_meta_clean(self) -> None:
         store = SchemaStore(TOOLS / "schemas")
@@ -327,7 +327,7 @@ class Repo(unittest.TestCase):
     def test_real_repo_passes(self) -> None:
         code, out = run(REPO)
         self.assertEqual(code, 0, out)
-        self.assertIn(f"{28 + len(TOOLS_ONLY)} schemas", out)
+        self.assertIn(f"{29 + len(TOOLS_ONLY)} schemas", out)
 
 
 class Canonical(Tree):
@@ -675,3 +675,63 @@ class B31Barrel(Tree):
         self.assertEqual(code, 1, out)
         self.assertIn("1 violations", out)
         self.assertIn("need a weapon", out)
+
+
+SCREENS_REAL = REPO / "godot" / "content" / "ui" / "screens.json"
+
+
+class Ta75DuplicateKeysAndScreens(Tree):
+    """TA-75: a duplicate object key in any content JSON fails; screens.json has a schema."""
+
+    def _put(self, rel: str, text: str) -> None:
+        f = self.root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+
+    def test_shipped_screens_json_passes(self) -> None:
+        self._put("godot/content/ui/screens.json", SCREENS_REAL.read_text(encoding="utf-8"))
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+
+    def test_duplicate_key_in_a_def_file_fails(self) -> None:
+        f = self.root / "godot" / "content" / "defs" / "rules.json"
+        text = f.read_text(encoding="utf-8")
+        f.write_text(text.replace("{", '{"gravity": 1, "gravity": 2,', 1), encoding="utf-8")
+        code, out = run(self.root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("duplicate object key 'gravity'", out)
+
+    def test_duplicate_key_in_a_ui_and_a_locale_file_fails(self) -> None:
+        self._put("godot/content/ui/hud.json", '{"a": 1, "a": 1}')
+        self._put("godot/content/locale/en.json", '{"k": {"x": "1", "x": "2"}}')
+        code, out = run(self.root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("godot/content/ui/hud.json: invalid JSON: duplicate object key 'a'", out)
+        self.assertIn("godot/content/locale/en.json: invalid JSON: duplicate object key 'x'", out)
+
+    def test_distinct_keys_in_sibling_objects_are_fine(self) -> None:
+        self._put("godot/content/ui/hud.json", '{"a": {"x": 1}, "b": {"x": 2}}')
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+
+    def test_screens_unnormalised_weights_pass(self) -> None:
+        data = json.loads(SCREENS_REAL.read_text(encoding="utf-8"))
+        data.update({"loading_map_weight": 2, "loading_prewarm_weight": 1, "loading_ready_weight": 1})
+        self._put("godot/content/ui/screens.json", json.dumps(data))
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+
+    def test_screens_unknown_missing_and_low_gap_factor_fail(self) -> None:
+        good = json.loads(SCREENS_REAL.read_text(encoding="utf-8"))
+        for label, mutate, needle in (
+            ("unknown", lambda d: d.update({"bogus": 1}), "bogus"),
+            ("missing", lambda d: d.pop("focus_gap_factor"), "focus_gap_factor"),
+            ("low", lambda d: d.update({"focus_gap_factor": 1}), "focus_gap_factor"),
+            ("zero weights", lambda d: d.update({"loading_map_weight": 0, "loading_prewarm_weight": 0, "loading_ready_weight": 0}), "total > 0"),
+        ):
+            data = copy.deepcopy(good)
+            mutate(data)
+            self._put("godot/content/ui/screens.json", json.dumps(data))
+            code, out = run(self.root)
+            self.assertEqual(code, 1, f"{label}: {out}")
+            self.assertIn(needle, out, label)
