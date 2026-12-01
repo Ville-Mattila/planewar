@@ -38,15 +38,26 @@ func _init(expansions: int) -> void:
 	assert(expansions > JOB_COST, "Pathing: budget must exceed one job start")
 
 
-## Loads the six baked `face<f>.path.u8` faces of `map_dir`, each SHA-256 checked against meta.json (as Terrain).
+## Loads the six baked `face<f>.path.u8` faces of `map_dir`, each SHA-256 checked against meta.json (as Terrain), and
+## the six `face<f>.pslope.u8` per-cell max slopes (TA-54) when meta.json lists them: a listed file that fails its
+## hash is an error; a map without them (older bake, fixtures) samples slopes lazily from the Terrain instead.
 func load_weights(map_dir: String) -> Error:
 	var all: PackedByteArray = PathGrid.read_faces(map_dir)
 	if all.is_empty():
 		return ERR_FILE_CORRUPT
+	var slopes: PackedByteArray = PackedByteArray()
+	if PathGrid.meta_outputs(map_dir).has("face0.pslope.u8"):
+		slopes = PathGrid.read_faces(map_dir, "pslope")
+		if slopes.is_empty():
+			return ERR_FILE_CORRUPT
 	if not set_weights(all):
 		return ERR_INVALID_DATA
 	grid.weights_custom = false
 	_bake = all
+	if not slopes.is_empty():
+		var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(map_dir.path_join("meta.json")))
+		var m: Dictionary = meta if meta is Dictionary else {}
+		var _ok: bool = grid.install_baked_slopes(slopes, str(m.get("map_hash", "")))
 	return OK
 
 

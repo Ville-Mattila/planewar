@@ -7,7 +7,7 @@ change: contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check
 
 | Field | Value |
 |---|---|
-| Responsibility | Ground-unit routes on the 6 x 256^2 path grid: baked weights (`face<f>.path.u8`), per-cell max slope from `Terrain`, per-face change counters, a ticketed FIFO queue advanced once per tick (step 3b) under `rules.path_expansions_per_tick`, a region hierarchy (connected parts of 16 x 16-cell clusters) that proves NO_PATH and confines the cell search to a corridor, and the route cache for Harvester loops. Not: following a path (05 `sim_ai`), ground motion (TA-38), choosing goals. |
+| Responsibility | Ground-unit routes on the 6 x 256^2 path grid: baked weights (`face<f>.path.u8`), per-cell max slope (baked `face<f>.pslope.u8`, TA-54; lazy from `Terrain` when a map has none), per-face change counters, a ticketed FIFO queue advanced once per tick (step 3b) under `rules.path_expansions_per_tick`, a region hierarchy (connected parts of 16 x 16-cell clusters) that proves NO_PATH and confines the cell search to a corridor, and the route cache for Harvester loops. Not: following a path (05 `sim_ai`), ground motion (TA-38), choosing goals. |
 | Lane owner tier | Opus (sim lane); Sonnet for recipes against this file |
 | May depend on | `core`, `sim` (`Terrain`; R0 B.4: inside the sim module) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads, clocks, RNG (D2, D3) |
@@ -49,8 +49,10 @@ const N: int; const SHIFT: int; const LOW: int; const FACES: int; const CELLS: i
 const W_BLOCKED: int; const W_ZERO: int; const SLOPE_UNKNOWN: int; const SLOPE_NO_LIMIT: int
 var weights: PackedByteArray; var slope_q: PackedByteArray; var face_version: PackedInt32Array; var nb: PackedInt32Array
 var terrain: Terrain; var weights_custom: bool; var slopes_custom: bool        # S4 writes weights / slope_q only when set
+var baked_slope_hash: String                                                    # (TA-54) map_hash of the bake whose pslope bytes fill slope_q; "" = lazy sampling
 func set_weights(bytes: PackedByteArray) -> bool;  func set_terrain(t: Terrain) -> void;  func version_of(face: int) -> int
-static func read_faces(map_dir: String) -> PackedByteArray
+static func read_faces(map_dir: String, kind: String = "path") -> PackedByteArray   # kind "pslope" (TA-54): the six baked slope faces, SHA-checked
+static func meta_outputs(map_dir: String) -> Dictionary;  func install_baked_slopes(bytes: PackedByteArray, map_hash: String) -> bool
 func center_dir(cell: int) -> Vector3;  static func cell_of(p: Vector3) -> int;  static func cluster_of(cell: int) -> int
 func passable(cell: int, limit_q: int) -> bool;  func neighbours(cell: int) -> void;  func sample_slope(cell: int) -> int
 func override_slope(cell: int, slope_deg: int) -> void;  static func limit_q_of(mask: int) -> int
@@ -124,6 +126,11 @@ func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPee
   (`test_state_round_trip_mid_search_continues_identically`; world level: `test_serialize.gd` S4). A search's tags
   outside its own sid and the start cell's parent are never read; the reader zeroes them.
 - P10 (GD-39): `baked_weight(cell)` is the byte of the bake `load_weights` read (and SHA-256 checked) and keeps as a read-only `_bake` array (384 KB, never written by `set_weight`, not saved: deserialize reloads the map, so S4 and FORMAT are unchanged); no file access in the tick. `set_weights` (fixtures) clears it and the flat datum has none: every cell bakes to 1. `sim/salvage` `WreckPaths` calls `set_weight(cell, 255)` for a resting wreck and `set_weight(cell, baked_weight(cell))` when it leaves (salvage W11).
+- P11 (TA-54): when meta.json lists `face<f>.pslope.u8`, `load_weights` verifies them (a bad hash is `ERR_FILE_CORRUPT`) and fills
+  `slope_q` from them; `prepare` then calls `sample_slope` for no cell. They equal the lazy sampling byte for byte
+  (`test_path_baked_slope.gd`: all cells and the region-graph bytes of both v1 masks on the three v1 maps), so S4 is unchanged
+  (`slopes_custom` stays false). `set_terrain(t)` keeps them only while `t.map_hash == baked_slope_hash` and no `override_slope`
+  happened; `set_weights` and any other map's terrain drop them back to lazy sampling.
 - P8: no per-expansion allocation; no packed array inside a container; other classes never index another object's
   large packed arrays (copy-on-write; use the accessor methods).
 
@@ -163,4 +170,4 @@ harness `godot/spikes/s_nav_1/run.tscn` (03 s14.3 measurements).
   `SimWorld.path_expansions_per_tick()` (cut rung 8, TA-49) to `expansions_per_tick` before `advance()`. S4 bytes are the interim `StateIO` form; TA-21 compacts.
 - `rules.path_heuristic_pct` (25) exists (A-51); TA-49 feeds it to `set_heuristic_pct`. `JOB_COST`, `BUILD_COST`, `LINK_COST` and
   `MASK_SLOTS` stay named consts: they are the time-slicing's own unit prices and slot count, not sim-affecting balance (ADR-09 as read in A-51).
-- Baked per-path-cell max slope (and optionally region labels for the v1 masks) so `prepare` stops sampling texels at load: **TA-54** (tools, M3).
+- Baked per-path-cell max slope: done (TA-54). Baking the region labels per v1 mask stays open (needs the unit masks in the recipe; not scheduled).
