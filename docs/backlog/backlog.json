@@ -4038,7 +4038,9 @@
       "GD-24",
       "GD-25",
       "TA-30",
-      "TA-41"
+      "TA-41",
+      "GD-58",
+      "AI-56"
     ],
     "milestone": "M3",
     "acceptance": ">= 90 % of BAL bands pass; changes recorded in a 02 revision",
@@ -8794,7 +8796,7 @@
   },
   {
     "id": "CONTENT-8",
-    "title": "content+docs: name guidance.hold_orbit_speed_mps in 05 s4.4 / s3.1 and the fixtures; required when the guidance block is present if the owner confirms (AI-53 Architect F1)",
+    "title": "content+docs: guidance.hold_orbit_speed_mps required when the guidance block is present; 05 s4.4 / s3.1 and the fixtures name it (AI-53 Architect F1)",
     "lane": "content",
     "tier": "Haiku",
     "size_days": 0.25,
@@ -8802,7 +8804,7 @@
       "AI-53"
     ],
     "milestone": "M3",
-    "acceptance": "05 s4.4's autopilots example and its key-count sentence name guidance.hold_orbit_speed_mps (nine keys), and the 05 s3.1 HOLD / GUARD rows cite it; the canonical fixture and the ai13/ai14 fixtures carry it; owner decision (Architect recommends yes, default no): if confirmed, tools/schemas/autopilots.schema.json lists it in guidance.required with an R0 row per A-93; no godot/src change; validate_content and pytest tools/tests green; Architect ack (10 s4.3)",
+    "acceptance": "05 s4.4's autopilots example and its key-count sentence name guidance.hold_orbit_speed_mps (nine keys), and the 05 s3.1 HOLD / GUARD rows cite it; the canonical fixture and the ai13/ai14 fixtures carry it; owner confirmed 2026-12-01: tools/schemas/autopilots.schema.json lists it in guidance.required with an R0 row per A-93; no godot/src change; validate_content and pytest tools/tests green; Architect ack (10 s4.3)",
     "docs": [
       "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
       "05 s4.4",
@@ -9371,10 +9373,29 @@
       "AI-53"
     ],
     "milestone": "M3",
-    "acceptance": "The C-06 record and its JSON split released / killed inbound / killed after abort; the existing floor stays on the sum; the 02 s18.3 C-06 row notes that GD-34 must not tune against deaths after the abort (A-139's 98 % is mostly aborted Bombers dying in the loiter); C-06 / C-08 green; Architect ack for the 02 row (10 s4.3). Follow-on F4 (no-pad LOITER flies the DB9 orbit law) is held for an owner decision",
+    "acceptance": "The C-06 record and its JSON split released / killed inbound / killed after abort; the existing floor stays on the sum; the 02 s18.3 C-06 row notes that GD-34 must not tune against deaths after the abort (A-139's 98 % is mostly aborted Bombers dying in the loiter); C-06 / C-08 green; Architect ack for the 02 row (10 s4.3). Follow-on F4 is AI-56 (owner confirmed 2026-12-01)",
     "docs": [
       "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
       "02 s18.3"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
+    "id": "AI-56",
+    "title": "sim_ai brains: the no-pad LOITER flies the DB9 orbit law (one orbit law) (AI-53 Architect F4)",
+    "lane": "sim_ai",
+    "tier": "Opus",
+    "size_days": 0.5,
+    "depends_on": [
+      "GD-58"
+    ],
+    "milestone": "M3",
+    "acceptance": "_loiter is removed or delegates to _orbit; a no-pad Bomber and Dart hold no_pad_loiter_altitude_m and the hold speed for 120 s without sinking; C-06 and C-08 records are re-measured in the PR and their JSON floors updated by the A-128 rule (measured minus 10 points); a band miss is reported to GD-34 / AI-46, not tuned here; brains MODULE.md and 05 DB9 wording current; perf note",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/226#issuecomment-7273450599",
+      "05 s3.1",
+      "R0 B.27 A-128"
     ],
     "status": "todo",
     "merged": null
