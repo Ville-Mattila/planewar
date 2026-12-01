@@ -59,6 +59,7 @@ func test_c06_control_without_a_flak_every_bomber_releases() -> void:
 	var r: Dictionary = C06Rig.sweep(0, 8, float(_cfg["bomber_rel_m"]))
 	assert_int(int(r["released"])).is_equal(8)
 	assert_int(int(r["died"])).is_equal(0)
+	assert_int(int(r["aborted"])).is_equal(0)
 	assert_array(Array(r["pre_fail"] as PackedStringArray)).is_empty()
 
 
@@ -138,6 +139,7 @@ func test_c06_the_split_adds_up_and_is_what_the_json_records() -> void:
 		assert_int(int(r["killed_inbound"]) + int(r["killed_after_abort"])).is_equal(int(r["died"]))
 		var want: Dictionary = {"released": int(rec["released"]), "killed_inbound": int(rec["killed_inbound"]), "killed_after_abort": int(rec["killed_after_abort"])}
 		assert_dict(_split(r)).override_failure_message("%s split drifted from the JSON: %s" % [leg, _split(r)]).is_equal(want)
+		assert_int(int(r["neither"])).is_equal(int(rec["neither"]))
 		assert_int(int(rec["released"]) + int(rec["killed_inbound"]) + int(rec["killed_after_abort"]) + int(rec["neither"])).is_equal(int(_cfg["seeds"]))
 
 

@@ -216,6 +216,7 @@ static func sweep(n_flak: int, seeds: int, rel_m: float) -> Dictionary:
 	var died_n: int = 0
 	var inbound_n: int = 0
 	var after_abort_n: int = 0
+	var aborted_n: int = 0
 	var pre_fail: PackedStringArray = PackedStringArray()
 	var rel_lo: float = INF
 	var rel_hi: float = -INF
@@ -239,4 +240,5 @@ static func sweep(n_flak: int, seeds: int, rel_m: float) -> Dictionary:
 		died_n += 1 if r.death_tick >= 0 else 0
 		inbound_n += 1 if r.killed_inbound() else 0
 		after_abort_n += 1 if r.killed_after_abort() else 0
-	return {"released": released_n, "died": died_n, "killed_inbound": inbound_n, "killed_after_abort": after_abort_n, "pre_fail": pre_fail, "rel_lo": rel_lo, "rel_hi": rel_hi, "seen_lo": seen_lo, "seen_hi": seen_hi}
+		aborted_n += 1 if r.abort_tick >= 0 else 0
+	return {"neither": seeds - released_n - died_n, "aborted": aborted_n, "released": released_n, "died": died_n, "killed_inbound": inbound_n, "killed_after_abort": after_abort_n, "pre_fail": pre_fail, "rel_lo": rel_lo, "rel_hi": rel_hi, "seen_lo": seen_lo, "seen_hi": seen_hi}

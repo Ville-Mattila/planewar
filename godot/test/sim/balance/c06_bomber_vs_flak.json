@@ -20,6 +20,6 @@
       "seen_max_m": 940
     }
   },
-  "split_doc": "GD-58 (AI-53 F3): measured.*_split = per 50 seeds, released / killed_inbound (died before the AttackRun F_ABORTED flag was set) / killed_after_abort (died on a later tick) / neither (alive at MAX_S). The floors stay on the sum killed_inbound + killed_after_abort. GD-34 must not tune Flak data against killed_after_abort: an aborted Bomber loiters inside Flak range on the old LOITER law (AI-53 Q3, fixed by AI-56).",
+  "split_doc": "GD-58 (AI-53 F3): measured.*_split = per 50 seeds, released / killed_inbound (died before the AttackRun F_ABORTED flag was set) / killed_after_abort (died on a later tick) / neither (alive at MAX_S). The floors stay on the sum killed_inbound + killed_after_abort. GD-34 must not tune Flak data against killed_after_abort: no Bomber was killed inbound in either leg: the one-Flak 0 % is 50 aborted runs, and the deaths after the abort are, per AI-53 Q3, in the old LOITER inside Flak range (AI-56 moves it).",
   "band_open": "GD-34"
 }
