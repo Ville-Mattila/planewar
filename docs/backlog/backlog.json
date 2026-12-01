@@ -8946,8 +8946,10 @@
       "06 s3.2",
       "godot/src/sim/salvage/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 245,
+    "notes": "ChaseHud wreck-hook prompt ('{key}: hook wreck', EN/FI) when the possessed ship has a free (doctrine-resolved, Architect ruling on #245) tow slot, isn't docked, and a free untethered wreck is within salvage_hook_m; pointer/gamepad/touch labels; COMPACT clearance test. Sonnet APPROVE round 2. Follow-up UX-58 (ChaseHudHost.set_input_context)."
   },
   {
     "id": "UX-53",
@@ -9697,6 +9699,25 @@
       "https://github.com/Ville-Mattila/planewar/pull/242#issuecomment-7316833379",
       "https://github.com/Ville-Mattila/planewar/pull/243#issuecomment-7317482424",
       "docs/reviews/R0-amendments-30.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-58",
+    "title": "app: ChaseHudHost calls ChaseHud.set_input_context when the active input class changes, so HUD prompts name the right binding (UX-52 follow-up)",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "UX-52"
+    ],
+    "milestone": "M3",
+    "acceptance": "ChaseHudHost calls ChaseHud.set_input_context(kind, glyph_set, store) at start and whenever the active input class (pointer/keyboard, gamepad, touch) or the remap store changes, from the input module's existing signal or poll (no new autoload); the wreck-hook prompt label follows the switch; unit/scene test drives a class switch and a remap and asserts the prompt label; app/MODULE.md current",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/245",
+      "godot/src/app/MODULE.md",
+      "godot/src/ui/hud/MODULE.md",
+      "06 s3.2"
     ],
     "status": "todo"
   }
