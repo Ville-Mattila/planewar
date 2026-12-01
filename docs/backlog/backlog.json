@@ -9002,7 +9002,7 @@
     "title": "ui/hud: at 720 x 340 COMPACT the status cluster clears the Landing guide and the barrel readout clears the reticle centre (DOC-07 Architect follow-up)",
     "lane": "ui/hud",
     "tier": "Sonnet",
-    "size_days": 0.5,
+    "size_days": 1.0,
     "depends_on": [
       "UX-51"
     ],
@@ -9014,7 +9014,8 @@
       "godot/src/ui/hud/MODULE.md"
     ],
     "status": "todo",
-    "merged": null
+    "merged": null,
+    "acceptance_append": "; Architect ruling on PR #227 (https://github.com/Ville-Mattila/planewar/pull/227#issuecomment-7302111665): COMPACT uses a low strip form of StatusClusterView (<= 216 x 40 du drawn, shield badge included) at one bottom-centre (0, -8) anchor; the lift / shift / reticle_clear_du rule is deleted; landing_guide_dy_du 96 -> 82 (guide row (0, +82)); the 720 x 340 test covers the prompt / toast, feed ticker, speed / altitude blocks, BOOST and both badge states, plus an 800 x 450 REGULAR case; if the strip cannot fit, BLOCKED and owner decision"
   },
   {
     "id": "ART-40",
