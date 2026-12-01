@@ -6,17 +6,6 @@ extends GdUnitTestSuite
 const CALLS: int = 2000
 const BOUND_US: float = 250.0
 
-var _orig: Dictionary = {}
-
-
-func before_test() -> void:
-	_orig = AutoDockKit.patch_hauler()
-
-
-func after_test() -> void:
-	AutoDockKit.unpatch_hauler(_orig)
-
-
 func test_held_path_cost_per_call() -> void:
 	var c: Dictionary = AutoDockKit.setup(&"dart", false)
 	var w: SimWorld = c["w"]

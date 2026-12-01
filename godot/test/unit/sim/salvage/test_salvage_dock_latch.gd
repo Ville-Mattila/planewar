@@ -9,17 +9,6 @@ const K: GDScript = preload("res://test/unit/sim/salvage/salvage_test_kit.gd")
 const DOCK: int = PilotInput.DOCK
 const HELD_TICKS: int = 90
 
-var _orig: Dictionary = {}
-
-
-func before_test() -> void:
-	_orig = AutoDockKit.patch_hauler()
-
-
-func after_test() -> void:
-	AutoDockKit.unpatch_hauler(_orig)
-
-
 func _sal(c: Dictionary) -> Salvage:
 	var w: SimWorld = c["w"]
 	return w._econ.salvage

@@ -104,6 +104,12 @@ func test_bridge_params_carry_the_landing_block() -> void:
 	var patched: Array[BridgeParams] = BridgeParams.table(c, c.rules, 30)
 	assert_object(patched[h].landing).is_not_null()             # shipped ap_hauler carries the landing block (CONTENT-9)
 	assert_object(patched[d].landing).is_not_null()
+	var hk: Array = BridgeParams.autopilot_raw(c, &"ap_hauler")["landing"].keys()
+	var dk: Array = BridgeParams.autopilot_raw(c, &"ap_dart")["landing"].keys()
+	hk.sort()
+	dk.sort()
+	assert_array(hk).is_equal(dk)                               # the same key set as the Dart block, no bare fragment
+	assert_float(patched[h].landing.hold_speed).is_less(patched[h].ship.v_cruise)   # a tuned value: the Hauler's orbit is inside its cruise
 
 
 # Side finding 9: an engaged landing whose pad dies gives up (assist_off); it is not re-targeted to another pad.
