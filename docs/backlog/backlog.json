@@ -8830,8 +8830,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/223",
       "godot/src/sim/steer/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-01",
+    "pr": 230,
+    "notes": "ap_hauler.landing carries the full Dart key set tuned for the Hauler (a_thrust 15); test_sc16_hauler_shipped: 100/100 landings on shipped values, ~1.45x the Dart's time; patch_hauler removed from test kits"
   },
   {
     "id": "UX-48",
@@ -9108,6 +9110,26 @@
       "03 s12 (check_deps D10)",
       "R0 A-21",
       "R0 A-143"
+    ],
+    "status": "todo",
+    "merged": null
+  },
+  {
+    "id": "TA-75",
+    "title": "tools: content JSON validation rejects duplicate object keys, and godot/content/ui/screens.json gets a schema (CONTENT-9 / UX-55 review follow-ups)",
+    "lane": "tools",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "CONTENT-9",
+      "UX-55"
+    ],
+    "milestone": "M3",
+    "acceptance": "validate_content.py loads every content JSON with an object_pairs_hook that fails on a duplicate key (CONTENT-9 shipped a duplicate auto_launch_fuel01 that both parsers accepted silently), with a tools/tests negative fixture; tools/schemas gains screens.schema.json covering godot/content/ui/screens.json (incl. focus_gap_factor from UX-55) and validate_content checks it; validate_content and pytest tools/tests green on main",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/230#issuecomment-7302315529",
+      "https://github.com/Ville-Mattila/planewar/pull/233#issuecomment-7302534025",
+      "01 s7 ADR-09"
     ],
     "status": "todo",
     "merged": null
