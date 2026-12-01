@@ -38,7 +38,7 @@ func player_count() -> int;  func to_bytes() -> PackedByteArray;  func parse(buf
 class_name ReplayWriter extends RefCounted                       # server / offline host; one writer per match
 var frames_written: int; var keyframes: int; var raw_bytes: int; var bytes_out: int; var deferred: int; var last_error: int
 var meta_us: int; var encode_us: int; var io_us: int                                                          # cumulative, perf notes
-var slow_c: bool;  var slow_def: PackedByteArray                                                       # NET-52: slow_def[def_id] = 1 entities written every 2nd frame (5 Hz) when slow_c; default off, bytes unchanged
+var tier_c_every: int;  var tier_c_defs: PackedByteArray                                                # NET-52 (A-77): 0 = off (default, bytes unchanged); N > 0 = tier_c_defs[def_id] = 1 entities written >= N ticks apart (6 = 5 Hz), see R2b
 func open_file(path: String, header: ReplayHeader) -> int       # streams to path + ".part"; Error
 func open_memory(header: ReplayHeader) -> int
 func record_tick(codec: SnapshotCodec, tick: int, slots: PackedInt32Array, roster: Roster, events: Array[SimEvent], shots: ShotBuffer = null) -> void   # after prepare_tick(tick)
@@ -112,6 +112,11 @@ write writes no frame and is not a baseline; the next frame is against the last 
   at its frame-header offset; a KEYFRAME needs no earlier frame (`test_replay.gd` index seek, 5 random targets, forward and back).
 - R2: reading a written file reproduces the live quantised state: at every written tick `position_of` is within 0.5 m of the
   live position, hp and flags equal (`test_round_trip_two_minutes`, 3,600 ticks, bombs included).
+- R2b (append, NET-52): with `tier_c_every` = N > 0, a slot whose def is in `tier_c_defs` is written only when >= N ticks have passed
+  since its previous write (strict, a KEYFRAME counts as a write, so the frame after a keyframe does not re-write it); a KEYFRAME and
+  a slot's first frame (its ENTITY_META tick) always write it. Between writes hp and flags may lag the live value by < N ticks and
+  `position_of` stays within 0.5 m (R2's bound, valid for flagged movers up to Harvester speed, 12 m/s). N = 0: R2 as written.
+  (`test_replay_tier_c.gd`: position bound, hp lag bound on, hp equal off, gap >= N between any two writes, bytes of off = default.)
 - R3: `ReplayReader` never throws or stalls on any byte string: a truncated or footer-less file opens as RECOVERED with every
   complete frame; a bad frame ends the read with CORRUPT (`test_truncated_*`, `test_mutated_file_never_throws`, 1,500 mutations;
   Python: `tools/tests/test_replay_inspect.py`).
@@ -140,7 +145,7 @@ compressed, <= 20 MB per 30 min, ADR-10). Measured numbers: the NET-25 PR perf n
 
 `godot/test/net/test_replay.gd` (R1-R5, ReplayTransport, ReplayStore), `godot/test/net/test_replay_fixture.gd` (R6), `godot/test/net/test_replay_projectiles.gd` (NET-51: shots at their tick, no-frame-6 files, mutation, replay byte pin over live projectiles),
 `tools/tests/test_replay_inspect.py` (R3, R4, R6 in Python); helper `godot/test/net/replay_rig.gd`; perf
-`godot/test/perf/bench_replay.gd` (both `slow_c` settings, `BENCH_REPLAY_SIZE`, `--history`); `godot/test/net/test_replay_tier_c.gd` (NET-52). Regenerate the fixture with `PW_UPDATE_FIXTURES=1` and commit both files.
+`godot/test/perf/bench_replay.gd` (both `tier_c_every` settings, `BENCH_REPLAY_SIZE`, `--history`); `godot/test/net/test_replay_tier_c.gd` (NET-52). Regenerate the fixture with `PW_UPDATE_FIXTURES=1` and commit both files.
 
 ## How to add X (recipes for the cheapest tier)
 
@@ -155,7 +160,7 @@ compressed, <= 20 MB per 30 min, ADR-10). Measured numbers: the NET-25 PR perf n
 ## Open items
 
 - R0 B.12 A-77 size: the synthetic all-movers scene measured ~34 KB/s gzip, 61 MB per 30 min (ratio 1.3); ADR-10's 20 MB
-  target stands; **NET-52** built the 04 s13.1 tier-C 5 Hz option (`slow_c`, default off; the caller fills `slow_def` from the structure and Harvester defs, `needs server:`) and the `bench_replay` size row (all-movers scene, structures only: 61.09 -> 60.80 MB per 30 min, since structures barely change; the saving is for the canonical match, S-SIM-1); S-SIM-1
+  target stands; **NET-52** built the 04 s13.1 tier-C 5 Hz option (`tier_c_every`, default 0 = off; the caller fills `tier_c_defs` from the structure and Harvester defs, `needs server:`) and the `bench_replay` size row (all-movers scene, structures only: 61.09 -> 60.80 MB per 30 min, since structures barely change; the saving is for the canonical match, S-SIM-1); S-SIM-1
   (TA-22) records the canonical run's size and PM-01 decides. PROJECTILES adds ~6 B per shot (about 1 KB/s at 12 shooters x 10 rounds/s, before gzip).
 - `needs server:` call the writer from `ServerSession` (NET-15); `needs sim:` `SimEvent` convention as in `net/events/MODULE.md`.
 - `needs ClientSession (NET-17):` reset baselines on `keyframe_started`; accept `ReplayTransport` in place of a network transport.
