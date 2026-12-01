@@ -131,9 +131,20 @@ func bind_think(v: SimView, sink: CommandSink, perc: Perception, slot: int, tick
 	cmds_left = cap
 
 
-func presence(tok: SiteToken, _def_id: int) -> bool:
-	var dir: Vector3 = planner.anchor(tok, _slot, 0)
+func presence(tok: SiteToken, def_id: int) -> bool:
+	var dir: Vector3 = _site_of(def_id, tok, site_k, site_issued)
 	return dir != Vector3.ZERO and _present_at(dir)
+
+
+# AI-55 (05 s7.3, OB6 / BP1: the resolved site is canonical): the candidate `build` will submit for (def_id, tok, k,
+# issued) on this think's lists; the token's anchor when no build is named (def_id < 0) or while no candidate resolves
+# (BLOCKED: the build waits for its site, OB3). ZERO when the map has no such site.
+func _site_of(def_id: int, tok: SiteToken, k: int, issued: int) -> Vector3:
+	if def_id >= 0:
+		var c: Vector3 = planner.resolve_site(def_id, tok, _slot, k, issued)
+		if c != Vector3.ZERO or planner.status == BuildPlanner.Status.UNRESOLVED:
+			return c
+	return planner.anchor(tok, _slot, issued)
 
 
 # An own, undocked unit inside the presence radius of the ground point under `dir` (current positions of own entities).
@@ -235,7 +246,7 @@ func replenish(def_id: int, n: int) -> int:
 func order(kind: int, classes: PackedInt32Array, tok: SiteToken) -> int:
 	if kind != OrderSpec.Kind.MOVE:
 		return OpeningBook.Out.FAIL   # the other kinds are the military manager's (AI-27)
-	var dir: Vector3 = planner.anchor(tok, _slot, 0)
+	var dir: Vector3 = _site_of(site_def, tok, site_k, site_issued)
 	if dir == Vector3.ZERO:
 		return OpeningBook.Out.FAIL if planner.status == BuildPlanner.Status.UNRESOLVED else OpeningBook.Out.WAIT
 	var site: Vector3 = _ground(dir)

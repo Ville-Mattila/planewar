@@ -27,6 +27,7 @@ var _when: Array[BookCondition] = []
 var _skip: Array[BookCondition] = []
 var _classes: Array[PackedInt32Array] = []
 var _text: Array[PackedStringArray] = []     ## raid: [target, with]; produce: [then_order]
+var _paired: PackedByteArray = PackedByteArray()   ## 1: an `order` whose next step is a `when: presence` build to its site (AI-55)
 
 
 ## Null with `errors` filled when the entry is not a valid book: unknown def / kind / token, a bad condition, no steps, or
@@ -54,6 +55,7 @@ static func compile(e: Dictionary, content: ContentSet, errors: Array[String]) -
 		if not (s is Dictionary) or not b._read_step(sd, i, content, kinds, errors):
 			errors.append("%s step %d: unreadable" % [b.id, i])
 	b._check_outposts(content, errors)
+	b._find_pairs()
 	return null if not errors.is_empty() else b
 
 
@@ -135,6 +137,7 @@ func think(run: BookRun, ctx: BookContext, host: BookHost, tick: int, hz: int, p
 func _due(i: int, run: BookRun, ctx: BookContext, host: BookHost) -> bool:
 	var w: BookCondition = _when[i]
 	if w.uses_presence:
+		_aim(host, _def[i], run.cand_k, run.issued)
 		ctx.presence = host.presence(_tok[i], _def[i])
 	var costs: bool = _do[i] == Do.BUILD or _do[i] == Do.PRODUCE
 	if costs:
@@ -153,6 +156,7 @@ func _retry_move(i: int, run: BookRun, host: BookHost, tick: int, hz: int, p: Bo
 	if float(tick - run.wait_tick) < p.presence_retry_s * float(hz) or i == 0 or _do[i - 1] != Do.ORDER:
 		return false
 	run.wait_tick = tick
+	_aim(host, _def[i] if _pairs(i - 1) else -1, run.cand_k, run.issued)
 	return host.order(_okind[i - 1], _classes[i - 1], _tok[i - 1]) == Out.DONE
 
 
@@ -178,12 +182,35 @@ func _act(i: int, run: BookRun, host: BookHost) -> int:
 		Do.SET_REPLENISH:
 			out = host.replenish(_def[i], _count[i])
 		Do.ORDER:
+			_aim(host, _def[i + 1] if _pairs(i) else -1, 0, 0)   # the paired build starts fresh: candidate 0, none issued
 			out = host.order(_okind[i], _classes[i], _tok[i])
 		Do.RAID:
 			out = host.raid(StringName(_text[i][0]), StringName(_text[i][1]))
 	if out == Out.DONE:
 		run.finish(BookRun.DONE)
 	return out
+
+
+# AI-55 (05 s7.3, OB6): the build whose resolved site the host's `presence` / `order` read; -1 = the token's anchor.
+static func _aim(host: BookHost, def_id: int, k: int, issued: int) -> void:
+	host.site_def = def_id
+	host.site_k = k
+	host.site_issued = issued
+
+
+func _pairs(i: int) -> bool:
+	return _paired[i] != 0
+
+
+# Marks each `order` whose next step is a `when: presence` build to the same site (the Outpost pair, OB4); compile time.
+func _find_pairs() -> void:
+	var _r: int = _paired.resize(n_steps)
+	_paired.fill(0)
+	for i: int in n_steps - 1:
+		var j: int = i + 1
+		if _do[i] != Do.ORDER or _do[j] != Do.BUILD or not _when[j].uses_presence or _tok[i] == null or _tok[j] == null:
+			continue
+		_paired[i] = 1 if _tok[i].src == _tok[j].src else 0
 
 
 static func _kinds(c: ContentSet) -> Dictionary:
