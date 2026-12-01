@@ -361,6 +361,9 @@ msgstr "Uplink lost above 2,000 m. Autopilot is descending."
 msgid "hud.vs"
 msgstr "VS"
 
+msgid "hud.wreck_hook"
+msgstr "{key}: hook wreck"
+
 msgid "ui.common.leave"
 msgstr "Leave"
 

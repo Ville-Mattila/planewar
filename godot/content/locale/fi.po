@@ -361,6 +361,9 @@ msgstr ""
 msgid "hud.vs"
 msgstr ""
 
+msgid "hud.wreck_hook"
+msgstr "{key}: kiinnitä hylky"
+
 msgid "ui.common.leave"
 msgstr ""
 

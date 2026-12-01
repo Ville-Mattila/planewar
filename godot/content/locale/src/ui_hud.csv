@@ -62,3 +62,4 @@ hud.cons.rockets,ROCKETS,RAKET,,"Consumables: rocket count (UX-18, 06 s6.4)",Hai
 hud.cd.flip,FLIP,VOLTTI,6,"Cooldown ring: flip ready timer (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11). max_len raised above the 1.4 x en default for Finnish length; owner to check the HUD width.
 hud.cd.boost,BOOST,VAUHTI,,"Cooldown ring: boost ready timer (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11).
 hud.shield,SHIELD,SUOJA,,"Core shield timer label (UX-18, GD-38 TeamStateView.CORE_SHIELD_UP)",Haiku draft for owner review (06 s11).
+hud.wreck_hook,{key}: hook wreck,{key}: kiinnitä hylky,,"Chase HUD prompt: free tow slot and a free wreck within salvage_hook_m; {key} = the DOCK binding label (UX-52, 02 s13, 06 s3.2)",Haiku draft for owner review (06 s11).
