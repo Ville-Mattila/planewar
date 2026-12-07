@@ -1,5 +1,5 @@
 class_name Sux2Rig extends RefCounted
-## UX-02 (S-UX-2) spike rig: Chase (Sux2Chase), Tactical/Commander (OrbitController, UX-13) and every 06 s5.4
+## UX-02 (S-UX-2) spike rig: Chase (ChaseController since UX-11), Tactical/Commander (OrbitController, UX-13) and every 06 s5.4
 ## transition (Sux2Transition) driven from one ship pose per frame. Pure and time-stepped like OrbitController,
 ## so the headless tests and the flyable scene run the same code. Near plane: the default NearFarPolicy
 ## (CamMath.near_plane of the camera height above ground, 06 s5.5); far CamMath.FAR_PLANE. Not shipped.
@@ -9,7 +9,7 @@ enum Src { CHASE, ORBIT, FROZEN }
 
 var tier: Tier = Tier.TACTICAL
 var peeking: bool = false
-var chase: Sux2Chase = Sux2Chase.new()
+var chase: ChaseController = ChaseController.new()
 var orbit: OrbitController = OrbitController.new()
 var tr: Sux2Transition = Sux2Transition.new()
 var xform: Transform3D = Transform3D.IDENTITY
@@ -34,7 +34,8 @@ var _boost: bool = false
 func setup(t: Sux2Tuning, v_cruise: float, v_dive: float, ground: Callable) -> void:
 	_t = t
 	ground_radius = ground
-	chase.setup(t, v_cruise, v_dive)
+	chase.configure(CameraTuning.from_dict(t.data))
+	chase.set_ship(v_cruise, v_dive)
 	chase.ground_radius = ground
 	tr.setup(t)
 	tr.ground_radius = ground
@@ -78,7 +79,8 @@ func start_chase() -> void:
 
 ## Possess (any tier -> Chase, 0.5 s).
 func possess() -> void:
-	chase.update(_ship_p, _ship_fwd, _ship_up, _ship_v, _boost, 0.0)
+	chase.follow(_ship_p, _ship_fwd, _ship_up, _ship_v, _boost)
+	chase.update(0.0)
 	_begin(Sux2Transition.Kind.POSSESS, Src.FROZEN if tr.is_active() else Src.ORBIT, Src.CHASE)
 	tier = Tier.CHASE
 	peeking = false
@@ -188,7 +190,8 @@ func _fov_of(src: Src) -> float:
 
 ## Advance one render frame: both controllers always run (endpoints move), then the transition or the tier.
 func update(dt: float) -> void:
-	chase.update(_ship_p, _ship_fwd, _ship_up, _ship_v, _boost, dt)
+	chase.follow(_ship_p, _ship_fwd, _ship_up, _ship_v, _boost)
+	chase.update(dt)
 	if tier != Tier.CHASE or peeking or tr.is_active():
 		if peeking or tier == Tier.CHASE:
 			orbit.follow(_ship_p.normalized(), true)
