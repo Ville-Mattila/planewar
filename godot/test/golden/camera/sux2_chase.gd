@@ -12,6 +12,7 @@ var up_step: float = 0.0                         ## this frame's signed roll_tow
 var ground_radius: Callable = Callable()
 var s_user: float = 1.0                          ## user distance scale (distance_user_min..max)
 var up_rate_max: float = 0.0                     ## rad/s; tests may override to show the uncapped 06 formula
+var roll_fade_by_vertical: bool = true           ## camera.json chase.roll_fade_by_vertical; tests may turn it off
 
 var _c: Dictionary = {}
 var _v_cruise: float = 110.0
@@ -31,6 +32,7 @@ func setup(t: Sux2Tuning, v_cruise: float, v_dive: float) -> void:
 	_v_dive = v_dive
 	fov = _n("fov_deg")
 	up_rate_max = deg_to_rad(_n("up_rate_max_dps"))
+	roll_fade_by_vertical = Sux2Tuning.as_flag(_c, "roll_fade_by_vertical")
 	_primed = false
 
 
@@ -63,7 +65,7 @@ func update(p: Vector3, fwd: Vector3, up: Vector3, v: Vector3, boosting: bool, d
 	var u_ref: Vector3 = CamMath.up_reference(_d, n, up)
 	var phi: float = CamMath.bank_angle(Basis(fwd.cross(up), up, -fwd), n) * (1.0 - hover_w)
 	var phi_t: float = CamMath.roll_target(phi, _n("k_roll"))
-	if Sux2Tuning.as_flag(_c, "roll_fade_by_vertical"):
+	if roll_fade_by_vertical:
 		phi_t *= 1.0 - w
 	_phi_cam += (phi_t - _phi_cam) * (1.0 - exp(-dt / _n("tau_roll_s")))
 	var target_u: Vector3 = u_ref.rotated(_d, _phi_cam)

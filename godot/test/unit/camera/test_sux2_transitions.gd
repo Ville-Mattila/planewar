@@ -245,3 +245,45 @@ func test_possess_turn_floor_flag_stretches_a_reversed_possess_within_the_cap() 
 	assert_int(m.fast_frames).is_equal(0)
 	assert_float(_rig.xform.origin.distance_to(_rig.chase.xform.origin)).is_less(0.05)
 	assert_float(_rig.xform.basis.get_rotation_quaternion().angle_to(_rig.chase.xform.basis.get_rotation_quaternion())).is_less(1e-3)
+
+
+## NORTH_UP sweep over the Noon Pole (1 deg per frame, NORTH_UP suspended after it, heading ~south), then home
+## to a point 10 deg further on: north up is a ~180 deg turn of the view. Returns the home move's metrics.
+func _home_after_pole(floor_on: bool) -> Sux2Metrics:
+	_rig.tr.turn_floor_on = floor_on
+	var lon: float = deg_to_rad(20.0)
+	var start: Vector3 = Sphere.from_lat_lon(deg_to_rad(80.0), lon, 1.0)
+	_rig.start_orbit(start, 1800.0)
+	_rig.orbit.set_heading_mode(OrbitController.HeadingMode.NORTH_UP)
+	var axis: Vector3 = start.cross(Sphere.POLE_AXIS).normalized()
+	var d: Vector3 = start
+	for i: int in 20:
+		var nd: Vector3 = d.rotated(axis, deg_to_rad(1.0)).normalized()
+		_rig.orbit.set_focus(nd, OrbitMath.transport_heading(_rig.orbit.h, d, nd), 1800.0)
+		_frames(1, null)
+		d = nd
+	assert_bool(_rig.orbit.is_north_suspended()).is_true()
+	var m: Sux2Metrics = Sux2Metrics.new()
+	_rig.home(d.rotated(axis, deg_to_rad(10.0)).normalized())
+	var frames: int = _play(m, _rig.xform)
+	print(m.summary("home_after_pole floor=%s" % floor_on) + " frames=%d T=%.3f turn_deg=%.0f" % [
+		frames, _rig.tr.duration, rad_to_deg(_rig.tr.turn)])
+	return m
+
+
+func test_turn_rate_floor_stretches_home_after_a_pole_crossing() -> void:
+	# camera.json transitions.turn_rate_max_dps: the 06 s5.4 table times this jump by its 10 deg arc (0.43 s); the
+	# floor stretches it so the peak orientation rate stays near 540 deg/s (moving endpoints add a few deg/s).
+	var m: Sux2Metrics = _home_after_pole(true)
+	assert_float(rad_to_deg(_rig.tr.turn)).is_greater(170.0)
+	assert_float(_rig.tr.duration).is_greater(_jump_s(_rig.tr.duration_arc) + 0.2)
+	assert_bool(m.ok()).override_failure_message(m.summary("home_after_pole")).is_true()
+	assert_float(m.max_rot_dps).is_less(600.0)
+
+
+func test_control_table_duration_whip_pans_home_after_a_pole_crossing() -> void:
+	# Control: with the floor off the same home takes the table duration and whip-pans past 600 deg/s.
+	var m: Sux2Metrics = _home_after_pole(false)
+	assert_float(_rig.tr.duration).is_equal_approx(_jump_s(_rig.tr.duration_arc), 1e-4)
+	assert_int(m.flips).is_equal(0)
+	assert_int(m.fast_frames).is_greater(0)

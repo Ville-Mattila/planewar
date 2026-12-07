@@ -101,13 +101,14 @@ func update(dt: float) -> void
 - K10: NORTH_UP never spins at a pole crossing: no frame-to-frame heading step above 2 deg; slewing is suspended
   inside the polar cap and after it until the error is < 100 deg or the compass is tapped. Never NaN.
 - K11: fling decays with tau 0.35 s and stops below 0.002 rad/s; any grab, velocity pan or zoom dive cancels follow/fling as specified.
+- K8: no function hard-codes the planet radius; `R` is `Sphere.PLANET_RADIUS`.
 - K12: `roll_toward` returns a unit vector perpendicular to `d`, never turns more than `max_step`, and turns a
   (nearly) reversed target in the direction of `prefer`, so a 180 deg jump of the head-up reference is a roll at
   the capped rate, never a one-frame flip (UX-02: loops, inverted flight). Never NaN.
-- K13: `geodesic_axis` is a unit axis carrying `c0` to `c1` by `c0.angle_to(c1)`; for antipodal or equal input it
-  is perpendicular to `c0` and leans toward `hint`. `hop_height` is exact at s = 0 and 1 (ln-space between), adds
-  `4 s (1 - s) max(0, hop_k R gamma - max(h0, h1))` and never returns less than `HOP_FLOOR_M`.
-- K8: no function hard-codes the planet radius; `R` is `Sphere.PLANET_RADIUS`.
+- K13: `geodesic_axis` is a unit axis carrying `c0` to `c1` by `c0.angle_to(c1)`; for antipodal or equal input it is
+  perpendicular to `c0` and leans toward `hint`. `hop_height` is exact at s = 0 and 1 for heights >= `HOP_FLOOR_M`
+  (ln-space between), adds `4 s (1 - s) max(0, hop_k R gamma - max(h0, h1))` and never returns less than
+  `HOP_FLOOR_M`.
 
 ## Data owned
 

@@ -21,6 +21,7 @@ var fov: float = 70.0
 var near: float = 0.3
 var fade: float = 0.0                   ## black overlay alpha (reduced motion only)
 var ground_radius: Callable = Callable()
+var turn_floor_on: bool = true          ## tests turn the turn_rate_max_dps floor off for the 06-table control
 var possess_turn_floor: bool = false    ## R0 A-177 A/B: POSSESS takes the turn floor, clamped to possess_max_s
 
 var _tr: Dictionary = {}
@@ -75,9 +76,9 @@ func start(k: Kind, from: Transform3D, to: Transform3D, arc: float = -1.0) -> vo
 	var carry: Quaternion = Quaternion(_axis, gamma)
 	turn = from.basis.get_rotation_quaternion().angle_to(carry.inverse() * to.basis.get_rotation_quaternion())
 	duration = duration_for(k, duration_arc)
-	if not reduced and k != Kind.POSSESS:
+	if not reduced and turn_floor_on and k != Kind.POSSESS:
 		duration = maxf(duration, turn_floor(k, turn))
-	elif not reduced and possess_turn_floor:
+	elif not reduced and turn_floor_on and possess_turn_floor:
 		duration = minf(maxf(duration, turn_floor(k, turn)), _num("possess_max_s"))
 	elapsed = 0.0
 	_active = true

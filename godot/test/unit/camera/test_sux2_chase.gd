@@ -168,3 +168,36 @@ func test_clearance_keeps_the_camera_above_ground() -> void:
 	print(m.summary("clearance"))
 	assert_float(m.min_agl).is_greater_equal(2.5 - 1e-3)
 	assert_bool(m.ok()).is_true()
+
+
+## Climb at ~80 deg nose-up (the near-vertical view, w = 1) while rolling on the climb; returns the largest angle
+## (deg) between the camera up and the ship up seen in the view plane once the climb is established.
+func _vertical_roll_offset(fade: bool) -> float:
+	_spawn(30.0, 500.0, 140.0)
+	_rig.chase.roll_fade_by_vertical = fade
+	var m: Sux2Metrics = Sux2Metrics.new()
+	var worst: float = 0.0
+	for i: int in roundi(4.0 * FPS):
+		var n: Vector3 = _flight.p.normalized()
+		var climb: float = asin(clampf(_flight.fwd.dot(n), -1.0, 1.0))
+		var pitch: float = clampf((deg_to_rad(80.0) - climb) / deg_to_rad(15.0), -1.0, 1.0)
+		var roll: float = 0.7 if i > roundi(1.5 * FPS) else 0.0
+		var _v: Vector2i = _fly(DT, Vector3(pitch, 0.0, roll), m)
+		var d: Vector3 = -_rig.xform.basis.z
+		if i > roundi(1.8 * FPS) and CamMath.vertical_weight(d, n) > 0.99:
+			var ship_up: Vector3 = CamMath.perp(_flight.up, d).normalized()
+			worst = maxf(worst, rad_to_deg(ship_up.angle_to(_rig.xform.basis.y)))
+	assert_bool(m.ok()).override_failure_message(m.summary("vertical_roll")).is_true()
+	return worst
+
+
+func test_roll_fade_by_vertical_keeps_a_near_vertical_view_on_the_ship_up() -> void:
+	# camera.json chase.roll_fade_by_vertical: near vertical (w = 1) the view already follows the ship up, and the
+	# bank-follow roll (bank_angle is ill-defined there) must not be added on top. Control: without the fade the
+	# camera rolls off the ship up by up to the 30 deg roll clamp while the ship rolls on the climb.
+	var with_fade: float = _vertical_roll_offset(true)
+	before_test()
+	var without: float = _vertical_roll_offset(false)
+	print("SUX2 vertical_roll offset_deg with_fade=%.1f without_fade=%.1f" % [with_fade, without])
+	assert_float(with_fade).is_less(3.0)
+	assert_float(without).is_greater(10.0)
