@@ -2734,7 +2734,8 @@
       "05 s7.6",
       " 05 AI-26"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key"
   },
   {
     "id": "AI-27",
@@ -2773,7 +2774,7 @@
       " 05 AI-28"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current"
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks"
   },
   {
     "id": "AI-29",
@@ -10027,8 +10028,11 @@
       "docs/reviews/R0-resolution-register.md",
       "01 s9.4"
     ],
-    "status": "todo",
-    "acceptance_append": "; also rule the two PR #256 (AI-58) contract questions: (a) once AI-28 adds tier rows, bot_profiles.json perception.<tier>.vision duplicates BotProfileDef.vision: which wins, and does validate_content cross-check them; (b) is the untyped ContentSet.bot_blocks Dictionary acceptable as session configuration or does content give it a typed def (with any AI-28 / AI-26 acceptance_append text)"
+    "status": "done",
+    "acceptance_append": "; also rule the two PR #256 (AI-58) contract questions: (a) once AI-28 adds tier rows, bot_profiles.json perception.<tier>.vision duplicates BotProfileDef.vision: which wins, and does validate_content cross-check them; (b) is the untyped ContentSet.bot_blocks Dictionary acceptable as session configuration or does content give it a typed def (with any AI-28 / AI-26 acceptance_append text)",
+    "merged": "2026-12-07",
+    "pr": 265,
+    "notes": "R0 B.39 A-180..A-183, 01:788-791 amended (owner default accept), 09 s2.3 partial (DOC-08 regenerates)"
   },
   {
     "id": "UX-58",
