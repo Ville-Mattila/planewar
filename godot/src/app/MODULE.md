@@ -54,7 +54,10 @@ func on_intent(kind: StringName, _payload: Dictionary) -> void
 class_name ChaseHudHost extends Node   # UX-51: feeds ChaseHud each frame from the active SimView for the possessed entity; looks up the GroundUnitDef
 var hud: ChaseHud; var view: SimView; var local_player: int; var possessed_id: int; var shield_until_s: float   # match controller sets view / possessed_id
 func active_id() -> int                      # possessed_id while alive and view.possessor == local_player, else 0
-func refresh() -> void                       # _process calls it; hides both widgets when nothing is possessed
+func refresh() -> void                       # _process calls it; pushes the input context, hides both widgets when nothing is possessed
+var router: InputRouter; var bindings: BindingStore   # UX-58: input context sources
+func bind_input(r: InputRouter, store: BindingStore) -> void   # connects input_class_changed / glyph_set_changed, pushes ChaseHud.set_input_context now
+func set_bindings(store: BindingStore) -> void; func push_context() -> void   # a remap edit shows on the next refresh
 
 class_name LoadingJob extends RefCounted   # TA-69: map output SHA-256 via ChunkedHasher, one budgeted step per frame
 const META_FILE: String
@@ -90,6 +93,7 @@ func compass_tap() -> void;  func toggle_north_up() -> void;  func follow(dir: V
 
 - `godot/test/unit/app/test_screen_flow.gd`
 - `godot/test/unit/ui/hud/test_chase_hud.gd` (UX-51: ChaseHudHost + ChaseHud with a LocalSimView)
+- `godot/test/unit/app/test_chase_hud_host_input.gd` (UX-58: class switch and remap change the wreck-prompt label)
 - `godot/test/unit/app/test_loading_job.gd`, `godot/test/unit/input/remap/test_binding_store_saves.gd` (TA-69)
 - `godot/test/unit/app/test_camera_intent_driver.gd` (touch through InputRouter, mouse/gamepad intents, flight modes inert)
 
