@@ -123,6 +123,8 @@ func test_save_restore_keeps_the_nodes_and_their_ice() -> void:
 func test_load_map_marks_every_cold_trap_cell_in_the_build_grid() -> void:   # GD-61
 	var w: SimWorld = _load(&"cradle")
 	var grid: BuildGrid = w.economy().build.grid
+	assert_int(_cold_traps("cradle").size()).is_greater(0)
+	assert_int(w.economy().ice.nodes.count()).is_greater(0)
 	for nd: Dictionary in _cold_traps("cradle"):
 		var a: Array = nd["dir"]
 		var dir: Vector3 = Vector3(float(a[0]), float(a[1]), float(a[2])).normalized()
@@ -142,3 +144,17 @@ func test_marking_twice_is_a_no_op_and_a_round_trip_is_byte_identical() -> void:
 	var r: SimWorld = SimWorld.deserialize(before, WorldTestKit.content(), null)
 	assert_object(r).is_not_null()
 	assert_bool(r.serialize() == before).is_true()
+
+
+func test_mark_cells_marks_each_trap_cell_once_and_nothing_else() -> void:   # GD-61
+	var t: IceNodes = IceNodes.new()
+	var _a: int = t.add(Vector3.RIGHT, 2000, 0.8, 100.0)
+	var _b: int = t.add(Vector3.UP, 6000, 1.5, 150.0)
+	var g: BuildGrid = BuildGrid.new(Terrain.new())
+	g.occupy(PackedInt32Array([Sphere.cell_of(Vector3.UP, Sphere.GRID_BUILD)]))
+	t.mark_cells(g)
+	t.mark_cells(g)
+	assert_int(g.flags_of(Sphere.cell_of(Vector3.RIGHT, Sphere.GRID_BUILD))).is_equal(BuildGrid.NODE | BuildGrid.COLD_TRAP)
+	assert_int(g.flags_of(Sphere.cell_of(Vector3.UP, Sphere.GRID_BUILD))).is_equal(BuildGrid.OCCUPIED | BuildGrid.NODE | BuildGrid.COLD_TRAP)
+	assert_int(g.flags_of(Sphere.cell_of(Vector3.BACK, Sphere.GRID_BUILD))).is_equal(0)
+	IceNodes.new().mark_cells(g)   # an empty table marks nothing
