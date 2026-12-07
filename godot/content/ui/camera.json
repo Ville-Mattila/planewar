@@ -74,8 +74,10 @@
     "peek_altitude_m": 2500.0
   },
   "transitions": {
-    "_doc": "06 s5.4. Easing: possess, release and jumps smootherstep, peek smoothstep, snap ease-out cubic on ln A; reduced motion fades to reduced_motion_black at the midpoint and cuts. orientation_lag delays the orientation blend (q uses e((t/T - lag) / (1 - lag))). UX-02: the orientation is slerped in a frame carried along the camera's great circle (world-space slerp tilts the horizon on long hops); an antipodal jump flies the way the camera looks (CamMath.geodesic_axis); the hop top is clamped so |P| <= R + orbit.a_max_m (ADR-03); jump durations are timed by the focus arc; every transition except possess (01 fixes 0.5 s) lasts at least long enough that its peak orientation rate (easing peak slope / (1 - orientation_lag) x turn / T) is turn_rate_max_dps, so a 180 deg heading change (home to north up after a pole crossing) is not a whip-pan.",
+    "_doc": "06 s5.4. Easing: possess, release and jumps smootherstep, peek smoothstep, snap ease-out cubic on ln A; reduced motion fades to reduced_motion_black at the midpoint and cuts. orientation_lag delays the orientation blend (q uses e((t/T - lag) / (1 - lag))). UX-02: the orientation is slerped in a frame carried along the camera's great circle (world-space slerp tilts the horizon on long hops); an antipodal jump flies the way the camera looks (CamMath.geodesic_axis); the hop top is clamped so |P| <= R + orbit.a_max_m (ADR-03); jump durations are timed by the focus arc; every transition except possess (01 fixes 0.5 s) lasts at least long enough that its peak orientation rate (easing peak slope / (1 - orientation_lag) x turn / T) is turn_rate_max_dps, so a 180 deg heading change (home to north up after a pole crossing) is not a whip-pan. R0 A-177 (Architect ruling, PR #253): possess_turn_floor (default false = 01's fixed 0.5 s possess) is the A/B switch for owner decision A-177-a; when true, POSSESS also takes the turn-rate floor, clamped to possess_max_s (0.8 s, reached near a 180 deg turn). Reduced motion never takes a floor or stretch.",
     "possess_s": 0.5,
+    "possess_turn_floor": false,
+    "possess_max_s": 0.8,
     "release_s": 0.6,
     "peek_s": 0.3,
     "jump_base_s": 0.4,

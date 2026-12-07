@@ -21,6 +21,7 @@ var fov: float = 70.0
 var near: float = 0.3
 var fade: float = 0.0                   ## black overlay alpha (reduced motion only)
 var ground_radius: Callable = Callable()
+var possess_turn_floor: bool = false    ## R0 A-177 A/B: POSSESS takes the turn floor, clamped to possess_max_s
 
 var _tr: Dictionary = {}
 var _a_max: float = 14000.0
@@ -35,6 +36,7 @@ var _qb_prev: Quaternion = Quaternion.IDENTITY
 
 func setup(t: Sux2Tuning) -> void:
 	_tr = t.section("transitions")
+	possess_turn_floor = Sux2Tuning.as_flag(_tr, "possess_turn_floor")
 	_a_max = t.num("orbit", "a_max_m")
 
 
@@ -75,6 +77,8 @@ func start(k: Kind, from: Transform3D, to: Transform3D, arc: float = -1.0) -> vo
 	duration = duration_for(k, duration_arc)
 	if not reduced and k != Kind.POSSESS:
 		duration = maxf(duration, turn_floor(k, turn))
+	elif not reduced and possess_turn_floor:
+		duration = minf(maxf(duration, turn_floor(k, turn)), _num("possess_max_s"))
 	elapsed = 0.0
 	_active = true
 	_has_q = false
@@ -155,7 +159,8 @@ func _carry(d0: Quaternion, d1: Quaternion, s: float) -> Quaternion:
 
 
 ## UX-02 comfort floor: the shortest duration whose peak orientation rate (easing peak slope / (1 - lag) x turn
-## / T) stays at transitions.turn_rate_max_dps. POSSESS keeps 01's fixed 0.5 s (a question in the PR).
+## / T) stays at transitions.turn_rate_max_dps. POSSESS keeps 01's fixed 0.5 s unless possess_turn_floor
+## (R0 A-177 A/B switch) is on; then it takes the floor clamped to possess_max_s.
 func turn_floor(k: Kind, turn_rad: float) -> float:
 	var peak: float = 3.0 if k == Kind.SNAP else (1.5 if (k == Kind.PEEK_ON or k == Kind.PEEK_OFF) else 1.875)
 	return peak / (1.0 - _num("orientation_lag")) * turn_rad / deg_to_rad(_num("turn_rate_max_dps"))

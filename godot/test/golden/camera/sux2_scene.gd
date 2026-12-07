@@ -5,7 +5,8 @@ class_name Sux2Scene extends Node3D
 ## Keys (06 s2 KBM defaults where they exist): flight W thrust, S brake, mouse pitch/roll, Q/E yaw, Shift boost,
 ## Space flip; R release (Chase) / possess (orbit); Tab peek (Chase) / Tactical-Commander snap (orbit); orbit
 ## WASD pan, wheel zoom, Q/E rotate, H home, J alert jump (cycles 30 deg, over the pole, 120 deg, antipode),
-## P pole sweep on/off, N north-up on/off, V follow ship; M reduced motion, F1 HUD, Esc quit. Gamepad: LS/RT/LB/RB
+## P pole sweep on/off, N north-up on/off, V follow ship; K possess variant A (fixed 0.5 s) / B (turn floor,
+## <= 0.8 s; R0 A-177 A/B switch); M reduced motion, F1 HUD, Esc quit. Gamepad: LS/RT/LB/RB
 ## flight, D-pad Down release, Y possess, View peek/snap, RB alert jump, L3 home, LS pan, RT/LT zoom.
 ## Throttle is the KBM LEVER mode (W/S step 25 %, sticky) so a 15-minute session needs no held key.
 ## Args after `--`: `--tier=low|medium|high`, `--map=<id>`, `--script=tour` (Sux2Tour: loop, inverted pass, peek,
@@ -168,6 +169,8 @@ func _key(code: Key) -> void:
 			rig.orbit.follow(flight.p.normalized(), not rig.orbit.is_following())
 		KEY_M:
 			rig.set_reduced_motion(not rig.tr.reduced)
+		KEY_K:
+			rig.tr.possess_turn_floor = not rig.tr.possess_turn_floor
 		KEY_F1:
 			_label.visible = not _label.visible
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if (rig.tier == Sux2Rig.Tier.CHASE and _script.is_empty()) else Input.MOUSE_MODE_VISIBLE
@@ -309,8 +312,9 @@ func _hud() -> void:
 	if not _label.visible:
 		return
 	var ll: Vector2 = Sphere.lat_lon(flight.p)
-	_label.text = "S-UX-2  tier %s%s  %s  fps %d  rig %.0f us\nship %.0f m/s  AGL %.0f m  lat %.1f lon %.1f  cam near %.2f fov %.0f\nflips %d  fast %d  max roll %.0f deg/s  max turn %.0f deg/s  NaN %d\n%s" % [
-		Sux2Rig.Tier.keys()[rig.tier], " +peek" if rig.peeking else "", "REDUCED" if rig.tr.reduced else "", Engine.get_frames_per_second(),
+	_label.text = "S-UX-2  tier %s%s  %s  possess %s (K)  fps %d  rig %.0f us\nship %.0f m/s  AGL %.0f m  lat %.1f lon %.1f  cam near %.2f fov %.0f\nflips %d  fast %d  max roll %.0f deg/s  max turn %.0f deg/s  NaN %d\n%s" % [
+		Sux2Rig.Tier.keys()[rig.tier], " +peek" if rig.peeking else "", "REDUCED" if rig.tr.reduced else "",
+		_possess_label(), Engine.get_frames_per_second(),
 		_rig_us[_rig_us.size() - 1] if not _rig_us.is_empty() else 0.0, flight.v.length(),
 		flight.p.length() - flight.ground_radius(flight.p), rad_to_deg(ll.x), rad_to_deg(ll.y), cam.near, cam.fov,
 		metrics.flips, metrics.fast_frames, metrics.max_roll_dps, metrics.max_rot_dps, metrics.nan_frames,
@@ -318,12 +322,17 @@ func _hud() -> void:
 
 
 func _finish() -> void:
-	print("SUX2_SCENE tier=%s frames=%d frame_ms_p50=%.2f p95=%.2f rig_us_p50=%.1f p95=%.1f max=%.1f %s" % [
-		_tier, _frame, _pct(_ft, 0.5), _pct(_ft, 0.95), _pct(_rig_us, 0.5), _pct(_rig_us, 0.95), _pct(_rig_us, 1.0),
+	print("SUX2_SCENE tier=%s possess=%s frames=%d frame_ms_p50=%.2f p95=%.2f rig_us_p50=%.1f p95=%.1f max=%.1f %s" % [
+		_tier, _possess_label(), _frame, _pct(_ft, 0.5), _pct(_ft, 0.95), _pct(_rig_us, 0.5), _pct(_rig_us, 0.95), _pct(_rig_us, 1.0),
 		metrics.summary("scene")])
 	if not _shot.is_empty():
 		var _e: Error = get_viewport().get_texture().get_image().save_png(_shot)
 	get_tree().quit(0 if metrics.ok() else 1)
+
+
+## R0 A-177 A/B variant: B = possess stretched to the turn-rate floor (<= 0.8 s), A = 01's fixed 0.5 s.
+func _possess_label() -> String:
+	return "B_floor" if rig.tr.possess_turn_floor else "A_fixed"
 
 
 static func _pct(a: PackedFloat32Array, p: float) -> float:

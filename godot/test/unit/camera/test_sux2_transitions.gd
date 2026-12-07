@@ -222,3 +222,26 @@ func test_possess_against_the_view_heading_is_the_01_fixed_case() -> void:
 	assert_int(m.nan_frames).is_equal(0)
 	assert_int(m.flips).is_equal(0)
 	assert_int(absi(frames - roundi(_t.num("transitions", "possess_s") * FPS))).is_less_equal(1)
+
+
+func test_possess_turn_floor_flag_stretches_a_reversed_possess_within_the_cap() -> void:
+	# R0 A-177 A/B switch (camera.json transitions.possess_turn_floor): with the flag on, a ~180 deg possess takes
+	# the turn-rate floor clamped to possess_max_s, has no frame over 600 deg/s and ends exactly on the chase pose.
+	_rig.tr.possess_turn_floor = true
+	_rig.orbit.set_focus(_rig.orbit.d_f, -CamMath.perp(_flight.fwd, _rig.orbit.d_f).normalized(), 900.0)
+	_frames(20, null)
+	var m: Sux2Metrics = Sux2Metrics.new()
+	var before: Transform3D = _rig.xform
+	_rig.possess()
+	var cap: float = _t.num("transitions", "possess_max_s")
+	assert_float(rad_to_deg(_rig.tr.turn)).is_greater(170.0)
+	assert_float(_rig.tr.duration).is_equal_approx(minf(_rig.tr.turn_floor(Sux2Transition.Kind.POSSESS, _rig.tr.turn), cap), 1e-4)
+	assert_float(_rig.tr.duration).is_less_equal(cap)
+	assert_float(_rig.tr.duration).is_greater(_t.num("transitions", "possess_s"))
+	var frames: int = _play(m, before)
+	print(m.summary("possess_reversed_turn_floor") + " frames=%d T=%.3f turn_deg=%.0f" % [frames, _rig.tr.duration, rad_to_deg(_rig.tr.turn)])
+	assert_int(frames).is_less_equal(roundi(cap * FPS) + 1)
+	assert_bool(m.ok()).override_failure_message(m.summary("possess_reversed_turn_floor")).is_true()
+	assert_int(m.fast_frames).is_equal(0)
+	assert_float(_rig.xform.origin.distance_to(_rig.chase.xform.origin)).is_less(0.05)
+	assert_float(_rig.xform.basis.get_rotation_quaternion().angle_to(_rig.chase.xform.basis.get_rotation_quaternion())).is_less(1e-3)
