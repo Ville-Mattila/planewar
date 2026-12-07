@@ -3279,8 +3279,11 @@
       " R0 C1-07",
       " 06 UX-11"
     ],
-    "status": "todo",
-    "acceptance_append": "; reads camera.json per R0 A-43; values provisional until UX-59; ports the UX-02 rig per camera/MODULE.md Open items: up slew through CamMath.roll_toward at up_rate_max_dps (K12), roll target faded by (1 - w), speed-gated hover view; D0 reads the ship def's presentation.camera.chase_distance_m and falls back to camera.json chase.distance_m when absent (R0 A-177)"
+    "status": "done",
+    "acceptance_append": "; reads camera.json per R0 A-43; values provisional until UX-59; ports the UX-02 rig per camera/MODULE.md Open items: up slew through CamMath.roll_toward at up_rate_max_dps (K12), roll target faded by (1 - w), speed-gated hover view; D0 reads the ship def's presentation.camera.chase_distance_m and falls back to camera.json chase.distance_m when absent (R0 A-177)",
+    "merged": "2026-12-07",
+    "pr": 261,
+    "notes": "ChaseController; min 2.75 m AGL, 0 flips, per-ship D0 from GD-60; review round 2 approve"
   },
   {
     "id": "UX-13",
