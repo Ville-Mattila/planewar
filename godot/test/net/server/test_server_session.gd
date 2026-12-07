@@ -115,9 +115,15 @@ func test_ai_runs_only_inside_step_and_add_bot_forwards_to_the_driver() -> void:
 	var rig: ServerRig = ServerRig.new(w, WorldTestKit.content(), spy)
 	spy.budget = rig.session.budget
 	assert_object(rig.session.ai()).is_same(spy)
-	assert_bool(rig.session.add_bot(2, &"hard")).is_true()
-	assert_bool(rig.session.add_bot(3, &"impossible")).is_false()
+	rig.session.add_bot(2, &"hard")                                  # R0 A-180: -> void
 	assert_array(Array(spy.scheduled)).contains_exactly([22])
+	assert_array(Array(rig.session.bot_slot)).contains_exactly([2])
+	assert_array(Array(rig.session.bot_tier)).contains_exactly([2])
+	rig.session.add_bot(3, &"impossible")                            # unknown difficulty: Log.error, no change
+	rig.session.add_bot(ServerSession.SLOTS, &"easy")               # slot out of range: Log.error, no change
+	assert_array(Array(spy.scheduled)).contains_exactly([22])
+	assert_array(Array(rig.session.bot_slot)).contains_exactly([2])
+	assert_array(Array(rig.session.bot_tier)).contains_exactly([2])
 	assert_array(Array(rig.session.match_slots())).contains_exactly([2])
 	var cs: ClientSession = rig.add_client(0, 0)
 	var t0: int = w.tick()

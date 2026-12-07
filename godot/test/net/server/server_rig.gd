@@ -16,6 +16,12 @@ var slots: PackedInt32Array = PackedInt32Array()
 var senders: Array[InputSender] = []
 var ch3: Array[PackedInt32Array] = []       ## per client: channel-3 messages in arrival order
 var ch3_tick: Array[PackedInt32Array] = []  ## per client: rig tick of each ch3 entry
+var meta_count: Array[PackedInt32Array] = []       ## per client, per roster index: ENTITY_META entries received
+var possessed_count: Array[PackedInt32Array] = []  ## per client, per roster index: POSSESSED events received
+var load_at: PackedInt32Array = PackedInt32Array()   ## per client: rig step from which LOADING clients send LOADED
+var _scratch_roster: Roster = Roster.new()
+var _scratch_slots: PackedInt32Array = PackedInt32Array()
+var _scratch_events: Array[WireEvent] = []
 var steps: int = 0
 
 
@@ -42,9 +48,14 @@ func add_client(slot: int, team: int, seat: bool = true) -> ClientSession:
 	clients.append(cs)
 	endpoints.append(ep)
 	var _s: bool = slots.push_back(slot)
+	var _l: bool = load_at.push_back(0)
 	senders.append(InputSender.new())
 	ch3.append(PackedInt32Array())
 	ch3_tick.append(PackedInt32Array())
+	var mc: PackedInt32Array = PackedInt32Array()
+	var _m: int = mc.resize(Roster.CAPACITY)
+	meta_count.append(mc)
+	possessed_count.append(mc.duplicate())
 	var _c: int = ep.packet.connect(_log.bind(k))
 	return cs
 
@@ -59,6 +70,16 @@ func _log(_conn: int, channel: int, bytes: PackedByteArray, k: int) -> void:
 		extra = KeyframeCodec.scope_of(bytes)
 	var _a: bool = ch3[k].push_back(bytes[0] | (extra << 8))
 	var _b: bool = ch3_tick[k].push_back(steps)
+	_scratch_slots.clear()
+	if bytes[0] == Protocol.ENTITY_META and RosterCodec.decode_meta(bytes, _scratch_roster, _scratch_slots) > 0:
+		for i: int in _scratch_slots:
+			meta_count[k][i] += 1
+	elif bytes[0] == Protocol.EVENTS:
+		_scratch_events.clear()
+		if EventCodec.decode(bytes, _scratch_events) > 0:
+			for e: WireEvent in _scratch_events:
+				if e.kind == Protocol.EventKind.POSSESSED and e.v[0] >= 0 and e.v[0] < Roster.CAPACITY:
+					possessed_count[k][e.v[0]] += 1
 
 
 ## `n` server ticks, each followed by one tick of every client.
@@ -67,9 +88,10 @@ func step(n: int = 1) -> void:
 		clock.advance_tick()
 		session.tick()
 		steps += 1
-		for cs: ClientSession in clients:
+		for k: int in clients.size():
+			var cs: ClientSession = clients[k]
 			cs.tick()
-			if cs.state == ClientSession.State.LOADING:
+			if cs.state == ClientSession.State.LOADING and steps >= load_at[k]:
 				cs.mark_loaded(zero_hash())
 
 

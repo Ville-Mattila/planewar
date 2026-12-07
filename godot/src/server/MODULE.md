@@ -80,7 +80,7 @@ var flags: ServerFlags; var session: ServerSession
 func start(s: ServerSession, listeners: Array[Transport]) -> void   # then one session.tick() per _physics_process
 
 class_name ServerSession extends RefCounted           # server/server_session.gd: the 04 s7 loop
-const SLOTS: int; const BOT_TIERS: Array[StringName]; const TRANSPORT_SHIFT: int; const NO_SEAT: int   # 8; easy normal hard brutal; 16; -1
+const SLOTS: int; const TRANSPORT_SHIFT: int; const NO_SEAT: int   # 8; 16; -1
 var budget: TickBudget; var feed: ServerFeed; var phase: int; var limits: LinkLimits; var replay: ReplayWriter   # phase = Protocol.SessionPhase (PLAYING until NET-22)
 var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
 var refused: int; var commands_applied: int; var commands_rejected: int
@@ -90,9 +90,10 @@ func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, de
 func world() -> SimWorld;  func ai() -> AiDriver;  func peers() -> Array[ServerPeer];  func peer_of_slot(slot: int) -> ServerPeer
 func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now_ms() -> int;  func match_slots() -> PackedInt32Array
 func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void
-func add_bot(slot: int, difficulty: StringName) -> bool   # forwards to AiDriver.schedule_bot(slot, BOT_TIERS.find(difficulty)); false: bad slot / difficulty
+func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.schedule_bot until AiDriver.add_bot exists (R0 A-181); bad slot / difficulty: Log.error, no change
 func claim_seat(p: ServerPeer) -> int                 # first free human seat or NO_SEAT (ServerIngress)
 func tick() -> void
+# `_init` / `add_transport` supersede 01 s9.4 (R0 A-180)
 
 class_name ServerIngress extends RefCounted           # server/server_ingress.gd: steps 2-3, static
 const HINT_BYTES: int; const REQUEST_BYTES: int; const LEAVE_BYTES: int   # 8; 2; 2
@@ -129,7 +130,7 @@ func row_of_slot(s: int) -> int;  func id_at(i: int) -> int   # entity slot -> r
 func pilot_block(world: SimWorld, id: int, out: PilotBlock) -> bool   # own possessed ship's 15 B block; boost rule S6
 
 class_name ShotHarvest extends RefCounted             # server/shot_harvest.gd: the tick's new slug / flak / rail shots
-const STRAIGHT_KINDS: int
+const KIND_BITS: int; const STRAIGHT_KINDS: int
 var buffer: ShotBuffer
 func harvest(world: SimWorld, tick: int) -> void
 ```
@@ -157,13 +158,19 @@ ServerSession (NET-15; tests in parentheses):
    phase (`test_server_session.gd` phase timings). Signal handlers only gate and queue (I1); the sim sees work only in
    COMMANDS / INPUTS, peers in connection order, so a LocalTransport run replays identically.
 2. S2: the AiDriver is attached with `set_ai_hook` once in `_init` and is called only from inside `SimWorld.step()` (phase
-   SIM); `add_bot` forwards to `AiDriver.schedule_bot` and nothing else (R0 C2-04; the spy driver test).
+   SIM); `add_bot` forwards to `AiDriver.schedule_bot` until `AiDriver.add_bot` exists (R0 C2-04, A-181) and records
+   `bot_slot` / `bot_tier`; a bad slot or unknown difficulty is `Log.error` with no call and no change (the spy driver test).
 3. S3: one `prepare_tick` and one `Interest.begin_tick` per new world tick; nothing is encoded for a tick that did not advance.
 4. S4: channel-3 order per peer and tick: ENTITY_META -> KEYFRAME -> TEAM_DETAIL(FULL) (scope ALL only; ROSTER_REPAIR has
    none after it) -> POSSESSED for new roster entries -> EVENTS -> ROSTER_REMOVE. META covers every record index of the
    KEYFRAME (R0 B.19 A-101), so the client applies it on arrival without a MISSING_ROSTER hold; no SNAPSHOT goes to a peer
-   in its keyframe's tick; the join KEYFRAME waits for the peer's first C tick (<= 15 ticks) so it carries the whole
-   interest set; MATCH_STATE(PLAYING) follows it once.
+   in its keyframe's tick. The join KEYFRAME is held to the peer's first tier-C tick of its interest schedule, at most one
+   tier-C period (`InterestClient.c_period`) after LOADED, so it carries the whole interest set. Pre-join rule: until that
+   KEYFRAME nothing is sent to the peer on any channel and it has no interest state (no assignment, no roster entry, no
+   META, no POSSESSED, no ROSTER_REMOVE); the join tick sends META for exactly the KEYFRAME's indices, then the KEYFRAME,
+   TEAM_DETAIL(FULL), MATCH_STATE(PLAYING) once, then POSSESSED / EVENTS. After the join the peer's Roster, its
+   InterestClient roster and the client's roster hold the same indices (`test_server_session_join.gd`, join phases 0-14).
+   An INTEREST_HINT pumped before LOADED is kept across `ServerPeer.begin_play`.
 5. S5: every frame row is filled by `set_entity`, then `set_barrel(i, NetDefs.barrel_byte(def_id, elevation))` with
    NetDefs of the ContentSet the clients load; elevation = `SimView.barrel_elevation(id)` for a def with a barrel, 0.0
    otherwise (barrel_byte is -1 there: no byte) (net N11, R0 B.32 A-156; zero MALFORMED with a slewed Crawler on every
@@ -215,7 +222,8 @@ with the same bytes (5.3 ms with the S5 barrel call on every row).
 `godot/test/net/server/test_client_link.gd` (handshake, timeouts, queues, strikes, `HelloMsg`, `LinkLimits`),
 `godot/test/net/server/test_link_rates.gd` (every 04 s11.4 rate row), `godot/test/net/server/test_token_bucket.gd`.
 NET-15: `test_server_session.gd` (join order META -> KEYFRAME -> TEAM_DETAIL(FULL) with no hold, ROSTER_REPAIR, AI only in
-step + add_bot, phase timings, refusals, replay PROJECTILES), `test_server_session_pilot.gd` (slewed Crawler, boost cycle),
+step + add_bot, phase timings, refusals, replay PROJECTILES), `test_server_session_join.gd` (anchored late joiner at every
+join phase: A-101 order, single META / POSSESSED, rosters in step, hint kept), `test_server_session_pilot.gd` (slewed Crawler, boost cycle),
 `test_server_session_canonical.gd` (8 clients, canonical scene, bytes), `test_tick_budget.gd`, `test_server_flags.gd`
 (+ main.tscn); helpers `server_rig.gd` (ServerRig), `server_canon.gd` (ServerCanon); bench `test/perf/bench_server_session.tscn`.
 
@@ -229,6 +237,8 @@ extend the S4 order test if it is on channel 3.
 
 ## Open items
 
+- needs AI-28: `AiDriver.add_bot(slot, profile_id)` (05:106, R0 A-181). needs NET-22: forward `add_bot` to it and delete
+  `_BOT_TIERS`. needs NET-20: `LinkLimits.kick_ban_ms` (REFUSE(RATE_LIMIT) for a kicked peer reconnecting, server I6).
 - needs NET-16: `ProtocolValidator.check` before `apply_command` in `ServerIngress._command`. needs NET-19: POSSESS_ACK
   (carries the epoch; tests read `epoch_of`), RELEASED, LINK_BRIDGE from `InputBuffer.bridge`. needs NET-20: reconnect
   (the WELCOME secret is random and unused). needs NET-22: SessionPhase lifecycle, MatchConfig seats, content / map hash,
