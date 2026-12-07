@@ -20,7 +20,7 @@ Anything not listed is private (prefix `_`).
 
 ```gdscript
 class_name Protocol                                   # net/protocol.gd; all static (04 s2)
-const PROTOCOL_VERSION: int                           # 3 (NET-63 tow events + flags bit 6; 2 = NET-61 barrel byte, R0 B.31 A-152); bump on any layout change (04 s2.2)
+const PROTOCOL_VERSION: int                           # 4 (NET-65 pilot block TOWING bit, R0 A-178; 3 = NET-63 tow events + flags bit 6; 2 = NET-61 barrel byte, R0 B.31 A-152); bump on any layout change (04 s2.2)
 const HELLO: int .. const DOCTRINE_PICK: int          # client -> server ids 0x01-0x0D (04 s2.3)
 const WELCOME: int .. const LOBBY_STATE: int          # server -> client ids 0x80-0x93
 const INVALID_ID: int; const SERVER_TO_CLIENT_MIN: int
@@ -188,11 +188,11 @@ static func dr_levels(pos_q: int, fine: int, dticks: int, grav: bool, g: float, 
 static func dr_fine(pos_q: int, fine: int, dticks: int, grav: bool, g: float, dt: float) -> int;  static func pack_fine(e: int, n: int, u: int) -> int;  static func fine_axis(fine: int, axis: int) -> int;  static func fine_from_bits(bits: int) -> int;  static func bits_from_fine(fine: int) -> int
 static func vel_close(a: int, b: int) -> bool;  static func levels_ok(l: Vector3i) -> bool;  static func make_blip(pos_q: int, alt_m: float, state: int) -> int;  static func blip_pos(cell: int, blip: int) -> int;  static func blip_state(blip: int) -> int;  static func entry_blip(pos_q: int, flag_b: int, fine: int, dticks: int, grav: bool, g: float, dt: float) -> int   # NET-54
 
-class_name PilotBlock extends RefCounted              # net/pilot_block.gd: 15 B, wire integers, clamped on write
-const BYTES: int
+class_name PilotBlock extends RefCounted              # net/pilot_block.gd: 15 B, wire integers, clamped on write; byte 11 = dock_state bits 0-1 | TOWING bit 7 (NET-65, R0 A-178), decoder masks 0x03
+const BYTES: int;  const DOCK_MASK: int;  const TOWING_BIT: int
 enum Boost { READY, ACTIVE, COOLDOWN }
 var fuel_ds: int;  var ammo: int;  var bombs: int;  var rockets: int;  var hull: int;  var incoming_rockets: int;  var boost_state: int;  var flip_cooldown: int
-var dock_state: int;  var service_refuel: int;  var service_rearm: int;  var service_repair: int;  static func boost_byte(phase: int, remaining01: float) -> int
+var dock_state: int;  var towing: bool;  var service_refuel: int;  var service_rearm: int;  var service_repair: int;  static func boost_byte(phase: int, remaining01: float) -> int
 func write(buf: PackedByteArray, at: int) -> int;  func read(buf: PackedByteArray, at: int) -> bool;  func boost_cooldown01() -> float;  func service01() -> Vector3;  func copy_from(o: PilotBlock) -> void;  func to_bytes() -> PackedByteArray
 
 class_name PilotWire                                  # net/pilot_wire.gd: 8-byte PilotInput wire form (04 s2.4, R0 C2-09); static, pure

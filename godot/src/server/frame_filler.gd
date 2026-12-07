@@ -182,6 +182,7 @@ func pilot_block(world: SimWorld, id: int, out: PilotBlock) -> bool:
 	out.boost_state = PilotBlock.boost_byte(phase, rem)
 	out.flip_cooldown = roundi(view.flip_cooldown01(id) * 255.0)
 	out.dock_state = view.dock_state(id)
+	out.towing = (world.store().flags[EntityId.slot(id)] & EntityStore.F_TETHERED) != 0   # a ship's F_TETHERED = it tows a wreck (cargo never sets it), R0 A-178
 	var sp: Vector3 = view.service_progress(id)
 	out.service_refuel = roundi(clampf(sp.x, 0.0, 1.0) * 255.0)
 	out.service_rearm = roundi(clampf(sp.y, 0.0, 1.0) * 255.0)
