@@ -22,6 +22,7 @@ var _size: PackedFloat32Array = PackedFloat32Array()
 var _ids: Array[StringName] = []
 var _quads: PackedInt32Array = PackedInt32Array()
 var _live_quads: int = 0
+var _live_by_id: Dictionary = {}   ## id -> live count (kept in step with visible nodes)
 var _next: int = 0
 var _materials: Dictionary = {}   ## id -> ShaderMaterial
 var _meshes: Array[Mesh] = []
@@ -91,10 +92,7 @@ func live_quads() -> int:
 
 ## Live effects of one id.
 func live_of(id: StringName) -> int:
-	var c: int = 0
-	for i: int in _nodes.size():
-		if _nodes[i].visible and _ids[i] == id:
-			c += 1
+	var c: int = _live_by_id.get(id, 0)
 	return c
 
 
@@ -164,10 +162,18 @@ func _claim(id: StringName) -> int:
 		dropped += 1
 		return -1
 	_live_quads += q - freed
+	if _nodes[i].visible:
+		_bump(_ids[i], -1)
+	_bump(id, 1)
 	_quads[i] = q
 	_ids[i] = id
 	_age[i] = 0.0
 	return i
+
+
+func _bump(id: StringName, by: int) -> void:
+	var c: int = _live_by_id.get(id, 0)
+	_live_by_id[id] = c + by
 
 
 func _finish_spawn(i: int, id: StringName) -> void:
@@ -183,6 +189,7 @@ func clear() -> void:
 	for n: MeshInstance3D in _nodes:
 		n.visible = false
 	_live_quads = 0
+	_live_by_id.clear()
 	_quads.fill(0)
 
 
@@ -197,6 +204,7 @@ func update(delta: float) -> void:
 		if t >= 1.0:
 			n.visible = false
 			_live_quads -= _quads[i]
+			_bump(_ids[i], -1)
 			_quads[i] = 0
 			continue
 		if _size[i] < 0.0:

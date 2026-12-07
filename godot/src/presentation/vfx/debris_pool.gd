@@ -1,9 +1,9 @@
 class_name DebrisPool
 extends Node3D
 ## `vfx_debris` (07 s6): up to 200 ballistic chunks in three MultiMeshes (three chunk meshes), CPU-integrated with
-## analytic gravity, no physics engine (ADR-06 allowance): pos = p0 + v t - up g t^2 / 2 along the launch up. A
+## analytic gravity, no physics engine (ADR-06 allowance): pos = p0 + v t - up g t^2 / 2 along the launch point's radial. A
 ## chunk never sinks below its launch radius (it rests on the ground) and shrinks away over the last part of its
-## life. The ring recycles the oldest chunk when full. Each live chunk counts as one particle quad.
+## life. The ring recycles the oldest chunk when full. Chunks are not charged to `VfxPool.quad_cap` (07 s5.3 puts debris in the MultiMesh row); the 200 cap is their own.
 
 const CAPACITY: int = 200
 const KINDS: int = 3

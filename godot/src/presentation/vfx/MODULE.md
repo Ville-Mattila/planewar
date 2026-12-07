@@ -96,7 +96,7 @@ func drain(events: Array[SimEvent], view: SimView) -> int
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`. Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (dev box, high tier, A/B): frame delta p50 1.94 ms with 1,107 live quads and 200 debris chunks.
+`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`. Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (indicative, dev box; pinned-runner row is ART-41): saturated 2,000-quad stress (`peak_quads == quad_cap`, 200 debris chunks, 700 slots) adds p50 3.36 / 3.74 / 3.80 ms over the empty scene in three A/B runs, i.e. over the 2 ms gate on this box (Ryzen AI 9 HX 370, RTX 5070 Laptop); not tuned to pass.
 
 ## How to add X
 

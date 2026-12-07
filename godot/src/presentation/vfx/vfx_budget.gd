@@ -14,13 +14,13 @@ const TABLE: Dictionary = {
 	&"vfx_muzzle_flash": [32, 2],
 	&"vfx_tracer": [32, 2],
 	&"vfx_hit_spark": [32, 6],
-	&"vfx_smoke_trail": [32, 1],
+	&"vfx_smoke_trail": [32, 1],   # 07 s6 says 300 (the ART-17 puff pool owns that cap)
 	&"vfx_rocket_flame": [32, 2],
 	&"vfx_flak_burst": [16, 8],
 	&"vfx_rail_beam": [4, 2],
 	&"vfx_bomb_impact_s": [8, 25],
 	&"vfx_bomb_impact_l": [3, 49],
-	&"vfx_debris": [200, 1],
+	&"vfx_debris": [200, 1],   # unused here: DebrisPool is not charged to the quad budget
 	&"vfx_explosion_ship": [6, 24],
 	&"vfx_explosion_structure": [3, 48],
 	&"vfx_explosion_reactor": [1, 48],

@@ -45,39 +45,40 @@ func test_caps_hold_for_every_id_under_spam() -> void:
 		assert_int(_pool.live_of(StringName(id))).is_less_equal(VfxBudget.cap(StringName(id)))
 
 
-func test_two_thousand_quad_stress_respects_the_tier_cap() -> void:
+## Quads of the visible effect nodes, recounted from their shared per-id material (independent of `live_quads()`).
+func _recount(pool: VfxPool) -> int:
+	var by_material: Dictionary = {}
+	for id: String in VfxCatalog.ids():
+		by_material[pool.material_for(StringName(id))] = StringName(id)
+	var total: int = 0
+	for c: Node in pool.get_children():
+		var n: MeshInstance3D = c as MeshInstance3D
+		if n != null and n.visible:
+			total += VfxBudget.quads(by_material[n.material_override])
+	return total
+
+
+func test_two_thousand_quad_stress_saturates_and_respects_the_tier_cap() -> void:
+	var ids: PackedStringArray = VfxCatalog.ids()
+	var cap_sum: int = 0
+	for id: String in ids:
+		cap_sum += VfxBudget.cap(StringName(id)) * VfxBudget.quads(StringName(id))
+	assert_int(cap_sum).is_greater(2000)   # the per-id caps alone cannot hold the pool under 2,000
 	for cap: int in [500, 1000, 2000]:
-		_pool.clear()
-		_pool.quad_cap = cap
-		_pool.dropped = 0
-		var ids: PackedStringArray = VfxCatalog.ids()
-		for i: int in 6000:
-			var id: StringName = StringName(ids[i % ids.size()])
-			var _s: bool = _pool.spawn(id, SURFACE + Vector3(float(i % 50), 0.0, 0.0), 1.0)
-			if i % 7 == 0:
-				_pool.update(0.016)
-			assert_int(_pool.live_quads()).is_less_equal(cap)
-	# 2,000 quads asked at once on a pool big enough for them: the budget refuses the overflow.
-	_pool.clear()
-	_pool.quad_cap = 2000
-	_pool.dropped = 0
-	var big: VfxPool = auto_free(VfxPool.new())
-	add_child(big)
-	big.setup(2100)
-	big.quad_cap = 2000
-	var ok: int = 0
-	for i: int in 2100:
-		if big.spawn(&"vfx_unlisted_quad_probe", SURFACE):
-			ok += 1
-	assert_int(ok).is_equal(0)   # unknown ids spawn nothing
-	for i: int in 2100:
-		var _s2: bool = big.spawn(&"vfx_hit_spark", SURFACE)
-		var _s3: bool = big.spawn(&"vfx_dust_plume", SURFACE)
-		var _s4: bool = big.spawn(&"vfx_exhaust_burst", SURFACE)
-		var _s5: bool = big.spawn(&"vfx_explosion_ship", SURFACE)
-		var _s6: bool = big.spawn(&"vfx_bomb_impact_s", SURFACE)
-	assert_int(big.live_quads()).is_less_equal(2000)
-	assert_int(big.live_quads()).is_greater(0)
+		var big: VfxPool = auto_free(VfxPool.new())
+		add_child(big)
+		big.setup(700)   # enough slots that `quad_cap`, not the slot count, is the binding limit
+		big.quad_cap = cap
+		var peak: int = 0
+		for i: int in 3000:
+			var _s: bool = big.spawn(StringName(ids[i % ids.size()]), SURFACE + Vector3(float(i % 50), 0.0, 0.0))
+			if i % 500 == 499:
+				big.update(0.001)   # a sliver of time: nothing expires, the load stays saturated
+			assert_int(big.live_quads()).is_less_equal(cap)
+			assert_int(_recount(big)).is_equal(big.live_quads())
+			peak = maxi(peak, big.live_quads())
+		assert_int(big.dropped).is_greater(0)   # the budget refused spawns: it is the binding limit
+		assert_int(peak).is_greater(cap - VfxBudget.quads(&"vfx_bomb_impact_l"))   # saturated to within one heavy effect
 
 
 func test_quads_are_released_when_effects_expire() -> void:
@@ -156,6 +157,19 @@ func test_debris_ring_never_exceeds_capacity() -> void:
 		var mm: MultiMeshPool = d.get_child(k) as MultiMeshPool
 		assert_int(mm.multimesh.visible_instance_count).is_less_equal(DebrisPool.CAPACITY)
 	assert_int(d.get_child_count()).is_equal(DebrisPool.KINDS)
+
+
+func test_router_death_throws_debris() -> void:
+	var d: DebrisPool = auto_free(DebrisPool.new())
+	add_child(d)
+	d.setup()
+	var router: VfxRouter = VfxRouter.new(_pool, null, d)
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.DEATH
+	ev.pos = SURFACE
+	var _n: int = router.handle(ev, StubSimView.new())
+	d.update(0.0)
+	assert_int(d.live_count()).is_equal(VfxRouter.DEBRIS_DEATH)
 
 
 func test_router_throws_debris_and_leaves_scorch() -> void:

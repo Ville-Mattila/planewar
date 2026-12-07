@@ -237,6 +237,6 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## How to add X
 
-- A new effect: add its row to `VfxCatalog.TABLE`, route it in `VfxRouter.route`, list it in `content/vfx_prewarm.json`; extend `test_vfx_router.gd`.
+- A new effect: see `vfx/MODULE.md`.
 - A new sound or bus: see `audio/MODULE.md`.
 - A new view class: give the def `presentation.far_mesh_node`, or extend `EntityClassTable._add` bucketing; keep the group count <= 8.

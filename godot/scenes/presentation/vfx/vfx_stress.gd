@@ -1,17 +1,17 @@
 class_name VfxStress
 extends Node3D
-## ART-16 stress scene: a flat ground patch on the moon surface with set A effects spawned at a steady rate so the
-## pools sit at their caps (2,000 particle quads, 200 debris chunks, 256 scorch quads). Args after `--`:
+## ART-16 stress scene: a flat ground patch on the moon surface with every catalog effect spawned at a steady rate so
+## the particle-quad budget is the binding limit (`peak_quads == quad_cap`, `dropped > 0`; 700 slots, 200 debris
+## chunks, 256 scorch quads). Args after `--`:
 ## `--frames=N` (print timing and quit; default 240), `--fx=0|1|2` (0 = same scene, no effects: the baseline; 2 = A/B in one run: first half off, second half on),
 ## `--tier=low|medium|high` (quad cap 500 / 1,000 / 2,000), `--shot=<png>`. Not shipped; measurement only.
 
 const WARMUP_FRAMES: int = 60
-const SPAWNS_PER_FRAME: int = 12
+const SPAWNS_PER_FRAME: int = 40
+const SLOTS: int = 700
 const PATCH_M: float = 120.0
 const GROUND_M: float = 600.0
 const QUAD_CAPS: Dictionary = {"low": 500, "medium": 1000, "high": 2000}
-const SET_A: Array[StringName] = [&"vfx_muzzle_flash", &"vfx_hit_spark", &"vfx_flak_burst", &"vfx_bomb_impact_s",
-	&"vfx_rocket_flame", &"vfx_explosion_ship", &"vfx_bomb_impact_l", &"vfx_dust_plume"]
 
 var frames_target: int = 240
 var fx_on: bool = true
@@ -22,6 +22,7 @@ var _pool: VfxPool
 var _debris: DebrisPool
 var _decals: DecalPool
 var _weapons: WeaponVfx
+var _ids: PackedStringArray = VfxCatalog.ids()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _frame: int = 0
 var _frame_ms: PackedFloat32Array = PackedFloat32Array()
@@ -48,7 +49,7 @@ func _ready() -> void:
 	_build_world()
 	_pool = VfxPool.new()
 	add_child(_pool)
-	_pool.setup(256)
+	_pool.setup(SLOTS)
 	_pool.quad_cap = QUAD_CAPS.get(tier, 2000)
 	_debris = DebrisPool.new()
 	add_child(_debris)
@@ -92,7 +93,7 @@ func _spot() -> Vector3:
 func _spawn_wave() -> void:
 	for i: int in SPAWNS_PER_FRAME:
 		var at: Vector3 = _spot()
-		var id: StringName = SET_A[_rng.randi() % SET_A.size()]
+		var id: StringName = StringName(_ids[_rng.randi() % _ids.size()])
 		match id:
 			&"vfx_muzzle_flash":
 				var _m: bool = _weapons.muzzle(at + Vector3(0.0, 0.0, 8.0), Vector3.RIGHT)
