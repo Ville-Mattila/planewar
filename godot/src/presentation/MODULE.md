@@ -169,6 +169,7 @@ const MIN_LENGTH_M: float = 0.6
 const WIDTH_M: float = 0.3
 const NEUTRAL: Color = Color(1.0, 0.91, 0.66)
 var faces: Array[MultiMeshPool] = []
+var weapon_driver: WeaponVfxDriver = null   # ART-42: optional; sync() ends with weapon_driver.observe(view, ids)
 var dropped: int = 0
 func setup(capacity_per_face: int) -> void
 static func face_of(d: Vector3) -> int
