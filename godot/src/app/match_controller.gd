@@ -14,6 +14,7 @@ signal possession_changed(id: int)
 signal paused_changed(on: bool)
 
 const MAX_CATCH_UP: int = 4   ## sim ticks per frame after a stall; the rest of the debt is dropped, never replayed
+const CHASE_HUD_SCENE: String = "res://scenes/ui/chase_hud.tscn"
 
 var router: InputRouter = InputRouter.new()
 var bindings: BindingStore = BindingStore.new()
@@ -22,6 +23,7 @@ var render: LocalRenderPose = LocalRenderPose.new()
 var setup: MatchSetup = null
 var possessed_id: int = 0                 ## the local slot's possessed EntityId, 0 = commanding
 var last_error: String = ""
+var hud_host: ChaseHudHost = null          ## UX-54: set by `attach_hud`
 
 var _content: ContentSet = null
 var _session: ServerSession = null
@@ -301,3 +303,42 @@ func load_file(path: String, content: ContentSet) -> Result:
 	if not FileAccess.file_exists(path):
 		return Result.failure(ERR_FILE_NOT_FOUND, "no save at %s" % path)
 	return load_bytes(FileAccess.get_file_as_bytes(path), content)
+
+
+## UX-54: instantiates the Chase HUD under `root` (the HudRoot) and feeds it the active view, the possessed id and the Core
+## shield end; layout follows the root's size, the profile its `profile_changed`. Nothing possessed hides every widget.
+func attach_hud(root: HudRoot) -> ChaseHudHost:
+	if hud_host != null:
+		return hud_host   # single-call: a second attach returns the existing host, no second HUD or connections
+	var hud: ChaseHud = (load(CHASE_HUD_SCENE) as PackedScene).instantiate() as ChaseHud
+	root.add_child(hud)
+	hud_host = ChaseHudHost.new()
+	hud_host.name = "ChaseHudHost"
+	hud_host.hud = hud
+	add_child(hud_host)
+	hud_host.bind_input(router, bindings)
+	var _a: int = possession_changed.connect(_sync_hud)
+	var _b: int = root.resized.connect(_layout_hud.bind(root))
+	var _c: int = root.profile_changed.connect(_on_hud_profile)
+	_layout_hud(root)
+	hud.set_profile(root.profile)
+	_sync_hud(possessed_id)
+	return hud_host
+
+
+func _sync_hud(id: int) -> void:
+	if hud_host == null or _session == null:
+		return
+	hud_host.view = view()
+	hud_host.local_player = setup.local_slot
+	hud_host.possessed_id = id
+	hud_host.shield_until_s = _content.match_rules.core_shield_until_s if _content.match_rules != null else 0.0
+	hud_host.refresh()
+
+
+func _layout_hud(root: HudRoot) -> void:
+	hud_host.hud.layout(root.size)
+
+
+func _on_hud_profile(p: UiScale.Profile) -> void:
+	hud_host.hud.set_profile(p)
