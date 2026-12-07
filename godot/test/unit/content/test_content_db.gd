@@ -253,3 +253,20 @@ func test_sim_world_from_content_set_loads_cradle() -> void:
 	var rules: MatchRules = DART_KIT.rules()
 	var res: Result = w.load_map(map, 7, rules)
 	assert_bool(res.ok).is_true()
+
+
+## CONTENT-10 (N3): a load_mod_pack that fails before ingest (path outside user://mods/, or unreadable dir) clears the
+## previous set too, so content_set() is null after any failed load.
+func test_content_set_null_after_failed_mod_pack() -> void:
+	var ok: Result = ContentDB.load_all()
+	assert_bool(ok.ok).is_true()
+	assert_object(ContentDB.content_set()).is_not_null()
+	var outside: Result = ContentDB.load_mod_pack("res://content/defs/")
+	assert_bool(outside.ok).is_false()
+	assert_object(ContentDB.content_set()).is_null()
+	assert_bool(ContentDB.is_loaded()).is_false()
+	var ok2: Result = ContentDB.load_all()
+	assert_bool(ok2.ok).is_true()
+	var missing: Result = ContentDB.load_mod_pack("user://mods/no_such_pack_content10/")
+	assert_bool(missing.ok).is_false()
+	assert_object(ContentDB.content_set()).is_null()
