@@ -171,7 +171,12 @@ func _load_optional() -> void:
 		var d: DoctrineDef = DoctrineDef.from_dict(e)
 		_take(d, "doctrines.json")
 		_s.doctrines.append(d)
-	for e: Dictionary in _entries(_top("bot_profiles.json"), "bot_profiles", "bot_profiles.json"):
+	var bp_top: Dictionary = _top("bot_profiles.json")
+	for blk: String in ["perception", "threat", "opening_book"]:
+		if typeof(bp_top.get(blk)) == TYPE_DICTIONARY:
+			var bd: Dictionary = bp_top[blk]
+			_s.bot_blocks[blk] = bd
+	for e: Dictionary in _entries(bp_top, "bot_profiles", "bot_profiles.json"):
 		var b: BotProfileDef = BotProfileDef.from_dict(e)
 		_take(b, "bot_profiles.json")
 		_s.bot_profiles.append(b)

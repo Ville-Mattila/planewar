@@ -1,10 +1,9 @@
 class_name Ai23Kit extends RefCounted
-## AI-23 fixtures: the shipped defs plus the AI-14 autopilots (`Ai14Kit`), `ai23_params.json` (the book constants until
-## bot_profiles.json carries them) and `ai23_books.json` (six books on the R0 B.6 start kit, 3 doctrines x 2 variants,
+## AI-23 fixtures: the shipped defs plus the AI-14 autopilots (`Ai14Kit`), the shipped `bot_profiles.json` `opening_book` block (the book constants) and `ai23_books.json` (six books on the R0 B.6 start kit, 3 doctrines x 2 variants,
 ## in the 05 s7.3 grammar; AI-24 ships the real ones), the cradle map's feature list, and a 1v1 world on cradle (slots 0
 ## and 2, 90 degrees apart, O-5; the cradle's baked terrain since BUG-3, its start slots, Ore Fields and Cold Traps) with both players' start kits and a Commander driver.
 
-const PARAMS: String = "res://test/sim/ai/ai23_params.json"
+const PARAMS: String = "res://content/defs/bot_profiles.json"   # AI-58: the shipped `opening_book` block (was ai23_params.json)
 const BOOKS: String = "res://test/sim/ai/ai23_books.json"
 const SHIPPED: String = "res://content/defs/build_orders.json"   # AI-24: the books the game ships; SC-41 runs these
 const MAPS: String = "res://content/maps/"
@@ -26,9 +25,9 @@ static func def(id: StringName) -> int:
 static func params() -> BookParams:
 	if _params == null:
 		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(PARAMS))
-		assert(v is Dictionary, "ai23_params.json must parse")
-		_params = BookParams.from_dict(v)
-		assert(_params != null, "ai23_params.json must carry every BookParams key")
+		assert(v is Dictionary, "bot_profiles.json must parse")
+		_params = BookParams.from_dict((v as Dictionary)["opening_book"])
+		assert(_params != null, "bot_profiles.json must carry every BookParams key")
 	return _params
 
 
@@ -96,8 +95,8 @@ static func ground(w: SimWorld, d: Vector3) -> Vector3:
 ## (the stand-in for the sim marking them, see the PR), and a driver running the four ship brains and the intel of
 ## teams 0 and 1; `with_enemy` false leaves slot 2 empty (SC-40). `on_terrain` loads the map's baked terrain (BUG-3: the
 ## start kit stands on the ground; the default since BUG-3); false keeps the flat datum with the map's own geometry.
-static func world(seed_value: int = 7, map_id: StringName = &"cradle", with_enemy: bool = true, doctrine0: StringName = &"vanguard", doctrine2: StringName = &"vanguard", on_terrain: bool = true) -> SimWorld:
-	var w: SimWorld = SimWorld.new(content())
+static func world(seed_value: int = 7, map_id: StringName = &"cradle", with_enemy: bool = true, doctrine0: StringName = &"vanguard", doctrine2: StringName = &"vanguard", on_terrain: bool = true, c: ContentSet = null) -> SimWorld:
+	var w: SimWorld = SimWorld.new(c if c != null else content())
 	var map: MapDef = MapDef.new()
 	map.id = map_id if on_terrain else &""
 	var res: Result = w.load_map(map, seed_value, DartKit.rules())

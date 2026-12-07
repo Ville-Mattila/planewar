@@ -13,6 +13,212 @@
       "items": {
         "$ref": "#/$defs/bot_profile"
       }
+    },
+    "perception": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "_doc": {
+          "$ref": "#/$defs/doc"
+        },
+        "team": {
+          "$ref": "#/$defs/perception_row"
+        },
+        "easy": {
+          "$ref": "#/$defs/perception_row"
+        },
+        "normal": {
+          "$ref": "#/$defs/perception_row"
+        },
+        "hard": {
+          "$ref": "#/$defs/perception_row"
+        },
+        "brutal": {
+          "$ref": "#/$defs/perception_row"
+        }
+      },
+      "required": [
+        "team",
+        "easy",
+        "normal",
+        "hard",
+        "brutal"
+      ],
+      "$comment": "05 s7.8 Information rows per tier + the driver's per-team 'team' row; reaction_delay_s mirrors bot_promises reaction_s (R0 C2-13)"
+    },
+    "threat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "_doc": {
+          "$ref": "#/$defs/doc"
+        },
+        "band_agl_m": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "fighters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ground_attackers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ghost_half_life_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cell_margin_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fighter_share": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fighter_radius_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "route_sample_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "defence_floor_dps": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "ghost_half_life_s",
+        "cell_margin_m",
+        "fighter_share",
+        "fighter_radius_m",
+        "route_sample_m",
+        "defence_floor_dps",
+        "band_agl_m",
+        "fighters",
+        "ground_attackers"
+      ],
+      "$comment": "05 s7.4 threat map numbers"
+    },
+    "opening_book": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "_doc": {
+          "$ref": "#/$defs/doc"
+        },
+        "cmds_per_think": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "book_end_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_rejects": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stall_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "presence_retry_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "lock_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "approach_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "toward_first_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "toward_step_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "core_ring_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ring_step_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gap_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "slot_phase_rad": {
+          "type": "number",
+          "minimum": 0
+        },
+        "outpost_ring_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "outpost_cover": {
+          "type": "number",
+          "minimum": 0
+        },
+        "move_agl_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "presence_slack_cells": {
+          "type": "number",
+          "minimum": 0
+        },
+        "scan_cap": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "book_end_s",
+        "max_rejects",
+        "stall_s",
+        "presence_retry_s",
+        "lock_s",
+        "approach_m",
+        "toward_first_m",
+        "toward_step_m",
+        "core_ring_m",
+        "ring_step_m",
+        "gap_m",
+        "slot_phase_rad",
+        "outpost_ring_m",
+        "outpost_cover",
+        "move_agl_m",
+        "presence_slack_cells",
+        "scan_cap",
+        "cmds_per_think"
+      ],
+      "$comment": "05 s7.3 / s7.8: BookParams keys (sim_ai/commander/book_params.gd)"
     }
   },
   "required": [
@@ -297,6 +503,33 @@
         "vision"
       ],
       "$comment": "R0 B.1 / 05 s7.8, s8. Cadence and rate fields must equal the referenced promise (validate_content.py cross-check, R0 C2-13)."
+    },
+    "perception_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vision": {
+          "enum": [
+            "own",
+            "team"
+          ]
+        },
+        "ghost_memory_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600
+        },
+        "reaction_delay_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "vision",
+        "ghost_memory_s",
+        "reaction_delay_s"
+      ]
     }
   }
 }
