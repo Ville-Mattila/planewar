@@ -9187,7 +9187,10 @@
       "07 s6",
       "godot/src/presentation/vfx/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 255,
+    "notes": "WeaponVfxDriver from ProjectilePools.sync + local_fire; flak needs sim (SimView burst accessor); no caller yet: UX-65 wires it"
   },
   {
     "id": "ART-43",
