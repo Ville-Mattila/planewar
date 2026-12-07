@@ -36,6 +36,11 @@ static func view_basis(d: Vector3, u_cam: Vector3) -> Basis
 static func near_plane(h_cam: float) -> float                                    # default policy: clamp(0.3 + 0.004 h, 0.3, 20)
 static func near_plane_orbit_alt(a_g: float) -> float                            # named alternative orbit_alt
 static func near_lerp(n0: float, n1: float, s: float) -> float                   # interpolates ln(near)
+const HOP_K: float; const HOP_FLOOR_M: float                                    # 0.5, 2 m (06 s5.4); UX-02
+static func look_target(f: Vector3, v: Vector3, v_min: float, lead: float) -> Vector3   # d* (06 s5.2)
+static func roll_toward(u: Vector3, target: Vector3, d: Vector3, max_step: float, prefer: float) -> Vector3   # anti-flip up slew (K12)
+static func hop_height(h0: float, h1: float, gamma: float, s: float, hop_k: float = HOP_K) -> float   # hg(s), >= HOP_FLOOR_M
+static func geodesic_axis(c0: Vector3, c1: Vector3, hint: Vector3) -> Vector3   # antipode-safe great-circle axis (K13)
 
 class_name OrbitMath                  # all static; Tactical / Commander orbit on the sphere
 const A_FLOOR: float; const A_CLEARANCE: float; const A_MAX: float; const TACTICAL_A_MAX: float
@@ -96,6 +101,12 @@ func update(dt: float) -> void
 - K10: NORTH_UP never spins at a pole crossing: no frame-to-frame heading step above 2 deg; slewing is suspended
   inside the polar cap and after it until the error is < 100 deg or the compass is tapped. Never NaN.
 - K11: fling decays with tau 0.35 s and stops below 0.002 rad/s; any grab, velocity pan or zoom dive cancels follow/fling as specified.
+- K12: `roll_toward` returns a unit vector perpendicular to `d`, never turns more than `max_step`, and turns a
+  (nearly) reversed target in the direction of `prefer`, so a 180 deg jump of the head-up reference is a roll at
+  the capped rate, never a one-frame flip (UX-02: loops, inverted flight). Never NaN.
+- K13: `geodesic_axis` is a unit axis carrying `c0` to `c1` by `c0.angle_to(c1)`; for antipodal or equal input it
+  is perpendicular to `c0` and leans toward `hint`. `hop_height` is exact at s = 0 and 1 (ln-space between), adds
+  `4 s (1 - s) max(0, hop_k R gamma - max(h0, h1))` and never returns less than `HOP_FLOOR_M`.
 - K8: no function hard-codes the planet radius; `R` is `Sphere.PLANET_RADIUS`.
 
 ## Data owned
