@@ -3254,8 +3254,11 @@
       " 06 UX-02",
       "R0-amendments-03 A-43"
     ],
-    "status": "todo",
-    "acceptance_append": "; run on the dev box / PC-mid with the default NearFarPolicy (03 formula, 06:539); the 15-min discomfort rating is taken on PC-mid with keyboard/mouse or gamepad; camera.json carries \"provisional\": true and a _doc line naming UX-59 until the devices are re-checked"
+    "status": "done",
+    "acceptance_append": "; run on the dev box / PC-mid with the default NearFarPolicy (03 formula, 06:539); the 15-min discomfort rating is taken on PC-mid with keyboard/mouse or gamepad; camera.json carries \"provisional\": true and a _doc line naming UX-59 until the devices are re-checked",
+    "merged": "2026-12-07",
+    "pr": 253,
+    "notes": "owner comfort check passed in chat 2026-12-07 ('It's good'); camera.json provisional until UX-59"
   },
   {
     "id": "UX-11",
