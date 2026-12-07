@@ -2281,7 +2281,7 @@
       " 02 GD-37"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.20 A-104: the tow state is link[wreck] + F_TETHERED on both ends (no tether_target table, no new field); a Hauler's second wreck takes its anchor offset from its rank in ascending wreck-slot order among the wrecks linked to it; the spring may use the wreck's vel (03 s3.1 row 9 W column becomes x; no layout or FORMAT change); a towing ship that lands (DOCKED) drops its tows (Salvage.drop) before link = pad is written, asserted by a test; SimSerialize.FORMAT is unchanged unless GD-37 adds state it cannot derive, and then it takes the next number at merge time",
+    "acceptance_append": "; R0 B.20 A-104: the tow state is link[wreck] + F_TETHERED on both ends (no tether_target table, no new field); a Hauler's second wreck takes its anchor offset from its rank in ascending wreck-slot order among the wrecks linked to it; the spring may use the wreck's vel (03 s3.1 row 9 W column becomes x; no layout or FORMAT change); a towing ship that lands (DOCKED) drops its tows (Salvage.drop) before link = pad is written, asserted by a test; SimSerialize.FORMAT is unchanged unless GD-37 adds state it cannot derive, and then it takes the next number at merge time; R0 A-178: ShipState.rate_mult (append, caller-set, default 1.0, unsaved) carries the cap, with a direct step_ship test; R0 A-179: a released wreck rests on the terrain surface point of its radial with vel 0",
     "note": "Builds on link[wreck] (R0 B.20 A-104); the tether_target side table of 03 s3.2 / C3-17 is not built."
   },
   {
@@ -3816,7 +3816,8 @@
       " 07 ART-17"
     ],
     "status": "todo",
-    "note": "vfx_tether needs the wreck -> Hauler pair on the client; R0 B.23 A-116 names the path (appended SimEvent.Kind TETHERED / UNTETHERED, wreck u16 + ship u16, roster scope, PROTOCOL_VERSION bump; sim task in GD-19's lane plus the EventRouter row and NetSimView.link). File it as a net + sim task when ART-17 starts; until then NetSimView.link(wreck) is 0 with field_unknown true. R0 B.34 A-165: NET-63 (M4) builds this path, so ART-17 does not file it; until NET-63 lands ART-17 draws vfx_tether only where NetSimView.link(wreck) is known (offline and host play)."
+    "note": "vfx_tether needs the wreck -> Hauler pair on the client; R0 B.23 A-116 names the path (appended SimEvent.Kind TETHERED / UNTETHERED, wreck u16 + ship u16, roster scope, PROTOCOL_VERSION bump; sim task in GD-19's lane plus the EventRouter row and NetSimView.link). File it as a net + sim task when ART-17 starts; until then NetSimView.link(wreck) is 0 with field_unknown true. R0 B.34 A-165: NET-63 (M4) builds this path, so ART-17 does not file it; until NET-63 lands ART-17 draws vfx_tether only where NetSimView.link(wreck) is known (offline and host play).",
+    "acceptance_append": "; R0 A-179: a wreck released from a tow is at its surface rest position in the sim on the UNTETHERED tick; the wreck view eases from its last towed pose to the rest pose (presentation only, no sim change)"
   },
   {
     "id": "ART-18",
@@ -4280,7 +4281,9 @@
       "TA-12",
       "AI-10",
       "GD-55",
-      "NET-63"
+      "NET-63",
+      "NET-65",
+      "GD-37"
     ],
     "milestone": "M4",
     "acceptance": "prediction_test p95 < 1 m (TARGET), no hard snap; stale-epoch inputs dropped; 60 fps displacement variance < 10 %; predicted auto-dock matches the server with no extra reconciliation error (AI-10 parity check lives here); (GD-55, R0 B.34 A-164) the predicted step 4 skips AutoDock for player p while Salvage.dock_claimed(p) or dock_spent(p), as the server does",
@@ -4291,7 +4294,7 @@
       " 04 NET-18"
     ],
     "status": "todo",
-    "acceptance_append": "; local input reuse during a stall applies the A-44 button mask (BOOST/BRAKE held, FLIP/DOCK/RELEASE/FIRE cleared); R0 B.22 A-115: the perf note measures the full 03 s10.2 row (decode + NetSimView + prediction) on the canonical scene and states p50 / p95 on the dev box; report-only off the pinned runner (A-97); if the pinned runner later shows > 1.0 ms p95 the first lever is the A-115 L1 tier-C stagger in Interest, filed then; R0 B.34 A-165: predicted step 4 recomputes the W12 DOCK claim for the local player with Assist.dock_pick over the free wrecks NetSimView reports (TETHERED clear, NET-63), the DOCK edge from its own input history and the free tow slot from the def's tow_slots, the team's Doctrine and the wrecks linked to its ship; it skips Assist.auto_dock on a claimed tick and, per A-164, while that press stays held; the latch is corrected from the server: TETHERED(wreck, own ship) stamped with the edge tick sets it, a snapshot at or after the edge tick without that pair clears it; no server echo; a claim or latch mismatch is resolved by normal reconciliation; tests: a loaded Hauler (tow slots full) holding DOCK inside auto_dock_radius_m predicts the same auto-dock as the server (its own towed wreck is never claimed); an empty Hauler pressing DOCK with a free wreck in reach beside a free pad predicts no assist tick while held, as the server; a hook lost to another Hauler on the edge tick costs at most one reconciliation",
+    "acceptance_append": "; local input reuse during a stall applies the A-44 button mask (BOOST/BRAKE held, FLIP/DOCK/RELEASE/FIRE cleared); R0 B.22 A-115: the perf note measures the full 03 s10.2 row (decode + NetSimView + prediction) on the canonical scene and states p50 / p95 on the dev box; report-only off the pinned runner (A-97); if the pinned runner later shows > 1.0 ms p95 the first lever is the A-115 L1 tier-C stagger in Interest, filed then; R0 B.34 A-165: predicted step 4 recomputes the W12 DOCK claim for the local player with Assist.dock_pick over the free wrecks NetSimView reports (TETHERED clear, NET-63), the DOCK edge from its own input history and the free tow slot from the def's tow_slots, the team's Doctrine and the wrecks linked to its ship; it skips Assist.auto_dock on a claimed tick and, per A-164, while that press stays held; the latch is corrected from the server: TETHERED(wreck, own ship) stamped with the edge tick sets it, a snapshot at or after the edge tick without that pair clears it; no server echo; a claim or latch mismatch is resolved by normal reconciliation; tests: a loaded Hauler (tow slots full) holding DOCK inside auto_dock_radius_m predicts the same auto-dock as the server (its own towed wreck is never claimed); an empty Hauler pressing DOCK with a free wreck in reach beside a free pad predicts no assist tick while held, as the server; a hook lost to another Hauler on the edge tick costs at most one reconciliation; R0 A-178: before every Kinematics.step_ship call (predict and replay) Prediction sets ShipState.rate_mult = flight_common.tow_turn_rate_mult when the newest pilot block has TOWING (dock_state byte bit 7, NET-65), else 1.0; the block of tick T applies to replayed ticks > T; 1.0 between POSSESS_ACK and the first pilot block; it never reads wire flags bit 6 or TETHERED pairs for this; prediction_test gains a towing-Hauler case (possessed while already towing, no TETHERED pair seen: p95 < 1 m, no hard snap through a full-stick turn, and through one hook and one drop)",
     "note": "R0 B.24 A-119: the service-pad launch is server-authoritative; a DOCKED ship is not stepped (03:553), the client holds the parked pose until wire flags bit 2 clears and LAUNCHED arrives; no prediction of the thrust hold."
   },
   {
@@ -8785,6 +8788,27 @@
     "status": "todo"
   },
   {
+    "id": "NET-65",
+    "title": "net: pilot block TOWING bit (dock_state byte bit 7) for the possessed ship's tow turn cap (R0 A-178)",
+    "lane": "net",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "NET-06",
+      "NET-63"
+    ],
+    "milestone": "M4",
+    "acceptance": "PilotBlock gains towing: bool (append); wire byte 11 = DockState in bits 0-1, TOWING in bit 7, bits 2-6 zero; the decoder masks dock_state with 0x03; the server sets TOWING exactly while the possessed ship has F_TETHERED (not for cargo); PROTOCOL_VERSION 3 -> 4; block stays 15 B and the 04 s3.5 53 B fixture is byte-identical; test_pilot_wire.gd round-trips all 4 DockState values x towing and a late-join case (first pilot block of a client that saw no TETHERED pair reports towing); NetSimView.dock_state unchanged for every value; 04 s2.2 / s3.3 pilot block row / s3.7 / s5.2 edited in the same PR; net MODULE.md current (Opus review: wire layout)",
+    "docs": [
+      "04 s3.3",
+      "04 s3.7",
+      "04 s5.2",
+      "R0 B.34 A-165",
+      "R0 A-178"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "CONTENT-5",
     "title": "content+sim: typed GroundUnitDef.barrel_slew_dps / barrel_min_deg / barrel_max_deg; BarrelSlew reads them; cross-field rules (R0 B.31 A-151)",
     "lane": "content+sim",
@@ -9850,6 +9874,26 @@
     "merged": "2026-12-07",
     "pr": 251,
     "notes": "R0-amendments-31: A-173..A-176; C-06 abort is the hull rule (abort_hp01 0.5), GD-59 pins hull rules; spread 1.2 deg withdrawn; DOCK hook A-176; round 2 fixed append->replace"
+  },
+  {
+    "id": "PM-11",
+    "title": "Architect: R0 amendments batch for the PR #250 / #252 / #253 rulings (A-177 camera possess/chase distance, A-178 ShipState.rate_mult + pilot-block TOWING bit, A-179 tow release rest, 03:1281 particle-cap erratum)",
+    "lane": "architect",
+    "tier": "Fable",
+    "size_days": 0.5,
+    "depends_on": [
+      "GD-37",
+      "UX-02"
+    ],
+    "milestone": "M3",
+    "acceptance": "docs/reviews/R0-resolution-register.md and a new R0-amendments-32.md record the on-PR rulings as register rows: A-177 (PR #253: possess 0.5 s with the possess_turn_floor / possess_max_s flag and the owner's A/B rating outcome; chase_distance_m per ship via GD-60; 06 corrections via UX-64), A-178 (PR #252: ShipState.rate_mult caller-set append; pilot block TOWING bit, PROTOCOL_VERSION 4, NET-65 / NET-18), A-179 (PR #252: released wreck rests on its radial surface point with vel 0; A-104 gains a trailing pointer); 03 s5.2 ShipState field list gains rate_mult; 03 s13 (03:1281) particle caps corrected to 07 s6 / quality_tiers.json 500 / 1,000 / 2,000 (PR #250 ruling erratum); if the owner approved A-177-a, 01:199 and 06 s5.4 read '0.5 s, up to 0.8 s when the view turns more than about 115 deg' through the 01 amendment log; 10 s4 revision-log row; validate_content and pytest tools/tests green",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/250",
+      "https://github.com/Ville-Mattila/planewar/pull/252",
+      "https://github.com/Ville-Mattila/planewar/pull/253",
+      "docs/reviews/R0-resolution-register.md"
+    ],
+    "status": "todo"
   },
   {
     "id": "UX-58",
