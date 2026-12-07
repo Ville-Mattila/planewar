@@ -115,8 +115,8 @@ Benches: `test/perf/bench_snapshot.gd` (mode=interest), `test/perf/bench_events.
 
 ## Open items
 
-- `needs net (NET-15):` fill `SnapshotFrame.gen` and `visible_mask` from `SimView`, call `begin_tick` after
-  `prepare_tick`, send `added` as ENTITY_META before the tick's SNAPSHOT and `removed` as ROSTER_REMOVE, feed
-  `EventAudience.cells` from `cells` and keep the server-side `Roster` per client in step with added / removed.
-- `needs net (NET-07):` the rolling refresh picks from `c_set` and must skip entities no longer visible.
+- Done in NET-15 (`server/server_feed.gd`, `server/frame_filler.gd`): `SnapshotFrame.gen` / `visible_mask` from the
+  store, `begin_tick` after `prepare_tick`, `added` as ENTITY_META before the tick's SNAPSHOT, `removed` as ROSTER_REMOVE
+  after the tick's EVENTS, `EventAudience.cells` from `cells` on B ticks, a per-client `Roster` kept in step; the rolling
+  refresh picks from the `c_set` entries still present, visible and held.
 - Contract question: `CameraTier` is a wire enum of INTEREST_HINT; it could move to `Protocol` as a mirror.
