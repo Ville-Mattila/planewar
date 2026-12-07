@@ -1053,7 +1053,7 @@ Existing IDs are stable. Real IDs: S-FLIGHT-1 = TA-30, S-WORLD-1 = TA-25, S-WEB-
 | ID | Task | Module/lane | Tier | Depends on | Acceptance criteria |
 |---|---|---|---|---|---|
 | UX-01 | Spike S-UX-1: touch flight + command prototype on Android-mid, plus the 25-minute Low-tier match | input, ui | Opus | TA-30 | S-UX-1 pass criteria (s13) met and written up |
-| UX-02 | Spike S-UX-2: chase and orbit cameras on the sphere | camera | Opus | TA-25 | S-UX-2 pass criteria met; constants recorded in `camera.json` |
+| UX-02 | Spike S-UX-2: chase and orbit cameras on the sphere | camera | Opus | TA-23, TA-24, UX-10 | S-UX-2 pass criteria met on the dev box / PC-mid with the default `NearFarPolicy`; constants recorded in `camera.json` as `"provisional": true` until UX-59 re-checks them on the reference devices after S-WORLD-1 (TA-25) |
 | UX-03 | `input/MODULE.md`, `InputRouter`, `InputClass`, `DeviceMonitor`, `Intents` | input | Sonnet | TA-03 | Class detection table (s2.4) covered by unit tests; emulated mouse ignored; `pilot_input` emitted once per tick only in flight modes |
 | UX-04 | `GestureRecognizer` (incl. FLICK_UP for FLIP and the FIRE long-press radial) | input | Sonnet | UX-03 | Synthetic-event tests for tap, double tap, long press 0.35 s, drag, pinch, twist, two-finger drag, flick; no false pinch on two-finger drag |
 | UX-05 | Gamepad and KBM flight mappers (DIRECT, throttle modes) | input | Sonnet | UX-03 | Dead zone and curve tests; power-key ramp 4/s; LT > 0.5 sets BRAKE |
@@ -1148,3 +1148,4 @@ Revised 2026-10-10 against R0 (binding), the owner decisions and 01 v1.1.
 | R0 B.9 A-16, A-17, A-18 (CONTRACT-0 amendments 02, 2026-10-13) | s8 Pause (`pause_scope`); s9.1 and s9.3 Offline caps (`caps_web_mobile`); s11 locale keys `promise.<id>.audience` / `.human_target` live in `content/locale/*.json` (02 s15) |
 | R0 B.31 A-153, A-154 (CONTRACT-0 amendments 25, 2026-11-19) | s3.2 ground row and the Barrel paragraph: `pitch` = barrel elevation rate (+ raises, 0 holds); barrel controls per input class; ground mapper UX-48 |
 | UX-57 (PR #241, Architect ack 2026-12-01) | s4.3 Landing guide row: (0, +82), 220 x 64 -> (0, +77), 220 x 74 (y 210-284; bottom edge unchanged). Measured: three label-over-bar rows need 73 du in EN and FI at 12 du text (`test_compact_guide_text_fits_and_clears_in_every_shipped_locale`); mirrors `hud.json` `landing_guide_h_du` 74, `landing_guide_dy_du` 77 |
+| UX-02 dependency (Architect gate ruling, `backlog.json` bb2ba94; mirrored 2026-12-07 by PM-10) | Backlog table, UX-02 row: depends on TA-23, TA-24, UX-10 instead of TA-25; the S-UX-2 constants are provisional until UX-59 (re-check on Android-mid, the 3 GB Android and Deck with the TA-25 REPORT). The S-UX-2 pass criteria do not change |
