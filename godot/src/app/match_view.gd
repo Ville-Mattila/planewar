@@ -31,6 +31,7 @@ var weapon_driver: WeaponVfxDriver = null
 var vfx_router: VfxRouter = null
 var sfx_router: SfxRouter = null
 var emitter: AudioEmitter = null
+var camera_hook: Callable = Callable()      ## UX-66 hook: Callable(delta: float) -> void, run each frame after the local override and before the planet plan (a camera driver places `camera` here)
 var rebuilds: int = 0                       ## world swaps seen (save / load)
 
 var _sun: DirectionalLight3D = null
@@ -160,8 +161,10 @@ func _process(delta: float) -> void:
 		_rebuild()
 	var a: float = controller.alpha()
 	var view: SimView = controller.view()
-	var cam_pos: Vector3 = camera.global_position
 	_local_pose(a)
+	if camera_hook.is_valid():
+		var _r: Variant = camera_hook.call(delta)
+	var cam_pos: Vector3 = camera.global_position
 	_plan_planet(cam_pos)
 	entity_pool.cam_pos = cam_pos
 	entity_pool.px_per_m = _px_per_m()

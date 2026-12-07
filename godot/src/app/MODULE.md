@@ -137,6 +137,7 @@ const TIER_ID: String; const VFX_SLOTS: int; const PROJECTILE_RANGE_M: float; co
 var controller: MatchController; var content: ContentSet; var camera: Camera3D; var sun_dir: Vector3; var tier: QualityTierDef
 var renderer: PlanetRenderer; var entity_pool: EntityViewPool; var projectiles: ProjectilePools; var trails: TrailPool; var decals: DecalPool
 var vfx_pool: VfxPool; var debris: DebrisPool; var weapon_driver: WeaponVfxDriver; var vfx_router: VfxRouter; var sfx_router: SfxRouter; var emitter: AudioEmitter
+var camera_hook: Callable                    # UX-66: Callable(delta) run after the local override, before the planet plan
 var rebuilds: int                            # world swaps seen (save / load)
 func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera3D) -> Error   # once, inside the tree; ERR_UNCONFIGURED without a running controller / content / camera
 ```
@@ -172,3 +173,4 @@ func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera
 
 - Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
+- UX-65: the possessed pose reaches the pool through `set_local_override(possessed_id, render_pose(alpha))` every frame (without it the possessed ship draws wrong). `MatchView.camera_hook` is where UX-66 binds the chase / orbit camera driver (UX-60 `ChaseCameraDriver`); until then the camera is placed by the caller (`match_view_demo.gd`).

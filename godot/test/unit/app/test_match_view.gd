@@ -96,3 +96,11 @@ func test_a_load_rebuilds_the_pools() -> void:
 func test_bind_refuses_a_missing_camera() -> void:
 	var mv: MatchView = auto_free(MatchView.new()) as MatchView
 	assert_int(mv.bind(_mc, _c, null)).is_equal(ERR_UNCONFIGURED)
+
+
+func test_camera_hook_runs_before_the_planet_plan() -> void:
+	var seen: Array[float] = []
+	_mv.camera_hook = func(d: float) -> void: seen.append(d)
+	_mv._process(0.25)
+	assert_int(seen.size()).is_equal(1)
+	assert_float(seen[0]).is_equal(0.25)
