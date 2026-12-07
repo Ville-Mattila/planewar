@@ -92,6 +92,18 @@ func test_fov_boost_dive_user_and_reduced_motion() -> void:
 	assert_float(_c.fov).is_equal(80.0)
 
 
+func test_no_dive_stretch_until_set_ship() -> void:
+	# No ship speeds are baked into the camera: before set_ship() a 190 m/s pose keeps D0 and the base FOV.
+	_c = ChaseController.new(CameraTuning.load_file())
+	var p: Vector3 = _level(3.0, 500.0, 190.0)
+	assert_float(_c.xform.origin.distance_to(p - _f * 35.0 + _n * 7.0)).is_less(0.01)
+	assert_float(_c.fov).is_equal_approx(70.0, 1e-3)
+	_c.set_ship(110.0, 190.0)
+	p = _level(3.0, 500.0, 190.0)
+	assert_float(_c.xform.origin.distance_to(p - _f * 40.25 + _n * 8.05)).is_less(0.01)
+	assert_float(_c.fov).is_equal_approx(74.0, 0.01)
+
+
 func test_fov_eases_with_tau() -> void:
 	var _p: Vector3 = _level(1.0)
 	_p = _level(0.3, 500.0, 110.0, true)    # one tau: 1 - e^-1 of the 6 deg boost

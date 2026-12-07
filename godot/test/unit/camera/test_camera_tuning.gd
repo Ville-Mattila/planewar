@@ -90,14 +90,25 @@ func test_fixture_def_without_camera_block_falls_back_to_camera_json() -> void:
 	assert_float(c.chase_distance()).is_equal(41.0)
 
 
-func test_content_dart_d0_is_its_def_value_or_the_fallback() -> void:
-	# GD-60 adds presentation.camera.chase_distance_m (Dart 35); either way the content Dart chases at 35 m.
-	var def: ShipDef = ShipDef.from_dict(_dart_dict())
+func test_every_content_ship_d0_is_its_def_value() -> void:
+	# GD-60 (R0 A-177): the def path, not the fallback (only the Dart equals camera.json's 35).
+	var want: Dictionary = {"dart": 35.0, "scout": 23.0, "lancer": 47.0, "hauler": 47.0, "bomber": 58.0}
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://content/defs/ships.json"))
+	var ships: Dictionary = raw
+	var list: Array = ships["ships"]
+	var seen: int = 0
 	var c: ChaseController = ChaseController.new(CameraTuning.load_file())
-	c.set_ship(def.v_cruise, def.v_dive_max, def.presentation.raw)
-	var want: float = CameraTuning.chase_distance(def.presentation.raw, CameraTuning.load_file().num("chase", "distance_m", 0.0))
-	assert_float(c.chase_distance()).is_equal(want)
-	assert_float(c.chase_distance()).is_equal(35.0)
+	for s: Variant in list:
+		var def: ShipDef = ShipDef.from_dict(s as Dictionary)
+		var cam: Dictionary = def.presentation.raw.get("camera", {})
+		c.set_ship(def.v_cruise, def.v_dive_max, def.presentation.raw)
+		assert_float(c.chase_distance()).override_failure_message(def.id) \
+			.is_equal(CameraTuning.as_num(cam, "chase_distance_m", -1.0))
+		if want.has(def.id):
+			var w: float = want[def.id]
+			assert_float(c.chase_distance()).override_failure_message(def.id).is_equal(w)
+			seen += 1
+	assert_int(seen).is_equal(want.size())
 
 
 func test_ground_mode_falls_back_to_ground_distance() -> void:

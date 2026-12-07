@@ -28,11 +28,11 @@ const _EPS2: float = 1e-6
 
 var mode: Mode = Mode.FLIGHT
 var xform: Transform3D = Transform3D.IDENTITY    ## camera pose after update()
-var fov: float = 70.0                             ## vertical FOV (deg) after update()
+var fov: float = 0.0                              ## vertical FOV (deg) after update(); configure() seeds it
 var hover_w: float = 0.0                          ## 0 flight view .. 1 hover view (FLIGHT only)
 var ground_radius: Callable = Callable()          ## (dir: Vector3) -> float: ground distance from the moon centre
 var s_user: float = 1.0                           ## option: chase distance scale, clamped to distance_user_min..max
-var fov_user_deg: float = 70.0                    ## option: base FOV, clamped to fov_user_min_deg..max
+var fov_user_deg: float = 0.0                     ## option: base FOV (configure(): fov_deg), clamped to min..max
 var roll_follow: float = 1.0                      ## option "roll follow 0-100 %": scales k_roll
 var free_roll: bool = false                       ## option FREE_ROLL: k_roll 1, unclamped, no inverted fade
 var reduced_motion: bool = false                  ## k_roll 0 and a fixed FOV (06 s5.2, s10)
@@ -43,9 +43,9 @@ var _c: Dictionary = {}
 var _tur: Dictionary = {}
 var _gnd: Dictionary = {}
 var _presentation: Dictionary = {}
-var _d0: float = 35.0
-var _v_cruise: float = 110.0
-var _v_dive: float = 190.0
+var _d0: float = 0.0
+var _v_cruise: float = INF                       # INF until set_ship(): no dive stretch
+var _v_dive: float = INF
 var _primed: bool = false
 var _p: Vector3 = Vector3.ZERO
 var _fwd: Vector3 = Vector3.FORWARD
@@ -77,7 +77,8 @@ func configure(tuning: CameraTuning) -> void:
 	fov_user_deg = _n("fov_deg")
 	fov = fov_user_deg
 	up_rate_max = deg_to_rad(_n("up_rate_max_dps"))
-	roll_fade_by_vertical = CameraTuning.as_flag(tuning.section("chase"), "roll_fade_by_vertical", true)
+	var spec_fade: bool = SPEC_DEFAULTS["roll_fade_by_vertical"]
+	roll_fade_by_vertical = CameraTuning.as_flag(tuning.section("chase"), "roll_fade_by_vertical", spec_fade)
 	_refresh_d0()
 	reset()
 
@@ -150,9 +151,10 @@ func update(dt: float) -> void:
 		_d = Sphere.slerp_dir(_d, d_star, 1.0 - exp(-dt / tau)).normalized()
 	var b: Basis = _head_up(n, dt)
 	var stretch: float = 0.0
-	if mode == Mode.FLIGHT:
+	if mode == Mode.FLIGHT and is_finite(_v_cruise) and is_finite(_v_dive):
 		stretch = clampf((_v.length() - _v_cruise) / maxf(_v_dive - _v_cruise, 1.0), 0.0, 1.0)
 	if mode == Mode.TURRET:
+		# 06 s5.2 "3 m up" is along the camera up b.y (= n for a level aim), so the pivot stays framed aiming high.
 		var pivot: Vector3 = _p + n * _nt("pivot_m")
 		_set_pose(b, pivot, -_d * _nt("back_m") + b.y * _nt("up_m"))
 	else:

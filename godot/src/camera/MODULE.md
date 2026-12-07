@@ -174,7 +174,8 @@ follow + update on the cradle map in a terrain-hugging run: 14 us p50, 15 us p95
 - `godot/test/unit/camera/test_chase_acceptance.gd` (UX-11 acceptance, real Dart: terrain-hugging replay on cradle
   with a no-clearance control, scripted loop, reduced-motion variant, K16 displacement with a raw-tick control)
 - `godot/test/unit/camera/test_camera_tuning.gd` (K17, A-43 defaults, fixture def with and without the camera block)
-- UX-02 S-UX-2 acceptance on the spike rig (Chase = `ChaseController` since UX-11) (`godot/test/golden/camera/sux2_*.gd`, not shipped):
+- UX-02 S-UX-2 acceptance in `godot/test/unit/camera/` on the spike rig (`godot/test/golden/camera/sux2_*.gd`, not
+  shipped; Chase = `ChaseController` since UX-11):
   `test_sux2_chase.gd` (loop, inverted, split-S, barrel roll, pole crossing, hover gate, clearance, uncapped control),
   `test_sux2_orbit_sweep.gd` (1 deg pole sweeps), `test_sux2_transitions.gd` (every 06 s5.4 transition),
   `test_camera_json.gd`; flyable rating scene `godot/test/golden/camera/sux2_scene.tscn`.
