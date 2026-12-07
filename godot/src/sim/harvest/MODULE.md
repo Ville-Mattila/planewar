@@ -43,6 +43,7 @@ var rate_per_s: PackedFloat32Array;  var radius_m: PackedFloat32Array
 func add(dir: Vector3, cap: int, rate: float, radius: float) -> int          # a full node; its index
 func load_map_dir(map_dir: String) -> int                                    # clears, then loads `<dir>/features.json` `cold_trap` nodes (SimWorld.load_map calls it; -1 when unreadable)
 func clear() -> void;  func load_nodes(nodes: Array) -> int                  # the `cold_trap` nodes in file order; count added
+func mark_cells(grid: BuildGrid) -> void;  # GD-61: NODE | COLD_TRAP on each trap's build cell; called by `SimWorld.load_map` (not on a restore)
 func count() -> int;  func remaining(i: int) -> int;  func capacity_of(i: int) -> int;  func rate_of(i: int) -> float;  func radius_of(i: int) -> float;  func dir_of(i: int) -> Vector3
 func node_at(dir: Vector3) -> int                                            # nearest node whose radius contains `dir`, else -1
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool   # S4: the whole table (self-describing)
