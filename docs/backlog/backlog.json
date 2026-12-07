@@ -10081,8 +10081,11 @@
       "06 s3.5",
       "06 s3.6"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 B.37 A-176: the 06 cross-doc table row that says 'in ranked the server ignores DOCK from Raw players' (~line 1043) reads 'in ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)' (PR #251 review nit); 06 s6.3 (line 626) and the s3.6 Bomb release row name the structure distance as the sim's CB4 footprint rectangle (`Blast.rect_distance` on the structure's basis), the same geometry the bomb's damage uses (Architect ruling PR #259)"
+    "status": "done",
+    "acceptance_append": "; R0 B.37 A-176: the 06 cross-doc table row that says 'in ranked the server ignores DOCK from Raw players' (~line 1043) reads 'in ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)' (PR #251 review nit); 06 s6.3 (line 626) and the s3.6 Bomb release row name the structure distance as the sim's CB4 footprint rectangle (`Blast.rect_distance` on the structure's basis), the same geometry the bomb's damage uses (Architect ruling PR #259)",
+    "merged": "2026-12-07",
+    "pr": 262,
+    "notes": "06 assist corrections incl. CB4 bomb distance (PR #259 ruling)"
   },
   {
     "id": "UX-62",
