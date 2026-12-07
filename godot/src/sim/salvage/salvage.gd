@@ -1,7 +1,7 @@
 class_name Salvage extends RefCounted
 ## Wrecks, salvage pods, tow slots and delivery credit (GD-19; 02 s13, 03 s5.7, R0 C3-17; contract: sim/salvage/MODULE.md).
 ## `EconomyHub.on_death` calls `on_death` in step 9 (before the deferred free), `EconomyHub.step` calls `step` in step 10. A wreck is an `EntityStore` entity (`hp` = Ore, `spawn_tick`, `link` = the towing Hauler's EntityId, F_TETHERED on
-## both ends); its one saved state is the W12 latch `dock_latch` (GD-55, A-164). Follow motion: GD-37. No Nodes, signals, RNG.
+## both ends); its one saved state is the W12 latch `dock_latch` (GD-55, A-164). Follow motion: `TowFollow` (GD-37). No Nodes, signals, RNG.
 
 enum Hook { OK, NOT_HAULER, NO_SLOT, BAD_WRECK, TOO_FAR }
 
@@ -14,6 +14,7 @@ var dock_wreck: PackedInt64Array = PackedInt64Array()  ## per player: wreck Enti
 var dock_ship: PackedInt64Array = PackedInt64Array()   ## per player: the possessed ship id the claim was made for
 var dock_latch: PackedInt64Array = PackedInt64Array()  ## A-164 per player: EntityId of the ship whose held press hooked a wreck, 0 none; SAVED (S4)
 var paths: WreckPaths = null   ## GD-39: path weight 255 under resting wrecks; SimWorld sets `paths.pathing`
+var follow: TowFollow = null   ## GD-37: the tether follow motion, run by SimWorld in step 5 after the ships
 
 var _store: EntityStore
 var _defs: WorldDefs
@@ -44,6 +45,7 @@ func _init(store: EntityStore, defs: WorldDefs, economy: Economy, events: SimEve
 	_terrain = terrain
 	cap = wreck_cap
 	paths = WreckPaths.new(store)
+	follow = TowFollow.new(store, defs)
 	var _r: int = _load.resize(EntityId.WRECK_SLOT_MIN)
 	_load.fill(0)
 	var _d: int = dock_latch.resize(PlayerTable.SLOTS)
@@ -80,7 +82,6 @@ static func pod_value(value: int, pods: int, i: int) -> int:
 
 func reach_m() -> float:
 	return _reach
-
 
 func deliver_m() -> float:
 	return _deliver
@@ -265,6 +266,8 @@ func _release(w: int) -> void:
 	_store.link[w] = 0
 	_store.flags[w] &= ~EntityStore.F_TETHERED
 	_store.dirty[w] |= EntityStore.DIRTY_CONTROL
+	_store.vel[w] = Vector3.ZERO
+	_store.pos[w] = TowFollow.rest_pos(_terrain, _store.pos[w])   # GD-37: a cut-loose wreck rests on the surface (GD-37)
 	paths.rest(w)
 	_touch(hid)
 	var _e: SimEvent = _events.emit(SimEvent.Kind.UNTETHERED, _store.id_of(w), hid, _store.pos[w], 0.0, -1)
@@ -348,7 +351,6 @@ func claim_docks() -> void:
 func dock_claimed(p: int) -> bool:
 	return p >= 0 and p < dock_wreck.size() and dock_wreck[p] != 0
 
-
 ## A-164: player p's held DOCK press hooked a wreck and is still held by the same possessed ship; `AutoDock` skips p while true.
 func dock_spent(p: int) -> bool:
 	return p >= 0 and p < dock_latch.size() and dock_latch[p] != 0
@@ -357,14 +359,12 @@ func dock_spent(p: int) -> bool:
 func write_state(buf: StreamPeerBuffer) -> void:
 	StateIO.put_props(buf, self, ["dock_latch"])
 
-
 func read_state(buf: StreamPeerBuffer) -> bool:
 	return StateIO.get_props(buf, self, ["dock_latch"]) and DockClaims.latch_ok(dock_latch)
 
 
 func _can_hook(h: int, w: int) -> bool:
 	return (_store.flags[w] & EntityStore.F_TETHERED) == 0 and _store.pos[h].distance_squared_to(_store.pos[w]) <= _reach * _reach
-
 
 func _hook_neighbours(h: int, slots: int) -> void:
 	for w: int in _store.wrecks:

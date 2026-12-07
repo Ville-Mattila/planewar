@@ -16,3 +16,4 @@ var terrain_hit: bool             # this step: pushed out of the terrain (Collis
 var hit_normal_speed: float       # this step: speed into the ground along the terrain normal when terrain_hit (m/s)
 var ceiling_forced: bool          # this step: altitude at step start >= rules.ceiling_hard_m
 var over_dive_excess: float       # this step: speed removed by the v_dive_max clamp (m/s); Combat applies overspeed_dps
+var rate_mult: float = 1.0        # R0 A-178: caller-set input, default 1.0 (not towing), appended last, never written by `step_ship`, never saved; scales the commanded pitch / yaw / roll rates; every caller sets it before every call (GD-37: flight_common.tow_turn_rate_mult while towing)

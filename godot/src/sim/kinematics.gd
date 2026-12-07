@@ -95,9 +95,10 @@ static func _step_attitude(s: ShipState, input: PilotInput, def: ShipDef, common
 static func _stick_tick(s: ShipState, input: PilotInput, def: ShipDef, dt: float) -> void:
 	var step: float = deg_to_rad(def.rate_accel_dps2) * dt
 	var r: Vector3 = s.rates
-	r.x = move_toward(r.x, clampf(input.pitch, -1.0, 1.0) * deg_to_rad(def.pitch_rate_dps), step)
-	r.y = move_toward(r.y, clampf(input.yaw, -1.0, 1.0) * deg_to_rad(def.yaw_rate_dps), step)
-	r.z = move_toward(r.z, clampf(input.roll, -1.0, 1.0) * deg_to_rad(def.roll_rate_dps), step)
+	var m: float = s.rate_mult
+	r.x = move_toward(r.x, clampf(input.pitch, -1.0, 1.0) * deg_to_rad(def.pitch_rate_dps) * m, step)
+	r.y = move_toward(r.y, clampf(input.yaw, -1.0, 1.0) * deg_to_rad(def.yaw_rate_dps) * m, step)
+	r.z = move_toward(r.z, clampf(input.roll, -1.0, 1.0) * deg_to_rad(def.roll_rate_dps) * m, step)
 	s.rates = r
 	if r == Vector3.ZERO:
 		return

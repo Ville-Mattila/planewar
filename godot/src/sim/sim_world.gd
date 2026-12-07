@@ -169,6 +169,7 @@ func step() -> void:
 	_assist_substitution()                                   # 4
 	_profiler.lap(TickProfiler.ROW_AI)
 	_ships.step(t, _dt)                                      # 5 (DOCKED skipped, A-41)
+	_econ.salvage.follow.step(_dt)                           # 5: towed wrecks follow their anchors (GD-37)
 	_ground.step(t, _dt)                                     # 5: GroundMotion (TA-38)
 	_turrets.step(_dt)                                       # 5: tower slew (GD-09, A-118)
 	_barrel.step(_dt)                                        # 5: ground barrel elevation (GD-50)
