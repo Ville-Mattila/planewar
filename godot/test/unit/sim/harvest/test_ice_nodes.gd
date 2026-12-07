@@ -118,3 +118,27 @@ func test_save_restore_keeps_the_nodes_and_their_ice() -> void:
 	assert_object(r).is_not_null()
 	assert_int(r.economy().ice.nodes.count()).is_equal(n)
 	assert_int(r.economy().ice.nodes.remaining(0)).is_equal(777)
+
+
+func test_load_map_marks_every_cold_trap_cell_in_the_build_grid() -> void:   # GD-61
+	var w: SimWorld = _load(&"cradle")
+	var grid: BuildGrid = w.economy().build.grid
+	for nd: Dictionary in _cold_traps("cradle"):
+		var a: Array = nd["dir"]
+		var dir: Vector3 = Vector3(float(a[0]), float(a[1]), float(a[2])).normalized()
+		assert_int(grid.flags_of(Sphere.cell_of(dir, Sphere.GRID_BUILD))).is_equal(BuildGrid.NODE | BuildGrid.COLD_TRAP)
+	var flat: SimWorld = IceTestKit.world()
+	assert_int(flat.economy().build.grid.flags_of(0)).is_equal(0)
+
+
+func test_marking_twice_is_a_no_op_and_a_round_trip_is_byte_identical() -> void:   # GD-61
+	var w: SimWorld = _load(&"cradle")
+	var before: PackedByteArray = w.serialize()
+	var grid: BuildGrid = w.economy().build.grid
+	for nd: Dictionary in _cold_traps("cradle"):
+		var a: Array = nd["dir"]
+		grid.mark_node(Sphere.cell_of(Vector3(float(a[0]), float(a[1]), float(a[2])).normalized(), Sphere.GRID_BUILD), true)
+	assert_bool(w.serialize() == before).is_true()
+	var r: SimWorld = SimWorld.deserialize(before, WorldTestKit.content(), null)
+	assert_object(r).is_not_null()
+	assert_bool(r.serialize() == before).is_true()
