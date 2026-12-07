@@ -17,6 +17,7 @@ var modes: Array[ModeDef] = []
 var slots_by_player_count: Dictionary = {}
 var bot_promises: Array[BotPromiseDef] = []
 var bot_profiles: Array[BotProfileDef] = []
+var bot_blocks: Dictionary = {}  ## AI-58: bot_profiles.json top-level session blocks `perception`, `threat`, `opening_book` (name -> raw Dictionary)
 var autopilots: Array[AutopilotDef] = []
 var order_rules: OrderRulesDef = null
 var build_orders: Array[BuildOrderDef] = []

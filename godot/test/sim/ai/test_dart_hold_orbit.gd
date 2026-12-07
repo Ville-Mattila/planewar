@@ -20,7 +20,7 @@ func _shipped() -> ContentSet:
 	return Ai16Kit.content()
 
 
-# Test 1: a Dart with the shipped values ordered MOVE to a point move_agl_m (ai23_params.json) above the flat ground,
+# Test 1: a Dart with the shipped values ordered MOVE to a point move_agl_m (bot_profiles.json opening_book) above the flat ground,
 # arriving from 2 km out, holds a horizontal orbit radius in [hold - 1 build cell, sqrt(reach^2 - move_agl^2)] (reach =
 # BookParams.reach_m(outpost_presence_radius_m): 260.4 m at the shipped values) over 60 s after a 60 s settle.
 func test_a_move_arrival_holds_the_hold_orbit_inside_presence_reach() -> void:

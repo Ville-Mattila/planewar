@@ -34,7 +34,7 @@ var ships: Array[ShipDef];        var ground_units: Array[GroundUnitDef];   var 
 var weapons: Array[WeaponDef];    var projectiles: Array[ProjectileDef];    var doctrines: Array[DoctrineDef]
 var economy: EconomyDef;          var match_rules: MatchRulesDef;           var modes: Array[ModeDef]
 var slots_by_player_count: Dictionary                                # TA-09: modes.json "2"|"4"|"6"|"8" -> slot ids
-var bot_promises: Array[BotPromiseDef];  var bot_profiles: Array[BotProfileDef];  var autopilots: Array[AutopilotDef]
+var bot_promises: Array[BotPromiseDef];  var bot_profiles: Array[BotProfileDef];  var autopilots: Array[AutopilotDef];  var bot_blocks: Dictionary   # AI-58: bot_profiles.json blocks `perception`, `threat`, `opening_book` (raw, name -> Dictionary; empty without the file)
 var order_rules: OrderRulesDef;   var build_orders: Array[BuildOrderDef];   var assists: AssistDef
 var scoring: ScoringDef;          var medals: Array[MedalDef];              var progression: ProgressionDef
 var quality_tiers: Array[QualityTierDef];  var maps: Array[MapDef]

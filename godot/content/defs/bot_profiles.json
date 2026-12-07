@@ -1,0 +1,80 @@
+{
+  "_doc": "05 s7.3, s7.4, s7.8, R0 B.1: the session blocks of the Commander bot beside the tier rows (AI-26 / AI-28 append rosters and tier rows to `bot_profiles`): `perception` (05 s7.8 Information rows per tier plus the AI driver's per-team `team` row), `threat` (05 s7.4 threat-map numbers) and `opening_book` (05 s7.3 interpreter and planner constants). Values moved verbatim from the AI-22 / AI-23 test fixtures (AI-58).",
+  "bot_profiles": [],
+  "perception": {
+    "_doc": "05 s7.8 Information rows per tier: the 05 s7.8 Information rows per tier (vision own/team, ghost_memory_s 10/30/60/90) and reaction_delay_s 6/2/0.5/0 mirroring bot_promises.json reaction_s (R0 C2-13; test_perception.gd asserts the mirror); 'team' is the AI driver's per-team intel behind the brains' sampler (05 s6: team vision, no delay, Brutal's memory).",
+    "team": {
+      "vision": "team",
+      "ghost_memory_s": 90,
+      "reaction_delay_s": 0
+    },
+    "easy": {
+      "vision": "own",
+      "ghost_memory_s": 10,
+      "reaction_delay_s": 6
+    },
+    "normal": {
+      "vision": "team",
+      "ghost_memory_s": 30,
+      "reaction_delay_s": 2
+    },
+    "hard": {
+      "vision": "team",
+      "ghost_memory_s": 60,
+      "reaction_delay_s": 0.5
+    },
+    "brutal": {
+      "vision": "team",
+      "ghost_memory_s": 90,
+      "reaction_delay_s": 0
+    }
+  },
+  "threat": {
+    "_doc": "05 s7.4: the 05 s7.4 numbers (ghost half-life 60 s, cell margin 590 m = half a cell, fighters at 50 % of their DPS within 1,500 m, route sampled every 500 m), the band AGLs of 05 s6.3 R1 (Deck 60, Low 250, High 600) at which a tower envelope covers a band, the floor of the hottest-cell ratio's defence (1 DPS), and the class lists 05 s7.4 names: fighters (air channels) and ground attackers (GROUND: Lancers, Crawlers; towers by target_kinds).",
+    "ghost_half_life_s": 60,
+    "cell_margin_m": 590,
+    "fighter_share": 0.5,
+    "fighter_radius_m": 1500,
+    "route_sample_m": 500,
+    "band_agl_m": [
+      60,
+      250,
+      600
+    ],
+    "defence_floor_dps": 1.0,
+    "fighters": [
+      "dart",
+      "lancer"
+    ],
+    "ground_attackers": [
+      "lancer",
+      "siege_crawler"
+    ]
+  },
+  "opening_book": {
+    "_doc": "05 s7.3 / s7.8 opening-book constants. 05 s7.3: book_end_s 300 (the book hands over to the reactive planner at 5:00), max_rejects 3 (three REJECTED_PLACEMENT skip a step), lock_s 60 (human_order_lock_s, s7.8); 05 s7.8 cmds_per_think 2/3/5/8 per tier (the CommandGovernor, AI-28, replaces the stand-in cap); site geometry is the planner's: structures are 6-74 m wide (9.2 m cells at 1024), the Core build radius is 600 m and the Pylon radius 250 m, so a Pylon chain starts at toward_first_m 450 (inside the Core's radius) and steps toward_step_m 220 (inside the previous Pylon's radius); outpost_cover 0.75: the home-trap Outpost site lies that share of the Outpost build radius short of the Cold Trap (and >= the 800 m spacing from the Core), so the Extractor is inside its radius; presence is 300 m (economy.json), so outpost_ring_m 40 x 4 rings plus move_agl_m 80 stays inside it. AI-51: presence_slack_cells 3 (AI-24 review F1): the Commander counts a unit present within the presence radius less 3 build cells (the sim snaps the site to its cell), and a book `order move` keeps its nominal hold orbit (order_rules.json hold_orbit_radius_m 250, horizontal, at move_agl_m 80 above the site: 262.5 m in 3-D) inside that reach (272.4 m). The orbit-vs-reach inequality is test_book_move_reach.gd.",
+    "book_end_s": 300.0,
+    "max_rejects": 3,
+    "stall_s": 90.0,
+    "presence_retry_s": 60.0,
+    "lock_s": 60.0,
+    "approach_m": 250.0,
+    "toward_first_m": 450.0,
+    "toward_step_m": 220.0,
+    "core_ring_m": 140.0,
+    "ring_step_m": 36.0,
+    "gap_m": 8.0,
+    "slot_phase_rad": 0.4,
+    "outpost_ring_m": 40.0,
+    "outpost_cover": 0.75,
+    "move_agl_m": 80.0,
+    "presence_slack_cells": 3.0,
+    "scan_cap": 64,
+    "cmds_per_think": [
+      2,
+      3,
+      5,
+      8
+    ]
+  }
+}

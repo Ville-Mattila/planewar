@@ -1,8 +1,8 @@
 class_name IntelKit extends RefCounted
-## AI-22 fixtures: `ai22_params.json` (perception profiles per tier + the 05 s7.4 threat block; needs content), the
+## AI-22 fixtures: `bot_profiles.json` (perception profiles per tier + the 05 s7.4 threat block; needs content), the
 ## ThreatParams / PerceptionParams built on the AI-13 content (DartKit), and a SimView that counts its calls.
 
-const PARAMS: String = "res://test/sim/ai/ai22_params.json"
+const PARAMS: String = "res://content/defs/bot_profiles.json"   # AI-58: the shipped blocks (were bot_profiles.json)
 
 static var _raw: Dictionary = {}
 static var _tables: ThreatParams = null
@@ -11,7 +11,7 @@ static var _tables: ThreatParams = null
 static func raw() -> Dictionary:
 	if _raw.is_empty():
 		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(PARAMS))
-		assert(v is Dictionary, "ai22_params.json must parse")
+		assert(v is Dictionary, "bot_profiles.json must parse")
 		_raw = v
 	return _raw
 

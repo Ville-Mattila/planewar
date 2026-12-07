@@ -1,7 +1,7 @@
 class_name BookParams extends RefCounted
 ## The constants of the opening-book interpreter and the build planner (05 s7.3, s7.8). Session configuration built from
 ## a dictionary (`bot_profiles.json` carries the block once content lands it; until then the AI-23 fixture
-## `test/sim/ai/ai23_params.json`, as AI-22 did): `from_dict` is null when a key is missing or has the wrong type. No
+## `bot_profiles.json` `opening_book`, as AI-22 did): `from_dict` is null when a key is missing or has the wrong type. No
 ## literal of this lane's behaviour lives in code.
 
 const KEYS: PackedStringArray = ["book_end_s", "max_rejects", "stall_s", "presence_retry_s", "lock_s", "approach_m",

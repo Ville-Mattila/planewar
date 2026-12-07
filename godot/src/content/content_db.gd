@@ -28,6 +28,7 @@ var modes: Array[ModeDef] = []
 var slots_by_player_count: Dictionary = {}  ## modes.json: "2" | "4" | "6" | "8" -> slot ids
 var bot_promises: Array[BotPromiseDef] = []
 var bot_profiles: Array[BotProfileDef] = []
+var bot_blocks: Dictionary = {}  ## AI-58: perception / threat / opening_book blocks of bot_profiles.json
 var autopilots: Array[AutopilotDef] = []
 var order_rules: OrderRulesDef = null
 var build_orders: Array[BuildOrderDef] = []
@@ -226,6 +227,7 @@ func _adopt(s: ContentSet, texts: Dictionary) -> void:
 	slots_by_player_count = s.slots_by_player_count
 	bot_promises = s.bot_promises
 	bot_profiles = s.bot_profiles
+	bot_blocks = s.bot_blocks
 	autopilots = s.autopilots
 	order_rules = s.order_rules
 	build_orders = s.build_orders
