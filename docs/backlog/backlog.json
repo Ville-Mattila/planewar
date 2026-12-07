@@ -9674,7 +9674,10 @@
       "06 s5.2",
       "06 Refinements"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 260,
+    "notes": "per-ship chase distances, provisional until UX-59"
   },
   {
     "id": "AI-56",
