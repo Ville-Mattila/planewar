@@ -10096,7 +10096,10 @@
       "godot/src/camera/MODULE.md K12-K13",
       "godot/content/ui/camera.json"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 257,
+    "notes": "06 s5.2/s5.4 camera corrections per A-177; review round 2 approve"
   },
   {
     "id": "UX-65",
