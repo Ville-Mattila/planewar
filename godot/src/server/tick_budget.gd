@@ -66,6 +66,7 @@ func percentile_us(phase: int, q: float) -> int:
 
 
 ## Phase timings: {"ticks": n, "<phase>": {"last_us", "p50_us", "p95_us", "max_us"}, ..., "total": {...}, "row12_p95_us"}.
+## Allocates and sorts WINDOW-long slices: for 1 Hz metrics and tests, not per tick.
 func export() -> Dictionary:
 	var out: Dictionary = {"ticks": ticks}
 	for p: int in PHASE_COUNT + 1:

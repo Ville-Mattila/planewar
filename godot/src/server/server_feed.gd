@@ -72,6 +72,12 @@ func assign(p: ServerPeer, t: int, own_id: int) -> void:
 
 func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
+	# Before its join KEYFRAME a peer has no interest state at all: nothing is assigned, held or sent until its first C
+	# tick (<= C_PERIOD ticks after LOADED), where a fresh InterestClient lists the whole interest set and the KEYFRAME
+	# block (META for exactly those indices, KEYFRAME, TEAM_DETAIL(FULL)) opens its channel 3 (S4).
+	if not p.joined and posmod(t + cl.key, maxi(cl.c_period, 1)) != 0:
+		p.kf_scope = KeyframePolicy.NONE
+		return
 	var own: int = EntityId.slot(own_id) if own_id != EntityId.NULL_ID else InterestClient.NONE
 	cl.possessed = own if own >= 0 and interest.present(own) and interest.gen[own] == EntityId.gen(own_id) else InterestClient.NONE
 	p.audience.possessed_slot = cl.possessed
@@ -81,8 +87,7 @@ func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 		var _a: bool = p.roster.add(s, interest.gen[s], r.def_of(s), r.owner_of(s), r.team_of(s), r.tag_of(s))
 	if cl.b_tick:
 		p.audience.set_cells(cl.cells)
-	# The join KEYFRAME waits for the peer's first C tick (<= C_PERIOD ticks) so it carries the whole interest set.
-	p.kf_scope = p.keyframes.poll(p.store, t) if p.joined or cl.c_tick else KeyframePolicy.NONE
+	p.kf_scope = p.keyframes.poll(p.store, t)
 	if p.kf_scope != KeyframePolicy.NONE:
 		p.kf_indices.clear()
 		for s: int in interest.all_ids:
@@ -106,8 +111,10 @@ func _fresh_of(p: ServerPeer) -> PackedInt32Array:
 func send_world(p: ServerPeer, world: SimWorld, t: int, own_id: int, slots: PackedInt32Array) -> void:
 	if p.kf_scope != KeyframePolicy.NONE:
 		_send_keyframe(p, world, t, slots)
-	else:
+	elif p.joined:
 		_send_snapshot(p, world, t, own_id)
+	if not p.joined:
+		return                                  # pre-join (or a refused join KEYFRAME): nothing on any channel
 	var fresh: PackedInt32Array = _fresh_of(p)
 	if not fresh.is_empty():
 		_send_possessed(p, world, t, fresh)
@@ -132,8 +139,6 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 
 
 func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void:
-	if not p.joined:
-		return
 	var cl: InterestClient = p.interest
 	p.c_live.clear()
 	for s: int in cl.c_set:

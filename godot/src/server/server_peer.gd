@@ -38,10 +38,15 @@ func _init(p_key: int, p_link: ClientLink) -> void:
 	var _b: int = packets_out.resize(Protocol.CHANNEL_COUNT)
 
 
-## Fresh per-player state once the link is LOADED: team-bound store, interest client keyed by slot, empty roster.
+## Fresh per-player state once the link is LOADED: team-bound store, interest client keyed by slot (keeping the camera
+## tier and focus cell of an INTEREST_HINT that arrived before LOADED), empty roster.
 func begin_play(slot: int, team: int, tick: int) -> void:
 	store = BaselineStore.new(team)
+	var tier: int = interest.camera_tier
+	var focus: int = interest.focus_cell
 	interest = InterestClient.new(slot & 0xFF, team)
+	interest.camera_tier = tier
+	interest.focus_cell = focus
 	roster.clear()
 	audience.team = team
 	audience.player = slot

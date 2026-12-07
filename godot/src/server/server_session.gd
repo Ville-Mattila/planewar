@@ -17,7 +17,8 @@ class_name ServerSession extends RefCounted
 ## Determinism: peers are kept in connection order; time is the LocalClock of a LocalTransport listener, else the engine's.
 
 const SLOTS: int = 8
-const BOT_TIERS: Array[StringName] = [&"easy", &"normal", &"hard", &"brutal"]   ## AiDriver.schedule_bot tier 0..3
+## Stopgap until AiDriver.add_bot (AI-28, R0 A-181); deleted by NET-22. AiDriver.schedule_bot tier 0..3 in ordinal order.
+const _BOT_TIERS: Array[StringName] = [&"easy", &"normal", &"hard", &"brutal"]
 const TRANSPORT_SHIFT: int = 16
 const NO_SEAT: int = -1
 
@@ -112,13 +113,14 @@ func add_human_seat(slot: int, team: int) -> void:
 	_note_slot(slot)
 
 
-## Bot `slot` of `difficulty` (easy, normal, hard, brutal): forwards to AiDriver.schedule_bot (04 s8; R0 C2-04). Bots have
-## no ClientLink; their commands go through the sim's CommandSink inside step(). An unknown difficulty is refused (false).
-func add_bot(slot: int, difficulty: StringName) -> bool:
-	var tier: int = BOT_TIERS.find(difficulty)
+## Bot `slot` of `difficulty` (a bot_profiles.json tier id: easy, normal, hard, brutal): forwards to AiDriver.schedule_bot
+## until AiDriver.add_bot exists (04 s8; R0 C2-04, A-181). Bots have no ClientLink; their commands go through the sim's
+## CommandSink inside step(). A bad slot or unknown difficulty is a caller bug: Log.error and no change (R0 A-180).
+func add_bot(slot: int, difficulty: StringName) -> void:
+	var tier: int = _BOT_TIERS.find(difficulty)
 	if tier < 0 or slot < 0 or slot >= SLOTS:
-		Log.warn(&"server", "add_bot: bad slot %d or difficulty %s" % [slot, difficulty])
-		return false
+		Log.error(&"server", "add_bot: bad slot %d or difficulty %s" % [slot, difficulty])
+		return
 	_ai.schedule_bot(slot, tier)
 	var i: int = bot_slot.find(slot)
 	if i >= 0:
@@ -127,7 +129,6 @@ func add_bot(slot: int, difficulty: StringName) -> bool:
 		var _a: bool = bot_slot.push_back(slot)
 		var _b: bool = bot_tier.push_back(tier)
 	_note_slot(slot)
-	return true
 
 
 ## Session milliseconds (link timers): the LocalTransport clock, else the engine's monotonic clock.

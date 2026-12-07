@@ -10,6 +10,7 @@ class_name ShotHarvest extends RefCounted
 ## not seen (it hit at once; its HIT event carries the damage).
 ## Allocation-free per projectile: the generation table is sized once.
 
+const KIND_BITS: int = ProjectileStore.CANISTER + 1   ## ProjectileStore.kind ordinals 0-6 (the mask's width)
 const STRAIGHT_KINDS: int = (1 << ProjectileStore.SLUG) | (1 << ProjectileStore.FLAK) | (1 << ProjectileStore.RAIL)
 
 var buffer: ShotBuffer = ShotBuffer.new()
@@ -32,7 +33,7 @@ func harvest(world: SimWorld, tick: int) -> void:
 			continue
 		_seen[i] = g
 		var k: int = ps.kind[i]
-		if k < 0 or k > 7 or ((STRAIGHT_KINDS >> k) & 1) == 0:
+		if k < 0 or k >= KIND_BITS or ((STRAIGHT_KINDS >> k) & 1) == 0:
 			continue
 		var who: int = ps.shooter[i]
 		if not view.alive(who) or EntityId.is_projectile(who):
