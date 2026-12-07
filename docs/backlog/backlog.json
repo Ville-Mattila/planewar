@@ -9752,7 +9752,10 @@
       "godot/src/ui/hud/MODULE.md",
       "06 s3.2"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 247,
+    "notes": "ChaseHudHost.bind_input(router, store) + per-frame push; match controller must call bind_input (UX-39/UX-54)"
   },
   {
     "id": "UX-59",
