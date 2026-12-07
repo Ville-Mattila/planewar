@@ -79,8 +79,8 @@ const NONE: int
 static func from_content(c: ContentSet) -> PackedByteArray;  static func class_of(table: PackedByteArray, def_id: int) -> int
 static func tower_class(c: ContentSet) -> int       # AI-17: the tower class index (NONE without a tower def or when the 16 classes are full)
 class_name AiSession extends RefCounted        # AI-58: the shipped driver from content only (reads nothing under res://test); `perception`/`threat`/`opening_book` from `bot_profiles.json` via `ContentSet.bot_blocks`
-const BOT_CLASS: int                                # 15: the Commander brain class
-static func make(content: ContentSet, terrain: Terrain, map_dir: String, rng: Rng, teams: PackedInt32Array) -> AiDriver   # class table; brain + overlay per autopilot (Dart, Lancer, Bomber, Scout, Harvester, Crawler; the Hauler none yet), tower brain, TeamIntel on `teams`, CommanderBrain on build_orders.json; null on a missing block / autopilot / features.json. Caller: set_ai_hook, register pre-hook units, schedule_bot
+const BOT_CLASS: int;  static var last_error: String   # 15: the Commander brain class; the reason of the last null `make` (sim_ai cannot log)
+static func make(content: ContentSet, terrain: Terrain, map_dir: String, rng: Rng, teams: PackedInt32Array) -> AiDriver   # class table; brain + overlay per autopilot (Dart, Lancer, Bomber, Scout, Harvester, Crawler; the Hauler none yet), tower brain, TeamIntel on `teams`, CommanderBrain on build_orders.json; null (reason in `AiSession.last_error`) on a missing block, a def whose autopilot is absent, bad features.json or a book that does not compile. Caller: set_ai_hook, register pre-hook units, schedule_bot
 class_name AiDriver extends SimAiHook              # AI-04
 func _init(rng: Rng = null, think_period_ticks: int = 10, cut_period_ticks: int = 15, bot_periods: PackedInt32Array = PackedInt32Array([90, 30, 30, 30])) -> void
 func think_period() -> int;  func set_offline_profile(lite: bool) -> void;  func set_cut_rung1(on: bool) -> void;  func ai_rng() -> Rng
