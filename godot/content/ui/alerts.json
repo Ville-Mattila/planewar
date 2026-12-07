@@ -1,0 +1,293 @@
+{
+  "_doc": "06 s7.4 alert feed table (priority P, lane, jump target per AlertKind; lanes banner, alerts and Adjutant; jump targets verbatim from the table) and 07 s8.1 default alert sound map (sound id per kind); kinds 0-31 and ordinals frozen by R0 B.3 (sim/alert_kind.gd). id = 06 s11 key `alert.<name lower>`; no literal text (the English and Finnish rows are not yet in locale ui_hud.csv). Pitch offsets that 07 s8.1 says separate kinds sharing a sound are not given in 06 or 07: needs-docs, not set here.",
+  "alerts": [
+    {
+      "kind": 0,
+      "name": "CORE_UNDER_ATTACK",
+      "id": "alert.core_under_attack",
+      "priority": 0,
+      "lane": "banner",
+      "jump": "Core",
+      "sound": "alert_core_attack"
+    },
+    {
+      "kind": 1,
+      "name": "CORE_EXPOSURE_WARNING",
+      "id": "alert.core_exposure_warning",
+      "priority": 0,
+      "lane": "banner",
+      "jump": "Core",
+      "sound": "alert_core_exposure"
+    },
+    {
+      "kind": 2,
+      "name": "CORE_EXPOSURE",
+      "id": "alert.core_exposure",
+      "priority": 0,
+      "lane": "banner",
+      "jump": "Core",
+      "sound": "alert_core_exposure"
+    },
+    {
+      "kind": 3,
+      "name": "BASE_UNDER_ATTACK",
+      "id": "alert.base_under_attack",
+      "priority": 1,
+      "lane": "alerts",
+      "jump": "subject",
+      "sound": "alert_base_attack"
+    },
+    {
+      "kind": 4,
+      "name": "STRUCTURE_LOST",
+      "id": "alert.structure_lost",
+      "priority": 1,
+      "lane": "alerts",
+      "jump": "subject",
+      "sound": "alert_structure_lost"
+    },
+    {
+      "kind": 5,
+      "name": "LOW_POWER",
+      "id": "alert.low_power",
+      "priority": 1,
+      "lane": "alerts",
+      "jump": "subject",
+      "sound": "alert_low_power"
+    },
+    {
+      "kind": 6,
+      "name": "BOMBERS_DETECTED",
+      "id": "alert.bombers_detected",
+      "priority": 1,
+      "lane": "alerts",
+      "jump": "subject",
+      "sound": "alert_bombers"
+    },
+    {
+      "kind": 7,
+      "name": "HANDOVER_REQUEST",
+      "id": "alert.handover_request",
+      "priority": 1,
+      "lane": "alerts",
+      "jump": "subject",
+      "sound": "handover_request"
+    },
+    {
+      "kind": 8,
+      "name": "HARVESTER_ATTACKED",
+      "id": "alert.harvester_attacked",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_harvester_lost"
+    },
+    {
+      "kind": 9,
+      "name": "UNIT_LOST",
+      "id": "alert.unit_lost",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_unit_lost"
+    },
+    {
+      "kind": 10,
+      "name": "ICE_LOW",
+      "id": "alert.ice_low",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_resource_wait"
+    },
+    {
+      "kind": 11,
+      "name": "POLE_CONTESTED",
+      "id": "alert.pole_contested",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_contested"
+    },
+    {
+      "kind": 12,
+      "name": "TEAMMATE_PING",
+      "id": "alert.teammate_ping",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_chat_ping"
+    },
+    {
+      "kind": 13,
+      "name": "BUILD_DONE",
+      "id": "alert.build_done",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_info"
+    },
+    {
+      "kind": 14,
+      "name": "PRODUCTION_BLOCKED_CAP",
+      "id": "alert.production_blocked_cap",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_resource_wait"
+    },
+    {
+      "kind": 15,
+      "name": "FACTORY_IDLE",
+      "id": "alert.factory_idle",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_info"
+    },
+    {
+      "kind": 16,
+      "name": "PENDING_ORDER",
+      "id": "alert.pending_order",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_info"
+    },
+    {
+      "kind": 17,
+      "name": "LINK_WEAK",
+      "id": "alert.link_weak",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "uplink_fade_static"
+    },
+    {
+      "kind": 18,
+      "name": "ADJUTANT",
+      "id": "alert.adjutant",
+      "priority": 3,
+      "lane": "Adjutant",
+      "jump": "subject",
+      "sound": "alert_chat_ping"
+    },
+    {
+      "kind": 19,
+      "name": "ORDER_OVERRIDDEN",
+      "id": "alert.order_overridden",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_info"
+    },
+    {
+      "kind": 20,
+      "name": "STORAGE_FULL",
+      "id": "alert.storage_full",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_resource_wait"
+    },
+    {
+      "kind": 21,
+      "name": "TOWER_OFFLINE",
+      "id": "alert.tower_offline",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_structure_lost"
+    },
+    {
+      "kind": 22,
+      "name": "WAITING_FOR_ICE",
+      "id": "alert.waiting_for_ice",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_resource_wait"
+    },
+    {
+      "kind": 23,
+      "name": "WAITING_FOR_ORE",
+      "id": "alert.waiting_for_ore",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_resource_wait"
+    },
+    {
+      "kind": 24,
+      "name": "RELAY_CONTESTED",
+      "id": "alert.relay_contested",
+      "priority": 1,
+      "lane": "alerts",
+      "jump": "subject",
+      "sound": "alert_contested"
+    },
+    {
+      "kind": 25,
+      "name": "RELAY_CAPTURED",
+      "id": "alert.relay_captured",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_objective"
+    },
+    {
+      "kind": 26,
+      "name": "CORE_SHIELD_DOWN",
+      "id": "alert.core_shield_down",
+      "priority": 0,
+      "lane": "banner",
+      "jump": "Core",
+      "sound": "alert_core_exposure"
+    },
+    {
+      "kind": 27,
+      "name": "SPEND_LOCKED",
+      "id": "alert.spend_locked",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_resource_wait"
+    },
+    {
+      "kind": 28,
+      "name": "METEOR_WARN",
+      "id": "alert.meteor_warn",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_info"
+    },
+    {
+      "kind": 29,
+      "name": "DUSK_WARN",
+      "id": "alert.dusk_warn",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_dusk"
+    },
+    {
+      "kind": 30,
+      "name": "SUPPLY_AWAY",
+      "id": "alert.supply_away",
+      "priority": 2,
+      "lane": "alerts",
+      "jump": "subject / ping",
+      "sound": "alert_chat_ping"
+    },
+    {
+      "kind": 31,
+      "name": "WING_STATE",
+      "id": "alert.wing_state",
+      "priority": 3,
+      "lane": "alerts",
+      "jump": "structure / unit",
+      "sound": "alert_chat_ping"
+    }
+  ]
+}

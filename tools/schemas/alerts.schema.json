@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "alerts.schema.json",
+  "title": "AlertFeedDef (godot/content/ui/alerts.json)",
+  "$comment": "06 s7.4 / 07 s8.1 alert feed table; the AlertKind coverage rule is validate_content.py check_alerts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_doc",
+    "alerts"
+  ],
+  "properties": {
+    "_doc": {
+      "type": "string"
+    },
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "name",
+          "id",
+          "priority",
+          "lane",
+          "jump",
+          "sound"
+        ],
+        "properties": {
+          "kind": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "number"
+          },
+          "lane": {
+            "type": "string"
+          },
+          "jump": {
+            "type": "string"
+          },
+          "sound": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

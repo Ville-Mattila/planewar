@@ -2734,7 +2734,8 @@
       "05 s7.6",
       " 05 AI-26"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key"
   },
   {
     "id": "AI-27",
@@ -2773,7 +2774,7 @@
       " 05 AI-28"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current"
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks"
   },
   {
     "id": "AI-29",
@@ -3214,8 +3215,11 @@
       " R0 B.3 QuickPing",
       " 06 UX-08"
     ],
-    "status": "todo",
-    "acceptance_append": "; `assists.json` carries every number UX-07 holds in code, with the same values and a `_doc` citing 06 s3.6: per tier `aim_assist_deg` (6 / 3 / 0) and `aim_assist_k` (0.4 / 0.25 / 0); `aim_range_m` 800, `aim_hold_s` 0.5, `aim_oppose` 0.5, `level_delay_s` 0.25, `theta_trim_deg` 4 with optional per-ship overrides, `throttle_gain_mps` 15, `throttle_brake_mps` 25, `bomb_release_assist` (radius 15 m); and the `CruiseAssist` gains UX-07 holds as consts (heading gain, max bank 30 deg, altitude gain, max climb, yaw span and coordination); `theta_trim_deg` is per ship (06 s3.6) with 4 as the default; `AssistDef` exposes each as a typed field (Architect ruling PR #249)"
+    "status": "done",
+    "acceptance_append": "; `assists.json` carries every number UX-07 holds in code, with the same values and a `_doc` citing 06 s3.6: per tier `aim_assist_deg` (6 / 3 / 0) and `aim_assist_k` (0.4 / 0.25 / 0); `aim_range_m` 800, `aim_hold_s` 0.5, `aim_oppose` 0.5, `level_delay_s` 0.25, `theta_trim_deg` 4 with optional per-ship overrides, `throttle_gain_mps` 15, `throttle_brake_mps` 25, `bomb_release_assist` (radius 15 m); and the `CruiseAssist` gains UX-07 holds as consts (heading gain, max bank 30 deg, altitude gain, max climb, yaw span and coordination); `theta_trim_deg` is per ship (06 s3.6) with 4 as the default; `AssistDef` exposes each as a typed field (Architect ruling PR #249)",
+    "merged": "2026-12-07",
+    "pr": 264,
+    "notes": "assists.json + alerts.json (32 kinds) + pings.json (12) + ui schemas; needs: locale rows, sfx.json check, pitch offsets (docs), UX-62"
   },
   {
     "id": "UX-09",
@@ -3279,8 +3283,11 @@
       " R0 C1-07",
       " 06 UX-11"
     ],
-    "status": "todo",
-    "acceptance_append": "; reads camera.json per R0 A-43; values provisional until UX-59; ports the UX-02 rig per camera/MODULE.md Open items: up slew through CamMath.roll_toward at up_rate_max_dps (K12), roll target faded by (1 - w), speed-gated hover view; D0 reads the ship def's presentation.camera.chase_distance_m and falls back to camera.json chase.distance_m when absent (R0 A-177)"
+    "status": "done",
+    "acceptance_append": "; reads camera.json per R0 A-43; values provisional until UX-59; ports the UX-02 rig per camera/MODULE.md Open items: up slew through CamMath.roll_toward at up_rate_max_dps (K12), roll target faded by (1 - w), speed-gated hover view; D0 reads the ship def's presentation.camera.chase_distance_m and falls back to camera.json chase.distance_m when absent (R0 A-177)",
+    "merged": "2026-12-07",
+    "pr": 261,
+    "notes": "ChaseController; min 2.75 m AGL, 0 flips, per-ship D0 from GD-60; review round 2 approve"
   },
   {
     "id": "UX-13",
@@ -6034,6 +6041,25 @@
     "merged": "2026-11-30",
     "pr": 222,
     "notes": "Doc follows shipped 260x140 widget (Architect ack); table lives in 06 s4.3. Overlap at 720x340 COMPACT -> UX-56."
+  },
+  {
+    "id": "DOC-08",
+    "title": "tools: regenerate the 09 s2.3 backlog table from backlog.json by script (backlog_report.py --doc-table / --check)",
+    "lane": "tools+docs",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "PM-12"
+    ],
+    "milestone": "M3",
+    "acceptance": "`python tools/backlog_report.py --doc-table` rewrites the 09 s2.3 table (between the s2.3 heading and the next ### heading) from docs/backlog/backlog.json: every task once, sorted by milestone then id, the existing columns (ID, Title, Lane, Tier, Size, Depends on ('-' when none), Milestone, Acceptance (short) = the record's acceptance cut at a word boundary to <= 200 characters with '...', acceptance_append left out), pipes and newlines escaped, heading count updated to the real task count; `--doc-table --check` exits 1 with a diff summary when the table differs and 0 when it matches; stdlib only; pytest tests in tools/tests cover sort order, escaping, truncation, the heading count and check mode against a fixture; the PR commits the regenerated table (the PM-12 'lagging mirror' note is removed) and a 09 revision-log row; not wired into CI (the orchestrator runs it after backlog commits)",
+    "docs": [
+      "09 s2.1",
+      "09 s2.3",
+      "tools/backlog_report.py"
+    ],
+    "status": "todo",
+    "note": "Owner asked 2026-12-07 to regenerate the 09 table by script (PM-12 found 147 tasks without a row)."
   },
   {
     "id": "QA-01",
@@ -8940,8 +8966,11 @@
       "R0 A-49",
       "PR #259 Architect ruling"
     ],
-    "status": "todo",
-    "note": "Filed from the Architect ruling on PR #259 (UX-39); UX-66 is the first non-test caller of MatchController.start."
+    "status": "done",
+    "note": "Filed from the Architect ruling on PR #259 (UX-39); UX-66 is the first non-test caller of MatchController.start.",
+    "merged": "2026-12-07",
+    "pr": 267,
+    "notes": "ContentDB.content_set(); every failed load clears the set (N3), incl. rejected mod packs"
   },
   {
     "id": "UX-48",
@@ -9999,8 +10028,11 @@
       "docs/reviews/R0-resolution-register.md",
       "01 s9.4"
     ],
-    "status": "todo",
-    "acceptance_append": "; also rule the two PR #256 (AI-58) contract questions: (a) once AI-28 adds tier rows, bot_profiles.json perception.<tier>.vision duplicates BotProfileDef.vision: which wins, and does validate_content cross-check them; (b) is the untyped ContentSet.bot_blocks Dictionary acceptable as session configuration or does content give it a typed def (with any AI-28 / AI-26 acceptance_append text)"
+    "status": "done",
+    "acceptance_append": "; also rule the two PR #256 (AI-58) contract questions: (a) once AI-28 adds tier rows, bot_profiles.json perception.<tier>.vision duplicates BotProfileDef.vision: which wins, and does validate_content cross-check them; (b) is the untyped ContentSet.bot_blocks Dictionary acceptable as session configuration or does content give it a typed def (with any AI-28 / AI-26 acceptance_append text)",
+    "merged": "2026-12-07",
+    "pr": 265,
+    "notes": "R0 B.39 A-180..A-183, 01:788-791 amended (owner default accept), 09 s2.3 partial (DOC-08 regenerates)"
   },
   {
     "id": "UX-58",

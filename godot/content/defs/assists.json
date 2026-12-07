@@ -1,0 +1,33 @@
+{
+  "_doc": "06 s3.6 Assist math, one file-level _doc citing every value (wing.json pattern). Per-tier keys use the Tier names RAW, STANDARD, FULL (input/assists/assist_profile.gd). aim_assist_deg FULL 6, STANDARD 3, RAW 0 and aim_assist_k FULL 0.4, STANDARD 0.25, RAW 0: 06 s3.6 Aim assist row (UX-07 consts, Architect ruling PR #249 Q3). aim_range_m 800 and aim_hold_s 0.5, aim_oppose 0.5 (opposing input > 0.5): 06 s3.6 Aim assist row. level_delay_s 0.25: 06 s3.6 Auto-level row. theta_trim_deg 4 (default, per ship): 06 s3.6 Auto-level row; theta_trim_overrides_deg empty, per-ship overrides go here by ship id. throttle_gain_mps 15 and throttle_brake_mps 25: 06 s3.6 Auto-throttle row. bomb_release_assist radius_m 15, FULL only: 06 s3.6 Bomb release row, R0 C3-23. cruise block (heading_gain 1.0, max_bank_deg 30, alt_gain_deg_per_m 0.1, max_climb_deg 15, yaw_span_deg 10, yaw_coord 0.3): 06 s3.6 Cruise row and UX-07 consts (cruise_assist.gd), Architect ruling PR #249 part 2. Inside the content hash (R0 C2-34).",
+  "aim_assist_deg": {
+    "RAW": 0,
+    "STANDARD": 3,
+    "FULL": 6
+  },
+  "aim_assist_k": {
+    "RAW": 0,
+    "STANDARD": 0.25,
+    "FULL": 0.4
+  },
+  "aim_range_m": 800,
+  "aim_hold_s": 0.5,
+  "aim_oppose": 0.5,
+  "level_delay_s": 0.25,
+  "theta_trim_deg": 4,
+  "theta_trim_overrides_deg": {},
+  "throttle_gain_mps": 15,
+  "throttle_brake_mps": 25,
+  "bomb_release_assist": {
+    "radius_m": 15,
+    "tier": "FULL"
+  },
+  "cruise": {
+    "heading_gain": 1.0,
+    "max_bank_deg": 30,
+    "alt_gain_deg_per_m": 0.1,
+    "max_climb_deg": 15,
+    "yaw_span_deg": 10,
+    "yaw_coord": 0.3
+  }
+}

@@ -1,0 +1,381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "glyphs.schema.json",
+  "title": "GlyphsDef (godot/content/ui/glyphs.json)",
+  "$comment": "Shape schema of the UX-09 file as recorded (06 s2.4 / s9.4); type-only, no bounds invented.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_doc",
+    "fallback_set",
+    "match",
+    "layout",
+    "unbound"
+  ],
+  "properties": {
+    "_doc": {
+      "type": "string"
+    },
+    "fallback_set": {
+      "type": "string"
+    },
+    "match": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "set",
+          "contains"
+        ],
+        "properties": {
+          "set": {
+            "type": "string"
+          },
+          "contains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "xbox",
+        "deck",
+        "ps",
+        "nintendo",
+        "generic"
+      ],
+      "properties": {
+        "xbox": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "a",
+            "b",
+            "x",
+            "y",
+            "lb",
+            "rb",
+            "l3",
+            "r3",
+            "view",
+            "menu",
+            "dpad_up",
+            "dpad_down",
+            "dpad_left",
+            "dpad_right"
+          ],
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            },
+            "lb": {
+              "type": "string"
+            },
+            "rb": {
+              "type": "string"
+            },
+            "l3": {
+              "type": "string"
+            },
+            "r3": {
+              "type": "string"
+            },
+            "view": {
+              "type": "string"
+            },
+            "menu": {
+              "type": "string"
+            },
+            "dpad_up": {
+              "type": "string"
+            },
+            "dpad_down": {
+              "type": "string"
+            },
+            "dpad_left": {
+              "type": "string"
+            },
+            "dpad_right": {
+              "type": "string"
+            }
+          }
+        },
+        "deck": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "a",
+            "b",
+            "x",
+            "y",
+            "lb",
+            "rb",
+            "l3",
+            "r3",
+            "view",
+            "menu",
+            "dpad_up",
+            "dpad_down",
+            "dpad_left",
+            "dpad_right"
+          ],
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            },
+            "lb": {
+              "type": "string"
+            },
+            "rb": {
+              "type": "string"
+            },
+            "l3": {
+              "type": "string"
+            },
+            "r3": {
+              "type": "string"
+            },
+            "view": {
+              "type": "string"
+            },
+            "menu": {
+              "type": "string"
+            },
+            "dpad_up": {
+              "type": "string"
+            },
+            "dpad_down": {
+              "type": "string"
+            },
+            "dpad_left": {
+              "type": "string"
+            },
+            "dpad_right": {
+              "type": "string"
+            }
+          }
+        },
+        "ps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "a",
+            "b",
+            "x",
+            "y",
+            "lb",
+            "rb",
+            "l3",
+            "r3",
+            "view",
+            "menu",
+            "dpad_up",
+            "dpad_down",
+            "dpad_left",
+            "dpad_right"
+          ],
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            },
+            "lb": {
+              "type": "string"
+            },
+            "rb": {
+              "type": "string"
+            },
+            "l3": {
+              "type": "string"
+            },
+            "r3": {
+              "type": "string"
+            },
+            "view": {
+              "type": "string"
+            },
+            "menu": {
+              "type": "string"
+            },
+            "dpad_up": {
+              "type": "string"
+            },
+            "dpad_down": {
+              "type": "string"
+            },
+            "dpad_left": {
+              "type": "string"
+            },
+            "dpad_right": {
+              "type": "string"
+            }
+          }
+        },
+        "nintendo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "a",
+            "b",
+            "x",
+            "y",
+            "lb",
+            "rb",
+            "l3",
+            "r3",
+            "view",
+            "menu",
+            "dpad_up",
+            "dpad_down",
+            "dpad_left",
+            "dpad_right"
+          ],
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            },
+            "lb": {
+              "type": "string"
+            },
+            "rb": {
+              "type": "string"
+            },
+            "l3": {
+              "type": "string"
+            },
+            "r3": {
+              "type": "string"
+            },
+            "view": {
+              "type": "string"
+            },
+            "menu": {
+              "type": "string"
+            },
+            "dpad_up": {
+              "type": "string"
+            },
+            "dpad_down": {
+              "type": "string"
+            },
+            "dpad_left": {
+              "type": "string"
+            },
+            "dpad_right": {
+              "type": "string"
+            }
+          }
+        },
+        "generic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "a",
+            "b",
+            "x",
+            "y",
+            "lb",
+            "rb",
+            "l3",
+            "r3",
+            "view",
+            "menu",
+            "dpad_up",
+            "dpad_down",
+            "dpad_left",
+            "dpad_right"
+          ],
+          "properties": {
+            "a": {
+              "type": "string"
+            },
+            "b": {
+              "type": "string"
+            },
+            "x": {
+              "type": "string"
+            },
+            "y": {
+              "type": "string"
+            },
+            "lb": {
+              "type": "string"
+            },
+            "rb": {
+              "type": "string"
+            },
+            "l3": {
+              "type": "string"
+            },
+            "r3": {
+              "type": "string"
+            },
+            "view": {
+              "type": "string"
+            },
+            "menu": {
+              "type": "string"
+            },
+            "dpad_up": {
+              "type": "string"
+            },
+            "dpad_down": {
+              "type": "string"
+            },
+            "dpad_left": {
+              "type": "string"
+            },
+            "dpad_right": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "unbound": {
+      "type": "string"
+    }
+  }
+}
