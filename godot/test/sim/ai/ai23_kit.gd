@@ -1,10 +1,9 @@
 class_name Ai23Kit extends RefCounted
-## AI-23 fixtures: the shipped defs plus the AI-14 autopilots (`Ai14Kit`), `bot_profiles.json` (the book constants until
-## bot_profiles.json carries them) and `ai23_books.json` (six books on the R0 B.6 start kit, 3 doctrines x 2 variants,
+## AI-23 fixtures: the shipped defs plus the AI-14 autopilots (`Ai14Kit`), the shipped `bot_profiles.json` `opening_book` block (the book constants) and `ai23_books.json` (six books on the R0 B.6 start kit, 3 doctrines x 2 variants,
 ## in the 05 s7.3 grammar; AI-24 ships the real ones), the cradle map's feature list, and a 1v1 world on cradle (slots 0
 ## and 2, 90 degrees apart, O-5; the cradle's baked terrain since BUG-3, its start slots, Ore Fields and Cold Traps) with both players' start kits and a Commander driver.
 
-const PARAMS: String = "res://content/defs/bot_profiles.json"   # AI-58: the shipped `opening_book` block (was bot_profiles.json)
+const PARAMS: String = "res://content/defs/bot_profiles.json"   # AI-58: the shipped `opening_book` block (was ai23_params.json)
 const BOOKS: String = "res://test/sim/ai/ai23_books.json"
 const SHIPPED: String = "res://content/defs/build_orders.json"   # AI-24: the books the game ships; SC-41 runs these
 const MAPS: String = "res://content/maps/"

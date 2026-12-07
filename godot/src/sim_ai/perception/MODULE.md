@@ -13,7 +13,7 @@ to "Public API" or "Invariants" is a contract change: contract tests first, same
 | May depend on | `core`, `content`, `sim` (`SimView` only; `tools/deps.json` row `sim_ai`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`; no `await`, signals, `Thread`, autoloads; never `SimView.alive` / `pos` / events of an entity the observer does not see |
 | Autoloads used | None |
-| Status | implemented (AI-22, 2026-10-21). Constants: `godot/content/defs/bot_profiles.json` blocks `perception` and `threat` (AI-58; `AiSession.make` builds the intel from them). 
+| Status | implemented (AI-22, 2026-10-21). Constants: `godot/content/defs/bot_profiles.json` blocks `perception` and `threat` (AI-58; `AiSession.make` builds the intel from them). |
 
 ## Public API
 
@@ -115,7 +115,7 @@ the AI-22 perf line of `sim_ai/MODULE.md`; timing via `PerfGate` (R0 B.17 A-97),
 
 `godot/test/unit/sim_ai/test_perception.gd`, `godot/test/unit/sim_ai/test_threat_map.gd`,
 `godot/test/unit/sim_ai/test_team_intel.gd`, `godot/test/unit/sim_ai/test_intel_perf.gd` (fixtures
-`godot/test/sim/ai/intel_kit.gd`, `bot_profiles.json`); scenario `godot/test/sim/ai/test_sc43_fog_fairness.gd` (SC-43).
+`godot/test/sim/ai/intel_kit.gd`; blocks in `godot/content/defs/bot_profiles.json`); scenario `godot/test/sim/ai/test_sc43_fog_fairness.gd` (SC-43).
 
 ## How to add X
 

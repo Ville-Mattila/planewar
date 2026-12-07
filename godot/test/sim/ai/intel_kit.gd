@@ -1,8 +1,8 @@
 class_name IntelKit extends RefCounted
-## AI-22 fixtures: `bot_profiles.json` (perception profiles per tier + the 05 s7.4 threat block; needs content), the
+## AI-22 fixtures: the shipped `bot_profiles.json` blocks (perception profiles per tier + the 05 s7.4 threat block), the
 ## ThreatParams / PerceptionParams built on the AI-13 content (DartKit), and a SimView that counts its calls.
 
-const PARAMS: String = "res://content/defs/bot_profiles.json"   # AI-58: the shipped blocks (were bot_profiles.json)
+const PARAMS: String = "res://content/defs/bot_profiles.json"   # AI-58: the shipped blocks (were ai22_params.json)
 
 static var _raw: Dictionary = {}
 static var _tables: ThreatParams = null

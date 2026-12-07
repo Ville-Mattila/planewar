@@ -134,7 +134,7 @@
           "minimum": 0
         },
         "max_rejects": {
-          "type": "number",
+          "type": "integer",
           "minimum": 0
         },
         "stall_s": {
@@ -194,7 +194,7 @@
           "minimum": 0
         },
         "scan_cap": {
-          "type": "number",
+          "type": "integer",
           "minimum": 0
         }
       },
