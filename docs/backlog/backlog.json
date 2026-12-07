@@ -3268,7 +3268,7 @@
       " 06 UX-11"
     ],
     "status": "todo",
-    "acceptance_append": "; reads camera.json per R0 A-43; values provisional until UX-59"
+    "acceptance_append": "; reads camera.json per R0 A-43; values provisional until UX-59; ports the UX-02 rig per camera/MODULE.md Open items: up slew through CamMath.roll_toward at up_rate_max_dps (K12), roll target faded by (1 - w), speed-gated hover view; D0 reads the ship def's presentation.camera.chase_distance_m and falls back to camera.json chase.distance_m when absent (R0 A-177)"
   },
   {
     "id": "UX-13",
@@ -3307,7 +3307,8 @@
       " R0 C2-28",
       " 06 UX-14"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; ports the UX-02 carried-frame orientation slerp with a per-move hemisphere, CamMath.geodesic_axis for antipodal jumps and the turn_rate_max_dps duration floor on every transition except possess; possess follows camera.json transitions.possess_turn_floor / possess_max_s (R0 A-177-a, default off = 0.5 s); reduced motion is always 0.2 s with no floor; an OrbitController compass slew that runs during a transition never takes the combined orientation rate over 600 deg/s (test: compass tap during a snap at 180 deg heading error); input is never gated on the end of a transition (01 s4.4) (R0 A-177)"
   },
   {
     "id": "UX-15",
@@ -3793,7 +3794,10 @@
       "07 s6",
       " 07 ART-16"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 250,
+    "notes": "VFX set A; caps met (2,000-quad saturating test); 2 ms PC-mid row open: dev box 3.4-3.8 ms at saturation, 520-570 draws (TA-26 VfxPool per-effect nodes) -> ART-43 lever, ART-41 PC-mid measurement (Architect ruling PR #250)"
   },
   {
     "id": "ART-17",
@@ -9126,7 +9130,7 @@
     "size_days": 0.25,
     "depends_on": [
       "ART-16",
-      "TA-42"
+      "ART-43"
     ],
     "milestone": "M3",
     "acceptance": "vfx_stress.tscn saturated at the HIGH 2,000-quad cap, A/B (VFX off/on) run >= 3 times on the pinned runner or the PC-mid reference device, p50/p95 and runner id appended to perf/history.jsonl; delta < 2 ms closes; if over, no row is re-priced (R0 A-62 default (a), A-97): a REPORT names the overage and levers (per-id caps, quad costs, debris count) for the Architect",
@@ -9136,7 +9140,8 @@
       "R0 B.11 A-62",
       "R0 B.17 A-97"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; runs after ART-43; the binding run is windowed on the PC-mid reference device (01 s8.2: GTX 1060 / Ryzen 5 2600; HUM-06 'PC-mid exists'), never the GPU-less pinned runner; vfx_stress.tscn spawns every VfxCatalog id (set A and the set B placeholders), which is the right load because particle_quads_cap is catalogue-wide (07 s6 tier scaling): record it as the VFX tier-cap row, not set A only; record draws and cpu_update with p50/p95 for low / medium / high; if HIGH is over 2 ms, re-run once after ART-13 / ART-17 replace the placeholder looks before any REPORT asks the owner for a cap or row change"
   },
   {
     "id": "ART-42",
@@ -9153,6 +9158,26 @@
       "04 s5.2",
       "07 s6",
       "godot/src/presentation/vfx/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ART-43",
+    "title": "presentation: batch VfxPool draws (one MultiMesh per shape, per-instance colour and age in the shader) to the 07 s5.3 particle draw row (ART-16 perf lever)",
+    "lane": "presentation",
+    "tier": "Sonnet",
+    "size_days": 1.5,
+    "depends_on": [
+      "ART-16"
+    ],
+    "milestone": "M3",
+    "acceptance": "VfxPool draws live effects through MultiMeshInstance3D pools, one per VfxCatalog.Shape (per-instance transform, colour and age/life in instance colour / custom data; fade and growth computed in the shader), not one MeshInstance3D and one material per effect; no per-effect Node, no per-frame allocation, hand-set custom_aabb (07 s6 General); Public API and invariants of presentation/vfx/MODULE.md unchanged (spawn, spawn_span, live_quads, live_of, quad_cap, dropped, clear, update, capacity, active_count; WeaponVfx, VfxRouter, DebrisPool, DecalPool untouched); if material_for(id) cannot keep its meaning, stop and write the contract question, do not delete it; existing contract tests stay green, the independent quad recount is rebuilt from the instance buffers; VfxPrewarm still warms every shader variant (V8/V9); a unit test asserts draw items owned by VfxPool <= 8 at any live count; vfx_stress.tscn at HIGH saturation (peak_quads == quad_cap): draws(fx on) - draws(fx off) <= 24 (07 s5.3: particles about 20 + projectiles/debris 4); dev-box A/B >= 3 runs before and after, delta p50/p95, cpu_update p50 and draws reported for low / medium / high (report-only, R0 A-62 / A-97); no cap, quad cost or tier value changes; if the dev-box HIGH delta is still > 2 ms, the PR names the remaining cost (overdraw of the 25-100 m additive placeholder spheres, placeholder mesh triangles) for ART-13 / ART-17 and changes nothing else; screenshot",
+    "docs": [
+      "07 s5.3",
+      "07 s6",
+      "01 s8.2",
+      "godot/src/presentation/vfx/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/250"
     ],
     "status": "todo"
   },
@@ -9595,6 +9620,24 @@
     "status": "todo"
   },
   {
+    "id": "GD-60",
+    "title": "ships.json: presentation.camera.chase_distance_m per ship (R0 B.1)",
+    "lane": "content",
+    "tier": "Haiku",
+    "size_days": 0.25,
+    "depends_on": [
+      "UX-02"
+    ],
+    "milestone": "M3",
+    "acceptance": "Each of the five ships carries presentation.camera.chase_distance_m: dart 35 (06:456); the others 35 x bounding_radius / 6 rounded to 1 m (scout 23, lancer 47, hauler 47, bomber 58), marked provisional in the _doc with UX-59 named as the re-check; the schema field stays optional and the camera.json fallback stays; validate_content green; canonical fixtures updated if they list presentation (Architect ruling PR #253, R0 A-177)",
+    "docs": [
+      "R0 B.1 ships.json fields",
+      "06 s5.2",
+      "06 Refinements"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "AI-56",
     "title": "sim_ai brains: the no-pad LOITER flies the DB9 orbit law (one orbit law) (AI-53 Architect F4)",
     "lane": "sim_ai",
@@ -9929,5 +9972,24 @@
     ],
     "status": "todo",
     "acceptance_append": "; R0 B.37 A-176: the 06 s3.6 Auto-dock row reads 'DOCK bit is sent if profile.auto_dock, or while a wreck hook is available (a possessed ship with a free tow slot and a free wreck within salvage_hook_m; R0 A-108, not an assist)' and its last sentence 'The server ignores DOCK from Raw players in ranked (04)' is replaced by 'In ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)'"
+  },
+  {
+    "id": "UX-64",
+    "title": "06 corrections after UX-02: head-up up slew, hover speed gate, carried-frame transition slerp, turn-rate floor",
+    "lane": "docs",
+    "tier": "Haiku",
+    "size_days": 0.25,
+    "depends_on": [
+      "UX-02"
+    ],
+    "milestone": "M3",
+    "acceptance": "06 s5.2 head-up block: u_ref is a target; u_cam turns toward it through CamMath.roll_toward at up_rate_max_dps (300 deg/s) in a stable direction, with one sentence that the plain lerp passes through zero at the top of a loop (UX-02 control test); phi_t is multiplied by (1 - w); a sentence on the S-FLIGHT-1 hover view gated by hover_speed_lo/hi_mps 25/45. 06 s5.4: q(s) is slerped in a frame carried along the camera's great circle with the hemisphere fixed once per move; antipodal jumps take the axis from CamMath.geodesic_axis; the hop top is clamped to |P| <= R + 14,000 (ADR-03); jump durations use the focus arc; a table note that every transition except possess lasts at least long enough to keep the peak orientation rate at turn_rate_max_dps 540 deg/s, and that reduced motion is always 0.2 s with no floor. The Possess row stays \"0.5 s (01)\" unless R0 A-177-a records an owner decision, in which case it follows that row. Every number cites camera.json; no other text changes; validate_content green (Architect ruling PR #253, R0 A-177)",
+    "docs": [
+      "06 s5.2",
+      "06 s5.4",
+      "godot/src/camera/MODULE.md K12-K13",
+      "godot/content/ui/camera.json"
+    ],
+    "status": "todo"
   }
 ]
