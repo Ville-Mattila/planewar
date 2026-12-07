@@ -157,7 +157,7 @@ func _dock(s: int, p: int, id: int, pad: int) -> void:
 	_store.rates[s] = Vector3.ZERO
 	_store.timer_b[s] = 0.0                                  # the launch hold starts from zero (A-119)
 	if tows != null:
-		var _n: int = tows.drop(s)                           # A-104: `link` never carries two meanings; the wrecks stay where they are
+		var _n: int = tows.drop(s)                           # A-104: `link` never carries two meanings; the released wrecks rest on the surface (W14)
 	_store.flags[s] |= EntityStore.F_DOCKED | EntityStore.F_LANDED
 	_store.link[s] = pad
 	_store.dirty[s] |= EntityStore.DIRTY_POSE | EntityStore.DIRTY_CONTROL

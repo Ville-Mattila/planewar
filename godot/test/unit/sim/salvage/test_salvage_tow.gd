@@ -162,11 +162,20 @@ func test_a_dead_hauler_releases_its_wreck_where_it_lies() -> void:
 	var w: SimWorld = K.world()
 	var p: Vector2i = _pair(w)
 	assert_int(w.economy().salvage.try_attach(p.x, p.y)).is_equal(Salvage.Hook.OK)
-	var at: Vector3 = w.store().pos[p.y]
+	var st: EntityStore = w.store()
+	var at: Vector3 = st.pos[p.y]
+	var c: FlightCommonDef = WorldTestKit.content().flight_common
+	# GD-37: the tick the hauler dies, step 5 pulls the wreck once towards its anchor (distance d to it), then step 10 releases it onto
+	# the surface. One critically damped tick moves it d * (1 - (1 + x) e^-x), x = dt / tau; the falling hauler adds g dt^2.
+	var hz: float = float(WorldTestKit.content().rules.tick_hz)
+	var x: float = 1.0 / (hz * c.tether_tau_s)
+	var anchor: Vector3 = st.pos[p.x] - st.fwd[p.x] * c.tether_len_m - st.up[p.x] * c.tether_drop_m
+	var bound: float = at.distance_to(anchor) * (1.0 - (1.0 + x) * exp(-x)) + WorldTestKit.content().rules.gravity / (hz * hz)
 	var _ev: Array[SimEvent] = K.kill(w, p.x)
 	assert_bool(K.tethered(w, p.y)).is_false()
-	assert_int(w.store().link[p.y]).is_equal(0)
-	assert_vector(w.store().pos[p.y]).is_equal_approx(at, Vector3.ONE * 1.0)          # GD-37: one follow tick, then on the surface under it (flat datum)
+	assert_int(st.link[p.y]).is_equal(0)
+	assert_float(st.pos[p.y].length() - Sphere.PLANET_RADIUS).is_equal_approx(0.0, 0.01)   # on the (flat) surface
+	assert_float(st.pos[p.y].distance_to(at)).is_less_equal(bound + 0.01)               # moved by the one pull, no more
 	assert_bool((w.store().flags[p.y] & EntityStore.F_ALIVE) != 0).is_true()
 	assert_bool(w.economy().salvage.try_attach(K.put(w, &"hauler", 0, 0, 20.0, 3000.0), p.y) == Salvage.Hook.OK).is_true()
 

@@ -11,7 +11,7 @@ class_name TowFollow extends RefCounted
 var _store: EntityStore
 var _defs: WorldDefs
 var _rank: PackedByteArray = PackedByteArray()      ## scratch, per main slot: wrecks of that ship seen so far this pass
-var _seen: PackedInt32Array = PackedInt32Array()    ## scratch: ship slots with a non-zero `_rank`
+var _used: bool = false                             ## scratch: `_rank` has non-zero entries to clear
 
 
 func _init(store: EntityStore, defs: WorldDefs) -> void:
@@ -32,9 +32,9 @@ func step(dt: float) -> void:
 	var c: FlightCommonDef = _defs.common
 	if _store.wrecks.is_empty() or c == null or c.tether_tau_s <= 0.0:
 		return
-	for h: int in _seen:
-		_rank[h] = 0
-	var _n: int = _seen.resize(0)
+	if _used:
+		_rank.fill(0)                                  # one memset; no per-tick buffer growth (perf rule 2)
+		_used = false
 	var omega: float = 1.0 / c.tether_tau_s
 	var decay: float = exp(-omega * dt)
 	for w: int in _store.wrecks:
@@ -44,9 +44,8 @@ func step(dt: float) -> void:
 		if h >= EntityId.WRECK_SLOT_MIN or _store.kind[h] != EntityStore.K_SHIP:
 			continue
 		var r: int = _rank[h]
-		if r == 0:
-			var _a: bool = _seen.push_back(h)
 		_rank[h] = r + 1
+		_used = true
 		_pull(w, h, c.tether_len_m * float(r + 1), c.tether_drop_m, omega, decay, dt)
 
 

@@ -87,6 +87,7 @@ func test_a_second_wreck_takes_its_offset_from_its_rank_in_wreck_slot_order() ->
 	st.up[h] = st.pos[h].normalized()
 	var lo: int = K.wreck_at(w, &"dart", 60.0, K.at(0.0, 3000.0))
 	var hi: int = K.wreck_at(w, &"dart", 60.0, K.at(0.0, 3002.0))
+	assert_int(lo).is_less(hi)
 	assert_int(w.economy().salvage.try_attach(h, hi)).is_equal(Salvage.Hook.OK)   # hooked first, but the higher slot
 	assert_int(w.economy().salvage.try_attach(h, lo)).is_equal(Salvage.Hook.OK)
 	_follow(w, 200)
