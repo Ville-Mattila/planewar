@@ -38,7 +38,8 @@
     "ship"
    ],
    "presentation": {
-    "mesh": "res://assets/placeholder/dart.glb"
+    "mesh": "res://assets/placeholder/dart.glb",
+    "camera": {"chase_distance_m": 35}
    },
    "hp": 100,
    "cost_ore": 150,
@@ -91,7 +92,8 @@
     "ship"
    ],
    "presentation": {
-    "mesh": "res://assets/placeholder/lancer.glb"
+    "mesh": "res://assets/placeholder/lancer.glb",
+    "camera": {"chase_distance_m": 47}
    },
    "hp": 220,
    "cost_ore": 300,
@@ -144,7 +146,8 @@
     "ship"
    ],
    "presentation": {
-    "mesh": "res://assets/placeholder/bomber.glb"
+    "mesh": "res://assets/placeholder/bomber.glb",
+    "camera": {"chase_distance_m": 58}
    },
    "hp": 300,
    "cost_ore": 450,
@@ -194,7 +197,8 @@
     "ship"
    ],
    "presentation": {
-    "mesh": "res://assets/placeholder/scout.glb"
+    "mesh": "res://assets/placeholder/scout.glb",
+    "camera": {"chase_distance_m": 23}
    },
    "hp": 40,
    "cost_ore": 60,
@@ -241,7 +245,8 @@
     "ship"
    ],
    "presentation": {
-    "mesh": "res://assets/placeholder/hauler.glb"
+    "mesh": "res://assets/placeholder/hauler.glb",
+    "camera": {"chase_distance_m": 47}
    },
    "hp": 120,
    "cost_ore": 200,
