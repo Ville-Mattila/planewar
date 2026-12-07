@@ -2769,7 +2769,8 @@
       " R0 C2-13",
       " 05 AI-28"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current"
   },
   {
     "id": "AI-29",
@@ -4370,7 +4371,8 @@
     "depends_on": [
       "NET-15",
       "GD-27",
-      "GD-20"
+      "GD-20",
+      "AI-28"
     ],
     "milestone": "M4",
     "acceptance": "Scripted lifecycle test incl. nobody-joins abort and all-humans-gone abandon; per-mode hard end from MatchConfig; MATCH_END carries every field",
@@ -4380,7 +4382,8 @@
       " R0 C2-17",
       " 04 NET-22"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): ServerSession.add_bot forwards to AiDriver.add_bot(slot, difficulty) and the private _BOT_TIERS list is deleted; the spy-driver test asserts the forwarded profile id; MatchConfig bot difficulty is schema-checked against the bot_profiles.json tier ids"
   },
   {
     "id": "NET-23",
@@ -9892,6 +9895,24 @@
       "https://github.com/Ville-Mattila/planewar/pull/252",
       "https://github.com/Ville-Mattila/planewar/pull/253",
       "docs/reviews/R0-resolution-register.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "PM-12",
+    "title": "Architect: R0 amendments batch for the PR #254 ruling (A-180 ServerSession signatures supersede 01 s9.4, A-181 AiDriver.add_bot target and bot_profiles.json tier table, 04 s7 order pointer)",
+    "lane": "architect",
+    "tier": "Fable",
+    "size_days": 0.25,
+    "depends_on": [
+      "NET-15"
+    ],
+    "milestone": "M3",
+    "acceptance": "docs/reviews/R0-resolution-register.md and the next R0-amendments file record A-180 (ServerSession._init(sim_world, content, driver, defs) + add_transport per server/MODULE.md supersede the 01 s9.4 listing under 01:719; add_bot stays -> void) and A-181 (ServerSession.add_bot forwards to AiDriver.add_bot(slot, profile_id) of 05:106; difficulty -> tier is owned by sim_ai + content in bot_profiles.json; the server's private list is a stopgap removed by NET-22); 01:788-791 replaced by the server/MODULE.md form with an 01 amendment-log row, only after the owner's answer; 04 s7 pseudocode gains a pointer to server/MODULE.md S4 (events routed after snapshots; join KEYFRAME on the peer's first tier-C tick) and 04:804-805 the A-181 pointer; 03:525 and 05:89 unchanged; validate_content and pytest tools/tests green",
+    "docs": [
+      "https://github.com/Ville-Mattila/planewar/pull/254",
+      "docs/reviews/R0-resolution-register.md",
+      "01 s9.4"
     ],
     "status": "todo"
   },
