@@ -1286,10 +1286,11 @@
       " R0 C1-02",
       " 04 NET-08"
     ],
-    "status": "review",
+    "status": "done",
     "merged": "2026-10-14",
     "pr": "public#32",
-    "note": "code done; perf gate open: pinned runner TA-42 blocked on HUM-04; dev-box row 12 ~14 ms vs 4.0 (A-62 measure-first); bandwidth 29.9 KB/s link at 940 entities; architect: 03 s4.2 note, INTEREST_HINT enum into Protocol? R0 B.22 A-115 L1: stagger tier C by roster index ((tick + k + index) % 15) is the named lever if the ClientSession.tick row is over 1.0 ms p95 on the pinned runner; server-side only, no wire change."
+    "note": "code done; perf gate open: pinned runner TA-42 blocked on HUM-04; dev-box row 12 ~14 ms vs 4.0 (A-62 measure-first); bandwidth 29.9 KB/s link at 940 entities; architect: 03 s4.2 note, INTEREST_HINT enum into Protocol? R0 B.22 A-115 L1: stagger tier C by roster index ((tick + k + index) % 15) is the named lever if the ClientSession.tick row is over 1.0 ms p95 on the pinned runner; server-side only, no wire change.",
+    "acceptance_append": "; R0 A-62/A-97/A-115: the pinned-runner 4.0 ms p95 row moves to NET-64; the dev-box figure is report-only"
   },
   {
     "id": "NET-25",
@@ -3230,7 +3231,8 @@
     "tier": "Opus",
     "size_days": 1.5,
     "depends_on": [
-      "TA-25",
+      "TA-23",
+      "TA-24",
       "UX-10"
     ],
     "milestone": "M3",
@@ -3240,7 +3242,8 @@
       " 06 UX-02",
       "R0-amendments-03 A-43"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; run on the dev box / PC-mid with the default NearFarPolicy (03 formula, 06:539); the 15-min discomfort rating is taken on PC-mid with keyboard/mouse or gamepad; camera.json carries \"provisional\": true and a _doc line naming UX-59 until the devices are re-checked"
   },
   {
     "id": "UX-11",
@@ -3259,7 +3262,8 @@
       " R0 C1-07",
       " 06 UX-11"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; reads camera.json per R0 A-43; values provisional until UX-59"
   },
   {
     "id": "UX-13",
@@ -8747,6 +8751,27 @@
     "notes": "PROTOCOL_VERSION 3; NetTow pairs tied to roster entries (epoch); ClassFlags in net/client; no pair replay on join (own towing ship reads TETHERED clear). Production frame filler waits on NET-15."
   },
   {
+    "id": "NET-64",
+    "title": "net: measure Interest.assign tiering + encode for 8 clients against the 4.0 ms p95 row on the pinned runner (NET-08 perf gate)",
+    "lane": "net",
+    "tier": "Opus",
+    "size_days": 0.5,
+    "depends_on": [
+      "NET-08",
+      "TA-42"
+    ],
+    "milestone": "M2",
+    "acceptance": "bench_snapshot canonical 8-client row (prepare + tiering + encode) run on the pinned runner and appended to perf/history.jsonl with the runner id; p50 and p95 stated; if p95 <= 4.0 ms close; if over, no row is re-priced (A-62 default (a), A-115): a REPORT names the measured overage and the levers (A-115 L1 tier-C stagger first if the ClientSession.tick row is also > 1.0 ms p95) and goes to the Architect for a follow-up task",
+    "docs": [
+      "04 s4",
+      "R0 B.11 A-62",
+      "R0 B.17 A-97",
+      "R0 B.22 A-115",
+      "03 s4.2"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "CONTENT-5",
     "title": "content+sim: typed GroundUnitDef.barrel_slew_dps / barrel_min_deg / barrel_max_deg; BarrelSlew reads them; cross-field rules (R0 B.31 A-151)",
     "lane": "content+sim",
@@ -9726,6 +9751,47 @@
       "godot/src/app/MODULE.md",
       "godot/src/ui/hud/MODULE.md",
       "06 s3.2"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-59",
+    "title": "camera: re-check S-UX-2 constants and NearFarPolicy after S-WORLD-1 on the reference devices",
+    "lane": "camera",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "TA-25",
+      "UX-11"
+    ],
+    "milestone": "M3",
+    "acceptance": "With the TA-25 REPORT (near-plane choice: 03 formula or orbit_alt; tier values) the 1 deg pole sweep and the loop / inverted / terrain-hugging replays are re-run on Android-mid, the 3 GB Android and Deck: no flip or NaN, camera never below 2.5 m AGL, no z-fighting at the chosen near plane; a 15-min discomfort rating <= 1 on touch and Deck; camera.json updated, \"provisional\" removed; any value changed cites the REPORT",
+    "docs": [
+      "06 s5",
+      "06 s13",
+      "03 s14.2",
+      "R0-amendments-03 A-43",
+      "docs/spikes TA-25 REPORT.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-60",
+    "title": "app: the match controller drives ChaseController from the possessed entity (Chase tier on possess, back to OrbitController on release)",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "UX-39",
+      "UX-11"
+    ],
+    "milestone": "M3",
+    "acceptance": "On possess the match controller feeds ChaseController the possessed entity's render state each frame (LocalSimView offline; Prediction.render_state when NET-18 exists) and reads camera.json; on release control returns to the OrbitController; a scene test drives a possess/release cycle and asserts the camera follows with no flip; a hard cut is acceptable until UX-14's TransitionPlayer; windowed screenshot from a possessed Dart; no new autoload or deps edge",
+    "docs": [
+      "06 s5.2",
+      "godot/src/app/MODULE.md",
+      "godot/src/camera/MODULE.md",
+      "R0 C1-01"
     ],
     "status": "todo"
   }
