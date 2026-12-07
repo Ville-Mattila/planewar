@@ -108,7 +108,6 @@ func _adopt(p_setup: MatchSetup, content: ContentSet, w: SimWorld, d: AiDriver) 
 	else:
 		router.set_mode(InputRouter.Mode.RTS)
 	possession_changed.emit(0)
-	_sync_hud(0)
 	# A load: the sim still holds the possession, the fresh session's table is empty. Seed it from the view, then follow.
 	var ps: PlayerStateView = w.view().player_state(p_setup.local_slot)
 	if ps != null and ps.possessed != 0 and p_setup.local_slot >= 0 and p_setup.local_slot < ServerSession.SLOTS:
@@ -309,6 +308,8 @@ func load_file(path: String, content: ContentSet) -> Result:
 ## UX-54: instantiates the Chase HUD under `root` (the HudRoot) and feeds it the active view, the possessed id and the Core
 ## shield end; layout follows the root's size, the profile its `profile_changed`. Nothing possessed hides every widget.
 func attach_hud(root: HudRoot) -> ChaseHudHost:
+	if hud_host != null:
+		return hud_host   # single-call: a second attach returns the existing host, no second HUD or connections
 	var hud: ChaseHud = (load(CHASE_HUD_SCENE) as PackedScene).instantiate() as ChaseHud
 	root.add_child(hud)
 	hud_host = ChaseHudHost.new()

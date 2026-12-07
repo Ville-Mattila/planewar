@@ -93,3 +93,11 @@ func test_layout_follows_resize_and_profile_follows_the_root() -> void:
 	_root.layout(Vector2i(1280, 720), 2.5, Rect2i())
 	assert_int(_host.hud.profile).is_equal(UiScale.Profile.COMPACT)
 	assert_int(_host.hud.status.profile).is_equal(UiScale.Profile.COMPACT)
+
+
+func test_a_second_attach_returns_the_same_host_and_adds_nothing() -> void:
+	var kids: int = _root.get_child_count()
+	var conns: int = _mc.possession_changed.get_connections().size()
+	assert_object(_mc.attach_hud(_root)).is_same(_host)
+	assert_int(_root.get_child_count()).is_equal(kids)
+	assert_int(_mc.possession_changed.get_connections().size()).is_equal(conns)

@@ -132,7 +132,7 @@ func advance(delta: float) -> void;  func tick_once() -> void           # frame 
 func possess(id: int) -> CommandResult;  func release() -> CommandResult;  func submit(cmd: Command) -> CommandResult   # submit stamps player = local slot
 func is_paused() -> bool;  func set_paused(on: bool) -> void
 const CHASE_HUD_SCENE: String;  var hud_host: ChaseHudHost               # UX-54
-func attach_hud(root: HudRoot) -> ChaseHudHost   # instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
+func attach_hud(root: HudRoot) -> ChaseHudHost   # single-call (a second call returns the existing host, no duplicate HUD or connections); instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
 func apply_settings(prefs: Dictionary) -> void                          # InputRouter.set_assist_profile; also on input_class_changed
 ```
 
