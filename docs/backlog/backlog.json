@@ -3044,13 +3044,14 @@
     "title": "app/match_controller.gd + offline session bootstrap incl. pause / save / load (fills AssistContext, hands Prediction.render_state to the camera, LocalSimView)",
     "lane": "app",
     "tier": "Sonnet",
-    "size_days": 2,
+    "size_days": 2.5,
     "depends_on": [
       "NET-17",
       "TA-21",
       "UX-24",
       "NET-15",
-      "UX-48"
+      "UX-48",
+      "AI-58"
     ],
     "milestone": "M3",
     "acceptance": "Offline match starts, pauses, saves, loads and resumes on the same tick; AssistContext filled each tick",
@@ -3061,7 +3062,7 @@
     ],
     "status": "todo",
     "notes": "R0 B.31 A-154: match_controller enters InputRouter Mode.GROUND only with UX-48's ground mapper; never on the flight mappers.",
-    "acceptance_append": "; `AssistContext.valid` is true on every tick a ship is possessed and its predicted state exists; `secondary_is_bomb` is filled from the possessed ship's secondary weapon def on every possess; `bomb_hit_predicted` comes from the 06 s6.3 predictor with a test at 14 m (true) and 16 m (false) from an enemy structure footprint and from a ground unit; `InputRouter.set_assist_profile` is called on a tier or settings change (Architect ruling PR #249)"
+    "acceptance_append": "; `AssistContext.valid` is true on every tick a ship is possessed and its predicted state exists; `secondary_is_bomb` is filled from the possessed ship's secondary weapon def on every possess; `bomb_hit_predicted` comes from the 06 s6.3 predictor with a test at 14 m (true) and 16 m (false) from an enemy structure footprint and from a ground unit; `InputRouter.set_assist_profile` is called on a tier or settings change (Architect ruling PR #249); the controller builds the offline world from a setup record (map id, seed, mode, per slot team / doctrine / kind / difficulty): load_map, add_player and spawn_start_kit at the map's start_slots for every slot, a ServerSession holding the AiSession.make driver with add_bot per bot slot, ticked at rules.tick_hz on the main thread (offline_host stays TA-41); it owns one InputRouter + DeviceMonitor + BindingStore (also assigned to ground_mapper.bindings), samples each tick and delivers the AssistStack output for the possessed entity through the session's existing COMMAND / INPUT path; it exposes view(), terrain(), the tick's drained events, possessed_id and a render pose (two-tick LocalSimView interpolation until NET-18) to UX-54 / UX-60 / UX-65; if that needs a server or sim API that does not exist, BLOCKED (Architect ruling, teaser audit)"
   },
   {
     "id": "APP-01",
@@ -9708,6 +9709,31 @@
     "notes": "Comment/doc text only: hold_orbit_speed_mps required with the guidance block (R0 B.36 A-172) in brains MODULE.md, dart_params.gd, test_ai53_contract.gd; 05 s3.2 MOVE row and s4.4 stale sentence per the Architect ack on PR #234 (comment 7303302341); ap_dart _doc and c08 _doc updated for AI-56. Sonnet APPROVE."
   },
   {
+    "id": "AI-58",
+    "title": "sim_ai: AiSession.make assembles the shipped AiDriver from content only (class table, every brain and overlay from autopilots.json, TeamIntel, terrain, CommanderBrain on build_orders.json); bot_profiles.json perception + opening_book blocks",
+    "lane": "sim_ai+content",
+    "tier": "Sonnet",
+    "size_days": 1.5,
+    "depends_on": [
+      "AI-16",
+      "AI-17",
+      "AI-19",
+      "AI-22",
+      "AI-23",
+      "AI-24"
+    ],
+    "milestone": "M3",
+    "acceptance": "godot/src/sim_ai/ai_session.gd `static func make(content: ContentSet, terrain: Terrain, map_dir: String, rng: Rng, teams: PackedInt32Array) -> AiDriver` builds what Ai14Kit/Ai16Kit/Ai17Kit/Ai23Kit/IntelKit build today and reads nothing under res://test; the values of test/sim/ai/ai22_params.json and ai23_params.json move verbatim into content/defs/bot_profiles.json (blocks `perception`, `opening_book`; schema in tools/schemas; _doc cites 05 s7.3 / s7.8; AI-26 and AI-28 append rosters and tier rows) and the kits read the shipped file; sim test: 1v1 on cradle, both slots scheduled as bots through make(), 9,000 ticks, each side completes its book's first PRODUCE step, and the tick of the first cross-team HIT is reported (none: write `needs sim_ai` naming the missing manager); S4 serialize/deserialize round trip with a make()-built driver is byte-equal; perf note; MODULE.md appended; no deps.json edge (Opus review)",
+    "docs": [
+      "05 s1.3",
+      "05 s7.3",
+      "05 s7.8",
+      "godot/src/sim_ai/MODULE.md",
+      "godot/src/sim_ai/commander/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "AI-50",
     "title": "sim_ai: OpeningBook default when = affordable, a funds wait is never a stall; SC-41 exempts only an Expansion pair that waits on the clock (R0 B.33 A-162, A-163)",
     "lane": "sim_ai",
@@ -10054,6 +10080,61 @@
       "06 s5.4",
       "godot/src/camera/MODULE.md K12-K13",
       "godot/content/ui/camera.json"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-65",
+    "title": "app: MatchView (scenes/app/match.tscn) runs the 03 s10.2 frame loop for a running match: planet, sky and light, EntityViewPool, pools, VfxRouter/DebrisPool, WeaponVfxDriver, audio runtime",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "UX-39",
+      "ART-42",
+      "ART-25",
+      "ART-16",
+      "TA-26",
+      "TA-24"
+    ],
+    "milestone": "M3",
+    "acceptance": "godot/src/app/match_view.gd (class MatchView, Node3D) receives the match controller's SimView, Terrain, local slot and active Camera3D; each _process, in 03 s10.2 order: EntityViewPool.set_local_override with the controller's possessed render pose, PlanetRenderer for the camera's PlanetView with MoonLight / SkyMoon from the map's sun_dir, EntityViewPool.sync(view, render_time), ProjectilePools.sync with weapon_driver set (local_owner = local slot, local_fire on the FIRE1 press), TrailPool / DecalPool / VfxPool / DebrisPool.update; the events the controller drained that tick go once each to VfxRouter.drain and SfxRouter.drain; AudioBuses.apply_native_limiter once on scene entry; AudioEmitter.update every frame with listener_pos = camera; quality tier = quality_tiers.json MEDIUM until TA-31; pools are rebuilt across a save/load; scene test on tiny_test: 120 headless frames with a scripted Dart firing give > 0 bound views, > 0 projectile instances, VfxPool.spawned_total > 0, SfxRouter.handled > 0 and zero warnings; perf note (frame p50/p95, two start kits on cradle, dev box); windowed screenshot; no autoload, no deps.json edge, no sim/presentation API change (else BLOCKED)",
+    "docs": [
+      "03 s10.1",
+      "03 s10.2",
+      "03 s7",
+      "07 s6",
+      "07 s8.1",
+      "godot/src/app/MODULE.md",
+      "godot/src/presentation/MODULE.md",
+      "godot/src/presentation/vfx/MODULE.md",
+      "godot/src/presentation/audio/MODULE.md",
+      "godot/src/presentation/planet/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-66",
+    "title": "app: dev offline match entry (scenes/app/dev_match.tscn) on cradle with bots: possess/release from input, FlightInstruments hosted, clean-footage switch",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "UX-65",
+      "UX-54",
+      "UX-60",
+      "AI-58"
+    ],
+    "milestone": "M3",
+    "acceptance": "`\"$GODOT_BIN\" --path godot res://scenes/app/dev_match.tscn -- --map=cradle --bots=N --difficulty=normal --seed=S` starts an offline match through the UX-39 controller without the menu flow (boot.tscn and ScreenFlow untouched; scene excluded from release export presets); Intents.POSSESS on the entity under the cursor, a dev key for the nearest own Dart / Siege Crawler, and Intents.RELEASE submit Command POSSESS / RELEASE through the session and switch InputRouter FLIGHT / GROUND / RTS; the local slot's first Darts and one Siege Crawler come from PRODUCE Commands listed in content/ui/dev_match.json (hash-excluded, no new sim API; if start funds cannot pay, write `needs content`); flight_instruments.tscn sits under HudRoot beside ChaseHud, fed FlightHudData.from_state from the possessed render pose each frame, hidden when nothing or a ground unit is possessed; `--hud=0` hides HudRoot; scene test: start, 300 ticks, possess a Dart by injected input, pose follows input, release returns control_state to AUTO; 5-minute windowed 1080p run on the dev box with no error or warning lines, frame p95 reported; screenshots: possessed Dart in Chase, possessed Siege Crawler with barrel readout, orbit view of a base",
+    "docs": [
+      "06 s2.2",
+      "06 s3.2",
+      "06 s5.2",
+      "06 s8",
+      "godot/src/app/MODULE.md",
+      "godot/src/ui/hud/MODULE.md",
+      "godot/src/input/MODULE.md"
     ],
     "status": "todo"
   }
