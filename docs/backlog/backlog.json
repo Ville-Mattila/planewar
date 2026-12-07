@@ -8965,8 +8965,11 @@
       "R0 A-49",
       "PR #259 Architect ruling"
     ],
-    "status": "todo",
-    "note": "Filed from the Architect ruling on PR #259 (UX-39); UX-66 is the first non-test caller of MatchController.start."
+    "status": "done",
+    "note": "Filed from the Architect ruling on PR #259 (UX-39); UX-66 is the first non-test caller of MatchController.start.",
+    "merged": "2026-12-07",
+    "pr": 267,
+    "notes": "ContentDB.content_set(); every failed load clears the set (N3), incl. rejected mod packs"
   },
   {
     "id": "UX-48",
