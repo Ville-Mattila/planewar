@@ -9118,6 +9118,44 @@
     "merged": null
   },
   {
+    "id": "ART-41",
+    "title": "presentation: measure VFX set A frame-time delta at the 2,000-quad saturation on the pinned runner / PC-mid (ART-16 perf gate)",
+    "lane": "presentation",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "ART-16",
+      "TA-42"
+    ],
+    "milestone": "M3",
+    "acceptance": "vfx_stress.tscn saturated at the HIGH 2,000-quad cap, A/B (VFX off/on) run >= 3 times on the pinned runner or the PC-mid reference device, p50/p95 and runner id appended to perf/history.jsonl; delta < 2 ms closes; if over, no row is re-priced (R0 A-62 default (a), A-97): a REPORT names the overage and levers (per-id caps, quad costs, debris count) for the Architect",
+    "docs": [
+      "07 s6",
+      "07 ART-16",
+      "R0 B.11 A-62",
+      "R0 B.17 A-97"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "ART-42",
+    "title": "presentation: drive WeaponVfx (muzzle, rocket flame, flak burst, rail beam) from ProjectilePools.sync and the local FIRE1 press (04 s5.2), no new SimEvent",
+    "lane": "presentation",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "ART-16"
+    ],
+    "milestone": "M3",
+    "acceptance": "Own shots show a muzzle flash on the local fire press; remote shots and rockets from PROJECTILE_BATCH / ProjectilePools.sync spawn muzzle and rocket-flame effects; rail fire shows the beam span; flak bursts play when the sim exposes the burst (if SimView does not expose the burst tick, write `needs sim: SimView flak burst accessor` and leave flak to a sim follow-up the Architect sizes); scene test asserts effects spawn on a scripted shot sequence within VfxBudget caps; screenshot (Opus review if it touches SimView)",
+    "docs": [
+      "04 s5.2",
+      "07 s6",
+      "godot/src/presentation/vfx/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "TA-71",
     "title": "CI: split the gdUnit4 unit-sim shard so it stays well under its job time limit (cancellations on PRs #169, #182, #186)",
     "lane": "tools",
