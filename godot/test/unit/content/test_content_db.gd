@@ -212,3 +212,44 @@ func test_load_time_budget_n6() -> void:
 	# Hard counter (A-97): every def file under DEFS was ingested (the work the 150 ms row bounds). The 4x bound is report-only on hosted runners.
 	assert_int(ContentDB._texts.size()).override_failure_message("def files ingested").is_equal(_texts().size())
 	assert_bool(PerfGate.check("content_db.load_all", float(best), 600000.0, "N6 (150 ms) x 4 CI; hosted 29.0 ms")).is_true()
+
+
+const CONTENT_DB_SCRIPT: GDScript = preload("res://src/content/content_db.gd")
+const DART_KIT: GDScript = preload("res://test/sim/ai/dart_kit.gd")
+
+
+## CONTENT-10: content_set() is null before any load (a fresh instance, not the autoload).
+func test_content_set_null_before_any_load() -> void:
+	var fresh: Node = CONTENT_DB_SCRIPT.new()
+	var s: Variant = fresh.call(&"content_set")
+	assert_that(s).is_null()
+	fresh.free()
+
+
+## CONTENT-10: content_set() returns the set of the last successful load_all.
+func test_content_set_returns_set_after_successful_load() -> void:
+	var r: Result = ContentDB.load_all()
+	assert_bool(r.ok).is_true()
+	var s: ContentSet = ContentDB.content_set()
+	assert_object(s).is_not_null()
+	assert_bool(s.ok()).is_true()
+	assert_int(s.ships.size()).is_equal(ContentDB.ships.size())
+
+
+## CONTENT-10: content_set() is null after a failed load (N3).
+func test_content_set_null_after_failed_load() -> void:
+	var r: Result = ContentDB.load_all("res://content/nope/")
+	assert_bool(r.ok).is_false()
+	assert_object(ContentDB.content_set()).is_null()
+
+
+## CONTENT-10: a SimWorld built from content_set() loads the cradle map.
+func test_sim_world_from_content_set_loads_cradle() -> void:
+	var s: ContentSet = ContentDB.content_set()
+	assert_object(s).is_not_null()
+	var w: SimWorld = SimWorld.new(s)
+	var map: MapDef = ContentDB.map(&"cradle")
+	assert_object(map).is_not_null()
+	var rules: MatchRules = DART_KIT.rules()
+	var res: Result = w.load_map(map, 7, rules)
+	assert_bool(res.ok).is_true()
