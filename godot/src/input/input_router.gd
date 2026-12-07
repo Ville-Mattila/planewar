@@ -26,7 +26,7 @@ var rts_mapper: RtsCameraMapper = RtsCameraMapper.new()
 ## FIRE long-press opens the wing radial only while no hostile is within 800 m (06 s3.1); `app` keeps this current.
 var wing_radial_allowed: bool = false
 ## Assist stack inputs (UX-07): `app` sets the profile on a tier or settings change and refreshes the context each tick.
-## With either null the raw sample goes out unchanged. GROUND never runs the stack.
+## With either null the raw sample goes out unchanged. TURRET runs only the button gates; GROUND never runs the stack.
 var assist_state: AssistState = AssistState.new()
 
 var _monitor: DeviceMonitor
@@ -137,8 +137,11 @@ func emit_tick() -> bool:
 		sample.yaw = 0.0
 		sample.roll = 0.0
 		sample.buttons = 0
-	if _mode != Mode.GROUND and _profile != null and _context != null:
-		sample = _assisted(sample)
+	if _profile != null and _context != null:
+		if _mode == Mode.TURRET:
+			AssistStack.gate_buttons(sample, _context, _profile)   # tower pitch / yaw are slew rates: no flight assists
+		elif _mode != Mode.GROUND:
+			sample = _assisted(sample)
 	pilot_input.emit(sample)
 	return true
 

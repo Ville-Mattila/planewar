@@ -18,7 +18,6 @@ first, same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lin
 class_name AssistProfile extends RefCounted    # assists/ (UX-07): which assists run; numbers are 06 s3.6 until UX-08 adds defs/assists.json
 enum Tier { RAW, STANDARD, FULL }               # = InputClass.TIER_*
 enum Steer { DIRECT, ARCADE, MOUSE_AIM }
-const AIM_DEG_FULL: float; const AIM_DEG_STANDARD: float; const AIM_K_FULL: float; const AIM_K_STANDARD: float   # 6, 3, 0.4, 0.25
 var tier: Tier; var steer: Steer; var auto_level: bool; var auto_dock: bool; var auto_throttle: bool; var cruise: bool
 var bomb_release: bool; var aim_assist_deg: float; var aim_assist_k: float; var invert_pitch: bool
 var theta_trim_deg: float; var level_delay_s: float; var throttle_gain_mps: float; var throttle_brake_mps: float   # 4, 0.25, 15, 25
@@ -28,6 +27,7 @@ class_name AssistContext extends RefCounted    # filled by `app` from SimView ea
 var valid: bool; var pos: Vector3; var vel: Vector3; var basis: Basis; var up: Vector3; var agl: float; var max_rates: Vector3
 var cruise_speed: float; var muzzle_speed: float; var targets_pos: PackedVector3Array; var targets_vel: PackedVector3Array
 var pad_pos: Vector3; var pad_dist: float; var pad_free: bool; var bomb_hit_predicted: bool
+var secondary_is_bomb: bool                    # the possessed ship's FIRE2 weapon is a bomb; app fills it from the def (default false)
 
 class_name AssistState extends RefCounted      # per-pilot timers and captured cruise targets; the caller fills the first three per tick
 var mouse_px: Vector2; var roll_key: float; var yaw_key: float; var aim: Vector3; var neutral_s: float; var fire_s: float
@@ -37,6 +37,7 @@ func reset() -> void
 class_name AssistStack extends RefCounted      # raw -> steer -> thrust -> cruise|auto-level -> aim assist -> bomb release -> DOCK gate
 const NEUTRAL_EPS: float                       # 0.05
 static func apply(raw: PilotInput, ctx: AssistContext, profile: AssistProfile, state: AssistState, dt: float) -> PilotInput   # mutates and returns raw
+static func gate_buttons(raw: PilotInput, ctx: AssistContext, profile: AssistProfile) -> void   # DOCK needs auto_dock; FIRE2 -> BombRelease; runs without a valid ctx and in TURRET
 
 class_name AssistMath extends RefCounted       # bank (> 0 right wing down), pitch, heading, signed angle (> 0 left), 06 s6.3 lead
 static func bank_angle(b: Basis, n: Vector3) -> float; static func pitch_angle(b: Basis, n: Vector3) -> float
@@ -65,15 +66,15 @@ class_name CruiseAssist extends RefCounted     # captures heading, speed, altitu
 static func capture(st: AssistState, ctx: AssistContext) -> void
 static func apply(st: AssistState, ctx: AssistContext, trim_rad: float, out: PilotInput) -> void
 
-class_name BombRelease extends RefCounted      # FULL only (R0 C3-23): clears FIRE2 unless the predicted impact is within 15 m of an enemy footprint or ground unit
+class_name BombRelease extends RefCounted      # FULL only (R0 C3-23): clears FIRE2 (only while `secondary_is_bomb`) unless the predicted impact is within 15 m of an enemy footprint or ground unit
 static func apply(hit_predicted: bool, out: PilotInput) -> void
 ```
 
 ## Invariants
 
 - A1: the assist stack (UX-07) is pure statics plus `AssistState`; only `AutoThrottle` and `CruiseAssist` write `thrust`; `BombRelease` only clears FIRE2 and fires on the first held tick the context says the predicted impact is within 15 m of an enemy footprint or ground unit; assists above the profile tier never run (ranked tier = I7); `ArcadeSteer` and `MouseAim` are mappings, not assists (P-4). Yaw leaves in PilotInput sign (+ nose left), the opposite of the 06 s3.5 formulas' nose-right sign.
-- A2: `AssistStack.apply` with `ctx.valid == false` returns `raw` untouched; with a profile at Raw no assist acts (steering mappings still apply).
-- A3: auto-level and cruise engage after `level_delay_s` of neutral input and drop on the first non-neutral tick; auto-level from a 60 deg bank reaches level inside 3 s (`test_auto_level_from_60_degree_bank_within_3_seconds`).
+- A2: with `ctx.valid == false` no steering mapping and no assist writes an axis or thrust, and the two button gates still run: DOCK is stripped unless `profile.auto_dock`; FIRE2 is cleared when `profile.bomb_release` (no context = no prediction and an unknown secondary). With a profile at Raw no assist acts (steering mappings still apply). With a valid context, bomb release acts only while `ctx.secondary_is_bomb`; a rocket secondary passes.
+- A3: auto-level and cruise engage after `level_delay_s` of neutral input and drop on the first non-neutral tick; auto-level from a 60 deg bank reaches level inside 3 s (`test_auto_level_from_60_degree_bank_within_3_seconds`). In MOUSE_AIM neutral also needs no mouse motion, no A/D/Q/E and `angle(f, aim) <= MouseAim.ROLL_TO_AIM_ALPHA_RAD` (a standing aim offset is input).
 - A4: sign conventions: bank > 0 right wing down, pitch + nose up, yaw + nose left, signed heading error > 0 = target to the left.
 
 ## Test entry points
@@ -88,5 +89,5 @@ static func apply(hit_predicted: bool, out: PilotInput) -> void
 
 ## Open items
 
-- UX-08 moves the fairness numbers (cone, k, trim, throttle gains, bomb release radius) into `defs/assists.json`; `build` then reads them.
+- UX-08 adds the fairness numbers to `defs/assists.json`; UX-62 makes `AssistProfile` take them as data from `app`.
 - `app` (UX-39) fills `AssistContext` (incl. `bomb_hit_predicted` from the 06 s6.3 predictor) and calls `InputRouter.set_assist_profile` / `set_assist_context`.

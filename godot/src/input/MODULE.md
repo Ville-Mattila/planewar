@@ -56,7 +56,7 @@ var rts_mapper: RtsCameraMapper                        # RTS-mode mouse/keyboard
 var wing_radial_allowed: bool                          # app: true while no hostile within 800 m (06 s3.1)
 var assist_state: AssistState                          # UX-07: per-pilot assist memory; reset by set_assist_profile
 func set_assist_profile(profile: AssistProfile) -> void   # null = raw samples; also sets invert_pitch on the mappers
-func set_assist_context(ctx: AssistContext) -> void       # app refreshes each tick; the stack runs in FLIGHT/TURRET/PEEK, never GROUND
+func set_assist_context(ctx: AssistContext) -> void       # app refreshes each tick; the stack runs in FLIGHT/PEEK, TURRET button gates only, never GROUND
 func poll_gestures(now_ms: int) -> void                # gesture timers; called every physics tick
 func route_event(event: InputEvent, now_ms: int) -> void
 func emit_rts_tick(dt: float) -> void                  # held-input CAM_ROTATE/TILT/ZOOM (Q/E, RS, RT/LT); RTS only
@@ -234,7 +234,7 @@ static func set_for_class(kind: int, joy_set: StringName) -> StringName         
 - I12: remaps persist to `user://settings/input_map.cfg` and reload over the defaults; every remappable action belongs to one or more mode sets (`content/ui/remap.json` `sets`: `flight`, read in FLIGHT / TURRET / PEEK, and `ground`, read in GROUND); a code on two actions of one device that share a mode set is flagged (`bind` returns the other action, `conflicted` lists both) and never refused; a code on two actions with no common set is not a conflict; mappers read keys and buttons only through `BindingStore`, so remapped inputs drive the same `PilotInput` bits (R0 B.31 A-154).
 - I13: the glyph set follows the device in the same `feed` call that changes the class (no frame of stale glyphs); `Glyphs.set_for_class` never yields `kbm` for GAMEPAD.
 - I14: in GROUND every class is sampled by `GroundMapper` only (R0 B.31 A-154): roll 0; no BOOST, FLIP, DOCK, FIRE2; `invert_pitch` not applied; `pitch` is +1 / -1 / 0 from the barrel actions and never from stick Y, mouse Y or RS; the mouse and RS leave as `FREE_LOOK` with `K_VEC`; FLICK_UP queues no FLIP.
-- I15: the assist stack (UX-07, `assists/MODULE.md`) runs in FLIGHT, TURRET and PEEK only, after the mapper and never in GROUND.
+- I15: the assist stack (UX-07, `assists/MODULE.md`) runs in FLIGHT and PEEK, after the mapper; in TURRET only its two button gates run (tower pitch / yaw are slew rates); never in GROUND.
 - I9: `input` never reads `SimView` and never imports `ui`; world knowledge arrives through a caller-filled context.
 
 ## Data owned

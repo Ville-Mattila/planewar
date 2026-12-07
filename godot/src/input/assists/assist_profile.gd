@@ -7,10 +7,10 @@ class_name AssistProfile extends RefCounted
 enum Tier { RAW, STANDARD, FULL }        # ordered like InputClass.TIER_*, so min() picks the weaker tier
 enum Steer { DIRECT, ARCADE, MOUSE_AIM }
 
-const AIM_DEG_FULL: float = 6.0
-const AIM_DEG_STANDARD: float = 3.0
-const AIM_K_FULL: float = 0.4
-const AIM_K_STANDARD: float = 0.25
+const _AIM_DEG_FULL: float = 6.0
+const _AIM_DEG_STANDARD: float = 3.0
+const _AIM_K_FULL: float = 0.4
+const _AIM_K_STANDARD: float = 0.25
 
 var tier: Tier = Tier.RAW
 var steer: Steer = Steer.DIRECT
@@ -49,8 +49,8 @@ static func build(match_class: int, active_class: int, ranked: bool, prefs: Dict
 	p.auto_throttle = std and _flag(prefs, "auto_throttle", full)
 	p.cruise = full and _flag(prefs, "cruise", active_class == InputClass.Kind.TOUCH)
 	p.bomb_release = full and _flag(prefs, "bomb_release", true)
-	p.aim_assist_deg = AIM_DEG_FULL if full else (AIM_DEG_STANDARD if std else 0.0)
-	p.aim_assist_k = AIM_K_FULL if full else (AIM_K_STANDARD if std else 0.0)
+	p.aim_assist_deg = _AIM_DEG_FULL if full else (_AIM_DEG_STANDARD if std else 0.0)
+	p.aim_assist_k = _AIM_K_FULL if full else (_AIM_K_STANDARD if std else 0.0)
 	p.invert_pitch = _flag(prefs, "invert_pitch", false)
 	return p
 
