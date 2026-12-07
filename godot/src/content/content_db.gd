@@ -178,11 +178,11 @@ func resolve_for_doctrine(doctrine_id: StringName) -> ResolvedDefs:
 ## mod-pack task; the loader only accepts directories under user://mods/.
 func load_mod_pack(dir: String) -> Result:
 	if not dir.begins_with(MODS_ROOT) or dir.contains(".."):
-		return Result.failure(ERR_INVALID_PARAMETER, "mod packs live under %s" % MODS_ROOT)
+		return _fail(ERR_INVALID_PARAMETER, "mod packs live under %s" % MODS_ROOT)
 	var overlay: Dictionary = {}
 	var err: String = _read_dir(dir, overlay)
 	if not err.is_empty():
-		return Result.failure(ERR_FILE_NOT_FOUND, err)
+		return _fail(ERR_FILE_NOT_FOUND, err)
 	var merged: Dictionary = _texts.duplicate()
 	merged.merge(overlay, true)
 	return _ingest(merged, _map_texts)

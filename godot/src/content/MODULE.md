@@ -57,7 +57,7 @@ func map(id: StringName) -> MapDef
 func mode(id: StringName) -> ModeDef                                 # pvp_1v1, pvp_2v2, pvp_team, coop, custom, skirmish, campaign
 func doctrine(id: StringName) -> DoctrineDef                         # TA-09; null when unknown
 func caps(profile: StringName) -> CapsDef                            # &"standard" | &"reduced" | &"lite" (match_rules.json)
-func load_mod_pack(dir: String) -> Result                            # STUB: user://mods/ only; overlays top-level *.json, re-validates, re-hashes
+func load_mod_pack(dir: String) -> Result                            # STUB: user://mods/ only; overlays top-level *.json, re-validates, re-hashes; any failure leaves nothing loaded (N3, CONTENT-10)
 func content_set() -> ContentSet                                     # CONTENT-10: set of the last successful load_all / load_mod_pack; null before any load or after a failed one (N3)
 
 class_name Def extends RefCounted     # base
