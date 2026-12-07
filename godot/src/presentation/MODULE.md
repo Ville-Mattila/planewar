@@ -16,6 +16,7 @@ TA-26, ART-03). A change to "Public API" or "Invariants" is a contract change: c
 
 ## Public API
 
+VFX classes (`VfxCatalog`, `VfxPool`, `VfxPrewarm`, `VfxRouter`, set A: `VfxBudget`, `DebrisPool`, `WeaponVfx`): `vfx/MODULE.md`.
 Anything not listed is private (`_` prefix). Caps and distances come from `quality_tiers.json` via `EntityViewConfig`.
 `UnitMaterialCache` (ART-03): one shared `unit_lit` ShaderMaterial per (team 8 x state 5) = 40, created lazily.
 
@@ -197,54 +198,6 @@ func get_material(team: int, state: int) -> ShaderMaterial
 func build_material(team: int, build_progress: float) -> ShaderMaterial
 func size() -> int
 func clear() -> void
-
-class_name VfxCatalog extends RefCounted
-enum Shape { SPHERE, RING, CONE, QUAD }
-const TABLE: Dictionary
-static func ids() -> PackedStringArray
-static func has(id: StringName) -> bool
-static func shape(id: StringName) -> int
-static func life_s(id: StringName) -> float
-static func size_m(id: StringName) -> float
-static func color(id: StringName) -> Color
-static func intensity(id: StringName) -> float
-
-class_name VfxPool extends Node3D
-const DEFAULT_CAPACITY: int = 64
-const SHRINK_FRACTION: float = 0.33
-const RING_TUBE: float = 0.08
-var spawned_total: int = 0
-var last_id: StringName = &""
-var counts: Dictionary = {}
-func setup(max_effects: int = DEFAULT_CAPACITY) -> void
-func capacity() -> int
-func active_count() -> int
-func material_for(id: StringName) -> ShaderMaterial
-func spawn(id: StringName, pos: Vector3, scale_mult: float = 1.0, up: Vector3 = Vector3.ZERO) -> bool
-func clear() -> void
-func update(delta: float) -> void
-
-class_name VfxPrewarm extends RefCounted
-const LIST_PATH: String = "res://content/vfx_prewarm.json"
-static func load_list(path: String = LIST_PATH) -> PackedStringArray
-static func run(pool: VfxPool, ids: PackedStringArray, at: Vector3) -> int
-static func finish(pool: VfxPool) -> void
-
-class_name VfxRouter extends RefCounted
-const SMOKE_HP01: PackedFloat32Array = [0.75, 0.5, 0.25]
-const SMOKE_ID: StringName = &"vfx_smoke_trail"
-const SMOKE_SCALE: PackedFloat32Array = [0.6, 1.0, 1.6]
-const HIT_SCALE_PER_DAMAGE: float = 0.01
-const HIT_SCALE_MAX: float = 3.0
-const SCORCH_RADIUS_M: float = 14.0
-var pool: VfxPool = null
-var decals: DecalPool = null
-var smoke_hp01: PackedFloat32Array = SMOKE_HP01
-var handled: int = 0
-static func route(kind: int) -> StringName
-static func smoke_step(hp01: float, thresholds: PackedFloat32Array) -> int
-func handle(ev: SimEvent, view: SimView) -> int
-func drain(events: Array[SimEvent], view: SimView) -> int
 ```
 
 ## Invariants
@@ -284,6 +237,6 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## How to add X
 
-- A new effect: add its row to `VfxCatalog.TABLE`, route it in `VfxRouter.route`, list it in `content/vfx_prewarm.json`; extend `test_vfx_router.gd`.
+- A new effect: see `vfx/MODULE.md`.
 - A new sound or bus: see `audio/MODULE.md`.
 - A new view class: give the def `presentation.far_mesh_node`, or extend `EntityClassTable._add` bucketing; keep the group count <= 8.

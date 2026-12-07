@@ -13,16 +13,22 @@ const HIT_SCALE_PER_DAMAGE: float = 0.01
 const HIT_SCALE_MAX: float = 3.0
 ## Bomb scorch radius in metres (07 s6 `vfx_bomb_impact_s` scorch quad).
 const SCORCH_RADIUS_M: float = 14.0
+## Debris chunks thrown per event (ART-16; `DebrisPool`, 200 live).
+const DEBRIS_BOMB: int = 12
+const DEBRIS_DEATH: int = 8
+const DEBRIS_STRUCTURE: int = 20
 
 var pool: VfxPool = null
 var decals: DecalPool = null
+var debris: DebrisPool = null
 var smoke_hp01: PackedFloat32Array = SMOKE_HP01
 var handled: int = 0
 
 
-func _init(p_pool: VfxPool = null, p_decals: DecalPool = null) -> void:
+func _init(p_pool: VfxPool = null, p_decals: DecalPool = null, p_debris: DebrisPool = null) -> void:
 	pool = p_pool
 	decals = p_decals
+	debris = p_debris
 
 
 ## Effect id for an event kind; `&""` when the kind has none.
@@ -78,7 +84,20 @@ func handle(ev: SimEvent, view: SimView) -> int:
 			n += 1
 	elif ev.kind == SimEvent.Kind.BOMB_IMPACT and decals != null:
 		decals.add(at, up, SCORCH_RADIUS_M)
+	if debris != null:
+		debris.burst(at, up, _debris_count(ev.kind))
 	return n
+
+
+static func _debris_count(kind: int) -> int:
+	match kind:
+		SimEvent.Kind.BOMB_IMPACT:
+			return DEBRIS_BOMB
+		SimEvent.Kind.DEATH:
+			return DEBRIS_DEATH
+		SimEvent.Kind.STRUCTURE_LOST:
+			return DEBRIS_STRUCTURE
+	return 0
 
 
 ## Handles every event of one tick's drain; returns the number of effects spawned.
