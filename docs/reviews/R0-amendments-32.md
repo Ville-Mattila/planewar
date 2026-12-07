@@ -37,11 +37,13 @@ missing (GD-60); UX-13 has no defect and is not eased; the four deviations are a
 
 **Owner outcome (A-177-a).** The ruling recommended "nominal 0.5 s, stretch to the floor, 0.8 s cap", gave "0.5 s fixed"
 as the default if the owner said nothing, and asked for an A/B rating. The owner ran both variants for the 15 minutes of
-UX-02's acceptance and answered "It's good": no discomfort, rating <= 1 (relayed by the orchestrator from chat, comment
-7482787236). No variant was named. The answer meets UX-02's acceptance; it is not an approval of the stretch. **The
-default is therefore applied: possess is always 0.5 s, the flag stays false, 01:199 and the 06 s5.4 Possess row are not
-edited and the 01 amendment log gets no row.** The question stays open as decision 1 below; the measurement says either
-variant is comfortable on PC-mid, so nothing forces it before UX-59 re-checks the devices.
+UX-02's acceptance and approved the cameras in chat. The owner's own words were "It's good" (no discomfort, rating
+<= 1). The orchestrator relayed them in comment 7482787236, which records: "The PR's default variant stands". The
+answer meets UX-02's acceptance; the owner's words do not approve the stretch, and the relayed answer keeps the default.
+**The default therefore applies: possess is always 0.5 s, the flag stays false, 01:199 and the 06 s5.4 Possess row are
+not edited and the 01 amendment log gets no row.** This is an answered question, not a silent one. Decision 1 below
+restates the Architect's standing recommendation only; both variants were comfortable on PC-mid, so nothing forces a
+change before UX-59 re-checks the devices.
 
 **Consequences.** UX-14 ports the switch and never gates input on the end of a transition (01:233). UX-11 reads the
 per-ship distance with the `camera.json` fallback. GD-60's four derived values (scout 23, lancer 47, hauler 47, bomber
@@ -117,10 +119,11 @@ PR comment alone.
 
 ## Decisions for the owner
 
-1. **A-177-a: possess duration.** Your comfort check passed both variants and named neither. Recommendation, unchanged from
-   the ruling: turn the stretch on (0.5 s nominal, up to 0.8 s when the view turns more than about 115 deg); one flag
-   and one 01 amendment-log row, at any time before UX-14 ships. Default if silent: 0.5 s fixed, flag false, 01
-   unchanged (applied now).
+1. **A-177-a: possess duration (answered; the default variant stands).** You approved the cameras ("It's good") and
+   the relayed answer (comment 7482787236) records that the PR's default variant stands, so possess is 0.5 s fixed, the
+   flag is false and 01 is unchanged. Nothing is needed from you. The Architect's recommendation from the ruling stands
+   as an option only: the stretch (0.5 s nominal, up to 0.8 s when the view turns more than about 115 deg) is one flag
+   and one 01 amendment-log row if you ever ask for it. Default if nothing more is said: as applied now.
 2. **A-177-b: GD-60 chase distances** (scout 23, lancer 47, hauler 47, bomber 58 m, provisional until UX-59).
    Recommendation: accept. Default if silent: applied.
 3. **A-178: pilot-block `TOWING` bit with `PROTOCOL_VERSION` 4** (NET-65). No shipped client exists, so the bump costs
