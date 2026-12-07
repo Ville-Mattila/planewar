@@ -1,0 +1,73 @@
+class_name ServerPeer extends RefCounted
+## One connection's server-side net state (04 s7; NET-15): its ClientLink (handshake, queues, rate limits), the
+## BaselineStore mirror of what it acked, its InterestClient (tiers, roster joins / leaves), the Roster it holds (the
+## ENTITY_META / ROSTER_REMOVE it was sent; EventAudience reads it), the keyframe policy and rolling refresh (NET-07), the
+## INPUT jitter buffer (NET-03) and the reused pilot block. `send` counts bytes per channel for the bandwidth report.
+## ServerSession owns the per-tick order; this class only holds state and sends.
+
+var key: int                                ## transport index << 16 | conn (unique across listeners)
+var link: ClientLink
+var store: BaselineStore
+var interest: InterestClient
+var roster: Roster = Roster.new()
+var audience: EventAudience
+var keyframes: KeyframePolicy = KeyframePolicy.new()
+var refresh: RollingRefresh = RollingRefresh.new()
+var inputs: InputBuffer = InputBuffer.new()
+var pilot: PilotBlock = PilotBlock.new()
+var joined: bool = false                    ## the join KEYFRAME(ALL) has been sent
+var kf_scope: int = KeyframePolicy.NONE     ## the keyframe due this tick (set in the interest phase, sent right after META)
+var kf_indices: PackedInt32Array = PackedInt32Array()
+var c_live: PackedInt32Array = PackedInt32Array()      ## scratch: c_set entries present, visible and held this tick
+var refresh_out: PackedInt32Array = PackedInt32Array() ## scratch: this tick's rolling-refresh FULLs
+var bytes_out: PackedInt64Array = PackedInt64Array()   ## per channel, since join
+var packets_out: PackedInt64Array = PackedInt64Array()
+var max_unreliable: int = 0                 ## largest packet sent on channels 1-2
+var snapshot_ticks: int = 0                 ## ticks with a SNAPSHOT (bandwidth denominators)
+var keyframes_sent: int = 0
+var playing_since: int = 0                  ## server tick of the join keyframe
+
+
+func _init(p_key: int, p_link: ClientLink) -> void:
+	key = p_key
+	link = p_link
+	store = BaselineStore.new(0)
+	interest = InterestClient.new(0, 0)
+	audience = EventAudience.new(roster)
+	var _a: int = bytes_out.resize(Protocol.CHANNEL_COUNT)
+	var _b: int = packets_out.resize(Protocol.CHANNEL_COUNT)
+
+
+## Fresh per-player state once the link is LOADED: team-bound store, interest client keyed by slot, empty roster.
+func begin_play(slot: int, team: int, tick: int) -> void:
+	store = BaselineStore.new(team)
+	interest = InterestClient.new(slot & 0xFF, team)
+	roster.clear()
+	audience.team = team
+	audience.player = slot
+	audience.possessed_slot = -1
+	refresh.reset()
+	keyframes.start(tick)
+	joined = false
+
+
+## Sends on `channel` (reliable on the reliable channels, as the channel mode decides) and counts the bytes.
+func send(channel: int, bytes: PackedByteArray) -> void:
+	if bytes.is_empty():
+		return
+	var reliable: bool = Protocol.CHANNEL_MODE[channel] == Protocol.ChannelMode.RELIABLE_ORDERED
+	link.transport.send(link.conn, channel, bytes, reliable)
+	bytes_out[channel] += bytes.size()
+	packets_out[channel] += 1
+	if not reliable:
+		max_unreliable = maxi(max_unreliable, bytes.size())
+
+
+func send_all(channel: int, list: Array[PackedByteArray]) -> void:
+	for b: PackedByteArray in list:
+		send(channel, b)
+
+
+func is_playing() -> bool:
+	return link.state == ClientLink.State.PLAYING
+

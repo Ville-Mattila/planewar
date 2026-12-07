@@ -1,0 +1,257 @@
+class_name ServerSession extends RefCounted
+## The authoritative match loop (04 s7; NET-15): one `tick()` per 30 Hz physics tick, in this order, each phase timed by
+## `budget` (TickBudget):
+##   1 POLL: every listener's poll(); its signals only gate, parse and queue on the ClientLink (never the sim).
+##   2 COMMANDS: per peer in connection order: HELLO -> WELCOME / REFUSE, LOADED -> join, control (INTEREST_HINT,
+##     REQUEST_KEYFRAME, LEAVE), then its COMMANDs into SimWorld.apply_command (COMMAND_RESULT for POSSESS / RELEASE /
+##     HANDOVER and every rejection). ProtocolValidator (NET-16) slots in before apply_command.
+##   3 INPUTS: INPUT into the peer's InputBuffer (epoch = the slot's possession count), SNAPSHOT_ACK, PING -> PONG; then
+##     one PILOT_INPUT per possessing human slot for the tick being simulated (decayed / neutral when silent, NET-03).
+##   4 SIM: SimWorld.step() only. The AiDriver is attached once with set_ai_hook in _init and runs inside step() (R0 B.5
+##     steps 3-4, C2-04); the session never calls it, except `add_bot`, which forwards to AiDriver.schedule_bot.
+##   5-6 INTEREST, SNAPSHOTS, EVENTS (ServerFeed): drain events once, fill the frame, prepare_tick once, interest per peer
+##     with ENTITY_META, then KEYFRAME blocks / SNAPSHOTs, then EVENTS + PROJECTILE_BATCH and ROSTER_REMOVE. Events are
+##     routed after the snapshots (04 s7 lists them first) so META precedes and REMOVE trails every event on channel 3.
+##   REPLAY: ReplayWriter.record_tick(codec, tick, Interest.all_ids, roster, events, shots) when a writer is set (NET-51).
+##   HOUSEKEEPING: link timers every tick (ClientLink.update), closed links dropped.
+## Determinism: peers are kept in connection order; time is the LocalClock of a LocalTransport listener, else the engine's.
+
+const SLOTS: int = 8
+const BOT_TIERS: Array[StringName] = [&"easy", &"normal", &"hard", &"brutal"]   ## AiDriver.schedule_bot tier 0..3
+const TRANSPORT_SHIFT: int = 16
+const NO_SEAT: int = -1
+
+var budget: TickBudget = TickBudget.new()
+var feed: ServerFeed
+var phase: int = Protocol.SessionPhase.PLAYING  ## NET-22 drives LOBBY .. ENDED; the world steps only while PLAYING
+var limits: LinkLimits
+var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
+var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any, until NET-22 wires it)
+var map_id: String = "tiny_test"
+var map_hash: PackedByteArray = PackedByteArray()
+var last_events: Array[SimEvent] = []       ## the tick's drained events (tests, replay)
+var refused: int = 0
+var commands_applied: int = 0
+var commands_rejected: int = 0
+var seat_slot: PackedInt32Array = PackedInt32Array()     ## human seats in claim order (add_human_seat)
+var seat_team: PackedInt32Array = PackedInt32Array()
+var seat_key: PackedInt32Array = PackedInt32Array()      ## the peer holding the seat, 0 = free
+var bot_slot: PackedInt32Array = PackedInt32Array()
+var bot_tier: PackedInt32Array = PackedInt32Array()
+var possessed: PackedInt32Array = PackedInt32Array()     ## per slot: EntityId the slot possesses, 0 none (POSSESSED / RELEASED)
+var epoch: PackedInt32Array = PackedInt32Array()         ## per slot: possession epoch (u16, +1 per possession, 04 s5.2)
+
+var _world: SimWorld
+var _ai: AiDriver
+var _content: ContentSet
+var _transports: Array[Transport] = []
+var _peers: Array[ServerPeer] = []
+var _by_key: Dictionary[int, ServerPeer] = {}
+var _clock: LocalClock = null
+var _last_tick: int = -1
+var _match_slots: PackedInt32Array = PackedInt32Array()
+
+
+## `ai` (null: a bare AiDriver) is attached to `world` here, once (04 s7, R0 C2-04).
+func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null) -> void:
+	_world = sim_world
+	_content = content
+	_ai = driver if driver != null else AiDriver.new()
+	_world.set_ai_hook(_ai)
+	feed = ServerFeed.new(content, defs)
+	limits = LinkLimits.from_defs(content.rules, content.match_rules)
+	var _h: int = map_hash.resize(Protocol.HASH_BYTES)
+	var _a: int = possessed.resize(SLOTS)
+	var _b: int = epoch.resize(SLOTS)
+
+
+func world() -> SimWorld:
+	return _world
+
+
+func ai() -> AiDriver:
+	return _ai
+
+
+func peers() -> Array[ServerPeer]:
+	return _peers
+
+
+## The peer seated at player `slot`, or null.
+func peer_of_slot(slot: int) -> ServerPeer:
+	for p: ServerPeer in _peers:
+		if p.link.slot == slot and p.link.state < ClientLink.State.CLOSING:
+			return p
+	return null
+
+
+func epoch_of(slot: int) -> int:
+	return epoch[slot] if slot >= 0 and slot < SLOTS else 0
+
+
+func possessed_of(slot: int) -> int:
+	return possessed[slot] if slot >= 0 and slot < SLOTS else EntityId.NULL_ID
+
+
+## Adds a listener; its signals feed the links (04 s7 `_on_packet`). The first LocalTransport's clock is the session clock.
+func add_transport(t: Transport) -> void:
+	var ti: int = _transports.size()
+	_transports.append(t)
+	if _clock == null and t is LocalTransport:
+		_clock = (t as LocalTransport).clock
+	var _a: int = t.connected.connect(_on_connected.bind(ti))
+	var _b: int = t.disconnected.connect(_on_disconnected.bind(ti))
+	var _c: int = t.packet.connect(_on_packet.bind(ti))
+
+
+## A human seat: player `slot` on `team`, handed to the next accepted HELLO in add order.
+func add_human_seat(slot: int, team: int) -> void:
+	var _a: bool = seat_slot.push_back(slot)
+	var _b: bool = seat_team.push_back(team)
+	var _c: bool = seat_key.push_back(0)
+	_note_slot(slot)
+
+
+## Bot `slot` of `difficulty` (easy, normal, hard, brutal): forwards to AiDriver.schedule_bot (04 s8; R0 C2-04). Bots have
+## no ClientLink; their commands go through the sim's CommandSink inside step(). An unknown difficulty is refused (false).
+func add_bot(slot: int, difficulty: StringName) -> bool:
+	var tier: int = BOT_TIERS.find(difficulty)
+	if tier < 0 or slot < 0 or slot >= SLOTS:
+		Log.warn(&"server", "add_bot: bad slot %d or difficulty %s" % [slot, difficulty])
+		return false
+	_ai.schedule_bot(slot, tier)
+	var i: int = bot_slot.find(slot)
+	if i >= 0:
+		bot_tier[i] = tier
+	else:
+		var _a: bool = bot_slot.push_back(slot)
+		var _b: bool = bot_tier.push_back(tier)
+	_note_slot(slot)
+	return true
+
+
+## Session milliseconds (link timers): the LocalTransport clock, else the engine's monotonic clock.
+func now_ms() -> int:
+	return int(_clock.now_ms()) if _clock != null else Time.get_ticks_msec()
+
+
+func tick() -> void:
+	budget.begin()
+	for t: Transport in _transports:
+		t.poll()
+	budget.mark(TickBudget.Phase.POLL)
+	var now: int = now_ms()
+	for p: ServerPeer in _peers:
+		ServerIngress.pump_link(self, p, now, _world.tick())
+	budget.mark(TickBudget.Phase.COMMANDS)
+	for p: ServerPeer in _peers:
+		ServerIngress.pump_inputs(self, p, _world.tick() + 1, now)
+	budget.mark(TickBudget.Phase.INPUTS)
+	if phase == Protocol.SessionPhase.PLAYING:
+		_world.step()
+	budget.mark(TickBudget.Phase.SIM)
+	var t: int = _world.tick()
+	var fresh: bool = t > 0 and t != _last_tick
+	last_events = _world.drain_events()
+	_lifecycle(last_events)
+	if fresh:
+		_feed(t)
+	else:
+		for k: int in 4:
+			budget.mark(TickBudget.Phase.INTEREST + k)
+	_last_tick = t
+	_housekeeping(now)
+	budget.mark(TickBudget.Phase.HOUSEKEEPING)
+	budget.end()
+
+
+func _feed(t: int) -> void:
+	feed.prepare(_world, t, last_events)
+	for p: ServerPeer in _peers:
+		if p.is_playing():
+			feed.assign(p, t, possessed_of(p.link.slot))
+	budget.mark(TickBudget.Phase.INTEREST)
+	for p: ServerPeer in _peers:
+		if p.is_playing():
+			feed.send_world(p, _world, t, possessed_of(p.link.slot), _match_slots)
+	budget.mark(TickBudget.Phase.SNAPSHOTS)
+	feed.route(_peers, t, last_events)
+	budget.mark(TickBudget.Phase.EVENTS)
+	if replay != null:
+		replay.record_tick(feed.codec, t, feed.interest.all_ids, feed.filler.roster, last_events, feed.shots.buffer)
+	budget.mark(TickBudget.Phase.REPLAY)
+
+
+## POSSESSED / RELEASED keep the per-slot possession and its epoch (the InputBuffer's, 04 s5.2); MATCH_END ends the phase.
+func _lifecycle(events: Array[SimEvent]) -> void:
+	for e: SimEvent in events:
+		if e.kind == SimEvent.Kind.POSSESSED and e.b >= 0 and e.b < SLOTS:
+			possessed[e.b] = e.a
+			epoch[e.b] = (epoch[e.b] + 1) & 0xFFFF
+			var p: ServerPeer = peer_of_slot(e.b)
+			if p != null:
+				p.inputs.begin_epoch(epoch[e.b])
+		elif e.kind == SimEvent.Kind.RELEASED and e.b >= 0 and e.b < SLOTS and possessed[e.b] == e.a:
+			possessed[e.b] = EntityId.NULL_ID
+		elif e.kind == SimEvent.Kind.MATCH_END:
+			phase = Protocol.SessionPhase.ENDED
+
+
+func _housekeeping(now: int) -> void:
+	var k: int = 0
+	while k < _peers.size():
+		var p: ServerPeer = _peers[k]
+		p.link.update(now)
+		if p.link.is_closed():
+			_release_seat(p)
+			var _e: bool = _by_key.erase(p.key)
+			_peers.remove_at(k)
+		else:
+			k += 1
+
+
+## Seats the peer (first free human seat); NO_SEAT when the match is full.
+func claim_seat(p: ServerPeer) -> int:
+	for i: int in seat_slot.size():
+		if seat_key[i] == 0:
+			seat_key[i] = p.key
+			return i
+	return NO_SEAT
+
+
+func _release_seat(p: ServerPeer) -> void:
+	for i: int in seat_key.size():
+		if seat_key[i] == p.key:
+			seat_key[i] = 0
+
+
+func _note_slot(slot: int) -> void:
+	if not _match_slots.has(slot):
+		var _a: bool = _match_slots.push_back(slot)
+		_match_slots.sort()
+
+
+## The match's player slots (seats and bots, ascending).
+func match_slots() -> PackedInt32Array:
+	return _match_slots
+
+
+func _on_connected(conn: int, ti: int) -> void:
+	var key: int = (ti << TRANSPORT_SHIFT) | conn
+	if _by_key.has(key):
+		return
+	var p: ServerPeer = ServerPeer.new(key, ClientLink.new(conn, _transports[ti], limits, now_ms()))
+	_by_key[key] = p
+	_peers.append(p)
+
+
+func _on_disconnected(conn: int, _reason: int, ti: int) -> void:
+	var p: ServerPeer = _by_key.get((ti << TRANSPORT_SHIFT) | conn)
+	if p != null:
+		p.link.on_transport_closed()
+
+
+func _on_packet(conn: int, channel: int, bytes: PackedByteArray, ti: int) -> void:
+	var p: ServerPeer = _by_key.get((ti << TRANSPORT_SHIFT) | conn)
+	if p != null:
+		var _v: ClientLink.Verdict = p.link.on_packet(channel, bytes, now_ms())
