@@ -106,8 +106,16 @@ var auto_throttle: bool                  # FULL default true, STANDARD false
 var cruise: bool                         # FULL, default true on touch (08 I-16)
 var bomb_release: bool                   # FULL only (C3-23)
 var aim_assist_deg: float                # FULL 6, STANDARD 3, RAW 0 (defs/assists.json)
+var aim_assist_k: float                  # FULL 0.4, STANDARD 0.25, RAW 0 (s3.6)
+var theta_trim_deg: float                # per ship, default 4 (s3.6)
+var level_delay_s: float                 # 0.25 (s3.6)
+var throttle_gain_mps: float             # 15 (s3.6)
+var throttle_brake_mps: float            # 25 (s3.6)
 var invert_pitch: bool
 static func build(match_class: int, active_class: int, ranked: bool, prefs: Dictionary) -> AssistProfile   # prefs = plain snapshot from SettingsModel
+
+class_name AssistState extends RefCounted   # per-pilot timers (neutral_s, fire_s), captured aim and cruise targets; full field list in input/assists/MODULE.md
+func reset() -> void
 
 class_name AssistContext extends RefCounted
 var valid: bool
@@ -125,9 +133,10 @@ var pad_pos: Vector3
 var pad_dist: float
 var pad_free: bool
 var bomb_hit_predicted: bool             # predicted bomb impact within 15 m of an enemy footprint or ground unit (s6.3)
+var secondary_is_bomb: bool              # the possessed ship's FIRE2 weapon is a bomb; app fills it from the def on every possess (default false)
 ```
 
-Per `_physics_process` (30 Hz): sample devices (mouse deltas are accumulated in `_input`) -> mapper -> `AssistStack.apply(raw, ctx, profile, state)` -> emit. Nothing is emitted in MENU, RTS, PLACEMENT, TEXT. PEEK emits neutral axes with thrust held, through assists: the ship auto-levels on Full/Standard and flies straight on Raw.
+Per `_physics_process` (30 Hz): sample devices (mouse deltas are accumulated in `_input`) -> mapper -> `AssistStack.apply(raw, ctx, profile, state, dt)` -> emit, where `dt` is one physics tick (`1.0 / Engine.physics_ticks_per_second`) and `state` is the pilot's `AssistState`. The stack runs in FLIGHT and PEEK. In TURRET only the button gates run (no steering mapping, no axis or thrust assist), and the stack never runs in GROUND. Nothing is emitted in MENU, RTS, PLACEMENT, TEXT. PEEK emits neutral axes with thrust held, through assists: the ship auto-levels on Full/Standard and flies straight on Raw.
 
 ### 2.4 Input class detection and assist profile
 
@@ -250,17 +259,19 @@ Touch: tap; Android back gesture = `BACK`. Gamepad: D-pad/LS focus, A accept, B 
 phi_target = x' * 70 deg
 roll  = clamp((phi_target - phi) / 35 deg, -1, 1)
 pitch = clamp(y' + 0.6 * |x'| * clamp(|phi| / 45 deg, 0, 1), -1, 1)   # pull into the turn once banked
-yaw   = 0.3 * x'
+yaw   = -0.3 * x'
 ```
 
 **MOUSE_AIM** (pointer default): the mouse rotates an aim vector `a` (yaw about the local up `n`, pitch about camera right, 0.12 deg per px, pitch of `a` clamped +-85 deg from the tangent plane). With body components `ax = a.r`, `ay = a.u`, `az = a.f` and `alpha = angle(f, a)`:
 
 ```
 pitch = clamp(atan2(ay, az) / 15 deg, -1, 1)
-yaw   = clamp(atan2(ax, az) / 10 deg, -1, 1)
+yaw   = clamp(-atan2(ax, az) / 10 deg, -1, 1)
 roll  = alpha > 8 deg and ay > 0 ? clamp(atan2(ax, ay) / 40 deg, -1, 1) : clamp(-phi / 40 deg, -1, 1)
 A / D replace roll with -1 / +1 while held.
 ```
+
+The yaw terms of ARCADE and MOUSE_AIM are written in the `PilotInput` signs of `sim/MODULE.md` (yaw + nose left about body up, roll + right wing down), so a positive stick or aim offset to the right gives negative yaw.
 
 The chase camera looks along `a`, not `f` (s5.2). DIRECT for pointer: mouse moves a virtual stick that recentres with tau 0.15 s; A/D yaw.
 
@@ -272,12 +283,14 @@ The chase camera looks along `a`, not `f` (s5.2). DIRECT for pointer: mouse move
 
 | Assist | Tiers | Rule |
 |---|---|---|
-| Auto-level | FULL, STANDARD | Engages after 0.25 s of neutral stick/keys; releases instantly on input. `roll = clamp(-phi / 30 deg, -1, 1)`; `pitch = clamp(-0.05 * v_n - (theta - theta_trim) / 30 deg, -0.6, 0.6)` with `v_n = v.n` (m/s), `theta = asin(f.n)`, `theta_trim` per ship in `defs/assists.json` (default 4 deg). |
+| Auto-level | FULL, STANDARD | Engages after 0.25 s of neutral stick/keys; releases instantly on input. Under MOUSE_AIM neutral means no mouse motion, no A/D/Q/E and the nose within 8 deg of the aim vector (`angle(f, a) <= 8 deg`); the aim vector is re-captured from the nose when auto-level or cruise engages. `roll = clamp(-phi / 30 deg, -1, 1)`; `pitch = clamp(-0.05 * v_n - (theta - theta_trim) / 30 deg, -0.6, 0.6)` with `v_n = v.n` (m/s), `theta = asin(f.n)`, `theta_trim` per ship in `defs/assists.json` (default 4 deg). |
 | Aim assist | FULL 6 deg, STANDARD 3 deg | Candidates: hostiles <= 800 m; lead point per candidate (s6.3); pick smallest angular error `e` inside the cone. While FIRE1 is held and 0.5 s after: add `k * e_pitch / cone` and `k * e_yaw / cone` (k 0.4 FULL, 0.25 STANDARD); no effect against opposing input > 0.5. Never touches thrust or fire. |
 | Auto-throttle | FULL (default on), STANDARD option (default off) | Slider sets target speed `v* = h * cruise`; `thrust = clamp((v* - v_fwd) / 15, 0, 1)`; BRAKE when `v_fwd - v* > 25 m/s`; a held BRAKE button overrides. |
 | Cruise (08 I-16) | FULL, default on for touch; option elsewhere | Holds heading, speed (auto-throttle) and altitude (AGL below 300 m AGL, otherwise datum altitude); stick input offsets the target and letting go recaptures it. `input/assists/cruise_assist.gd`; emits plain `PilotInput`. |
-| Bomb release | FULL only | While FIRE2 is held, the bomb leaves on the first tick the predicted impact point (s6.3 predictor, filled into `AssistContext.bomb_hit_predicted`) is within 15 m of an enemy structure footprint or ground unit; no other effect. Counts as an assist (P-4); locked per tier in ranked; `bomb_release_assist` in `defs/assists.json`. |
+| Bomb release | FULL only, on by default; a setting can switch it off | While FIRE2 is held, the bomb leaves on the first tick the predicted impact point (s6.3 predictor, filled into `AssistContext.bomb_hit_predicted`) is within 15 m of an enemy structure footprint or ground unit; no other effect. Counts as an assist (P-4); locked per tier in ranked; `bomb_release_assist` in `defs/assists.json`. |
 | Auto-dock | FULL, STANDARD (pointer opt-in outside ranked) | DOCK bit is sent only if `profile.auto_dock`. The DOCK button shows when `pad_dist <= 1,000 m` and `pad_free`. Inside `auto_dock_radius_m` (150 m) the sim runs `Assist.auto_dock()` (05 L4-L6: transition, hover-descent, flare), a tail-down hover touchdown that the client predicts identically. The server ignores DOCK from Raw players in ranked (04). |
+
+With `AssistContext.valid == false` (no predicted state) no steering mapping and no assist writes an axis or thrust, but the button gates still run: the DOCK gate applies (DOCK is stripped unless `profile.auto_dock`), and FIRE2 is withheld while `profile.bomb_release` is on (fail closed: a bomb drop cannot be taken back, a held secondary can be).
 
 ---
 
@@ -1052,7 +1065,7 @@ Resolved and removed: Q-UX-2 (touch auto-throttle: now ON by default on the Full
 | 01 | v1.1 spine: ADR-12 platform set (Windows/Steam incl. Deck, Android, web; iOS, macOS, Linux native, Poki, CrazyGames in v1.1); tail-down landing (s3.1.4); Supply Canister exception (A-1). |
 | 02 | M1-M3 own the tutorial structure (06 s12 maps beats to them); objectives `LAND` (`mode: any`), `RELEASE`, `CAMERA_TIER`, `assist` tags; 16 buildable structures and 7 units (the drawer fits 18); bomb blast radius for the sight colour; `theta_trim` per ship; doctrine card text; `modes.json` (`fill_after_s`, `core_exposure_s`, `hard_end_s`, `adjutant` column, slot layouts); `LandingGrade` scoring and Sortie Card; `scoring.json` / `medals.json` order for results; 8 missions M1, M2, M3, M4a, M4b, M5, M6, M8. |
 | 03 | `SimView` accessors of R0 B.5 (C2-05) including `tick()`, `boost_state`, `boost_cooldown01(id) -> float` (0..1: 1 boosting / just used, 0 ready), `flip_cooldown01`, `dock_state`, `service_progress`, `nearest_friendly_pad`, `pad_occupant`, `pending_order`, `order_head`, `incoming_rockets`, `stockpile_cap`, `power_balance`, `unit_count`, `supply01`, `production_queue`, `production_progress01`, `tech_available`, `auto_replenish_target`, `player_score`, `landing_grade_last`, `match_arc()`; `Build.can_place(player, def_id, cell, rotation) -> Build.Reject`; presentation `ViewState` with `entity_transform(id)`, `ground_radius(dir)`; `NearFarPolicy` formula `near = clamp(0.3 + 0.004 * h_cam, 0.3, 20)`; `Kinematics.step_projectile` wrappable in a `Callable`; `Assist.auto_dock()` in `sim/steer/assist.gd`; forward = -Z; content hash per C2-34 (06 `assists.json` inside, `content/ui/**` and `content/locale/**` outside); quality tiers LOW / MEDIUM / HIGH with the 2 s benchmark run inside 06's pre-warm window; project settings canvas_items/expand 1280x720, `emulate_mouse_from_touch = false`, `quit_on_go_back = false`; Lite caps for offline web/mobile. |
-| 04 | `NetSimView` removal reasons DEATH / OUT_OF_VISION / LEFT_INTEREST; ALERT events carry `AlertKind`, subject, position; `Command.RELEASE` authoritative (the RELEASE bit is a hint); in ranked the server ignores DOCK from Raw players; queue carries match input class and party rule (no "any input" pool in v1.0); `DOCTRINE_PICK` (0x0D) and `LOBBY_STATE` (0x93) in the LOBBY phase; `TEAM_DETAIL` (0x92); `MATCH_END` / result fields of C2-17; `replay_url(match_id)` RPC; 120 s reconnect ticket; keyframe on resync; chat message ids, report and block APIs; `Deletion.request()` in `platform`; `settings.client` storage with last-write-wins sync; telemetry RPC (NET-40). |
+| 04 | `NetSimView` removal reasons DEATH / OUT_OF_VISION / LEFT_INTEREST; ALERT events carry `AlertKind`, subject, position; `Command.RELEASE` authoritative (the RELEASE bit is a hint); in ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176); queue carries match input class and party rule (no "any input" pool in v1.0); `DOCTRINE_PICK` (0x0D) and `LOBBY_STATE` (0x93) in the LOBBY phase; `TEAM_DETAIL` (0x92); `MATCH_END` / result fields of C2-17; `replay_url(match_id)` RPC; 120 s reconnect ticket; keyframe on resync; chat message ids, report and block APIs; `Deletion.request()` in `platform`; `settings.client` storage with last-write-wins sync; telemetry RPC (NET-40). |
 | 05 | Order names (attack, move, return, escort, guard, harvest_here, haul, patrol, hold, supply_drop) with the s7.2 targets (haul on a wreck = TOW; haul on a Relay Station = CAPTURE); `AlertKind` list; `Assist.auto_dock()` on the DOCK bit within 150 m (tail-down L4-L6); `PilotInput` meaning for towers (slew rates) and ground units (thrust / BRAKE = stop / yaw); starvation = LINK_BRIDGE then safety handoff; `SET_ADJUTANT` profiles (assist / caretaker / economy); Adjutant feed lane; last-command-wins echo event; `ReleaseReason` enum. |
 | 07 | Palette slots, shapes and frame styles (`palette.json`) and the "Relation colours" variant; shape-coded icons at 16/22/28 du; glyph art per controller family; two OFL families (Rajdhani SemiBold, Inter) as MSDF; alert sound ids keyed by `AlertKind`; tail landing struts and pad visuals; `presentation.camera.chase_distance_m`, `pivot_m` per def; subtitle ids for all voice; `golden/art/` night scenes (ART-33). |
 
