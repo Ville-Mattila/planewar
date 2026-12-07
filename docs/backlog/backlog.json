@@ -3214,8 +3214,11 @@
       " R0 B.3 QuickPing",
       " 06 UX-08"
     ],
-    "status": "todo",
-    "acceptance_append": "; `assists.json` carries every number UX-07 holds in code, with the same values and a `_doc` citing 06 s3.6: per tier `aim_assist_deg` (6 / 3 / 0) and `aim_assist_k` (0.4 / 0.25 / 0); `aim_range_m` 800, `aim_hold_s` 0.5, `aim_oppose` 0.5, `level_delay_s` 0.25, `theta_trim_deg` 4 with optional per-ship overrides, `throttle_gain_mps` 15, `throttle_brake_mps` 25, `bomb_release_assist` (radius 15 m); and the `CruiseAssist` gains UX-07 holds as consts (heading gain, max bank 30 deg, altitude gain, max climb, yaw span and coordination); `theta_trim_deg` is per ship (06 s3.6) with 4 as the default; `AssistDef` exposes each as a typed field (Architect ruling PR #249)"
+    "status": "done",
+    "acceptance_append": "; `assists.json` carries every number UX-07 holds in code, with the same values and a `_doc` citing 06 s3.6: per tier `aim_assist_deg` (6 / 3 / 0) and `aim_assist_k` (0.4 / 0.25 / 0); `aim_range_m` 800, `aim_hold_s` 0.5, `aim_oppose` 0.5, `level_delay_s` 0.25, `theta_trim_deg` 4 with optional per-ship overrides, `throttle_gain_mps` 15, `throttle_brake_mps` 25, `bomb_release_assist` (radius 15 m); and the `CruiseAssist` gains UX-07 holds as consts (heading gain, max bank 30 deg, altitude gain, max climb, yaw span and coordination); `theta_trim_deg` is per ship (06 s3.6) with 4 as the default; `AssistDef` exposes each as a typed field (Architect ruling PR #249)",
+    "merged": "2026-12-07",
+    "pr": 264,
+    "notes": "assists.json + alerts.json (32 kinds) + pings.json (12) + ui schemas; needs: locale rows, sfx.json check, pitch offsets (docs), UX-62"
   },
   {
     "id": "UX-09",
