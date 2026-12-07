@@ -23,7 +23,7 @@ func test_the_nominal_hold_orbit_lies_inside_presence_reach_minus_the_slack() ->
 
 
 func test_from_dict_requires_the_slack_key() -> void:
-	var d: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(Ai23Kit.PARAMS)) as Dictionary).duplicate()
+	var d: Dictionary = ((JSON.parse_string(FileAccess.get_file_as_string(Ai23Kit.PARAMS)) as Dictionary)["opening_book"] as Dictionary).duplicate()
 	assert_object(BookParams.from_dict(d)).is_not_null()
 	var _e: bool = d.erase("presence_slack_cells")
 	assert_object(BookParams.from_dict(d)).is_null()
