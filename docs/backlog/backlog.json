@@ -2280,9 +2280,12 @@
       "R0 C3-17",
       " 02 GD-37"
     ],
-    "status": "todo",
+    "status": "done",
     "acceptance_append": "; R0 B.20 A-104: the tow state is link[wreck] + F_TETHERED on both ends (no tether_target table, no new field); a Hauler's second wreck takes its anchor offset from its rank in ascending wreck-slot order among the wrecks linked to it; the spring may use the wreck's vel (03 s3.1 row 9 W column becomes x; no layout or FORMAT change); a towing ship that lands (DOCKED) drops its tows (Salvage.drop) before link = pad is written, asserted by a test; SimSerialize.FORMAT is unchanged unless GD-37 adds state it cannot derive, and then it takes the next number at merge time; R0 A-178: ShipState.rate_mult (append, caller-set, default 1.0, unsaved) carries the cap, with a direct step_ship test; R0 A-179: a released wreck rests on the terrain surface point of its radial with vel 0",
-    "note": "Builds on link[wreck] (R0 B.20 A-104); the tether_target side table of 03 s3.2 / C3-17 is not built."
+    "note": "Builds on link[wreck] (R0 B.20 A-104); the tether_target side table of 03 s3.2 / C3-17 is not built.",
+    "merged": "2026-12-07",
+    "pr": 252,
+    "notes": "tow follow (critically damped, rank offsets), ShipState.rate_mult (R0 A-178, client via NET-65/NET-18), release rest on surface (A-179), landing drops tows; nits: missing .uid for test_kinematics_rate_mult, half of bit-identical test tautological, one PerfGate cite 200 us vs 5 us"
   },
   {
     "id": "GD-20",
