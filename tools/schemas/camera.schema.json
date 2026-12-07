@@ -1,0 +1,525 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "camera.schema.json",
+  "title": "CameraDef (godot/content/ui/camera.json)",
+  "$comment": "Shape schema of the UX-02 file as recorded (06 s5); type-only, no bounds invented.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_doc",
+    "provisional",
+    "chase",
+    "orbit",
+    "transitions",
+    "near_far",
+    "comfort"
+  ],
+  "properties": {
+    "_doc": {
+      "type": "string"
+    },
+    "provisional": {
+      "type": "boolean"
+    },
+    "chase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "_doc",
+        "distance_m",
+        "distance_user_min",
+        "distance_user_max",
+        "height_ratio",
+        "stretch",
+        "spring_omega",
+        "look_vel_min_mps",
+        "look_vel_blend",
+        "tau_dir_s",
+        "k_roll",
+        "roll_clamp_deg",
+        "roll_fade_lo_deg",
+        "roll_fade_hi_deg",
+        "tau_roll_s",
+        "roll_fade_by_vertical",
+        "vertical_lo_deg",
+        "vertical_hi_deg",
+        "up_rate_max_dps",
+        "clearance_m",
+        "clearance_samples",
+        "clearance_min_frac",
+        "fov_deg",
+        "fov_user_min_deg",
+        "fov_user_max_deg",
+        "fov_boost_deg",
+        "fov_dive_deg",
+        "fov_tau_s",
+        "free_look_yaw_deg",
+        "free_look_pitch_deg",
+        "free_look_return_tau_s",
+        "hover_pitch_lo_deg",
+        "hover_pitch_hi_deg",
+        "hover_depression_deg",
+        "hover_speed_lo_mps",
+        "hover_speed_hi_mps",
+        "turret",
+        "ground",
+        "death"
+      ],
+      "properties": {
+        "_doc": {
+          "type": "string"
+        },
+        "distance_m": {
+          "type": "number"
+        },
+        "distance_user_min": {
+          "type": "number"
+        },
+        "distance_user_max": {
+          "type": "number"
+        },
+        "height_ratio": {
+          "type": "number"
+        },
+        "stretch": {
+          "type": "number"
+        },
+        "spring_omega": {
+          "type": "number"
+        },
+        "look_vel_min_mps": {
+          "type": "number"
+        },
+        "look_vel_blend": {
+          "type": "number"
+        },
+        "tau_dir_s": {
+          "type": "number"
+        },
+        "k_roll": {
+          "type": "number"
+        },
+        "roll_clamp_deg": {
+          "type": "number"
+        },
+        "roll_fade_lo_deg": {
+          "type": "number"
+        },
+        "roll_fade_hi_deg": {
+          "type": "number"
+        },
+        "tau_roll_s": {
+          "type": "number"
+        },
+        "roll_fade_by_vertical": {
+          "type": "boolean"
+        },
+        "vertical_lo_deg": {
+          "type": "number"
+        },
+        "vertical_hi_deg": {
+          "type": "number"
+        },
+        "up_rate_max_dps": {
+          "type": "number"
+        },
+        "clearance_m": {
+          "type": "number"
+        },
+        "clearance_samples": {
+          "type": "number"
+        },
+        "clearance_min_frac": {
+          "type": "number"
+        },
+        "fov_deg": {
+          "type": "number"
+        },
+        "fov_user_min_deg": {
+          "type": "number"
+        },
+        "fov_user_max_deg": {
+          "type": "number"
+        },
+        "fov_boost_deg": {
+          "type": "number"
+        },
+        "fov_dive_deg": {
+          "type": "number"
+        },
+        "fov_tau_s": {
+          "type": "number"
+        },
+        "free_look_yaw_deg": {
+          "type": "number"
+        },
+        "free_look_pitch_deg": {
+          "type": "number"
+        },
+        "free_look_return_tau_s": {
+          "type": "number"
+        },
+        "hover_pitch_lo_deg": {
+          "type": "number"
+        },
+        "hover_pitch_hi_deg": {
+          "type": "number"
+        },
+        "hover_depression_deg": {
+          "type": "number"
+        },
+        "hover_speed_lo_mps": {
+          "type": "number"
+        },
+        "hover_speed_hi_mps": {
+          "type": "number"
+        },
+        "turret": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pivot_m",
+            "back_m",
+            "up_m",
+            "tau_dir_s"
+          ],
+          "properties": {
+            "pivot_m": {
+              "type": "number"
+            },
+            "back_m": {
+              "type": "number"
+            },
+            "up_m": {
+              "type": "number"
+            },
+            "tau_dir_s": {
+              "type": "number"
+            }
+          }
+        },
+        "ground": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "distance_m",
+            "height_m",
+            "k_roll"
+          ],
+          "properties": {
+            "distance_m": {
+              "type": "number"
+            },
+            "height_m": {
+              "type": "number"
+            },
+            "k_roll": {
+              "type": "number"
+            }
+          }
+        },
+        "death": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "orbit_m",
+            "orbit_dps",
+            "hold_s"
+          ],
+          "properties": {
+            "orbit_m": {
+              "type": "number"
+            },
+            "orbit_dps": {
+              "type": "number"
+            },
+            "hold_s": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "orbit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "_doc",
+        "a_floor_m",
+        "a_clearance_m",
+        "a_max_m",
+        "tactical_a_max_m",
+        "theta_base_deg",
+        "theta_rise_deg",
+        "theta_min_deg",
+        "theta_max_deg",
+        "z_rise_lo",
+        "z_rise_hi",
+        "z_delta_fade_hi",
+        "delta_min_deg",
+        "delta_max_deg",
+        "pan_speed_per_m",
+        "tau_zoom_s",
+        "tau_fling_s",
+        "fling_stop_rad_s",
+        "tau_north_s",
+        "polar_cap_deg",
+        "resume_err_deg",
+        "compass_time_s",
+        "tau_follow_s",
+        "home_altitude_m",
+        "release_agl_m",
+        "alert_altitude_m",
+        "dive_altitude_m",
+        "dive_time_s",
+        "peek_altitude_m"
+      ],
+      "properties": {
+        "_doc": {
+          "type": "string"
+        },
+        "a_floor_m": {
+          "type": "number"
+        },
+        "a_clearance_m": {
+          "type": "number"
+        },
+        "a_max_m": {
+          "type": "number"
+        },
+        "tactical_a_max_m": {
+          "type": "number"
+        },
+        "theta_base_deg": {
+          "type": "number"
+        },
+        "theta_rise_deg": {
+          "type": "number"
+        },
+        "theta_min_deg": {
+          "type": "number"
+        },
+        "theta_max_deg": {
+          "type": "number"
+        },
+        "z_rise_lo": {
+          "type": "number"
+        },
+        "z_rise_hi": {
+          "type": "number"
+        },
+        "z_delta_fade_hi": {
+          "type": "number"
+        },
+        "delta_min_deg": {
+          "type": "number"
+        },
+        "delta_max_deg": {
+          "type": "number"
+        },
+        "pan_speed_per_m": {
+          "type": "number"
+        },
+        "tau_zoom_s": {
+          "type": "number"
+        },
+        "tau_fling_s": {
+          "type": "number"
+        },
+        "fling_stop_rad_s": {
+          "type": "number"
+        },
+        "tau_north_s": {
+          "type": "number"
+        },
+        "polar_cap_deg": {
+          "type": "number"
+        },
+        "resume_err_deg": {
+          "type": "number"
+        },
+        "compass_time_s": {
+          "type": "number"
+        },
+        "tau_follow_s": {
+          "type": "number"
+        },
+        "home_altitude_m": {
+          "type": "number"
+        },
+        "release_agl_m": {
+          "type": "number"
+        },
+        "alert_altitude_m": {
+          "type": "number"
+        },
+        "dive_altitude_m": {
+          "type": "number"
+        },
+        "dive_time_s": {
+          "type": "number"
+        },
+        "peek_altitude_m": {
+          "type": "number"
+        }
+      }
+    },
+    "transitions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "_doc",
+        "possess_s",
+        "possess_turn_floor",
+        "possess_max_s",
+        "release_s",
+        "peek_s",
+        "jump_base_s",
+        "jump_per_90deg_s",
+        "jump_max_s",
+        "snap_s",
+        "reduced_motion_s",
+        "reduced_motion_black",
+        "orientation_lag",
+        "turn_rate_max_dps",
+        "hop_k",
+        "hop_floor_m"
+      ],
+      "properties": {
+        "_doc": {
+          "type": "string"
+        },
+        "possess_s": {
+          "type": "number"
+        },
+        "possess_turn_floor": {
+          "type": "boolean"
+        },
+        "possess_max_s": {
+          "type": "number"
+        },
+        "release_s": {
+          "type": "number"
+        },
+        "peek_s": {
+          "type": "number"
+        },
+        "jump_base_s": {
+          "type": "number"
+        },
+        "jump_per_90deg_s": {
+          "type": "number"
+        },
+        "jump_max_s": {
+          "type": "number"
+        },
+        "snap_s": {
+          "type": "number"
+        },
+        "reduced_motion_s": {
+          "type": "number"
+        },
+        "reduced_motion_black": {
+          "type": "number"
+        },
+        "orientation_lag": {
+          "type": "number"
+        },
+        "turn_rate_max_dps": {
+          "type": "number"
+        },
+        "hop_k": {
+          "type": "number"
+        },
+        "hop_floor_m": {
+          "type": "number"
+        }
+      }
+    },
+    "near_far": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "_doc",
+        "policy",
+        "near_base_m",
+        "near_per_m",
+        "near_max_m",
+        "far_m",
+        "orbit_alt"
+      ],
+      "properties": {
+        "_doc": {
+          "type": "string"
+        },
+        "policy": {
+          "type": "string"
+        },
+        "near_base_m": {
+          "type": "number"
+        },
+        "near_per_m": {
+          "type": "number"
+        },
+        "near_max_m": {
+          "type": "number"
+        },
+        "far_m": {
+          "type": "number"
+        },
+        "orbit_alt": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "near_min_m",
+            "a0_m",
+            "span_m",
+            "rise_m"
+          ],
+          "properties": {
+            "near_min_m": {
+              "type": "number"
+            },
+            "a0_m": {
+              "type": "number"
+            },
+            "span_m": {
+              "type": "number"
+            },
+            "rise_m": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "comfort": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "_doc",
+        "shake_max_deg",
+        "shake_max_m",
+        "shake_decay_s",
+        "bomb_shake_radius_m"
+      ],
+      "properties": {
+        "_doc": {
+          "type": "string"
+        },
+        "shake_max_deg": {
+          "type": "number"
+        },
+        "shake_max_m": {
+          "type": "number"
+        },
+        "shake_decay_s": {
+          "type": "number"
+        },
+        "bomb_shake_radius_m": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

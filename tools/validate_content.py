@@ -609,6 +609,98 @@ def check_screens(val: Validator, rep: Report, root: Path, stems: set[str]) -> N
             rep.add(f"{SCREENS_JSON}:/loading_map_weight", f"the three loading_*_weight values need a total > 0 and each >= 0 (progress01 divides by the total)")
 
 
+ALERTS_JSON = "godot/content/ui/alerts.json"
+PINGS_JSON = "godot/content/ui/pings.json"
+GLYPHS_JSON = "godot/content/ui/glyphs.json"
+CAMERA_JSON = "godot/content/ui/camera.json"
+ALERT_KIND_GD = "godot/src/sim/alert_kind.gd"
+# R0 B.3 / C2-39: QuickPing.Kind, frozen ordinals (06 s9.5 wheel entries).
+PING_KIND_NAMES = ["ATTACK_HERE", "DEFEND_HERE", "NEED_ESCORT", "ENEMY_BOMBERS", "ON_MY_WAY", "NEED_ICE", "THANKS",
+                   "RETREAT", "WING_FORM", "WING_ATTACK", "WING_RELEASE", "NEED_SUPPLY"]
+
+
+def gd_enum_names(text: str, enum_name: str) -> list[str]:
+    """Member names of `enum <enum_name> { ... }` in a GDScript file, declaration order (index = ordinal)."""
+    code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
+    match = re.search(r"enum\s+" + re.escape(enum_name) + r"\s*\{([^}]*)\}", code)
+    if match is None:
+        raise ValueError(f"no `enum {enum_name} {{ ... }}`")
+    names = [part.split("=", 1)[0].strip() for part in match.group(1).split(",")]
+    return [n for n in names if n]
+
+
+def check_alerts(val: Validator, rep: Report, root: Path, stems: set[str]) -> None:
+    """UX-08 / 06 s7.4 (A11Y-11): alerts.json (schema alerts) maps every AlertKind ordinal of sim/alert_kind.gd exactly
+    once; the name at each ordinal matches the enum and the id is `alert.<name lower>`."""
+    path = root / ALERTS_JSON
+    if not path.is_file():
+        return
+    data = load_json(path, rep, ALERTS_JSON)
+    if data is None:
+        return
+    if "alerts" in stems:
+        validate(val, rep, ALERTS_JSON, data, "alerts")
+    gd = root / ALERT_KIND_GD
+    if not gd.is_file():
+        rep.add(ALERT_KIND_GD, "AlertKind enum holder is missing (R0 B.3)")
+        return
+    try:
+        names = gd_enum_names(gd.read_text(encoding="utf-8"), "Kind")
+    except ValueError as exc:
+        rep.add(ALERT_KIND_GD, str(exc))
+        return
+    entries = data.get("alerts") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        return
+    kinds = [e.get("kind") for e in entries if isinstance(e, dict)]
+    for ordinal, name in enumerate(names):
+        count = sum(1 for k in kinds if k == ordinal and not isinstance(k, bool))
+        if count != 1:
+            rep.add(f"{ALERTS_JSON}:/alerts", f"AlertKind {ordinal} {name} must be mapped exactly once (06 s7.4, A11Y-11), got {count}")
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict) or not isinstance(e.get("kind"), int) or isinstance(e.get("kind"), bool):
+            continue
+        k = e["kind"]
+        if not 0 <= k < len(names):
+            rep.add(f"{ALERTS_JSON}:/alerts/{i}/kind", f"kind {k} is not an AlertKind ordinal (0-{len(names) - 1})")
+        elif e.get("name") != names[k] or e.get("id") != f"alert.{names[k].lower()}":
+            rep.add(f"{ALERTS_JSON}:/alerts/{i}", f"kind {k} must carry name {names[k]} and id alert.{names[k].lower()}")
+
+
+def check_pings(val: Validator, rep: Report, root: Path, stems: set[str]) -> None:
+    """UX-08 / 06 s9.5 / R0 B.3 C2-39: pings.json (schema pings) lists the twelve QuickPing.Kind entries in frozen
+    ordinal order with names equal to PING_KIND_NAMES and ids `ping.<name lower>` (i18n keys, no literal text)."""
+    path = root / PINGS_JSON
+    if not path.is_file():
+        return
+    data = load_json(path, rep, PINGS_JSON)
+    if data is None:
+        return
+    if "pings" in stems:
+        validate(val, rep, PINGS_JSON, data, "pings")
+    entries = data.get("pings") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        return
+    if len(entries) != len(PING_KIND_NAMES):
+        rep.add(f"{PINGS_JSON}:/pings", f"must hold {len(PING_KIND_NAMES)} QuickPing.Kind entries, got {len(entries)}")
+    for i, name in enumerate(PING_KIND_NAMES):
+        if i >= len(entries) or not isinstance(entries[i], dict):
+            continue
+        e = entries[i]
+        if e.get("ordinal") != i or e.get("name") != name or e.get("id") != f"ping.{name.lower()}":
+            rep.add(f"{PINGS_JSON}:/pings/{i}", f"ordinal {i} must be name {name} with id ping.{name.lower()}")
+
+
+def check_ui_schema(val: Validator, rep: Report, root: Path, stems: set[str], rel: str, stem: str) -> None:
+    """UX-08: an existing content/ui file validated against its shape schema (tools/schemas/<stem>.schema.json)."""
+    path = root / rel
+    if not path.is_file():
+        return
+    data = load_json(path, rep, rel)
+    if data is not None and stem in stems:
+        validate(val, rep, rel, data, stem)
+
+
 def run_dup_sweep(rep: Report, root: Path, skip: set[str]) -> None:
     """TA-75: every other JSON under godot/content/ (ui, locale, maps meta/features, missions, ...) parses without a
     duplicate object key; the files loaded above already did."""
@@ -628,7 +720,12 @@ def run(root: Path) -> Report:
     run_defs(val, rep, root, stems)
     check_ai_tags(val, rep, root, stems)
     check_screens(val, rep, root, stems)
-    run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, "godot/content/biome_ramps.json"})
+    check_alerts(val, rep, root, stems)
+    check_pings(val, rep, root, stems)
+    check_ui_schema(val, rep, root, stems, GLYPHS_JSON, "glyphs")
+    check_ui_schema(val, rep, root, stems, CAMERA_JSON, "camera")
+    run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, ALERTS_JSON, PINGS_JSON, GLYPHS_JSON, CAMERA_JSON,
+                              "godot/content/biome_ramps.json"})
     run_examples(val, rep, root, stems)
     run_scenarios(val, rep, root, stems)
     return rep

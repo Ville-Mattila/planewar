@@ -2,7 +2,8 @@ class_name BenchCamera
 extends SceneTree
 ## UX-02 camera micro-benchmark (camera/MODULE.md "Performance budget": OrbitMath.pose and CamMath.crit_damp
 ## well under 10 us each on PC-mid). Report only, no gate (03 s12.1). Also times the spike rig per frame in
-## Chase (Dart loop) and in Tactical with a live transition, on the flat moon and on s_world1_r6000.
+## Chase (Dart loop) and in Tactical with a live transition, on the flat moon and on s_world1_r6000, and (UX-11)
+## ChaseController.follow + update alone on the cradle map in a terrain-hugging run (clearance sampling live).
 ## godot --headless --path godot -s res://test/perf/camera/bench_camera.gd [-- --n=20000]
 
 func _initialize() -> void:
@@ -15,6 +16,9 @@ func _initialize() -> void:
 	var t: Terrain = Terrain.new()
 	if t.load_map("res://content/maps/s_world1_r6000") == OK:
 		_bench_rig(t, "s_world1_r6000")
+	var cradle: Terrain = Terrain.new()
+	if cradle.load_map("res://content/maps/cradle") == OK:
+		_bench_chase(cradle, "cradle")
 	quit(0)
 
 
@@ -60,6 +64,30 @@ func _bench_rig(terrain: Terrain, label: String) -> void:
 	var orbit_us: PackedFloat32Array = _frames(flight, rig, 600)
 	print("BENCH_CAMERA rig terrain=%s chase_us_p50=%.1f p95=%.1f orbit+transition_us_p50=%.1f p95=%.1f" % [
 		label, _pct(chase_us, 0.5), _pct(chase_us, 0.95), _pct(orbit_us, 0.5), _pct(orbit_us, 0.95)])
+
+
+func _bench_chase(terrain: Terrain, label: String) -> void:
+	var flight: Sux2Flight = Sux2Flight.new()
+	flight.setup(terrain)
+	var chase: ChaseController = ChaseController.new(CameraTuning.load_file())
+	chase.set_ship(flight.def.v_cruise, flight.def.v_dive_max, flight.def.presentation.raw)
+	chase.ground_radius = flight.ground_radius
+	var dir: Vector3 = Sphere.from_lat_lon(deg_to_rad(15.0), deg_to_rad(30.0), 1.0)
+	flight.spawn(dir, 12.0, Sphere.tangent_frame(dir).y, 110.0)
+	flight.input.thrust = 1.0
+	var out: PackedFloat32Array = PackedFloat32Array()
+	for i: int in 1800:
+		var n: Vector3 = flight.state.p.normalized()
+		var ahead: float = flight.ground_radius((flight.state.p + flight.state.v).normalized())
+		flight.input.pitch = clampf((maxf(ahead, flight.ground_radius(n)) + 12.0 - flight.state.p.length()) * 0.05
+				- flight.state.v.dot(n) * 0.05, -1.0, 1.0)
+		flight.advance(1.0 / 60.0)
+		var t0: int = Time.get_ticks_usec()
+		chase.follow(flight.p, flight.fwd, flight.up, flight.v, flight.boosting())
+		chase.update(1.0 / 60.0)
+		var _a: bool = out.push_back(float(Time.get_ticks_usec() - t0))
+	print("BENCH_CAMERA chase_controller terrain=%s frames=%d us_p50=%.1f p95=%.1f max=%.1f" % [
+		label, out.size(), _pct(out, 0.5), _pct(out, 0.95), _pct(out, 1.0)])
 
 
 func _frames(flight: Sux2Flight, rig: Sux2Rig, n: int) -> PackedFloat32Array:

@@ -3,7 +3,7 @@
 Contract for `godot/src/camera/**` (06 s5, 06 s13; UX-10). A change to "Public API" or "Invariants" is a
 contract change: update the contract tests first, in the same PR (ADR-11); `tools/gen_module_api.py --check`
 must pass; <= 300 lines. Section order follows `docs/templates/MODULE.md.template`. UX-10 lands the pure
-math (`CamMath`, `OrbitMath`); the Node classes are tracked under "Open items".
+math (`CamMath`, `OrbitMath`); UX-13 and UX-11 the RefCounted controllers; the Node rig is under "Open items".
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@ math (`CamMath`, `OrbitMath`); the Node classes are tracked under "Open items".
 | May depend on | `core`, `presentation` (`tools/deps.json`) |
 | Must never touch | `sim`, `net`, `content` loaders, `ui`, `input`; no hard-coded 6,000 (use `Sphere.PLANET_RADIUS`, D6) |
 | Autoloads used | none |
-| Status | UX-10 math, UX-13 `OrbitController`, UX-02 spike (S-UX-2) appends and `camera.json` (provisional until UX-59); UX-11, UX-14 planned |
+| Status | UX-10 math, UX-13 `OrbitController`, UX-02 spike (S-UX-2) appends and `camera.json` (provisional until UX-59), UX-11 `ChaseController` + `CameraTuning`; UX-14 planned |
 
 ## Public API
 
@@ -80,6 +80,31 @@ func tilt(d_deg: float) -> void;  func rotate_heading(rad: float) -> void       
 func set_heading_mode(m: HeadingMode) -> void;  func compass_tap(core_dir: Vector3) -> void
 func follow(dir: Vector3, on: bool = true) -> void;  func dive_to_build() -> void;  func home(core_dir: Vector3) -> void
 func update(dt: float) -> void
+
+class_name CameraTuning extends RefCounted     # UX-11; reader of content/ui/camera.json (R0 A-43), no ContentDB
+const PATH: String
+var data: Dictionary
+static func load_file(path: String = PATH) -> CameraTuning;  static func from_dict(d: Dictionary) -> CameraTuning
+func section(name: String) -> Dictionary                                        # "chase" or nested "chase/turret"
+func num(sec: String, key: String, fallback: float) -> float
+static func as_num(d: Dictionary, key: String, fallback: float) -> float
+static func as_flag(d: Dictionary, key: String, fallback: bool) -> bool
+static func chase_distance(presentation: Dictionary, fallback: float) -> float   # A-177 D0 (K17)
+
+class_name ChaseController extends RefCounted  # UX-11; 06 s5.2, time-stepped, no Nodes/signals/sim reads
+enum Mode { FLIGHT, TURRET, GROUND }
+const SPEC_DEFAULTS: Dictionary                                                 # 06 s5.2 values = camera.json chase
+var mode: Mode; var xform: Transform3D; var fov: float; var hover_w: float      # outputs after update()
+var ground_radius: Callable                                                     # (dir) -> ground distance from centre
+var s_user: float; var fov_user_deg: float; var roll_follow: float; var free_roll: bool; var reduced_motion: bool
+var up_rate_max: float; var roll_fade_by_vertical: bool                         # camera.json; tests may override
+func _init(tuning: CameraTuning = null) -> void;  func configure(tuning: CameraTuning) -> void
+func set_ship(v_cruise: float, v_dive: float, presentation: Dictionary = {}) -> void   # PresentationDef.raw
+func chase_distance() -> float;  func set_mode(m: Mode) -> void;  func reset() -> void
+func follow(p: Vector3, fwd: Vector3, up: Vector3, v: Vector3, boosting: bool = false) -> void   # render pose
+func set_aim(dir: Vector3) -> void                                              # MOUSE_AIM d* = a; ZERO clears
+func set_free_look(yaw01: float, pitch01: float) -> void;  func free_look_offset() -> Vector2
+func update(dt: float) -> void
 ```
 
 ## Invariants
@@ -110,12 +135,22 @@ func update(dt: float) -> void
   (ln-space between), adds `4 s (1 - s) max(0, hop_k R gamma - max(h0, h1))` and never returns less than
   `HOP_FLOOR_M`.
 
+- K14: `ChaseController` never leaves the camera below `clearance_m` above `ground_radius` (the arm is clipped to the
+  farthest clear sample, >= `clearance_min_frac`, then lifted along its radial); never NaN, orthonormal basis.
+- K15: the `ChaseController` camera up turns at most `up_rate_max * dt` per frame (no flip through a loop, K12);
+  `reduced_motion` rolls 0 and fixes the FOV at the clamped user base; TURRET and GROUND never roll.
+- K16: the camera follows only the pose given to `follow()` (the caller passes `Prediction.render_state(alpha)` or
+  the LocalSimView interpolation, R0 C1-07): fed that at 60 fps, per-frame displacement std < 10 % of the mean.
+- K17: D0 = the def's `presentation.camera.chase_distance_m` when > 0, else camera.json `chase.distance_m`
+  (`chase.ground.distance_m` in GROUND) (R0 A-177); `SPEC_DEFAULTS` equal the recorded `chase` section.
+
 ## Data owned
 
 `godot/content/ui/camera.json` (UX-02, R0 A-43): Chase, orbit, transition, near/far and comfort tuning. It carries
 `"provisional": true` and a `_doc` naming UX-59 until the reference devices are re-checked. Values that are also
 `const` here (CamMath, OrbitMath, OrbitController) equal those consts (`test_camera_json.gd`); the controllers read
-the file (UX-11 first), the math classes take tuned values as arguments or keep the spec defaults.
+the file through `CameraTuning` (`ChaseController` first, UX-11), the math classes take tuned values as arguments
+or keep the spec defaults. The camera lane never reads content types: callers pass a def's `PresentationDef.raw`.
 
 ## Events emitted / consumed
 
@@ -126,7 +161,8 @@ allowed in `camera` Nodes only, never in the static math classes).
 
 Per frame on the camera path (one camera): `OrbitMath.pose` + `CamMath.crit_damp` well under 10 us each on PC-mid.
 UX-02 dev box (`test/perf/camera/bench_camera.gd`): pose 0.48 us, crit_damp 0.43 us, roll_toward 0.64 us; the whole
-spike rig (Chase + orbit + transition, real terrain) 16-21 us p50, 33 us p95 per frame.
+spike rig (Chase + orbit + transition, real terrain) 16-21 us p50, 33 us p95 per frame. UX-11 `ChaseController`
+follow + update on the cradle map in a terrain-hugging run: 14 us p50, 15 us p95 per frame.
 
 ## Test entry points
 
@@ -134,7 +170,12 @@ spike rig (Chase + orbit + transition, real terrain) 16-21 us p50, 33 us p95 per
 - `godot/test/unit/camera/test_orbit_controller.gd` (K9 to K11, tilt curve, follow, dive, compass)
 - `godot/test/unit/camera/test_orbit_math.gd` (K1 to K4, poles and cube edges, grab pan, zoom and tilt curves)
 - `godot/test/unit/camera/test_cam_math_ux02.gd` (K12, K13, look_target)
-- UX-02 S-UX-2 acceptance on the spike rig (`godot/test/golden/camera/sux2_*.gd`, not shipped):
+- `godot/test/unit/camera/test_chase_controller.gd` (arm, stretch, FOV, roll options, free look, aim, turret, ground, K14)
+- `godot/test/unit/camera/test_chase_acceptance.gd` (UX-11 acceptance, real Dart: terrain-hugging replay on cradle
+  with a no-clearance control, scripted loop, reduced-motion variant, K16 displacement with a raw-tick control)
+- `godot/test/unit/camera/test_camera_tuning.gd` (K17, A-43 defaults, fixture def with and without the camera block)
+- UX-02 S-UX-2 acceptance in `godot/test/unit/camera/` on the spike rig (`godot/test/golden/camera/sux2_*.gd`, not
+  shipped; Chase = `ChaseController` since UX-11):
   `test_sux2_chase.gd` (loop, inverted, split-S, barrel roll, pole crossing, hover gate, clearance, uncapped control),
   `test_sux2_orbit_sweep.gd` (1 deg pole sweeps), `test_sux2_transitions.gd` (every 06 s5.4 transition),
   `test_camera_json.gd`; flyable rating scene `godot/test/golden/camera/sux2_scene.tscn`.
@@ -147,11 +188,12 @@ spike rig (Chase + orbit + transition, real terrain) 16-21 us p50, 33 us p95 per
 
 ## Open items
 
-- UX-11 `ChaseController`, UX-14 `TransitionPlayer` and `NearFarPolicy` (RefCounted) consume this math and read
-  `camera.json` (R0 A-43: the `const` values are its documented defaults). Port from the UX-02 spike rig
-  (`godot/test/golden/camera/sux2_chase.gd`, `sux2_transition.gd`): the up slew through `roll_toward` at
-  `up_rate_max_dps` (the plain 06 s5.2 lerp reverses the camera up in one frame at the top of a loop), the roll
-  target faded by (1 - w), the speed-gated hover view, the carried-frame orientation slerp with a per-move hemisphere,
-  jumps timed by the focus arc, and the `turn_rate_max_dps` duration floor.
+- UX-14 `TransitionPlayer` and `NearFarPolicy` (RefCounted) consume this math and read `camera.json` through
+  `CameraTuning` (R0 A-43). Port from the UX-02 spike rig (`godot/test/golden/camera/sux2_transition.gd`): the
+  carried-frame orientation slerp with a per-move hemisphere, jumps timed by the focus arc, the `turn_rate_max_dps`
+  duration floor, and the death cam (`chase.death`). UX-11 ported the Chase half (`ChaseController`; the spike's
+  `sux2_chase.gd` is deleted and `Sux2Rig` drives the production controller).
+- UX-60 wires `ChaseController` into the match controller: `follow()` every `_process` frame with the possessed
+  entity's render pose, `set_ship(def.v_cruise, def.v_dive_max, def.presentation.raw)` and `set_mode` on possess.
 - UX-59 re-checks `camera.json` on the devices after TA-25 and removes `provisional`.
 - `content/ui/*.json` needs no schema (03 s9.4 covers `content/defs/`).

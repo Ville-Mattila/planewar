@@ -786,9 +786,9 @@ func rtt_ms(conn: int) -> int
 # channels: 0 control (reliable, ordered), 1 input (unreliable), 2 snapshot (unreliable), 3 events (reliable)
 
 class_name ServerSession extends RefCounted
-func _init(world: SimWorld, transports: Array[Transport], rules: MatchRules) -> void
+func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null) -> void;  func add_transport(t: Transport) -> void   # server/MODULE.md form (R0 A-180); set_ai_hook(driver) once
 func tick() -> void              # poll transports -> apply commands/inputs -> world.step() -> build snapshots per client
-func add_bot(slot: int, difficulty: StringName) -> void
+func add_bot(slot: int, difficulty: StringName) -> void   # difficulty = a bot_profiles.json tier id; target AiDriver.add_bot (R0 A-181; AI-28, NET-22); until then it forwards to AiDriver.schedule_bot (server/MODULE.md S2)
 
 class_name ClientSession extends RefCounted
 signal state_changed(state: int)      # CONNECTING | LOADING | PLAYING | RECONNECTING | ENDED
@@ -1001,3 +1001,4 @@ Not changed on purpose: pillars P1-P5; the CF model's constant g = 6.0; the 30 H
 | 46 | s9.2 | `net` row: named `sim` types gain `SimEvent` and `CommandResult` (`EventRouter` and `ReplayWriter` consume `drain_events()`; the `COMMAND_RESULT` codec takes a `CommandResult`); `Build` stays unnamed (`Build.Reject` travels as an `int`). `tools/deps.json` edited in the NET-10 PR. | R0 B.9 A-27 (OWNER default approve) |
 | 47 | s9.2 | `net` row: named `sim` types gain `TeamStateView`, `PlayerStateView` and `OrderSpec` (the R0 B.5 return types of `SimView.team_state` / `player_state` / `order_head` / `pending_order`, which `NetSimView` must implement per s9.3 and 04 s5.6). `tools/deps.json` and 03 s12.4 D1 edited in the same PR. | R0 B.22 A-111 (OWNER default approve) |
 | 48 | s9.2 | `ui` row: named `sim` types gain read-only `TeamStateView` and `PlayerStateView` (the R0 B.5 return types of `SimView.team_state` / `player_state`; `ui` already names `SimView`, and typed GDScript cannot hold a value whose type it may not name). No `SimView` signature is added (`core_shield_up` rejected: the fact already travels in `TeamStateView.flags`). `tools/deps.json` and 03 s12.4 D1 edited in the same PR. | R0 B.28 A-141 (OWNER default approve) |
+| 49 | s9.4 | `ServerSession`: `_init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null)` plus `add_transport(t: Transport)` replace `_init(world, transports, rules)` (the `server/MODULE.md` form: the session holds the `AiDriver` it attaches with `set_ai_hook`, R0 C2-04, and `NetDefs` / `LinkLimits` read the `ContentSet`, which `MatchRules` cannot supply; transports are added after construction). `add_bot(slot, difficulty) -> void` is unchanged; its comment names the target, `AiDriver.add_bot`, the `schedule_bot` forward that stands in until AI-28 / NET-22, and that `difficulty` is a `bot_profiles.json` tier id. `tick()` unchanged. No caller existed, so nothing migrates. | R0 B.39 A-180, A-181 (OWNER default accept: the PR #254 ruling's stated default, applied under the owner's standing delegation of 2026-12-01; not an explicit answer) |
