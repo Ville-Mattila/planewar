@@ -150,7 +150,7 @@ func test_mod_pack_rejects_paths_outside_user_mods() -> void:
 	assert_bool(ContentDB.load_mod_pack("res://content/defs/").ok).is_false()
 	assert_bool(ContentDB.load_mod_pack("user://mods/../x").ok).is_false()
 	assert_bool(ContentDB.load_mod_pack("user://mods/does_not_exist_ta09").ok).is_false()
-	assert_bool(ContentDB.is_loaded()).is_true()  # a rejected pack leaves the stock defs loaded
+	assert_bool(ContentDB.is_loaded()).is_false()  # CONTENT-10 (N3): a failed load leaves nothing loaded, as _fail does
 
 
 func test_flight_common_carries_brake_fade_mps() -> void:
