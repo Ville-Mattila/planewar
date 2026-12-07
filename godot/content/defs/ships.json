@@ -35,13 +35,14 @@
       "id": "dart",
       "status": "core",
       "tags": ["ship", "fighter"],
-      "_doc": "02 s2.1 Dart (interceptor, light bomber), 02 s2.2 flight, 02 s2.3 loadout and fuel, 02 s2.4 JSON example; R0 B.1 canonical ship table",
+      "_doc": "02 s2.1 Dart (interceptor, light bomber), 02 s2.2 flight, 02 s2.3 loadout and fuel, 02 s2.4 JSON example; R0 B.1 canonical ship table; presentation.camera.chase_distance_m provisional until UX-59 re-check (R0 A-177, PR #253): dart 35 m (06:456); others 35 x bounding_radius / 6 rounded to 1 m.",
       "presentation": {
         "mesh": "res://assets/models/ships/ship_dart.glb",
         "far_mesh_node": "ShipDartFar",
         "vfx": ["vfx_exhaust_cone"],
         "sfx": {"fire": "gun_dart_fire"},
-        "smoke_hp01": [0.75, 0.5, 0.25]
+        "smoke_hp01": [0.75, 0.5, 0.25],
+        "camera": {"chase_distance_m": 35}
       },
       "hp": 100,
       "cost_ore": 150,
@@ -83,9 +84,10 @@
       "id": "lancer",
       "status": "core",
       "tags": ["ship"],
-      "_doc": "02 s2.1 Lancer (gunship, anti-ground), 02 s2.2 flight, 02 s2.3 loadout and fuel; R0 B.1 canonical ship table",
+      "_doc": "02 s2.1 Lancer (gunship, anti-ground), 02 s2.2 flight, 02 s2.3 loadout and fuel; R0 B.1 canonical ship table; presentation.camera.chase_distance_m provisional until UX-59 re-check (R0 A-177, PR #253): dart 35 m (06:456); others 35 x bounding_radius / 6 rounded to 1 m.",
       "presentation": {
-        "mesh": "res://assets/models/ships/ship_lancer.glb"
+        "mesh": "res://assets/models/ships/ship_lancer.glb",
+        "camera": {"chase_distance_m": 47}
       },
       "hp": 220,
       "cost_ore": 300,
@@ -127,9 +129,10 @@
       "id": "bomber",
       "status": "core",
       "tags": ["ship"],
-      "_doc": "02 s2.1 Bomber (siege bomber, requires Hangar), 02 s2.2 flight (a_thrust 14 per R0 OQ-R0-7), 02 s2.3 loadout; R0 B.1 canonical ship table",
+      "_doc": "02 s2.1 Bomber (siege bomber, requires Hangar), 02 s2.2 flight (a_thrust 14 per R0 OQ-R0-7), 02 s2.3 loadout; R0 B.1 canonical ship table; presentation.camera.chase_distance_m provisional until UX-59 re-check (R0 A-177, PR #253): dart 35 m (06:456); others 35 x bounding_radius / 6 rounded to 1 m.",
       "presentation": {
-        "mesh": "res://assets/models/ships/ship_bomber.glb"
+        "mesh": "res://assets/models/ships/ship_bomber.glb",
+        "camera": {"chase_distance_m": 58}
       },
       "hp": 300,
       "cost_ore": 450,
@@ -171,9 +174,10 @@
       "id": "scout",
       "status": "core",
       "tags": ["ship"],
-      "_doc": "02 s2.1 Scout (unarmed recon), 02 s2.2 flight, 02 s2.3 loadout; R0 B.1 canonical ship table",
+      "_doc": "02 s2.1 Scout (unarmed recon), 02 s2.2 flight, 02 s2.3 loadout; R0 B.1 canonical ship table; presentation.camera.chase_distance_m provisional until UX-59 re-check (R0 A-177, PR #253): dart 35 m (06:456); others 35 x bounding_radius / 6 rounded to 1 m.",
       "presentation": {
-        "mesh": "res://assets/models/ships/ship_scout.glb"
+        "mesh": "res://assets/models/ships/ship_scout.glb",
+        "camera": {"chase_distance_m": 23}
       },
       "hp": 40,
       "cost_ore": 60,
@@ -215,9 +219,10 @@
       "id": "hauler",
       "status": "core",
       "tags": ["ship"],
-      "_doc": "02 s2.1 Hauler (ice ferry, wreck tug, Relay capture; captures true: the only capturer, R0 B.30 A-146), 02 s2.2 flight (a_thrust 15 and loaded cruise 35 per R0 OQ-R0-7 and 02 s2.4), 02 s2.3 loadout; R0 B.1 canonical ship table",
+      "_doc": "02 s2.1 Hauler (ice ferry, wreck tug, Relay capture; captures true: the only capturer, R0 B.30 A-146), 02 s2.2 flight (a_thrust 15 and loaded cruise 35 per R0 OQ-R0-7 and 02 s2.4), 02 s2.3 loadout; R0 B.1 canonical ship table; presentation.camera.chase_distance_m provisional until UX-59 re-check (R0 A-177, PR #253): dart 35 m (06:456); others 35 x bounding_radius / 6 rounded to 1 m.",
       "presentation": {
-        "mesh": "res://assets/models/ships/ship_hauler.glb"
+        "mesh": "res://assets/models/ships/ship_hauler.glb",
+        "camera": {"chase_distance_m": 47}
       },
       "hp": 120,
       "cost_ore": 200,
