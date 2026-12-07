@@ -440,14 +440,19 @@ static func bank_angle(b: Basis, n: Vector3) -> float:
 
 ```
 w       = smoothstep(cos 35 deg, cos 15 deg, |d.n|)                 # near-vertical view: lean on ship up
-u_ref   = normalize(lerp(perp(n, d), perp(u, d), w))                 # perp(x, d) = x - (x.d) d
-phi_t   = clamp(k_roll * phi, -30 deg, 30 deg) * (1 - smoothstep(90 deg, 150 deg, |phi|))
+u_hu    = normalize(lerp(perp(n, d), perp(u, d), w))                 # head-up reference; perp(x, d) = x - (x.d) d
+phi_t   = clamp(k_roll * phi, -30 deg, 30 deg) * (1 - smoothstep(90 deg, 150 deg, |phi|)) * (1 - w)
 phi_cam = phi_cam + (phi_t - phi_cam) * (1 - exp(-dt / tau_roll))   # tau_roll = 0.25 s
-u_cam   = u_ref.rotated(d, phi_cam)                                  # camera rolls with the ship's bank
+u_ref   = u_hu.rotated(d, phi_cam)                                   # target: head-up reference with the ship's bank
+u_cam   = CamMath.roll_toward(u_cam, u_ref, d, up_rate_max_dps * dt, prefer)   # up slew, never a jump
 basis   = Basis(x, y, z) with z = -d, y = normalize(perp(u_cam, d)), x = y.cross(z)
 ```
 
+`u_ref` is a target, not the camera up itself: `u_cam` turns toward it through `CamMath.roll_toward` at no more than `chase.up_rate_max_dps` 300 deg/s (camera.json), so the head-up reference never flips. When the target is nearly reversed (the reference turns 180 deg at the top of a loop or in a vertical pass), `roll_toward` turns in the stable direction `prefer`, the sign of the last non-zero step. A plain lerp from `u_cam` to `u_ref` passes through zero at the top of a loop and flips the view in one frame; the UX-02 control test (`test_control_uncapped_06_formula_flips_in_the_loop`, 177.8 deg in one frame) shows this. `phi_t` is multiplied by `(1 - w)` so the bank target fades out as the view goes vertical, where the reference already follows the ship up.
+
 `k_roll` = 0.35: the horizon tilts a little in turns, and the camera stays head-up when inverted (01 s4.1). 0 in reduced motion; 1, unclamped, in the FREE_ROLL option. All time constants are <= 0.3 s, avoiding R1 s2.6's slow catch-up.
+
+**Hover view (S-FLIGHT-1).** Below cruise the look direction blends toward the belly view (TA-30 REPORT s6) with weight `hover_w = smoothstep(hover_pitch_lo_deg 30, hover_pitch_hi_deg 60, nose pitch) * slow`, where `slow = 1 - smoothstep(hover_speed_lo_mps 25, hover_speed_hi_mps 45, |v|)` (all camera.json `chase` keys). The gate is on speed only: off above 45 m/s, fully on below 25 m/s.
 
 **Spring arm on the offset** (no velocity lag at 110-190 m/s):
 
@@ -518,19 +523,26 @@ Heading modes: **FREE** (default) and **NORTH_UP**. NORTH_UP slews `h` to ENU no
 | Possess (any tier -> Chase) | 0.5 s (01) | smootherstep |
 | Release (Chase -> Tactical) | 0.6 s | smootherstep |
 | Peek on/off | 0.3 s | smoothstep |
-| Alert / home / group jump | 0.4 + 0.3 x (gamma / 90 deg) s, max 1.0 s; gamma = great-circle angle | smootherstep with hop |
+| Alert / home / group jump | 0.4 + 0.3 x (gamma / 90 deg) s, max 1.0 s; gamma = great-circle angle of the focus move (the focus arc, not the camera's own arc) | smootherstep with hop |
 | Tactical <-> Commander snap | 0.35 s | ease-out cubic on `ln A` |
-| Any of the above in reduced motion | 0.2 s | fade to 60 % black at the midpoint, cut |
+| Any of the above in reduced motion | 0.2 s (`transitions.reduced_motion_s`) | fade to 60 % black at the midpoint, cut |
+
+**Turn-rate floor.** Every transition except possess lasts at least long enough that its peak orientation rate is `transitions.turn_rate_max_dps` 540 deg/s: the duration T is raised to at least `peak slope x turn angle / ((1 - orientation_lag) x turn_rate_max_dps)` (smootherstep peak slope 1.875), so a 180 deg heading change (home to north up after a pole crossing) is a turn, not a whip-pan. Possess stays at its 01 duration and is excluded; the A/B switch `transitions.possess_turn_floor` (false, R0 A-177) is off. Reduced motion is always 0.2 s with no floor and no stretch. The values this section cites (`chase.up_rate_max_dps`, `chase.hover_speed_lo_mps`, `chase.hover_speed_hi_mps`, `transitions.turn_rate_max_dps`, `transitions.reduced_motion_s`, `transitions.hop_floor_m`, `orbit.a_max_m`) are keyed in `godot/content/ui/camera.json`; the 1.875 smootherstep peak slope is a property of the easing, not a tuning value.
 
 Geodesic interpolation; endpoints are recomputed every frame because targets move:
 
 ```
 s = e(t / T),  e(t) = 6t^5 - 15t^4 + 10t^3
-c(s)  = slerp(c0, c1, s)                                        # camera direction from the moon centre
-hg(s) = exp(lerp(ln h0, ln h1, s)) + 4 s (1 - s) max(0, 0.5 R gamma - max(h0, h1))   # above ground; 2 m <= hg <= 14,000 m
+axis  = CamMath.geodesic_axis(c0, c1, hint)                     # great-circle axis; hint = camera forward at start
+m(s)  = rotation about axis by s * gamma                        # carried frame along the camera's great circle
+c(s)  = m(s) * c0                                               # camera direction from the moon centre
+hg(s) = exp(lerp(ln h0, ln h1, s)) + 4 s (1 - s) max(0, 0.5 R gamma - max(h0, h1))   # above ground; hg >= 2 m (transitions.hop_floor_m)
+hg(s) = min(hg(s), R + orbit.a_max_m - ground_radius(c(s)))     # hop top clamped so |P| <= R + 14,000 (ADR-03)
 P(s)  = c(s) * (ground_radius(c(s)) + hg(s))
-q(s)  = slerp(q0, q1, e(clamp((t / T - 0.2) / 0.8, 0, 1)))       # orientation lags slightly
+q(s)  = m(s) * slerp(m(0)^-1 * q0, m(1)^-1 * q1, e(clamp((t / T - 0.2) / 0.8, 0, 1)))   # orientation carried in m; lags slightly
 ```
+
+The orientation slerp runs in the carried frame, not in world space, so a long hop does not tilt the horizon. The hemisphere of the second endpoint is chosen once per move at the start and kept every frame, so a moving endpoint near a 180 deg turn cannot switch the turn direction mid-move. `gamma` is the angle between `c0` and `c1` (the focus arc for jumps). An antipodal jump takes its axis from `CamMath.geodesic_axis`, which leans toward the camera forward, so the jump flies the way the camera looks.
 
 FOV and near plane interpolate likewise. Possess starts on the intent, hiding one round trip (01 s4.4); on rejection the reverse plays with a reason toast ("Piloted by Aino").
 

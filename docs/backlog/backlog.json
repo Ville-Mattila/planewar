@@ -4053,7 +4053,8 @@
       " R0 C1-01",
       " 03 TA-41"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; the REPORT states `TickBudget` p50 / p95 of INTEREST + SNAPSHOTS + EVENTS + REPLAY for the offline session with no peer and no replay writer on each measured platform at the measured match scale, next to SIM; if it recommends a no-consumer short cut it files a `server` task with the `server/MODULE.md` S3 wording through 10 s4 (Architect ruling PR #259)"
   },
   {
     "id": "GD-34",
@@ -8924,6 +8925,23 @@
     "notes": "ap_hauler.landing carries the full Dart key set tuned for the Hauler (a_thrust 15); test_sc16_hauler_shipped: 100/100 landings on shipped values, ~1.45x the Dart's time; patch_hauler removed from test kits"
   },
   {
+    "id": "CONTENT-10",
+    "title": "content: ContentDB.content_set() -> ContentSet",
+    "lane": "content",
+    "tier": "Haiku",
+    "size_days": 0.1,
+    "depends_on": [],
+    "milestone": "M3",
+    "acceptance": "`func content_set() -> ContentSet` returns the set built by the last successful `load_all` / `load_mod_pack`, null before a load or after a failed one (N3); one unit test for each case and one that a `SimWorld.new(ContentDB.content_set())` loads cradle; `content/MODULE.md` Public API line (an append); `gen_module_api.py --check` green.",
+    "docs": [
+      "content/MODULE.md",
+      "R0 A-49",
+      "PR #259 Architect ruling"
+    ],
+    "status": "todo",
+    "note": "Filed from the Architect ruling on PR #259 (UX-39); UX-66 is the first non-test caller of MatchController.start."
+  },
+  {
     "id": "UX-48",
     "title": "input: ground mapper for the three input classes (drive, steer, BRAKE, FIRE1, barrel holds) so GROUND mode stops sampling the flight mappers (06 s3.2, R0 B.31 A-154)",
     "lane": "input+ui",
@@ -9674,7 +9692,29 @@
       "06 s5.2",
       "06 Refinements"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 260,
+    "notes": "per-ship chase distances, provisional until UX-59"
+  },
+  {
+    "id": "GD-61",
+    "title": "sim: SimWorld.load_map marks the map's Cold Trap cells in the build grid",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "GD-14"
+    ],
+    "milestone": "M3",
+    "acceptance": "after `load_map` on cradle, with no host code, every `cold_trap` node of features.json has `BuildGrid.NODE | COLD_TRAP` on `Sphere.cell_of(dir, Sphere.GRID_BUILD)` (the rule `ai23_kit.gd:121` and `MatchWorldBuilder` apply by hand today), and an Ice Extractor passes `can_place` there; skipped on a restore (`_restoring`: the flags come from the S4 bytes) and a save / load round trip is byte-identical; `mark_node` on an already marked cell is a no-op, so a host that still marks changes nothing; `MatchWorldBuilder._mark_cold_traps` and the `ai23_kit.gd` marking are deleted in the same PR (the two named cross-lane edits are allowed) with the AI goldens unchanged; `sim/MODULE.md` `load_map` comment and `sim/build/MODULE.md` updated; perf note. Ore Field cells are out of scope: the PR reports whether anything marks them and what 03:455 implies, and changes nothing.",
+    "docs": [
+      "03:455",
+      "sim/build/MODULE.md",
+      "PR #259 Architect ruling"
+    ],
+    "status": "todo",
+    "note": "Opus review (sim). Filed from the Architect ruling on PR #259 (UX-39)."
   },
   {
     "id": "AI-56",
@@ -9936,7 +9976,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/253",
       "docs/reviews/R0-resolution-register.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 258,
+    "notes": "R0 B.38 A-177..A-179, 03 s5.2/s5.7/s13 erratum; review round 2 approve"
   },
   {
     "id": "PM-12",
@@ -10037,7 +10080,7 @@
       "06 s3.6"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.37 A-176: the 06 cross-doc table row that says 'in ranked the server ignores DOCK from Raw players' (~line 1043) reads 'in ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)' (PR #251 review nit)"
+    "acceptance_append": "; R0 B.37 A-176: the 06 cross-doc table row that says 'in ranked the server ignores DOCK from Raw players' (~line 1043) reads 'in ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)' (PR #251 review nit); 06 s6.3 (line 626) and the s3.6 Bomb release row name the structure distance as the sim's CB4 footprint rectangle (`Blast.rect_distance` on the structure's basis), the same geometry the bomb's damage uses (Architect ruling PR #259)"
   },
   {
     "id": "UX-62",
@@ -10096,7 +10139,10 @@
       "godot/src/camera/MODULE.md K12-K13",
       "godot/content/ui/camera.json"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 257,
+    "notes": "06 s5.2/s5.4 camera corrections per A-177; review round 2 approve"
   },
   {
     "id": "UX-65",
@@ -10138,7 +10184,8 @@
       "UX-65",
       "UX-54",
       "UX-60",
-      "AI-58"
+      "AI-58",
+      "CONTENT-10"
     ],
     "milestone": "M3",
     "acceptance": "`\"$GODOT_BIN\" --path godot res://scenes/app/dev_match.tscn -- --map=cradle --bots=N --difficulty=normal --seed=S` starts an offline match through the UX-39 controller without the menu flow (boot.tscn and ScreenFlow untouched; scene excluded from release export presets); Intents.POSSESS on the entity under the cursor, a dev key for the nearest own Dart / Siege Crawler, and Intents.RELEASE submit Command POSSESS / RELEASE through the session and switch InputRouter FLIGHT / GROUND / RTS; the local slot's first Darts and one Siege Crawler come from PRODUCE Commands listed in content/ui/dev_match.json (hash-excluded, no new sim API; if start funds cannot pay, write `needs content`); flight_instruments.tscn sits under HudRoot beside ChaseHud, fed FlightHudData.from_state from the possessed render pose each frame, hidden when nothing or a ground unit is possessed; `--hud=0` hides HudRoot; scene test: start, 300 ticks, possess a Dart by injected input, pose follows input, release returns control_state to AUTO; 5-minute windowed 1080p run on the dev box with no error or warning lines, frame p95 reported; screenshots: possessed Dart in Chase, possessed Siege Crawler with barrel readout, orbit view of a base",
