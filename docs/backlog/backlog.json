@@ -3184,7 +3184,10 @@
       " R0 C3-23",
       " 06 UX-07"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 249,
+    "notes": "input/assists/ (nested MODULE.md); round 2 per Architect ruling R1-R5 (secondary_is_bomb, fail-closed button gates, TURRET gates only, MOUSE_AIM 8 deg neutral); consts until UX-08/UX-62; follow-ups UX-61/62/63"
   },
   {
     "id": "UX-08",
