@@ -1,0 +1,92 @@
+# input/assists - MODULE.md
+
+Contract for `godot/src/input/assists/**`: the assist stack (UX-07; 06 s2.3, s3.5, s3.6, R0 C3-23). `input/MODULE.md` is near its
+300-line cap, so this subsystem has its own file. A change to "Public API" or "Invariants" is a contract change: contract tests
+first, same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines (ADR-14).
+
+| Field | Value |
+|---|---|
+| Responsibility | Pure statics plus `AssistState`: steering mappings (ARCADE, MOUSE_AIM) and the tiered assists (auto-level, aim assist, auto-throttle, cruise, bomb release, DOCK gate) between the mapper and `pilot_input`. World facts arrive through `AssistContext`. |
+| Lane owner tier | Sonnet (Opus reviews) |
+| May depend on | `core`; `InputClass`, `PilotInput` |
+| Must never touch | `SimView`, the sim, `ui`, `camera`, `app`; no Nodes, no signals |
+| Status | implemented (UX-07); fairness numbers are consts of `AssistProfile` until UX-08 adds `defs/assists.json` |
+
+## Public API
+
+```gdscript
+class_name AssistProfile extends RefCounted    # assists/ (UX-07): which assists run; numbers are 06 s3.6 until UX-08 adds defs/assists.json
+enum Tier { RAW, STANDARD, FULL }               # = InputClass.TIER_*
+enum Steer { DIRECT, ARCADE, MOUSE_AIM }
+const AIM_DEG_FULL: float; const AIM_DEG_STANDARD: float; const AIM_K_FULL: float; const AIM_K_STANDARD: float   # 6, 3, 0.4, 0.25
+var tier: Tier; var steer: Steer; var auto_level: bool; var auto_dock: bool; var auto_throttle: bool; var cruise: bool
+var bomb_release: bool; var aim_assist_deg: float; var aim_assist_k: float; var invert_pitch: bool
+var theta_trim_deg: float; var level_delay_s: float; var throttle_gain_mps: float; var throttle_brake_mps: float   # 4, 0.25, 15, 25
+static func build(match_class: int, active_class: int, ranked: bool, prefs: Dictionary) -> AssistProfile   # ranked: tier = ranked_tier(), prefs only switch off
+
+class_name AssistContext extends RefCounted    # filled by `app` from SimView each tick; valid = false passes the input through
+var valid: bool; var pos: Vector3; var vel: Vector3; var basis: Basis; var up: Vector3; var agl: float; var max_rates: Vector3
+var cruise_speed: float; var muzzle_speed: float; var targets_pos: PackedVector3Array; var targets_vel: PackedVector3Array
+var pad_pos: Vector3; var pad_dist: float; var pad_free: bool; var bomb_hit_predicted: bool
+
+class_name AssistState extends RefCounted      # per-pilot timers and captured cruise targets; the caller fills the first three per tick
+var mouse_px: Vector2; var roll_key: float; var yaw_key: float; var aim: Vector3; var neutral_s: float; var fire_s: float
+var cruise_on: bool; var cruise_heading: Vector3; var cruise_alt: float; var cruise_use_agl: bool; var cruise_speed_hold: float
+func reset() -> void
+
+class_name AssistStack extends RefCounted      # raw -> steer -> thrust -> cruise|auto-level -> aim assist -> bomb release -> DOCK gate
+const NEUTRAL_EPS: float                       # 0.05
+static func apply(raw: PilotInput, ctx: AssistContext, profile: AssistProfile, state: AssistState, dt: float) -> PilotInput   # mutates and returns raw
+
+class_name AssistMath extends RefCounted       # bank (> 0 right wing down), pitch, heading, signed angle (> 0 left), 06 s6.3 lead
+static func bank_angle(b: Basis, n: Vector3) -> float; static func pitch_angle(b: Basis, n: Vector3) -> float
+static func heading(b: Basis, n: Vector3) -> Vector3; static func signed_angle(from: Vector3, to: Vector3, n: Vector3) -> float
+static func lead_dir(p_s: Vector3, v_s: Vector3, p_t: Vector3, v_t: Vector3, speed: float) -> Vector3
+
+class_name ArcadeSteer extends RefCounted      # pure mapping (P-4): stick x' -> bank target 70 deg, pull into the turn, yaw 0.3 x' (negative = right)
+static func apply(stick: Vector2, phi: float, out: PilotInput) -> void
+
+class_name MouseAim extends RefCounted         # pure mapping (P-4): mouse -> world aim vector (0.12 deg/px, pitch +-85 deg), aim -> pitch/yaw/roll
+static func rotate_aim(a: Vector3, n: Vector3, mouse_px: Vector2, invert_pitch: bool) -> Vector3
+static func steer(a: Vector3, b: Basis, phi: float, roll_key: float, yaw_key: float, out: PilotInput) -> void
+
+class_name AutoLevel extends RefCounted        # roll = -phi/30 deg, pitch law with theta_trim; writes roll and pitch only
+static func apply(phi: float, theta: float, v_n: float, trim_rad: float, out: PilotInput) -> void
+
+class_name AimAssist extends RefCounted        # hostiles <= 800 m, lead point, smallest error in the cone; FIRE1 held + 0.5 s; never thrust or buttons
+static func pick(ctx: AssistContext, cone_rad: float) -> Vector3                # (e_pitch, e_yaw, e); z < 0 = none
+static func apply(ctx: AssistContext, deg: float, k: float, fire_s: float, out: PilotInput) -> void
+
+class_name AutoThrottle extends RefCounted     # one of two thrust writers: thrust = clamp((v* - v_fwd) / 15, 0, 1), BRAKE above 25 m/s over, held BRAKE wins
+static func apply(h: float, v_fwd: float, cruise_speed: float, gain_mps: float, brake_mps: float, out: PilotInput) -> void
+static func track(v_star: float, v_fwd: float, gain_mps: float, brake_mps: float, out: PilotInput) -> void
+
+class_name CruiseAssist extends RefCounted     # captures heading, speed, altitude (AGL < 300 m else radius) after 0.25 s neutral; writes roll, pitch, yaw
+static func capture(st: AssistState, ctx: AssistContext) -> void
+static func apply(st: AssistState, ctx: AssistContext, trim_rad: float, out: PilotInput) -> void
+
+class_name BombRelease extends RefCounted      # FULL only (R0 C3-23): clears FIRE2 unless the predicted impact is within 15 m of an enemy footprint or ground unit
+static func apply(hit_predicted: bool, out: PilotInput) -> void
+```
+
+## Invariants
+
+- A1: the assist stack (UX-07) is pure statics plus `AssistState`; only `AutoThrottle` and `CruiseAssist` write `thrust`; `BombRelease` only clears FIRE2 and fires on the first held tick the context says the predicted impact is within 15 m of an enemy footprint or ground unit; assists above the profile tier never run (ranked tier = I7); `ArcadeSteer` and `MouseAim` are mappings, not assists (P-4). Yaw leaves in PilotInput sign (+ nose left), the opposite of the 06 s3.5 formulas' nose-right sign.
+- A2: `AssistStack.apply` with `ctx.valid == false` returns `raw` untouched; with a profile at Raw no assist acts (steering mappings still apply).
+- A3: auto-level and cruise engage after `level_delay_s` of neutral input and drop on the first non-neutral tick; auto-level from a 60 deg bank reaches level inside 3 s (`test_auto_level_from_60_degree_bank_within_3_seconds`).
+- A4: sign conventions: bank > 0 right wing down, pitch + nose up, yaw + nose left, signed heading error > 0 = target to the left.
+
+## Test entry points
+
+- `godot/test/unit/input/assists/test_assist_math.gd`, `test_assist_profile.gd` (ranked `min()`, per-tier sets), `test_steering_assists.gd`
+- `godot/test/unit/input/assists/test_thrust_and_fire_assists.gd` (auto-level 60 deg, aim assist, throttle, cruise, bomb release)
+- `godot/test/unit/input/assists/test_assist_stack.gd` (timing, thrust ownership, bomb release first-tick rule, DOCK gate), `test_router_assists.gd`
+
+## How to add X
+
+- A new assist: a pure static class here, a flag on `AssistProfile.build` gated by tier, one step in `AssistStack.apply`, tests in the two suites above.
+
+## Open items
+
+- UX-08 moves the fairness numbers (cone, k, trim, throttle gains, bomb release radius) into `defs/assists.json`; `build` then reads them.
+- `app` (UX-39) fills `AssistContext` (incl. `bomb_hit_predicted` from the 06 s6.3 predictor) and calls `InputRouter.set_assist_profile` / `set_assist_context`.
