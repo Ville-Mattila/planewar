@@ -1,0 +1,227 @@
+class_name MatchView extends Node3D
+## UX-65: the 03 s10.2 client frame loop of a running offline match, in `scenes/app/match.tscn`. `bind` takes the match
+## controller (its `SimView`, `Terrain`, local slot, drained events, possessed render pose), the `ContentSet` and the
+## active `Camera3D`; it builds the sky and light, the planet renderer, `EntityViewPool`, the projectile / trail /
+## decal pools, `VfxPool` / `DebrisPool`, `WeaponVfxDriver` and the audio runtime. `_process` runs, in order: local
+## override pose -> planet for the camera's `PlanetView` -> `EntityViewPool.sync` -> `ProjectilePools.sync` (weapon
+## driver set, FIRE1 press = `local_fire`) -> trail / decal / vfx / debris `update` -> `AudioEmitter.update`. The events
+## of every sim tick go once each to `VfxRouter.drain` and `SfxRouter.drain` (on the controller's `ticked`, so a
+## catch-up frame loses none). A save / load swaps the controller's world: the next frame rebuilds the pools.
+## No camera, HUD or input logic here; the quality tier is `quality_tiers.json` MEDIUM until TA-31.
+
+const TIER_ID: String = "medium"
+const VFX_SLOTS: int = 256
+const PROJECTILE_RANGE_M: float = 3000.0   ## projectiles drawn around the camera
+const ALL_TEAMS_MASK: int = 0xFF
+const DEFAULT_FOV_DEG: float = 75.0
+
+var controller: MatchController = null
+var content: ContentSet = null
+var camera: Camera3D = null
+var sun_dir: Vector3 = MoonLight.DEFAULT_SUN_DIR   ## maps carry no sun yet (moving sun = campaign / custom, 03 s7.8)
+var tier: QualityTierDef = null
+var renderer: PlanetRenderer = null
+var entity_pool: EntityViewPool = null
+var projectiles: ProjectilePools = null
+var trails: TrailPool = null
+var decals: DecalPool = null
+var vfx_pool: VfxPool = null
+var debris: DebrisPool = null
+var weapon_driver: WeaponVfxDriver = null
+var vfx_router: VfxRouter = null
+var sfx_router: SfxRouter = null
+var emitter: AudioEmitter = null
+var rebuilds: int = 0                       ## world swaps seen (save / load)
+
+var _sun: DirectionalLight3D = null
+var _env: WorldEnvironment = null
+var _world: SimWorld = null
+var _map_id: StringName = &""
+var _fire_pressed: bool = false
+var _fire_was_down: bool = false
+var _scratch: PackedInt32Array = PackedInt32Array()
+
+
+## Builds every presentation part for the running `p_controller`; call once, inside the tree.
+func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera3D) -> Error:
+	if p_controller == null or not p_controller.is_running() or p_content == null or p_camera == null:
+		return ERR_UNCONFIGURED
+	controller = p_controller
+	content = p_content
+	camera = p_camera
+	tier = _find_tier(TIER_ID)
+	if tier == null:
+		return ERR_FILE_NOT_FOUND
+	_build_sky()
+	_build_planet()
+	_build_pools()
+	_build_audio()
+	_adopt_world()
+	var _a: int = controller.ticked.connect(_on_ticked)
+	var _b: int = controller.router.pilot_input.connect(_on_pilot_input)
+	return OK
+
+
+func _find_tier(id: String) -> QualityTierDef:
+	for t: QualityTierDef in content.quality_tiers:
+		if String(t.id) == id:
+			return t
+	return null
+
+
+func _build_sky() -> void:
+	MoonLight.ensure_globals()
+	_sun = MoonLight.make_sun()
+	add_child(_sun)
+	MoonLight.set_sun_dir(sun_dir, _sun)
+	_env = WorldEnvironment.new()
+	_env.environment = MoonLight.make_environment()
+	SkyMoon.apply(_env.environment)
+	add_child(_env)
+
+
+func _build_planet() -> void:
+	_map_id = controller.setup.map_id
+	renderer = PlanetRenderer.new()
+	add_child(renderer)
+	renderer.setup(controller.terrain(), PlanetTierConfig.from_def(tier))   # driven by _process, no `camera` set
+
+
+func _build_pools() -> void:
+	var cfg: EntityViewConfig = EntityViewConfig.from_def(tier)
+	entity_pool = EntityViewPool.new()
+	add_child(entity_pool)
+	entity_pool.setup(cfg, EntityClassTable.from_content(content), UnitMaterialCache.new())
+	entity_pool.viewer_team = controller.setup.slot_of(controller.local_slot()).team
+	entity_pool.tick_hz = float(content.rules.tick_hz)
+	projectiles = ProjectilePools.new()
+	add_child(projectiles)
+	projectiles.setup(maxi(1, ceili(float(cfg.projectile_pool) / float(ProjectilePools.FACES))))
+	_build_effects()
+
+
+## Trail, decal, vfx and debris pools, the weapon driver and the event router: the parts a world swap throws away.
+func _build_effects() -> void:
+	var cfg: EntityViewConfig = EntityViewConfig.from_def(tier)
+	trails = TrailPool.new()
+	add_child(trails)
+	trails.setup_trails(cfg.trail_segments)
+	decals = DecalPool.new()
+	add_child(decals)
+	decals.setup_decals()
+	vfx_pool = VfxPool.new()
+	add_child(vfx_pool)
+	vfx_pool.setup(VFX_SLOTS)
+	vfx_pool.quad_cap = roundi(Def.num(tier.raw.get("particle_quads_cap", vfx_pool.quad_cap)))
+	debris = DebrisPool.new()
+	add_child(debris)
+	debris.setup()
+	weapon_driver = WeaponVfxDriver.new(WeaponVfx.new(vfx_pool))
+	weapon_driver.setup(content.projectiles)
+	weapon_driver.local_owner = controller.local_slot()
+	projectiles.weapon_driver = weapon_driver
+	vfx_router = VfxRouter.new(vfx_pool, decals, debris)
+
+
+func _build_audio() -> void:
+	if not _has_limiter():
+		AudioBuses.apply_native_limiter()   # once per audio server (a second match scene would stack a second one)
+	emitter = AudioEmitter.new()
+	add_child(emitter)
+	emitter.setup(SfxCatalog.load_file())
+	sfx_router = SfxRouter.new(emitter)
+
+
+static func _has_limiter() -> bool:
+	for i: int in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			return true
+	return false
+
+
+func _on_ticked(_tick: int) -> void:
+	var evs: Array[SimEvent] = controller.events()
+	var v: SimView = controller.view()
+	var _a: int = vfx_router.drain(evs, v)
+	var _b: int = sfx_router.drain(evs)
+
+
+func _on_pilot_input(input: PilotInput) -> void:
+	var down: bool = (input.buttons & PilotInput.FIRE1) != 0
+	if down and not _fire_was_down:
+		_fire_pressed = true
+	_fire_was_down = down
+
+
+func _process(delta: float) -> void:
+	if controller == null or not controller.is_running():
+		return
+	if controller.world() != _world:
+		_rebuild()
+	var a: float = controller.alpha()
+	var view: SimView = controller.view()
+	var cam_pos: Vector3 = camera.global_position
+	_local_pose(a)
+	_plan_planet(cam_pos)
+	entity_pool.cam_pos = cam_pos
+	entity_pool.px_per_m = _px_per_m()
+	entity_pool.sync(view, (float(view.tick() - 1) + a) / entity_pool.tick_hz)
+	_scratch = view.projectiles_near(cam_pos, PROJECTILE_RANGE_M, ALL_TEAMS_MASK)
+	_fire_local(a)
+	projectiles.sync(view, _scratch)
+	trails.update(delta)
+	decals.update(delta)
+	vfx_pool.update(delta)
+	debris.update(delta)
+	emitter.listener_pos = cam_pos
+	emitter.update(delta)
+
+
+## R0 C1-07: the possessed unit draws at the controller's render pose, not the 30 Hz sample.
+func _local_pose(a: float) -> void:
+	if controller.possessed_id != 0 and controller.render.has_pose:
+		var xf: Transform3D = controller.render_pose(a)
+		entity_pool.set_local_override(controller.possessed_id, xf.origin, xf.basis)
+	else:
+		entity_pool.clear_local_override()
+
+
+func _plan_planet(cam_pos: Vector3) -> void:
+	camera.near = CamMath.near_plane(renderer.camera_height_agl(cam_pos))
+	renderer.update_view(PlanetView.from_camera(camera), Time.get_ticks_msec())
+
+
+func _px_per_m() -> float:
+	var h: float = get_viewport().get_visible_rect().size.y
+	var fov: float = camera.fov if camera.fov > 0.0 else DEFAULT_FOV_DEG
+	return h / (2.0 * tan(deg_to_rad(fov) * 0.5))
+
+
+## The FIRE1 press of the local pilot: muzzle flash at the possessed pose before the sim shows the slug.
+func _fire_local(a: float) -> void:
+	if not _fire_pressed:
+		return
+	_fire_pressed = false
+	if controller.possessed_id != 0 and controller.render.has_pose:
+		var xf: Transform3D = controller.render_pose(a)
+		var _ok: bool = weapon_driver.local_fire(xf.origin, -xf.basis.z)
+
+
+## A new world under the controller (load): stale views, effects and decals go; the map's renderer stays when the map is the same.
+func _rebuild() -> void:
+	rebuilds += 1
+	if controller.setup.map_id != _map_id:
+		renderer.queue_free()
+		_build_planet()
+	entity_pool.invalidate()
+	entity_pool.clear_local_override()
+	for n: Node in [trails, decals, vfx_pool, debris]:
+		n.queue_free()
+	_build_effects()
+	_adopt_world()
+
+
+func _adopt_world() -> void:
+	_world = controller.world()
+	_fire_pressed = false
+	_fire_was_down = false
