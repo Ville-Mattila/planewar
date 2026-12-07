@@ -54,6 +54,9 @@ not contract changes and 04 s7 now points at S4:
 **Context.** C2-04, 03:525 and 05:89 say `add_bot` forwards to `AiDriver.add_bot`. `AiDriver` has only
 `schedule_bot(slot, tier: int)`, so the PR mapped difficulty to tier with a server constant.
 
+**Correction of the ruling's text.** The ruling said "file created by AI-26, tier rows by AI-28". AI-58 (PR #256)
+created `bot_profiles.json` after the ruling was written; the B.39 row says so and marks it. Nothing is re-ruled.
+
 **Decision.** As the B.39 row. The target is 05:106, `AiDriver.add_bot(slot: int, profile_id: StringName) -> void`, and
 `difficulty` is that profile id. The three docs are right and are not edited (the acceptance says so for 03:525 and
 05:89); the function is simply not built. The table from difficulty to tier belongs to `sim_ai` and `content`
@@ -75,6 +78,11 @@ it, so the row wins. The four tier rows of the block stay as a mirror, because t
 `PerceptionParams` / `AiSession.make`, required by the schema, and deletion is not available in v1. `validate_content.py`
 gains the equality rule when AI-28 adds the rows. `perception.team` has no profile row and is unaffected.
 
+The `opening_book` block has the same duplication in two keys (PR #265 review item 1): `cmds_per_think` [2, 3, 5, 8] is
+B.1's `max_commands_per_think` 2/3/5/8 by tier, and `lock_s` 60 is B.1's `human_order_lock_s`. Both come under the same
+rule: the profile row wins and the validator checks equality once the tier rows exist; `BookParams` keeps reading the
+block.
+
 **Alternatives not taken.** Delete the tier rows of the block (a removal of shipped schema keys, and a re-wire of a
 tested reader for no behaviour change); make the block authoritative (contradicts B.1 and A-6).
 
@@ -88,8 +96,9 @@ B.1's; `vision` is own for `easy` and team for the rest (05 s7.8), which B.1 typ
 **Context.** `ContentSet.bot_blocks` maps a block name (`perception`, `threat`, `opening_book`) to the raw JSON object.
 The reviewer asked whether `content` should type it like the defs beside it.
 
-**Decision.** As the B.39 row: acceptable, with three conditions (closed block list; read at session build only;
-per-profile data goes on `BotProfileDef`, never in a block). The typed objects exist in `sim_ai`, built once by
+**Decision.** As the B.39 row: acceptable, with three conditions (closed block list; read at session build only; no
+further per-profile data in a block). Condition 3 names what is already there as exceptions, each an A-182 mirror: the
+four tier rows of `perception`, `opening_book.cmds_per_think` and `opening_book.lock_s`. The typed objects exist in `sim_ai`, built once by
 `from_dict`; `content` sits below `sim_ai` (01 s9.2) and cannot name them, so a `content` def would be a second copy.
 
 **Evidence.** `ai_session.gd` reads the field through one helper (`_block`), at `make()` only; every failure path sets
@@ -103,7 +112,7 @@ Both are appended to the task's existing `acceptance_append` (AI-28) or added as
 or dependency change.
 
 - **AI-28** `acceptance_append` +=
-  `; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the three and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams keeps reading the perception block`
+  `; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks`
 - **AI-26** `acceptance_append`:
   `; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key`
 
@@ -115,15 +124,15 @@ profile whose cadence/rate differs from its promise"), so the A-182 rule needs n
 Rows added from `backlog.json` at 8db16e7 for AI-58, ART-41, ART-42, ART-43, CONTENT-10, GD-60, GD-61, UX-64, UX-65,
 UX-66 and NET-65; the NET-18 and NET-22 dependency cells brought up to date. **The mirror is further behind than those
 eleven rows:** `backlog.json` has 503 tasks, the table now 356 rows (147 tasks have none) and 16 older dependency cells
-lag. The heading said "identical to `backlog.json`"; a note under it now says the table is a lagging mirror and that the
-JSON is authoritative (09 s1). Regenerating the whole table is a mechanical Haiku job and is decision 5 below, not part
-of this PR.
+lag. The heading now gives the real counts and says the table lags; the note under it cites the 09 header Maintenance
+row (the table is regenerated from `backlog.json`) and leaves the Authority row alone. The owner has asked for the
+regeneration by script; it is DOC-08, which starts after this PR merges and replaces the heading count and the note.
 
 ## Not in this batch
 
 - 03:525, 05:89, 05:106: unchanged, as the acceptance says. They name the right target.
 - `sim_ai/MODULE.md` (`AiDriver.add_bot`): AI-28. `server/MODULE.md` (delete `_BOT_TIERS`): NET-22.
-- `tools/validate_content.py` (the A-182 rule): AI-28, with the tier rows it checks.
+- `tools/validate_content.py` (the A-182 rule, five keys): AI-28, with the tier rows it checks.
 
 | Field | Value |
 |---|---|
@@ -144,6 +153,5 @@ of this PR.
    Recommendation: accept. Default if silent: accepted; the orchestrator applies the AI-28 text.
 4. **A-183: `ContentSet.bot_blocks` stays untyped under the three conditions (AI-26 append).** Recommendation: accept.
    Default if silent: accepted; the orchestrator applies the AI-26 text.
-5. **Regenerate 09 s2.3 from `backlog.json` (147 missing rows) as one Haiku docs task, or stop mirroring.**
-   Recommendation: one Haiku task (about 0.25 d) that generates the table by script, so the mirror cannot lag again.
-   Default if silent: nothing is filed; the table stays a labelled, partial mirror and `backlog.json` rules.
+5. **Regenerate 09 s2.3 from `backlog.json` by script (answered).** The owner asked for it; it is filed as DOC-08 and
+   starts after this PR merges. Nothing more is needed. `00-master-plan.md` and the 10 header also print "339 tasks".
