@@ -1,0 +1,65 @@
+{
+  "_doc": "06 s9.5 chat and ping wheel entries and R0 B.3 / C2-39 QuickPing.Kind: twelve ordinals in order (06's eight base entries, WING_FORM / WING_ATTACK / WING_RELEASE (SL-2), NEED_SUPPLY (SL-5)). id = i18n key `ping.<name lower>` (06 s11 key pattern); no literal text; the English and Finnish rows are not yet in ui_hud.csv.",
+  "pings": [
+    {
+      "ordinal": 0,
+      "name": "ATTACK_HERE",
+      "id": "ping.attack_here"
+    },
+    {
+      "ordinal": 1,
+      "name": "DEFEND_HERE",
+      "id": "ping.defend_here"
+    },
+    {
+      "ordinal": 2,
+      "name": "NEED_ESCORT",
+      "id": "ping.need_escort"
+    },
+    {
+      "ordinal": 3,
+      "name": "ENEMY_BOMBERS",
+      "id": "ping.enemy_bombers"
+    },
+    {
+      "ordinal": 4,
+      "name": "ON_MY_WAY",
+      "id": "ping.on_my_way"
+    },
+    {
+      "ordinal": 5,
+      "name": "NEED_ICE",
+      "id": "ping.need_ice"
+    },
+    {
+      "ordinal": 6,
+      "name": "THANKS",
+      "id": "ping.thanks"
+    },
+    {
+      "ordinal": 7,
+      "name": "RETREAT",
+      "id": "ping.retreat"
+    },
+    {
+      "ordinal": 8,
+      "name": "WING_FORM",
+      "id": "ping.wing_form"
+    },
+    {
+      "ordinal": 9,
+      "name": "WING_ATTACK",
+      "id": "ping.wing_attack"
+    },
+    {
+      "ordinal": 10,
+      "name": "WING_RELEASE",
+      "id": "ping.wing_release"
+    },
+    {
+      "ordinal": 11,
+      "name": "NEED_SUPPLY",
+      "id": "ping.need_supply"
+    }
+  ]
+}
