@@ -4052,7 +4052,8 @@
       "TA-30",
       "TA-41",
       "GD-58",
-      "AI-56"
+      "AI-56",
+      "GD-59"
     ],
     "milestone": "M3",
     "acceptance": ">= 90 % of BAL bands pass; changes recorded in a 02 revision",
@@ -4061,8 +4062,8 @@
       " 02 GD-34"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.25 A-128 as amended by B.27 A-139: GD-26 left the C-06 one-Flak leg open (measured 0 % survive at 600 m; 98 % die with two); make 02 s18.3 C-06 (>= 60 % / >= 80 %) pass by data with flak_gun.spread_deg as the primary lever, freed from the +-15 % anchor latitude (02 s4.1 marks it (anchor); 02 s10.4's '~50 % hits' needs sigma ~21 m at the ~1,000 m mean engagement range, about 1.2 deg; owner default 1.2, sweep 0.8-1.6 and pick the value where the one-Flak leg lands in 60-75 % and the two-Flak leg stays >= 80 %), then flak_shell.fuse_delay_s, flak_gun salvo / reload_s, Bomber hp / v_cruise inside +-15 %; flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); restore the JSON floors to 60 / 80; re-check BAL-12 and the Flak columns of 02 s10.1 at the new spread; record the change in the 02 revision (s4.1 row, s10.4 row); if no spread in the sweep reaches both legs, file the design change (range-scaled flak dispersion or a 05 Bomber evade policy) as a contract question with the sweep numbers instead of inventing one; C-08 is not GD-34's (AI-46, A-140)",
-    "note": "R0 B.25 A-128: owns the C-06 band if GD-26 leaves it open. R0 B.27 A-139: owns the C-06 one-Flak leg; flak_gun.spread_deg is the lever, freed from the +-15 % latitude (owner default 1.2 deg); does not own C-08."
+    "acceptance_append": "; R0 B.37 A-174 (replaces the B.27 A-139 lever text): C-06 is closed by GD-59 with the Bomber held on its run; GD-34 does not sweep flak_gun.spread_deg for C-06, the 1.2 deg default is withdrawn and spread_deg is back inside the +-15 % anchor latitude; C-06 at floors 60 / 80 is a gate on every Flak or Bomber number GD-34 moves for a BAL band (flak_gun spread_deg / salvo / reload_s, flak_shell fuse_delay_s, Bomber hp / v_cruise): re-run it and quote both legs' split, shells spent and hp01 at release in the PR (the one-Flak leg passes with one salvo of margin; the two-Flak leg needs 10 hits before the release point); flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); GD-59 owns the wording of the two 02 s10.4 Flak rows: edit them only if a Flak or Bomber number moved, with the re-measured shells and damage and without changing their outcomes; re-check BAL-12 and the Flak columns of 02 s10.1 only if a Flak number moved; if GD-59 closed with a floor below 60 / 80, GD-34 owns the band by A-139's lever order read with A-174's cause, or files the design change as a contract question; C-08 is not GD-34's (AI-46, A-140)",
+    "note": "R0 B.25 A-128: owns the C-06 band only if GD-59 closes with a floor below 60 / 80. R0 B.37 A-174: the C-06 legs measured the autopilot's hull abort (05 s6.3, abort_hp01 0.5 in R2), not Flak lethality; held Bomber probe meets the band with shipped data; the spread lever of A-139 is withdrawn; C-06 is a gate, GD-59 restores the floors."
   },
   {
     "id": "QA-02",
@@ -9573,6 +9574,27 @@
     "notes": "C-06 split (released / killed inbound / killed after abort / neither): one Flak 0/0/50/0, two Flak 0/0/49/1; no Bomber killed inbound; floor stays on the sum; 02 s18.3 row per Architect ack"
   },
   {
+    "id": "GD-59",
+    "title": "test/sim: C-06 holds the Bomber on its run (the rig pins attack_run.abort_hp01 and rtb.hp01 to 0 on the pinned 600 m legs) and restores the 60 / 80 floors (R0 B.37 A-174)",
+    "lane": "test",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "AI-56"
+    ],
+    "milestone": "M3",
+    "acceptance": "C06Rig builds the Bomber brain of the pinned 600 m legs from a copy of the ap_bomber record with attack_run.abort_hp01 0 and rtb.hp01 0, set on the driver with set_brain after Ai14Kit.make_driver (rtb.hp01 is copied into LandingPilot's private table when the brain is built, so a built brain cannot be pinned; test side only: no godot/src change, no private member access, no shipped def change; if that cannot be done write BLOCKED); the C-06c shipped-band leg keeps the shipped record; preconditions as today plus: no pinned-leg run sets AttackRun.F_ABORTED and every one starts in RUN_IN; a 10-seed control per Flak count with the 600 m bands pinned and the hull rules as shipped asserts every run aborts in R2 with hp01 < abort_hp01 and none releases, pinned under measured.shipped_hull_rules; the PR opens with the CI split of both held legs (released / killed inbound / neither), shells spent and hp01 at release, next to the A-174 probe (one Flak 50 / 0 / 0, 8 shells, hp01 0.20; two Flak 0 / 50 / 0, 12 shells); band met in CI: one_flak_survive_min 60, two_flak_die_min 80, band_open removed, measured, _doc and split_doc current, and the 02 s18.3 C-06 row carries the CI figures and the two 02 s10.4 Flak rows have their arithmetic ('12.4 s under fire', '~50 % hits') rewritten from them with the outcomes unchanged (docs, Architect ack in A-174; GD-59 owns that wording); band missed in CI: floors by the A-128 rule, band_open GD-34, numbers in the PR body; determinism and second-Flak-never-helps tests stay green; the C tests stay inside the hosted time the owner accepted (report the delta); Opus review",
+    "docs": [
+      "docs/reviews/R0-amendments-31.md A-174",
+      "R0 B.27 A-138 A-139",
+      "02 s18.3",
+      "02 s10.4",
+      "05 s6.3",
+      "godot/test/sim/balance/c06_rig.gd"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "AI-56",
     "title": "sim_ai brains: the no-pad LOITER flies the DB9 orbit law (one orbit law) (AI-53 Architect F4)",
     "lane": "sim_ai",
@@ -9780,8 +9802,11 @@
       "https://github.com/Ville-Mattila/planewar/pull/243#issuecomment-7317482424",
       "docs/reviews/R0-amendments-30.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; (5) a register row (next free A-number; A-174 is taken by the C-06 ruling): 06 s3.6 'DOCK bit is sent only if `profile.auto_dock`' is narrowed by A-108: the bit is also sent while a wreck hook is available (UX-63); state whether 04's 'server ignores DOCK from Raw players in ranked' exempts the hook (PR #249 ruling)"
+    "status": "done",
+    "acceptance_append": "; (5) a register row (next free A-number; A-174 is taken by the C-06 ruling): 06 s3.6 'DOCK bit is sent only if `profile.auto_dock`' is narrowed by A-108: the bit is also sent while a wreck hook is available (UX-63); state whether 04's 'server ignores DOCK from Raw players in ranked' exempts the hook (PR #249 ruling)",
+    "merged": "2026-12-07",
+    "pr": 251,
+    "notes": "R0-amendments-31: A-173..A-176; C-06 abort is the hull rule (abort_hp01 0.5), GD-59 pins hull rules; spread 1.2 deg withdrawn; DOCK hook A-176; round 2 fixed append->replace"
   },
   {
     "id": "UX-58",
@@ -9862,7 +9887,8 @@
       "06 s3.5",
       "06 s3.6"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 B.37 A-176: the 06 cross-doc table row that says 'in ranked the server ignores DOCK from Raw players' (~line 1043) reads 'in ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)' (PR #251 review nit)"
   },
   {
     "id": "UX-62",
@@ -9901,6 +9927,7 @@
       "R0 A-164",
       "06 s3.6"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 B.37 A-176: the 06 s3.6 Auto-dock row reads 'DOCK bit is sent if profile.auto_dock, or while a wreck hook is available (a possessed ship with a free tow slot and a free wreck within salvage_hook_m; R0 A-108, not an assist)' and its last sentence 'The server ignores DOCK from Raw players in ranked (04)' is replaced by 'In ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)'"
   }
 ]
