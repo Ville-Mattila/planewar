@@ -9739,7 +9739,10 @@
       "godot/src/sim_ai/MODULE.md",
       "godot/src/sim_ai/commander/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 256,
+    "notes": "AiSession.make from content; bot_profiles.json perception/threat/opening_book; last_error on every null path; 1v1 cradle: no cross-team hit in 9,000 ticks (needs AI-27 military manager); commit-order waiver (not precedent)"
   },
   {
     "id": "AI-50",
@@ -9948,7 +9951,8 @@
       "docs/reviews/R0-resolution-register.md",
       "01 s9.4"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; also rule the two PR #256 (AI-58) contract questions: (a) once AI-28 adds tier rows, bot_profiles.json perception.<tier>.vision duplicates BotProfileDef.vision: which wins, and does validate_content cross-check them; (b) is the untyped ContentSet.bot_blocks Dictionary acceptable as session configuration or does content give it a typed def (with any AI-28 / AI-26 acceptance_append text)"
   },
   {
     "id": "UX-58",
