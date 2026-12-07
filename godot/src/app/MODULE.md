@@ -131,6 +131,8 @@ func alpha() -> float;  func render_pose(a: float) -> Transform3D       # camera
 func advance(delta: float) -> void;  func tick_once() -> void           # frame driver (_physics_process) / one sim tick
 func possess(id: int) -> CommandResult;  func release() -> CommandResult;  func submit(cmd: Command) -> CommandResult   # submit stamps player = local slot
 func is_paused() -> bool;  func set_paused(on: bool) -> void
+const CHASE_HUD_SCENE: String;  var hud_host: ChaseHudHost               # UX-54
+func attach_hud(root: HudRoot) -> ChaseHudHost   # instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
 func apply_settings(prefs: Dictionary) -> void                          # InputRouter.set_assist_profile; also on input_class_changed
 ```
 
@@ -158,6 +160,8 @@ func apply_settings(prefs: Dictionary) -> void                          # InputR
 - `godot/test/unit/app/test_loading_job.gd`, `godot/test/unit/input/remap/test_binding_store_saves.gd` (TA-69)
 - `godot/test/unit/app/test_camera_intent_driver.gd` (touch through InputRouter, mouse/gamepad intents, flight modes inert)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
+
+- `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
 
 ## Open items
 
