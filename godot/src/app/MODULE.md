@@ -12,7 +12,7 @@ must pass; <= 300 lines.
 | May depend on | everything below it (`tools/deps.json`) |
 | Must never touch | sim internals; only `offline_host.gd` may use `Thread` (non-web branch) |
 | Autoloads used | `App` (stub) |
-| Status | UX-24 ScreenFlow and UX-44 CameraIntentDriver and UX-51 ChaseHudHost implemented; everything else planned |
+| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) implemented; everything else planned |
 
 ## Public API
 
@@ -77,6 +77,62 @@ func bind(r: InputRouter) -> void
 func step(dt: float) -> void                 # held pan, controller.update, camera transform; _process calls it
 func on_intent(kind: StringName, payload: Dictionary) -> void
 func compass_tap() -> void;  func toggle_north_up() -> void;  func follow(dir: Vector3, on: bool = true) -> void
+class_name MatchSlot extends RefCounted      # UX-39: one slot of a MatchSetup
+var slot: int; var team: int; var doctrine: StringName; var kind: int; var difficulty: StringName   # kind = PlayerTable.KIND_HUMAN / KIND_BOT; difficulty = bot_profiles tier id
+static func make(p_slot: int, p_team: int, p_doctrine: StringName, p_kind: int, p_difficulty: StringName = &"normal") -> MatchSlot
+func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSlot
+
+class_name MatchSetup extends RefCounted     # UX-39: map id, seed, mode, caps override, local slot, slots; JSON round trip
+var map_id: StringName; var seed_value: int; var mode: StringName; var caps_profile: StringName; var local_slot: int; var slots: Array[MatchSlot]
+func add(s: MatchSlot) -> MatchSetup;  func slot_of(slot: int) -> MatchSlot;  func teams() -> PackedInt32Array
+func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSetup
+
+class_name MatchWorldBuilder extends RefCounted   # UX-39: SimWorld from a setup; static
+const MAPS_ROOT: String; const FEATURES_FILE: String;  static var last_error: String
+static func map_dir(setup: MatchSetup) -> String;  static func rules_for(setup: MatchSetup, content: ContentSet) -> MatchRules
+static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false) -> SimWorld   # load_map, add_player, spawn_start_kit at start_slots, Cold Trap cells; null + last_error
+static func make_driver(setup: MatchSetup, content: ContentSet, w: SimWorld) -> AiDriver                      # AiSession.make
+static func register_kit_units(w: SimWorld, d: AiDriver) -> void                                              # drains the kit SPAWN events into d.on_event
+
+class_name MatchSave extends RefCounted      # UX-39: magic "PWMS", FORMAT 1, JSON header (setup, tick), SimWorld.serialize bytes
+const MAGIC: PackedByteArray; const FORMAT: int; const HEAD_BYTES: int
+var setup: MatchSetup; var tick: int; var world_bytes: PackedByteArray
+static func pack(p_setup: MatchSetup, p_tick: int, p_world: PackedByteArray) -> PackedByteArray;  static func unpack(bytes: PackedByteArray) -> MatchSave   # null on a short / foreign / other-FORMAT file
+
+class_name LocalRenderPose extends RefCounted   # UX-39: two-tick interpolation of the possessed pose until Prediction.render_state (NET-18)
+var has_pose: bool
+func reset() -> void;  func push(pos: Vector3, basis: Basis) -> void;  func sample(alpha: float) -> Transform3D
+
+class_name BombPredictor extends RefCounted     # UX-39: 06 s6.3 predictor, 15 Hz, 8 s, Ballistics.predict_impact
+const HZ: int; const HORIZON_S: float; const HIT_RADIUS_M: float   # 15, 8.0, 15.0
+func _init(content: ContentSet) -> void
+static func cell_m() -> float
+func impact(p: Vector3, v: Vector3, terrain: Terrain) -> Vector4               # xyz, w time; Ballistics.NO_IMPACT
+func hit_at(point: Vector3, team: int, view: SimView) -> bool                  # enemy structure footprint (centre disc of max(w, h) / 2 cells) or enemy ground unit centre within 15 m
+func hit_predicted(id: int, view: SimView, terrain: Terrain) -> bool
+
+class_name AssistContextFiller extends RefCounted   # UX-39: fills the possessed ship's AssistContext each tick
+const TARGET_RANGE_M: float                     # 1000
+var ctx: AssistContext; var predictor: BombPredictor
+func _init(content: ContentSet) -> void
+func on_possess(id: int, view: SimView) -> void  # reads the ship def: secondary_is_bomb; 0 = released
+func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void   # valid only for a live ship possessed by `slot`
+
+class_name MatchController extends Node      # UX-39: the offline match; 30 Hz on the main thread, no Thread (TA-41 offline_host)
+signal ticked(tick: int); signal possession_changed(id: int); signal paused_changed(on: bool)
+const MAX_CATCH_UP: int                      # 4 sim ticks per frame at most
+var router: InputRouter; var bindings: BindingStore; var assists: AssistContextFiller; var render: LocalRenderPose
+var setup: MatchSetup; var possessed_id: int; var last_error: String
+func start(p_setup: MatchSetup, content: ContentSet, debug_commands: bool = false) -> Result
+func load_bytes(bytes: PackedByteArray, content: ContentSet) -> Result;  func load_file(path: String, content: ContentSet) -> Result
+func save_bytes() -> PackedByteArray;  func save_file(path: String) -> Error
+func is_running() -> bool;  func session() -> ServerSession;  func world() -> SimWorld;  func view() -> SimView;  func terrain() -> Terrain
+func events() -> Array[SimEvent];  func local_slot() -> int;  func tick() -> int
+func alpha() -> float;  func render_pose(a: float) -> Transform3D       # camera hand-off: view + two-tick interpolation of the possessed entity
+func advance(delta: float) -> void;  func tick_once() -> void           # frame driver (_physics_process) / one sim tick
+func possess(id: int) -> CommandResult;  func release() -> CommandResult;  func submit(cmd: Command) -> CommandResult   # submit stamps player = local slot
+func is_paused() -> bool;  func set_paused(on: bool) -> void
+func apply_settings(prefs: Dictionary) -> void                          # InputRouter.set_assist_profile; also on input_class_changed
 ```
 
 ## Invariants
@@ -87,6 +143,11 @@ func compass_tap() -> void;  func toggle_north_up() -> void;  func follow(dir: V
 - `back()` asks `handle_back()` first, then pops; at an empty stack on `MAIN_MENU` it emits `quit_requested` (native only).
 - B on gamepad arrives only as `Intents.BACK`; keyboard Esc (`ui_cancel`, key events only, joypad events ignored so one press pops once) and `NOTIFICATION_WM_GO_BACK_REQUEST` all call `back()`; `quit_on_go_back` is false.
 - `CameraIntentDriver` reacts to `Intents.CAM_*` and `BUILD_ARM` only while the router is in `RTS`; in any other mode intents are ignored, held pan stops and an open grab ends, so flight modes never move the orbit camera. `CAM_PAN_VEL` is a held stick deflection (|vel| <= 1); a larger vector is a touch fling already carried by `grab_end` and is ignored.
+- M1 (UX-39): one tick is `poll_gestures` -> `emit_rts_tick` -> `router.emit_tick` -> the possessed entity's input as `Command.pilot(local_slot, tick + 1)` through `SimWorld.apply_command` (what `ServerIngress` calls for a peer) -> `ServerSession.tick()` -> possession follow-up; the router's own `_physics_process` is off, so exactly one sample per sim tick.
+- M2: `AssistContext.valid` is true after every tick on which the local slot possesses a live ship, false otherwise; `secondary_is_bomb` is read from the ship def's secondary weapon (`kind == bomb`) on every possess; `bomb_hit_predicted` is the 06 s6.3 predictor at 15 Hz (held between runs) and only while the secondary is a bomb; `InputRouter.set_assist_profile` runs at start, on `input_class_changed` and on `apply_settings`.
+- M3: the router mode follows the possessed kind: ship FLIGHT, ground unit GROUND (UX-48's mapper; never the flight mappers), structure TURRET, nothing RTS; pause puts it in MENU and resume restores the mode of the moment.
+- M4: a save is `SimWorld.serialize` (world, RNG, tick, AiDriver bytes) in a `MatchSave`; load rebuilds the driver with `AiSession.make` before `SimWorld.deserialize` (S4), so the next tick is the saved tick + 1 and the run stays byte-identical to an uninterrupted one. A load while paused stays paused. Every tick is a boundary: nothing is saved mid-tick.
+- M5: a stall pays at most `MAX_CATCH_UP` ticks; the rest of the debt is dropped. The offline session runs on the main thread (`ServerSession.tick()` with no peers).
 - Every shown screen ends with a focus owner inside it (`initial_focus()` or the first focusable descendant).
 
 ## Test entry points
@@ -96,7 +157,9 @@ func compass_tap() -> void;  func toggle_north_up() -> void;  func follow(dir: V
 - `godot/test/unit/app/test_chase_hud_host_input.gd` (UX-58: class switch and remap change the wreck-prompt label)
 - `godot/test/unit/app/test_loading_job.gd`, `godot/test/unit/input/remap/test_binding_store_saves.gd` (TA-69)
 - `godot/test/unit/app/test_camera_intent_driver.gd` (touch through InputRouter, mouse/gamepad intents, flight modes inert)
+- `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
 
 ## Open items
 
 - Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
+- UX-39: `InputRouter` owns its `DeviceMonitor` (no setter), so the controller reads class and glyphs through the router. `needs sim`: `SimWorld.load_map` should mark Cold Trap cells in the build grid (the AI kits and `MatchWorldBuilder` do it by hand). `needs server`: `ServerSession.tick()` fills and encodes the snapshot frame even with no peer and no replay (perf note in the PR). `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
