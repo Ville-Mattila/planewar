@@ -30,6 +30,7 @@ func service_progress(id: int) -> Vector3;  func pad_queue(pad: int) -> PackedIn
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
 
 class_name Touchdown extends RefCounted                                      # D1-D5
+var tows: Salvage                                                            # GD-37 (A-104): set by EconomyHub; the docking `_dock` calls `Salvage.drop(ship)` before it writes `link = pad`; null drops nothing
 var landed: int                                                              # landings resolved by the last `land` (perf counter, not state)
 func _init(store: EntityStore, defs: WorldDefs, events: SimEvents, sink: DamageSink, queue: PadQueue, service: PadService, landings: LandingLog, grade: LandingGrade, pilots: PilotTrack, hz: int) -> void
 func land(t: int, collision: Collision) -> void

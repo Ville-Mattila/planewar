@@ -90,6 +90,7 @@ class_name ShipState extends RefCounted                                      # s
 var p: Vector3; var v: Vector3; var fwd: Vector3; var up: Vector3; var rates: Vector3
 var boost_time: float; var flip_time: float; var fuel: float
 var terrain_hit: bool; var hit_normal_speed: float; var ceiling_forced: bool; var over_dive_excess: float
+var rate_mult: float = 1.0                                                   # input (GD-37, append): scales the commanded pitch / yaw / roll rates; ShipMotion sets tow_turn_rate_mult while F_TETHERED
 class_name ProjectileState extends RefCounted                                # sim/projectile_state.gd (R0 B.8 A-8); one reused scratch per ProjectileMotion
 var p: Vector3; var v: Vector3                                               # after one step per 03 s5.4; guided re-aim and ttl stay in ProjectileMotion / ProjectileStore
 class_name GroundMotion extends RefCounted                                   # 03 s5.3; step() inside SimWorld only

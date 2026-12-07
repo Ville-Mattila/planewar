@@ -19,6 +19,7 @@ class_name Touchdown extends RefCounted
 const _PER_MPS: int = 10    ## 04 s3.6 LANDING speed unit 0.1 m/s (a unit, not a tunable)
 const _Q_MAX: int = 255     ## 04 s3.6 LANDING q byte = round(q * 255)
 
+var tows: Salvage = null               ## GD-37: set by EconomyHub; a ship that docks drops its tows first (A-104)
 var landed: int = 0                     ## landings resolved in the last `land` call (perf counter, not state)
 
 var _store: EntityStore
@@ -155,6 +156,8 @@ func _dock(s: int, p: int, id: int, pad: int) -> void:
 	_store.vel[s] = Vector3.ZERO
 	_store.rates[s] = Vector3.ZERO
 	_store.timer_b[s] = 0.0                                  # the launch hold starts from zero (A-119)
+	if tows != null:
+		var _n: int = tows.drop(s)                           # A-104: `link` never carries two meanings; the wrecks stay where they are
 	_store.flags[s] |= EntityStore.F_DOCKED | EntityStore.F_LANDED
 	_store.link[s] = pad
 	_store.dirty[s] |= EntityStore.DIRTY_POSE | EntityStore.DIRTY_CONTROL

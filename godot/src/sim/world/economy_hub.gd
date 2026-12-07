@@ -47,6 +47,7 @@ func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, rules: Mat
 	supply = SupplyNet.new(store, defs, rules.tick_hz)
 	salvage = Salvage.new(store, defs, economy, events, terrain, rules.tick_hz, rules.caps.wrecks if rules.caps != null else 0)
 	docking = Docking.new(store, players, defs, economy, events, applier, rules.tick_hz)
+	docking.touchdown.tows = salvage                            # GD-37: a landing drops the tows (A-104)
 	score = ScoreKeeper.new(store, players, defs, events, rules.tick_hz)
 	harvest = Harvest.new(store, defs, rules, economy)
 	ice = IceExtract.new(store, defs, economy, score)

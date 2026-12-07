@@ -6,7 +6,7 @@ change: contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check
 
 | Field | Value |
 |---|---|
-| Responsibility | A dying ship, ground unit or finished structure leaves wrecks worth `wreck_fraction` of its Ore cost: one wreck for a unit, `ceil(value / salvage_pod_max_ore)` pods for a structure or the Core. A wreck lives `wreck_lifetime_s`, is hooked by a Hauler within tether reach (at most its `tow_slots`; Foundry 2) and is turned into Ore when its Hauler reaches a friendly Refinery. Not here: the tether follow motion, the 25 m / 8 m geometry, the towing turn-rate cap and "no collision while towed" (GD-37), scoring points for salvage (GD-26), completing the HAUL order (the Hauler brain does, from SALVAGE_DELIVERED). |
+| Responsibility | A dying ship, ground unit or finished structure leaves wrecks worth `wreck_fraction` of its Ore cost: one wreck for a unit, `ceil(value / salvage_pod_max_ore)` pods for a structure or the Core. A wreck lives `wreck_lifetime_s`, is hooked by a Hauler within tether reach (at most its `tow_slots`; Foundry 2) and is turned into Ore when its Hauler reaches a friendly Refinery. The tether follow (GD-37, `TowFollow`: 25 m behind / 8 m below, critically damped), the towing turn-rate cap and "no collision while towed" are here too. Not here: scoring points for salvage (GD-26), completing the HAUL order (the Hauler brain does, from SALVAGE_DELIVERED). |
 | Lane owner tier | Sonnet against this file (Opus review) |
 | May depend on | `core`, `content`, `sim` (incl. `sim/world/`: `WorldDefs`, `SimEvents`; `sim/orders/` `OrderQueue`; `sim/economy/` `Economy`; `sim/steer/` `Assist.dock_pick`, GD-55 A-165; `PilotInput`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads, RNG |
@@ -20,6 +20,7 @@ class_name Salvage extends RefCounted
 enum Hook { OK, NOT_HAULER, NO_SLOT, BAD_WRECK, TOO_FAR }                    # try_attach outcomes
 var players: PlayerTable;  var inputs: InputSlots                             # GD-40 W12: set by SimWorld; the possessed ship's DOCK edge
 var orders: OrderQueue                                                       # set by SimWorld; the head standing order of a ship decides the auto-hook
+var follow: TowFollow                                                        # GD-37 W14: Salvage.follow; SimWorld runs `follow.step(dt)` in step 5 after the ships
 var paths: WreckPaths                                                        # GD-39 W11: set by SimWorld (`paths.pathing`); path weight 255 under resting wrecks
 var cap: int                                                                 # live wreck cap (`caps.wrecks`; 0 = the whole wreck range)
 func _init(store: EntityStore, defs: WorldDefs, economy: Economy, events: SimEvents, terrain: Terrain, hz: int, wreck_cap: int)
@@ -45,6 +46,11 @@ class_name DockClaims extends RefCounted                                     # G
 func clear_latches(latch: PackedInt64Array, players: PlayerTable, store: EntityStore, inputs: InputSlots) -> void
 func pick(store: EntityStore, h: int, reach_m: float) -> int                 # nearest free wreck EntityId via Assist.dock_pick, 0 none
 static func latch_ok(latch: PackedInt64Array) -> bool                        # S4 range check
+
+class_name TowFollow extends RefCounted                                       # GD-37 W14: owned by Salvage (`Salvage.follow`); no saved state
+func _init(store: EntityStore, defs: WorldDefs)
+func step(dt: float) -> void                                                 # step 5, after ShipMotion: every towed wreck follows its anchor (ascending wreck slot)
+static func rest_pos(terrain: Terrain, p: Vector3) -> Vector3                # where a wreck cut loose at p rests: the terrain surface point of its radial
 
 class_name WreckPaths extends RefCounted                                     # GD-39 W11: owned by Salvage (`Salvage.paths`)
 var pathing: Pathing;  var sets: int;  var scans: int;  var reads: int      # pathing set by SimWorld; hard counters
@@ -82,9 +88,9 @@ per owner so the Foundry doctrine gives 2). Slots in the API are entity slots; `
   order is NOT_HAULER, NO_SLOT, BAD_WRECK, TOO_FAR and a failure changes nothing. Step 10 hooks, for each live ship whose
   head standing order is HAUL with `HaulMode.TOW` and a free slot: the order's target first (when a wreck in reach), then,
   only while the ship already tows at least one wreck, the other free wrecks in reach in ascending slot order until its
-  slots are full. A ship without such an order never hooks by itself (a possessed ship also hooks on its DOCK edge, W12, before this pass). A tow never changes the wreck's position here (GD-37).
+  slots are full. A ship without such an order never hooks by itself (a possessed ship also hooks on its DOCK edge, W12, before this pass). A hook never moves the wreck itself: `TowFollow` does (W14).
 - W7 Release. In step 10 a wreck whose hauler is dead (or no longer a ship) is released: `link` 0, F_TETHERED off, the
-  wreck stays where it is. A ship carries F_TETHERED exactly while `towed_count >= 1` (refreshed in the same pass after a
+  wreck rests on the terrain surface under its last position, `vel` 0 (W14). A ship carries F_TETHERED exactly while `towed_count >= 1` (refreshed in the same pass after a
   release, delivery or expiry, and by `drop`). `drop(h)` releases all of h's wrecks.
 - W8 Delivery. In step 10 a towed wreck whose hauler is within `radius(refinery) + deliver_m()` (`salvage_deliver_m`) (centre distance) of a
   finished (not a site) living structure of the hauler's team whose def has `docks > 0` (the Refinery) is delivered:
@@ -120,6 +126,7 @@ per owner so the Foundry doctrine gives 2). Slots in the API are entity slots; `
   reach_m)` (sim/steer, pure; A-165): nearest free wreck by centre distance <= `reach_m()`, lowest slot on a tie, 0 none; `claim_docks` calls it,
   and the GD-40 suite passes unchanged. Tests: `test_salvage_dock_latch.gd` (e)-(i), `test_dock_pick.gd`.
 - W13 Tow events (NET-63; R0 B.34 A-165, B.23 A-116). `_link` (every hook: `try_attach`, the W6 order hook, the W12 DOCK hook) emits TETHERED(a = wreck id, b = ship id, pos = the wreck, team -1) once, after both flags are set; `_release` (a `drop`, or a towed wreck whose ship is dead or no longer a ship, W7) emits UNTETHERED(a = wreck id, b = the ship's id as it was linked, team -1) once per wreck. A tow that ends by delivery (W8: WRECK_SALVAGED, SALVAGE_DELIVERED) or by the wreck's death (W4: DEATH cause EXPIRED) emits neither: the client ends the pair on those. Event order inside step 10 follows the passes (release / delivery in slot order, then the DOCK hook, then the order hook). One event per hook or release, no allocation beyond the event itself; no saved state (W9). 04 s3.6 rows 34-35, roster scope on the wreck; 04 s3.3 flags bit 6 (wreck: towed; Hauler: cargo or tow) is the late joiner's source. Test: `test_salvage_tether_events.gd`.
+- W14 Tow follow (GD-37; R0 C3-17, B.20 A-104; 03 s5.7). `TowFollow.step(dt)` runs in step 5 after `ShipMotion` (post-move ship pose) and before Projectiles. For each wreck with F_TETHERED whose `link` is a live ship, in ascending slot order: the anchor is the ship's `pos` - `fwd` x `tether_len_m` x (rank + 1) - `up` x `tether_drop_m`, `rank` = 0 for the lowest wreck slot linked to that ship, 1 for the next (A-104; the sim has no hardpoints, `HP_Tether` is the ship's centre; the second wreck hangs one more `tether_len_m` back). The wreck's `pos` / `vel` take the exact critically damped step of time constant `tether_tau_s` (omega = 1 / tau) towards it, relative to the anchor velocity `vel + (right x rates.x + up x rates.y + fwd x rates.z) x offset`, so a steady turn leaves no lag (a 1 g turn at loaded cruise stays within 3 m, asserted; acceptance 10 m); `fwd` / `up` are the ship's, DIRTY_POSE set. No collision at all (a towed wreck is skipped by the hash tests, the terrain and the ships; it can sit under the ground). Release (W7: `drop`, dead hauler) zeroes `vel` and puts the wreck on the terrain surface point of its radial before `WreckPaths.rest`. Turn cap: `ShipMotion` sets `ShipState.rate_mult` = `flight_common.tow_turn_rate_mult` (0.6) for a ship with F_TETHERED, which `Kinematics` multiplies into the commanded pitch / yaw / roll rates (acceleration and flips unchanged). Landing: `Touchdown._dock` calls `Salvage.drop(ship)` before it writes `link = pad` (`EconomyHub` sets `docking.touchdown.tows`), so a docked ship tows nothing and its `link` has one meaning. No saved state (`pos`, `vel`, `link`, `flags` are S4 already): `SimSerialize.FORMAT` unchanged. Cost (03 s4.2 row 2, kinematics): one pass over the wreck list per tick, no allocation: 65 us at 200 wrecks with 16 towed, 1 us with none (debug build, `test_salvage_perf.gd`, bound 200 us / 5 us). Tests: `test_tow_follow.gd`.
 
 ## Data owned
 
@@ -147,13 +154,14 @@ pods, Foundry-independent value, sites and Relay Station leave nothing, ground p
 credit, cap clamp, events, no hook without order),
 `test_salvage_tether_events.gd` (W13: one TETHERED per W6 / W12 / `try_attach` hook, UNTETHERED on `drop` and on the ship's death, none on delivery or expiry),
 `test_wreck_paths.gd` (W11: block / lift / restore, two on one cell, map bake restore, route before / after, S4), `test_wreck_paths_perf.gd` (W11 counters; PerfGate),
+`test_tow_follow.gd` (W14: anchor geometry, critically damped step, rank offsets, 1 g turn within 10 m, no collision, release rest, x0.6 turn cap, landing drop),
 `test_salvage_state.gd` (W9: save / restore / continue byte-exact mid-lifetime and mid-tow, FORMAT unchanged, refusal of a
 changed FORMAT), `test_salvage_perf.gd` (W10 counters; PerfGate).
 
 ## How to add X (recipes for the cheapest tier)
 
 - **A new wreck source:** nothing; any def with a base Ore cost leaves a wreck through `EconomyHub.on_death`.
-- **The tether follow (GD-37):** move the wreck in step 5; the tow state is `link[wreck]` (A-104): a ship's tow list is the wrecks linked to it and a wreck's attach slot its rank in ascending wreck slot among them; do not add a table.
+- **The tether follow (GD-37, done: W14):** `TowFollow`; the tow state is `link[wreck]` (A-104), a wreck's attach slot is its rank in ascending wreck slot among the wrecks linked to its ship; do not add a table.
 
 ## Open items
 

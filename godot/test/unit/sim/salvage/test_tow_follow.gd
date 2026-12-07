@@ -22,7 +22,7 @@ func _anchor(w: SimWorld, h: int, rank: int = 0) -> Vector3:
 # A hauler hooked to `n` wrecks in one place; returns [hauler, wreck, wreck...].
 func _tow(w: SimWorld, owner: int, n: int) -> PackedInt32Array:
 	var out: PackedInt32Array = PackedInt32Array()
-	var h: int = K.put(w, &"hauler", owner, 0, 100.0, 3000.0)
+	var h: int = K.put(w, &"hauler", owner, 0, 20.0, 3000.0)
 	var _a: bool = out.push_back(h)
 	var st: EntityStore = w.store()
 	st.fwd[h] = Vector3(0.0, 1.0, 0.0)
@@ -81,7 +81,7 @@ func test_the_spring_is_critically_damped_with_the_def_time_constant() -> void:
 
 func test_a_second_wreck_takes_its_offset_from_its_rank_in_wreck_slot_order() -> void:
 	var w: SimWorld = K.world()
-	var h: int = K.put(w, &"hauler", K.FOUNDRY_SLOT, 0, 100.0, 3000.0)
+	var h: int = K.put(w, &"hauler", K.FOUNDRY_SLOT, 0, 20.0, 3000.0)
 	var st: EntityStore = w.store()
 	st.fwd[h] = Vector3(0.0, 1.0, 0.0)
 	st.up[h] = st.pos[h].normalized()
@@ -113,7 +113,7 @@ func test_the_wreck_stays_within_10_m_of_the_attach_point_in_a_1_g_turn() -> voi
 	var w: SimWorld = K.world()
 	var t: PackedInt32Array = _tow(w, 0, 1)
 	var st: EntityStore = w.store()
-	var g: float = WorldTestKit.rules().gravity
+	var g: float = WorldTestKit.content().rules.gravity
 	var v: float = 35.0                                                   # hauler v_cruise_loaded
 	var rate: float = g / v                                               # a = v * omega = 1 g
 	var worst: float = 0.0
@@ -170,8 +170,8 @@ func test_a_released_wreck_comes_to_rest_on_the_surface_with_no_velocity() -> vo
 
 func test_a_towing_ship_turns_at_tow_turn_rate_mult_of_its_rate() -> void:
 	var w: SimWorld = K.world()
-	var free: int = K.put(w, &"hauler", 0, 0, 100.0, 3000.0)
-	var tow: int = K.put(w, &"hauler", 0, 0, 100.0, 3500.0)
+	var free: int = K.put(w, &"hauler", 0, 0, 20.0, 3000.0)
+	var tow: int = K.put(w, &"hauler", 0, 0, 20.0, 3500.0)
 	var wr: int = K.wreck_at(w, &"dart", 60.0, K.at(0.0, 3500.0))
 	assert_int(w.economy().salvage.try_attach(tow, wr)).is_equal(Salvage.Hook.OK)
 	var ins: InputSlots = w._inputs

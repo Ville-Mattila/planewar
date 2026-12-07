@@ -46,6 +46,7 @@ func step(t: int, dt: float) -> void:
 	var rules: RulesDef = _defs.rules
 	var st: ShipState = _st
 	var inp: PilotInput = _in
+	var tow_mult: float = common.tow_turn_rate_mult
 	for s: int in _store.ships:
 		var f: int = fl[s]
 		var d: int = did[s] - DefRanges.SHIP_BASE
@@ -64,6 +65,7 @@ func step(t: int, dt: float) -> void:
 		inp.yaw = iy[s]
 		inp.roll = ir[s]
 		inp.buttons = ib[s]
+		st.rate_mult = tow_mult if (f & EntityStore.F_TETHERED) != 0 else 1.0   # GD-37: F_TETHERED on a ship = it tows
 		var _r: ShipState = Kinematics.step_ship(st, inp, table[mini(own[s], WorldDefs.NEUTRAL) * n + d], common, rules,
 			_terrain, dt)
 		p[s] = st.p

@@ -166,7 +166,7 @@ func test_a_dead_hauler_releases_its_wreck_where_it_lies() -> void:
 	var _ev: Array[SimEvent] = K.kill(w, p.x)
 	assert_bool(K.tethered(w, p.y)).is_false()
 	assert_int(w.store().link[p.y]).is_equal(0)
-	assert_vector(w.store().pos[p.y]).is_equal(at)
+	assert_vector(w.store().pos[p.y]).is_equal_approx(at, Vector3.ONE * 1.0)          # GD-37: one follow tick, then on the surface under it (flat datum)
 	assert_bool((w.store().flags[p.y] & EntityStore.F_ALIVE) != 0).is_true()
 	assert_bool(w.economy().salvage.try_attach(K.put(w, &"hauler", 0, 0, 20.0, 3000.0), p.y) == Salvage.Hook.OK).is_true()
 
