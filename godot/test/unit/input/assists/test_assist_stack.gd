@@ -22,13 +22,50 @@ func _profile(level: bool, throttle: bool, cruise: bool, bomb: bool, steer: int 
 	return p
 
 
-func test_invalid_context_passes_input_through() -> void:
-	var raw: PilotInput = AssistKit.raw(0.3, 0.2, 0.1, 0.7, PilotInput.FIRE2)
-	var out: PilotInput = AssistStack.apply(raw, AssistContext.new(), _profile(true, true, true, true), _st, DT)
+func test_invalid_context_writes_no_axis_or_thrust_but_gates_buttons() -> void:
+	var raw: PilotInput = AssistKit.raw(0.3, 0.2, 0.1, 0.7, PilotInput.FIRE2 | PilotInput.DOCK | PilotInput.FIRE1)
+	var p: AssistProfile = _profile(true, true, true, true, AssistProfile.Steer.ARCADE)
+	p.auto_dock = false
+	var out: PilotInput = AssistStack.apply(raw, AssistContext.new(), p, _st, DT)
 	assert_object(out).is_same(raw)
+	assert_float(out.pitch).is_equal(0.3)
+	assert_float(out.yaw).is_equal(0.2)
 	assert_float(out.roll).is_equal(0.1)
 	assert_float(out.thrust).is_equal(0.7)
-	assert_int(out.buttons).is_equal(PilotInput.FIRE2)
+	assert_int(out.buttons).is_equal(PilotInput.FIRE1)   # FIRE2 fails closed, DOCK stripped
+
+
+func test_invalid_context_keeps_buttons_when_gates_are_off() -> void:
+	var p: AssistProfile = _profile(false, false, false, false)
+	var out: PilotInput = AssistStack.apply(AssistKit.raw(0.0, 0.0, 0.0, 0.0, PilotInput.FIRE2 | PilotInput.DOCK), AssistContext.new(), p, _st, DT)
+	assert_int(out.buttons).is_equal(PilotInput.FIRE2 | PilotInput.DOCK)
+
+
+func test_rocket_secondary_passes_at_full_tier() -> void:
+	var c: AssistContext = AssistKit.ctx()
+	c.secondary_is_bomb = false
+	var p: AssistProfile = _profile(false, false, false, true)
+	for i: int in 5:
+		c.bomb_hit_predicted = (i % 2) == 0
+		var out: PilotInput = AssistStack.apply(AssistKit.raw(0.0, 0.0, 0.0, 0.0, PilotInput.FIRE2), c, p, _st, DT)
+		assert_int(out.buttons & PilotInput.FIRE2).is_equal(PilotInput.FIRE2)
+
+
+func test_mouse_aim_off_aim_is_not_neutral_so_auto_level_waits() -> void:
+	var c: AssistContext = AssistKit.ctx()
+	var p: AssistProfile = _profile(true, false, false, false, AssistProfile.Steer.MOUSE_AIM)
+	_st.aim = Vector3(sin(deg_to_rad(-40.0)), 0.0, -cos(deg_to_rad(40.0)))   # 40 deg left of the nose
+	var aim: Vector3 = _st.aim
+	var out: PilotInput = null
+	for i: int in 30:   # 1 s, mouse still
+		out = AssistStack.apply(AssistKit.raw(), c, p, _st, DT)
+	assert_vector(_st.aim).is_equal_approx(aim, Vector3(0.001, 0.001, 0.001))
+	assert_float(out.yaw).is_greater(0.0)   # still turning left toward the aim
+	_st.aim = Vector3(sin(deg_to_rad(-5.0)), 0.0, -cos(deg_to_rad(5.0)))   # within 8 deg: on aim
+	for i: int in 9:
+		out = AssistStack.apply(AssistKit.raw(), c, p, _st, DT)
+	assert_vector(_st.aim).is_equal(Vector3.ZERO)   # auto-level engaged and re-captured the nose
+	assert_float(out.roll).is_equal(0.0)
 
 
 func test_only_auto_throttle_and_cruise_touch_thrust() -> void:
@@ -73,6 +110,7 @@ func test_auto_level_off_never_engages() -> void:
 
 func test_bomb_release_fires_on_first_predicted_tick_and_never_otherwise() -> void:
 	var c: AssistContext = AssistKit.ctx()
+	c.secondary_is_bomb = true
 	var p: AssistProfile = _profile(false, false, false, true)
 	for i: int in 10:   # FIRE2 held, no predicted hit: never leaves
 		c.bomb_hit_predicted = false
@@ -96,6 +134,7 @@ func test_bomb_release_off_passes_fire2_through() -> void:
 
 func test_bomb_release_changes_nothing_else() -> void:
 	var c: AssistContext = AssistKit.ctx()
+	c.secondary_is_bomb = true
 	var p: AssistProfile = _profile(false, false, false, true)
 	var raw: PilotInput = AssistKit.raw(0.2, -0.1, 0.3, 0.4, PilotInput.FIRE2 | PilotInput.BOOST | PilotInput.FIRE1)
 	var out: PilotInput = AssistStack.apply(raw, c, p, _st, DT)
