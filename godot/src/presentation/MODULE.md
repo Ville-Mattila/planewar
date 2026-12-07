@@ -7,7 +7,7 @@ TA-26, ART-03). A change to "Public API" or "Invariants" is a contract change: c
 
 | Field | Value |
 |---|---|
-| Responsibility | Draws the entities a `SimView` exposes: pooled `EntityView` meshes nearest-first up to the tier cap (200 / 400 / 800), `_Far` meshes through per-class MultiMesh pools past the cap or the `_Far` switch, icon glyphs past the icon band; the per-frame `set_local_override` pose of the possessed unit; projectile (six cube faces), trail and decal pools; `VfxRouter` mapping `SimEvent` kinds to pooled effects and the pre-warm list; the shared `unit_lit` material cache. Placeholder primitive meshes stand in until ART-04/05 deliver GLBs. Does not own the planet (`planet/`), the camera, HUD, audio, or any sim state. |
+| Responsibility | Draws the entities a `SimView` exposes: pooled `EntityView` meshes nearest-first up to the tier cap (200 / 400 / 800), `_Far` meshes through per-class MultiMesh pools past the cap or the `_Far` switch, icon glyphs past the icon band; the per-frame `set_local_override` pose of the possessed unit; projectile (six cube faces), trail and decal pools; `VfxRouter` mapping `SimEvent` kinds to pooled effects and the pre-warm list; the shared `unit_lit` material cache. Placeholder primitive meshes stand in until ART-04/05 deliver GLBs. Does not own the planet (`planet/`), the camera, HUD, or any sim state. Audio runtime (ART-25) lives in `audio/` with its own MODULE.md. |
 | Lane owner tier | Sonnet |
 | May depend on | `core`, `content`; named sim types `SimView`, `SimEvent`, `Terrain`; net `NetSimView` (`tools/deps.json`) |
 | Must never touch | the sim beyond `SimView` reads; `net`; `camera`; `ui`; no autoloads; no threads; no hard-coded 6,000 or 8,192 |
@@ -233,9 +233,10 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`. Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
+`godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
 
 ## How to add X
 
 - A new effect: add its row to `VfxCatalog.TABLE`, route it in `VfxRouter.route`, list it in `content/vfx_prewarm.json`; extend `test_vfx_router.gd`.
+- A new sound or bus: see `audio/MODULE.md`.
 - A new view class: give the def `presentation.far_mesh_node`, or extend `EntityClassTable._add` bucketing; keep the group count <= 8.

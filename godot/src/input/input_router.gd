@@ -25,11 +25,16 @@ var gestures: GestureRecognizer = GestureRecognizer.new()
 var rts_mapper: RtsCameraMapper = RtsCameraMapper.new()
 ## FIRE long-press opens the wing radial only while no hostile is within 800 m (06 s3.1); `app` keeps this current.
 var wing_radial_allowed: bool = false
+## Assist stack inputs (UX-07): `app` sets the profile on a tier or settings change and refreshes the context each tick.
+## With either null the raw sample goes out unchanged. TURRET runs only the button gates; GROUND never runs the stack.
+var assist_state: AssistState = AssistState.new()
 
 var _monitor: DeviceMonitor
 var _mode: Mode = Mode.MENU
 var _match_class: int = -1
 var _wing_open: bool = false
+var _profile: AssistProfile = null
+var _context: AssistContext = null
 
 
 func _init() -> void:
@@ -132,8 +137,40 @@ func emit_tick() -> bool:
 		sample.yaw = 0.0
 		sample.roll = 0.0
 		sample.buttons = 0
+	if _profile != null and _context != null:
+		if _mode == Mode.TURRET:
+			AssistStack.gate_buttons(sample, _context, _profile)   # tower pitch / yaw are slew rates: no flight assists
+		elif _mode != Mode.GROUND:
+			sample = _assisted(sample)
 	pilot_input.emit(sample)
 	return true
+
+
+func set_assist_profile(profile: AssistProfile) -> void:
+	_profile = profile
+	if profile != null:
+		gamepad_mapper.invert_pitch = profile.invert_pitch
+		kbm_mapper.invert_pitch = profile.invert_pitch
+		touch_mapper.invert_pitch = profile.invert_pitch
+	assist_state.reset()
+
+
+func set_assist_context(ctx: AssistContext) -> void:
+	_context = ctx
+
+
+func _assisted(sample: PilotInput) -> PilotInput:
+	var st: AssistState = assist_state
+	var pointer: bool = _monitor.active_class == InputClass.Kind.POINTER and not sampler.is_valid()
+	st.mouse_px = kbm_mapper.last_mouse_px if pointer else Vector2.ZERO
+	st.roll_key = kbm_mapper.last_roll_key if pointer else 0.0
+	st.yaw_key = kbm_mapper.last_yaw_key if pointer else 0.0
+	if _mode == Mode.PEEK:
+		st.mouse_px = Vector2.ZERO
+		st.roll_key = 0.0
+		st.yaw_key = 0.0
+	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)
+	return AssistStack.apply(sample, _context, _profile, st, dt)
 
 
 func _mapper_sample() -> PilotInput:

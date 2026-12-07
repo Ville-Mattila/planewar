@@ -3059,7 +3059,8 @@
       " 06 UX-39"
     ],
     "status": "todo",
-    "notes": "R0 B.31 A-154: match_controller enters InputRouter Mode.GROUND only with UX-48's ground mapper; never on the flight mappers."
+    "notes": "R0 B.31 A-154: match_controller enters InputRouter Mode.GROUND only with UX-48's ground mapper; never on the flight mappers.",
+    "acceptance_append": "; `AssistContext.valid` is true on every tick a ship is possessed and its predicted state exists; `secondary_is_bomb` is filled from the possessed ship's secondary weapon def on every possess; `bomb_hit_predicted` comes from the 06 s6.3 predictor with a test at 14 m (true) and 16 m (false) from an enemy structure footprint and from a ground unit; `InputRouter.set_assist_profile` is called on a tier or settings change (Architect ruling PR #249)"
   },
   {
     "id": "APP-01",
@@ -3183,7 +3184,10 @@
       " R0 C3-23",
       " 06 UX-07"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 249,
+    "notes": "input/assists/ (nested MODULE.md); round 2 per Architect ruling R1-R5 (secondary_is_bomb, fail-closed button gates, TURRET gates only, MOUSE_AIM 8 deg neutral); consts until UX-08/UX-62; follow-ups UX-61/62/63"
   },
   {
     "id": "UX-08",
@@ -3201,7 +3205,8 @@
       " R0 B.3 QuickPing",
       " 06 UX-08"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; `assists.json` carries every number UX-07 holds in code, with the same values and a `_doc` citing 06 s3.6: per tier `aim_assist_deg` (6 / 3 / 0) and `aim_assist_k` (0.4 / 0.25 / 0); `aim_range_m` 800, `aim_hold_s` 0.5, `aim_oppose` 0.5, `level_delay_s` 0.25, `theta_trim_deg` 4 with optional per-ship overrides, `throttle_gain_mps` 15, `throttle_brake_mps` 25, `bomb_release_assist` (radius 15 m); and the `CruiseAssist` gains UX-07 holds as consts (heading gain, max bank 30 deg, altitude gain, max climb, yaw span and coordination); `theta_trim_deg` is per ship (06 s3.6) with 4 as the default; `AssistDef` exposes each as a typed field (Architect ruling PR #249)"
   },
   {
     "id": "UX-09",
@@ -3935,7 +3940,10 @@
       "07 s8.2",
       " 07 ART-25"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 248,
+    "notes": "presentation/audio/ (nested MODULE.md); round 2 fixed ALERT kind read from ev.a; needs app wiring (apply_native_limiter, AudioEmitter.update, SfxRouter.drain); nits: layout dB assert, scratch allocs, unknown bus names, structure-hit sounds"
   },
   {
     "id": "ART-34",
@@ -9022,7 +9030,8 @@
     ],
     "status": "todo",
     "merged": null,
-    "notes": "Depends on UX-39 (app/match_controller.gd does not exist yet; found 2026-12-01)."
+    "notes": "Depends on UX-39 (app/match_controller.gd does not exist yet; found 2026-12-01).",
+    "acceptance_append": "; the app calls ChaseHudHost.bind_input(router, store) when it wires the host (UX-58, PR #247)"
   },
   {
     "id": "UX-55",
@@ -9733,7 +9742,8 @@
       "https://github.com/Ville-Mattila/planewar/pull/243#issuecomment-7317482424",
       "docs/reviews/R0-amendments-30.md"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; (5) a register row (next free A-number; A-174 is taken by the C-06 ruling): 06 s3.6 'DOCK bit is sent only if `profile.auto_dock`' is narrowed by A-108: the bit is also sent while a wreck hook is available (UX-63); state whether 04's 'server ignores DOCK from Raw players in ranked' exempts the hook (PR #249 ruling)"
   },
   {
     "id": "UX-58",
@@ -9795,6 +9805,63 @@
       "godot/src/app/MODULE.md",
       "godot/src/camera/MODULE.md",
       "R0 C1-01"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-61",
+    "title": "06 corrections after UX-07: `apply` gains `dt`, yaw signs, AssistProfile fields, MOUSE_AIM neutral",
+    "lane": "docs",
+    "tier": "Haiku",
+    "size_days": 0.25,
+    "depends_on": [
+      "UX-07"
+    ],
+    "milestone": "M3",
+    "acceptance": "06 s2.2 / s2.3 name `AssistStack.apply(raw, ctx, profile, state, dt)` with `dt` = one physics tick, and `AssistState`; the s2.3 `AssistProfile` block lists `aim_assist_k`, `theta_trim_deg`, `level_delay_s`, `throttle_gain_mps`, `throttle_brake_mps`; s3.5 reads `yaw = -0.3 * x'` (ARCADE) and `yaw = clamp(-atan2(ax, az) / 10 deg, -1, 1)` (MOUSE_AIM) with one sentence citing the `PilotInput` signs of `sim/MODULE.md` (yaw + nose left, roll + right wing down); s3.6 Auto-level row: under MOUSE_AIM neutral = no mouse motion, no A/D/Q/E and the nose within 8 deg of the aim vector, and the aim vector is re-captured from the nose when auto-level or cruise engages; Bomb release row: on by default at FULL, a setting can switch it off; s2.3 `AssistContext` block lists `secondary_is_bomb`; s2.3 states the stack runs in FLIGHT and PEEK, in TURRET only the button gates run, never in GROUND; s3.6 states that an invalid context still applies the DOCK gate and withholds FIRE2 when bomb release is on; no other text changes; `validate_content` green (Architect ruling PR #249)",
+    "docs": [
+      "06 s2.3",
+      "06 s3.5",
+      "06 s3.6"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-62",
+    "title": "Assist numbers from `assists.json`: `AssistProfile.build_tuned` + app wiring",
+    "lane": "input+app",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "UX-07",
+      "UX-08",
+      "UX-39"
+    ],
+    "milestone": "M3",
+    "acceptance": "Append `static func build_tuned(match_class: int, active_class: int, ranked: bool, prefs: Dictionary, tuning: Dictionary) -> AssistProfile`; `tuning` is a plain snapshot of `ContentDB.assists` made by `app` (no `deps.json` edge, `input` never touches `ContentDB`); `build` keeps its signature and delegates with the 06 s3.6 defaults; aim range, hold time and opposing-input threshold become `AssistProfile` fields read by `AimAssist`; the `CruiseAssist` gains come from `tuning` too; `match_controller` calls `build_tuned` and sets `theta_trim_deg` for the possessed ship on every possess; test: a changed `assists.json` value changes the profile and the content hash; no assist number other than the defaults in `build` remains as a literal in `src/input/assists/**` (Opus review)",
+    "docs": [
+      "06 P-6",
+      "R0 C2-34",
+      "01 ADR-09"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-63",
+    "title": "DOCK hook reaches the sim when auto-dock is off (R0 A-108 vs 06 s3.6)",
+    "lane": "input+app",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "UX-07",
+      "UX-39"
+    ],
+    "milestone": "M3",
+    "acceptance": "Append `AssistContext.hook_available: bool`, filled by `app` each tick: the possessed ship has a free tow slot and a free wreck within `salvage_hook_m`; the DOCK gate keeps the bit when `profile.auto_dock or ctx.hook_available`; tests: RAW pointer profile with `hook_available` keeps DOCK, without it strips DOCK; if `SimView` cannot answer the wreck query, stop with `BLOCKED` for the Architect; 06 s3.6 Auto-dock row gains the sentence (Opus review)",
+    "docs": [
+      "R0 A-108",
+      "R0 A-164",
+      "06 s3.6"
     ],
     "status": "todo"
   }

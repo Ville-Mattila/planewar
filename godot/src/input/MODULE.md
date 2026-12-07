@@ -4,7 +4,7 @@ Contract for `godot/src/input/**` (06 s2-s3; UX-03). A change to "Public API" or
 update the contract tests first, in the same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines.
 UX-03 lands the router, class detection, glyph selection and the intent catalogue; UX-05 the gamepad and KBM
 DIRECT flight mappers; UX-04 the gesture recognizer and touch flight mapper; UX-48 the ground mapper and the per-mode-set
-remap conflicts. The assist stack is a later task.
+remap conflicts; UX-07 the assist stack.
 
 | Field | Value |
 |---|---|
@@ -13,7 +13,7 @@ remap conflicts. The assist stack is a later task.
 | May depend on | `core`; the sim public type `PilotInput` only (`tools/deps.json`) |
 | Must never touch | `sim` beyond `PilotInput`, `net`, `ui`, `camera`, `presentation`, `content` loaders, `app` |
 | Autoloads used | none |
-| Status | UX-03 (router, class, monitor, intents) and UX-05 (gamepad and KBM DIRECT mappers) and UX-04 (gestures, touch mapper) and UX-48 (ground mapper, I12 mode sets) implemented; assists planned |
+| Status | UX-03 (router, class, monitor, intents) and UX-05 (gamepad and KBM DIRECT mappers) and UX-04 (gestures, touch mapper) and UX-48 (ground mapper, I12 mode sets) and UX-07 (assist stack) implemented |
 
 ## Public API
 
@@ -54,6 +54,9 @@ var ground_mapper: GroundMapper                        # sampled in GROUND by ev
 var gestures: GestureRecognizer                        # fed every ScreenTouch/ScreenDrag; HUD sets its zones
 var rts_mapper: RtsCameraMapper                        # RTS-mode mouse/keyboard/gamepad CAM_* intents (UX-45); HUD sets viewport_size
 var wing_radial_allowed: bool                          # app: true while no hostile within 800 m (06 s3.1)
+var assist_state: AssistState                          # UX-07: per-pilot assist memory; reset by set_assist_profile
+func set_assist_profile(profile: AssistProfile) -> void   # null = raw samples; also sets invert_pitch on the mappers
+func set_assist_context(ctx: AssistContext) -> void       # app refreshes each tick; the stack runs in FLIGHT/PEEK, TURRET button gates only, never GROUND
 func poll_gestures(now_ms: int) -> void                # gesture timers; called every physics tick
 func route_event(event: InputEvent, now_ms: int) -> void
 func emit_rts_tick(dt: float) -> void                  # held-input CAM_ROTATE/TILT/ZOOM (Q/E, RS, RT/LT); RTS only
@@ -120,6 +123,7 @@ enum ThrottleMode { POWER_KEY, LEVER }         # POWER_KEY: W ramps 4/s, S = BRA
 var throttle_mode: ThrottleMode
 var poller: Callable                           # test seam: Callable() -> KbmState
 var bindings: BindingStore                     # remapped keys; null = defaults (needs app: assign the shared store)
+var last_mouse_px: Vector2; var last_roll_key: float; var last_yaw_key: float   # UX-07: last mapped tick, read by MOUSE_AIM (D - A, Q - E)
 func add_mouse_motion(rel: Vector2) -> void
 func current_thrust() -> float
 func sample(dt: float) -> PilotInput
@@ -204,7 +208,8 @@ static func key_from_name(key_name: String) -> int; static func key_label(keycod
 static func binding_label(glyph_set: StringName, device: StringName, code: int) -> String
 static func set_for_class(kind: int, joy_set: StringName) -> StringName         # no KBM glyphs while a gamepad is active
 
-# planned: AssistProfile, AssistContext, AssistStack
+# assists/: AssistProfile, AssistContext, AssistState, AssistStack, AssistMath, ArcadeSteer, MouseAim, AutoLevel, AimAssist,
+# AutoThrottle, CruiseAssist, BombRelease are documented in assists/MODULE.md (UX-07)
 ```
 
 ## Invariants
@@ -229,6 +234,7 @@ static func set_for_class(kind: int, joy_set: StringName) -> StringName         
 - I12: remaps persist to `user://settings/input_map.cfg` and reload over the defaults; every remappable action belongs to one or more mode sets (`content/ui/remap.json` `sets`: `flight`, read in FLIGHT / TURRET / PEEK, and `ground`, read in GROUND); a code on two actions of one device that share a mode set is flagged (`bind` returns the other action, `conflicted` lists both) and never refused; a code on two actions with no common set is not a conflict; mappers read keys and buttons only through `BindingStore`, so remapped inputs drive the same `PilotInput` bits (R0 B.31 A-154).
 - I13: the glyph set follows the device in the same `feed` call that changes the class (no frame of stale glyphs); `Glyphs.set_for_class` never yields `kbm` for GAMEPAD.
 - I14: in GROUND every class is sampled by `GroundMapper` only (R0 B.31 A-154): roll 0; no BOOST, FLIP, DOCK, FIRE2; `invert_pitch` not applied; `pitch` is +1 / -1 / 0 from the barrel actions and never from stick Y, mouse Y or RS; the mouse and RS leave as `FREE_LOOK` with `K_VEC`; FLICK_UP queues no FLIP.
+- I15: the assist stack (UX-07, `assists/MODULE.md`) runs in FLIGHT and PEEK, after the mapper; in TURRET only its two button gates run (tower pitch / yaw are slew rates); never in GROUND.
 - I9: `input` never reads `SimView` and never imports `ui`; world knowledge arrives through a caller-filled context.
 
 ## Data owned
@@ -266,6 +272,7 @@ except the key-bound InputMap scan on key presses (only on press). Not on a sim 
 - `godot/test/unit/input/test_ground_mapper.gd` (per class: drive, steer sign, BRAKE, FIRE1, barrel holds, orbit, no pitch from stick or mouse, no illegal bits, RELEASE edge)
 - `godot/test/unit/input/test_input_router_ground.gd` (GROUND samples the ground mapper, FLIGHT / TURRET / PEEK unchanged, FREE_LOOK orbit, menu flow)
 - `godot/test/unit/input/remap/test_glyphs.gd` (joy-name table, labels per set, same-call glyph swap)
+- `godot/test/unit/input/assists/` (UX-07; see the nested assists MODULE.md; `test_router_assists.gd` covers the router hook)
 - `godot/test/unit/input/test_input_router_touch.gd` (TOUCH sampling, flick -> FLIP, FIRE hold -> WING_RADIAL, RTS intents)
 
 ## How to add X (recipes for the cheapest tier)
@@ -277,8 +284,7 @@ except the key-bound InputMap scan on key presses (only on press). Not on a sim 
 
 - Contract question for the Architect: 06 A11Y-06 asks for full remapping (KBM, gamepad, UI navigation). UX-09 covers keys and pad buttons of the flight actions only; mouse buttons (Fire 1 / Fire 2), axes and UI navigation are fixed. Owner of the remaining coverage: UX-38 or a remap-coverage follow-up.
 
-- UX-07 `AssistStack` runs between mapper and emit and adds
-  ARCADE and MOUSE_AIM steering.
+- Assist-stack open items live in `assists/MODULE.md`.
 - Mapper feel constants are consts in `FlightMath` (06 names no input def; they are client-only and not hashed).
 - `intent` emitters: RTS mouse, keyboard and gamepad camera intents (`RtsCameraMapper`, UX-45; feel constants client-only,
   not hashed); touch gestures in RTS mode (`GestureIntents`: TAP -> SELECT, DOUBLE_TAP -> CAM_TIER_TOGGLE, long-press
