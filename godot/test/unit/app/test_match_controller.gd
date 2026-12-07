@@ -147,18 +147,3 @@ func test_bindings_are_shared_with_the_mappers() -> void:
 	assert_object(_mc.router.ground_mapper.bindings).is_same(_mc.bindings)
 	assert_object(_mc.router.kbm_mapper.bindings).is_same(_mc.bindings)
 	assert_object(_mc.router.gamepad_mapper.bindings).is_same(_mc.bindings)
-
-
-func test_set_assist_profile_follows_class_and_settings() -> void:
-	var seen: Array[int] = []
-	_mc.router.input_class_changed.connect(func(k: int) -> void: seen.append(k))
-	var ev: InputEventJoypadButton = InputEventJoypadButton.new()
-	ev.pressed = true
-	ev.button_index = JOY_BUTTON_A
-	_mc.router.route_event(ev, 1000)
-	assert_int(_mc.router.input_class()).is_equal(InputClass.Kind.GAMEPAD)
-	assert_array(seen).contains([InputClass.Kind.GAMEPAD])
-	assert_int(_mc.router._profile.tier).is_equal(InputClass.TIER_STANDARD)   # gamepad default
-	_mc.apply_settings({"tier": InputClass.TIER_RAW})
-	assert_int(_mc.router._profile.tier).is_equal(InputClass.TIER_RAW)
-	assert_object(_mc.router._context).is_same(_mc.assists.ctx)

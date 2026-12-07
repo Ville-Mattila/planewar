@@ -3,6 +3,8 @@ extends GdUnitTestSuite
 ## ground mapper), AssistContext.valid is true on every possessed-ship tick, secondary_is_bomb is filled from the ship def on
 ## every possess, the pilot input reaches the sim, the render pose interpolates between two ticks.
 
+const DIRECT_RAW: Dictionary = {"tier": 0, "steer": 0}   # InputClass.TIER_RAW, AssistProfile.Steer.DIRECT
+
 var _mc: MatchController
 var _c: ContentSet
 
@@ -142,3 +144,68 @@ func test_submit_stamps_the_local_slot() -> void:
 	var cmd: Command = Command.release(7)
 	assert_int(_mc.submit(cmd).code).is_not_equal(CommandResult.Code.ACCEPTED)   # nothing possessed
 	assert_int(cmd.player).is_equal(0)
+
+
+func _held_input() -> PilotInput:
+	var p: PilotInput = PilotInput.new()
+	p.thrust = 0.7
+	p.pitch = 0.2
+	return p
+
+
+## Save while possessing a Dart with a held input; the loaded controller resumes the possession and the run stays identical.
+func test_save_load_while_possessing_resumes_possession_and_stays_identical() -> void:
+	var id: int = _spawn_ship(&"dart")
+	_mc.router.sampler = _held_input
+	_mc.apply_settings(DIRECT_RAW)   # AssistState (aim capture, cruise) is client memory, not saved: compare the raw path
+	_possess(id)
+	for _i: int in 20:
+		_mc.tick_once()
+	var bytes: PackedByteArray = _mc.save_bytes()
+	var ref: Array[PackedByteArray] = []
+	for _i: int in 60:
+		_mc.tick_once()
+		ref.append(_mc.world().serialize())
+	var other: MatchController = auto_free(MatchController.new()) as MatchController
+	other.router.sampler = _held_input
+	other.apply_settings(DIRECT_RAW)
+	var res: Result = other.load_bytes(bytes, _c)
+	assert_bool(res.ok).override_failure_message(res.message).is_true()
+	assert_int(other.possessed_id).is_equal(id)
+	assert_int(other.router.current_mode()).is_equal(InputRouter.Mode.FLIGHT)
+	assert_bool(other.assists.ctx.valid).is_true()
+	assert_bool(other.assists.ctx.secondary_is_bomb).is_true()
+	assert_bool(other.render.has_pose).is_true()
+	for k: int in 60:
+		other.tick_once()
+		assert_bool(other.world().serialize() == ref[k]).override_failure_message("diverged at +%d" % k).is_true()
+	assert_int(other.tick()).is_equal(_mc.tick())
+	assert_bool(other.world().serialize() == ref[59]).override_failure_message("diverged after the load").is_true()
+
+## Assist profile through behaviour: FIRE2 held on a bomb ship is cleared by the Full-tier bomb release (no enemy below) and
+## passes at Raw; a settings change and an input class change both keep the profile in force.
+func test_assist_profile_changes_the_delivered_input() -> void:
+	var id: int = _spawn_ship(&"dart")
+	_possess(id)
+	_mc.router.sampler = func() -> PilotInput:
+		var p: PilotInput = PilotInput.new()
+		p.buttons = PilotInput.FIRE2
+		return p
+	var seen: Array[PilotInput] = []
+	_mc.router.pilot_input.connect(func(p: PilotInput) -> void: seen.append(p))
+	_mc.apply_settings({"tier": InputClass.TIER_RAW})
+	_mc.tick_once()
+	assert_int(seen.back().buttons & PilotInput.FIRE2).is_equal(PilotInput.FIRE2)
+	_mc.apply_settings({"tier": InputClass.TIER_FULL})
+	_mc.tick_once()
+	assert_int(seen.back().buttons & PilotInput.FIRE2).is_equal(0)
+	var ev: InputEventJoypadButton = InputEventJoypadButton.new()
+	ev.pressed = true
+	ev.button_index = JOY_BUTTON_A
+	_mc.router.route_event(ev, 1000)
+	assert_int(_mc.router.input_class()).is_equal(InputClass.Kind.GAMEPAD)
+	_mc.tick_once()
+	assert_int(seen.back().buttons & PilotInput.FIRE2).is_equal(0)   # still Full after the class change rebuilt the profile
+	_mc.apply_settings({"tier": InputClass.TIER_RAW})
+	_mc.tick_once()
+	assert_int(seen.back().buttons & PilotInput.FIRE2).is_equal(PilotInput.FIRE2)

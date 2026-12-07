@@ -119,7 +119,7 @@ static func _toward(feat: Dictionary, slot: int) -> Vector3:
 	return Vector3.ZERO
 
 
-## `needs sim`: load_map should mark Cold Trap cells itself; the AI kits do this by hand today and so does this.
+## Stopgap until GD-61: `SimWorld.load_map` will mark the Cold Trap cells itself and this (and the AI kit's copy) is deleted.
 static func _mark_cold_traps(w: SimWorld, feat: Dictionary) -> void:
 	for e: Variant in _list(feat.get("nodes", [])):
 		var n: Dictionary = _dict(e)

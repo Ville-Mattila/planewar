@@ -103,12 +103,11 @@ class_name LocalRenderPose extends RefCounted   # UX-39: two-tick interpolation 
 var has_pose: bool
 func reset() -> void;  func push(pos: Vector3, basis: Basis) -> void;  func sample(alpha: float) -> Transform3D
 
-class_name BombPredictor extends RefCounted     # UX-39: 06 s6.3 predictor, 15 Hz, 8 s, Ballistics.predict_impact
+class_name BombPredictor extends RefCounted     # UX-39: 06 s6.3 predictor, 15 Hz, 8 s, Ballistics.predict_impact; structures measured as the bomb measures them (CB4 rectangle, not a disc)
 const HZ: int; const HORIZON_S: float; const HIT_RADIUS_M: float   # 15, 8.0, 15.0
 func _init(content: ContentSet) -> void
-static func cell_m() -> float
 func impact(p: Vector3, v: Vector3, terrain: Terrain) -> Vector4               # xyz, w time; Ballistics.NO_IMPACT
-func hit_at(point: Vector3, team: int, view: SimView) -> bool                  # enemy structure footprint (centre disc of max(w, h) / 2 cells) or enemy ground unit centre within 15 m
+func hit_at(point: Vector3, team: int, view: SimView) -> bool                  # enemy structure footprint (the CB4 rectangle: Blast.rect_distance on SimView.basis, footprint[0] cells along fwd x up, [1] along fwd) or enemy ground unit centre within 15 m
 func hit_predicted(id: int, view: SimView, terrain: Terrain) -> bool
 
 class_name AssistContextFiller extends RefCounted   # UX-39: fills the possessed ship's AssistContext each tick
@@ -143,9 +142,10 @@ func apply_settings(prefs: Dictionary) -> void                          # InputR
 - `back()` asks `handle_back()` first, then pops; at an empty stack on `MAIN_MENU` it emits `quit_requested` (native only).
 - B on gamepad arrives only as `Intents.BACK`; keyboard Esc (`ui_cancel`, key events only, joypad events ignored so one press pops once) and `NOTIFICATION_WM_GO_BACK_REQUEST` all call `back()`; `quit_on_go_back` is false.
 - `CameraIntentDriver` reacts to `Intents.CAM_*` and `BUILD_ARM` only while the router is in `RTS`; in any other mode intents are ignored, held pan stops and an open grab ends, so flight modes never move the orbit camera. `CAM_PAN_VEL` is a held stick deflection (|vel| <= 1); a larger vector is a touch fling already carried by `grab_end` and is ignored.
-- M1 (UX-39): one tick is `poll_gestures` -> `emit_rts_tick` -> `router.emit_tick` -> the possessed entity's input as `Command.pilot(local_slot, tick + 1)` through `SimWorld.apply_command` (what `ServerIngress` calls for a peer) -> `ServerSession.tick()` -> possession follow-up; the router's own `_physics_process` is off, so exactly one sample per sim tick.
-- M2: `AssistContext.valid` is true after every tick on which the local slot possesses a live ship, false otherwise; `secondary_is_bomb` is read from the ship def's secondary weapon (`kind == bomb`) on every possess; `bomb_hit_predicted` is the 06 s6.3 predictor at 15 Hz (held between runs) and only while the secondary is a bomb; `InputRouter.set_assist_profile` runs at start, on `input_class_changed` and on `apply_settings`.
+- M1 (UX-39): one tick is `poll_gestures` -> `emit_rts_tick` -> `router.emit_tick` -> the possessed entity's input as `Command.pilot(local_slot, tick + 1)` through `SimWorld.apply_command` (what `ServerIngress` calls for a peer) -> `ServerSession.tick()` -> possession follow-up; the router's own `_physics_process` is off, so exactly one sample per sim tick. The controller creates no `DeviceMonitor`: the router owns it and class and glyphs are read through the router (Architect ruling PR #259).
+- M2: `AssistContext.valid` is true after every tick on which the local slot possesses a live ship, false otherwise; `secondary_is_bomb` is read from the ship def's secondary weapon (`kind == bomb`) on every possess; `bomb_hit_predicted` is the 06 s6.3 predictor at 15 Hz (held between runs) and only while the secondary is a bomb; structure distance = `Blast.rect_distance` on `SimView.basis` (the CB4 rectangle, `WorldDefs.build_cell_m()`), ground unit = centre distance; `InputRouter.set_assist_profile` runs at start, on `input_class_changed` and on `apply_settings`.
 - M3: the router mode follows the possessed kind: ship FLIGHT, ground unit GROUND (UX-48's mapper; never the flight mappers), structure TURRET, nothing RTS; pause puts it in MENU and resume restores the mode of the moment.
+- M6: a load seeds the fresh session's possession table from `SimView.player_state(local_slot).possessed` and follows it at once (mode, context, pose); `AssistState` (aim capture, cruise) is client memory and restarts on load.
 - M4: a save is `SimWorld.serialize` (world, RNG, tick, AiDriver bytes) in a `MatchSave`; load rebuilds the driver with `AiSession.make` before `SimWorld.deserialize` (S4), so the next tick is the saved tick + 1 and the run stays byte-identical to an uninterrupted one. A load while paused stays paused. Every tick is a boundary: nothing is saved mid-tick.
 - M5: a stall pays at most `MAX_CATCH_UP` ticks; the rest of the debt is dropped. The offline session runs on the main thread (`ServerSession.tick()` with no peers).
 - Every shown screen ends with a focus owner inside it (`initial_focus()` or the first focusable descendant).
@@ -162,4 +162,4 @@ func apply_settings(prefs: Dictionary) -> void                          # InputR
 ## Open items
 
 - Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
-- UX-39: `InputRouter` owns its `DeviceMonitor` (no setter), so the controller reads class and glyphs through the router. `needs sim`: `SimWorld.load_map` should mark Cold Trap cells in the build grid (the AI kits and `MatchWorldBuilder` do it by hand). `needs server`: `ServerSession.tick()` fills and encodes the snapshot frame even with no peer and no replay (perf note in the PR). `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
+- UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.

@@ -106,6 +106,11 @@ func _adopt(p_setup: MatchSetup, content: ContentSet, w: SimWorld, d: AiDriver) 
 	else:
 		router.set_mode(InputRouter.Mode.RTS)
 	possession_changed.emit(0)
+	# A load: the sim still holds the possession, the fresh session's table is empty. Seed it from the view, then follow.
+	var ps: PlayerStateView = w.view().player_state(p_setup.local_slot)
+	if ps != null and ps.possessed != 0 and p_setup.local_slot >= 0 and p_setup.local_slot < ServerSession.SLOTS:
+		_session.possessed[p_setup.local_slot] = ps.possessed
+		_follow_possession()
 
 
 func is_running() -> bool:
