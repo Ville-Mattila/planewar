@@ -2989,9 +2989,11 @@
       " R0 C2-04",
       " 04 NET-15"
     ],
-    "status": "todo",
+    "status": "done",
     "acceptance_append": "; R0 B.19 A-101: on join and on every KeyframePolicy trigger the ServerSession sends ENTITY_META for every record's index on channel 3 before the KEYFRAME, then TEAM_DETAIL(FULL) for scope ALL only; a LocalTransport test asserts the channel-3 order META -> KEYFRAME -> TEAM_DETAIL(FULL) and that the client decodes the KEYFRAME without a MISSING_ROSTER hold",
-    "notes": "NET-51: ServerSession must pass the tick ShotBuffer to ReplayWriter.record_tick(..., shots) so recordings contain FrameType.PROJECTILES."
+    "notes": "ServerSession.tick + TickBudget, join gating (A-101 order, hold <= one tier-C period), add_bot -> void (A-180), private _BOT_TIERS stopgap until AI-28/NET-22 (A-181); dev-box row-12 p95 17-30 ms vs 4.0 report-only (NET-64); shots inferred from projectile slots until a sim shot record",
+    "merged": "2026-12-07",
+    "pr": 254
   },
   {
     "id": "NET-17",
