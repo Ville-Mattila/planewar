@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pings.schema.json",
+  "title": "PingsDef (godot/content/ui/pings.json)",
+  "$comment": "06 s9.5 / R0 B.3 QuickPing.Kind; the ordinal and name parity rule is validate_content.py check_pings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_doc",
+    "pings"
+  ],
+  "properties": {
+    "_doc": {
+      "type": "string"
+    },
+    "pings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ordinal",
+          "name",
+          "id"
+        ],
+        "properties": {
+          "ordinal": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
