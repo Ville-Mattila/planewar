@@ -9976,7 +9976,10 @@
       "https://github.com/Ville-Mattila/planewar/pull/253",
       "docs/reviews/R0-resolution-register.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 258,
+    "notes": "R0 B.38 A-177..A-179, 03 s5.2/s5.7/s13 erratum; review round 2 approve"
   },
   {
     "id": "PM-12",
