@@ -350,3 +350,19 @@ func test_pilot_block_boost_cooldown01_and_service01() -> void:
 	p.service_refuel = 255
 	p.service_rearm = 0
 	assert_vector(p.service01()).is_equal(Vector3(1.0, 0.0, 0.0))
+
+
+## NET-65 (R0 A-178): the pilot block's TOWING bit never leaks into SimView.dock_state: every DockState value reads back as
+## written with towing on and off.
+func test_dock_state_is_unchanged_for_every_value_with_towing_on_and_off() -> void:
+	var _f: BaselineFrame = _full(10, 0, _p0(), Vector3.ZERO, Quaternion.IDENTITY)
+	_view.sample(10.0)
+	_view.possessed_index = I
+	for ds: int in 4:
+		for tow: bool in [false, true]:
+			var p: PilotBlock = PilotBlock.new()
+			p.dock_state = ds
+			p.towing = tow
+			assert_bool(_dec.pilot.read(p.to_bytes(), 0)).is_true()
+			_dec.pilot_tick = 10
+			assert_int(_view.dock_state(_id())).is_equal(ds)

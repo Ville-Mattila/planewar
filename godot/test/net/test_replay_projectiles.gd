@@ -7,7 +7,7 @@ extends GdUnitTestSuite
 const TICKS: int = 3600
 ## SHA-256 of the inflated stream over the ProjectileRig scene (_projectile_raw). WITHOUT_SHOTS was measured on main
 ## before NET-51 (a null ShotBuffer must change no byte); WITH_SHOTS adds the PROJECTILES frames.
-## NET-61 re-pinned both (PROTOCOL_VERSION 1 -> 2, R0 B.31 A-152): the scene has no barrel def, so the only changed bytes
+## NET-63 / NET-65 re-pinned for PROTOCOL_VERSION 3 / 4, version byte only (the V1 check below). NET-61 re-pinned both (PROTOCOL_VERSION 1 -> 2, R0 B.31 A-152): the scene has no barrel def, so the only changed bytes
 ## are the header's protocol_version u16 at offset 4; with it written back to 1 the stream hashes to the pre-NET-61 pins.
 const SHA_WITHOUT_SHOTS: String = "4b0b6d897502d6911bf3e05c54f2078ccf1d4e8314ff3fb8b3659be1a82d3cd3"
 const SHA_WITH_SHOTS: String = "e613f7009b9189733d4eeaff42b6b591ac8330949bb6cb9834c9d6e43726e593"
