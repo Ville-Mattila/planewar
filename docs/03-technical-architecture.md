@@ -639,7 +639,7 @@ class_name Kinematics          # all static, pure, no Node access, no RNG, no Ti
 class_name ShipState extends RefCounted        # sim/ship_state.gd: its own file (ADR-14 one public class per file; R0 B.8 A-7)
 var p: Vector3; var v: Vector3; var fwd: Vector3; var up: Vector3; var rates: Vector3
 var boost_time: float; var flip_time: float; var fuel: float
-var terrain_hit: bool; var hit_normal_speed: float; var ceiling_forced: bool; var over_dive_excess: float
+var terrain_hit: bool; var hit_normal_speed: float; var ceiling_forced: bool; var over_dive_excess: float; var rate_mult: float = 1.0   # rate_mult: caller-set input, appended last (R0 B.38 A-178)
 class_name ProjectileState extends RefCounted  # sim/projectile_state.gd (R0 B.8 A-8): p, v after one step; one reused scratch per ProjectileMotion
 static func step_ship(s: ShipState, input: PilotInput, def: ShipDef, common: FlightCommonDef, rules: RulesDef, terrain: Terrain, dt: float) -> ShipState
 static func step_projectile(p: Vector3, v: Vector3, def: ProjectileDef, rules: RulesDef, dt: float, out: ProjectileState = null) -> ProjectileState
@@ -650,7 +650,7 @@ static func k_up_effective(v_fwd: float, def: ShipDef, rules: RulesDef) -> float
 
 `step_projectile` fills and returns `out` when one is passed (R0 B.9 A-12): `ProjectileMotion` passes its one reused scratch, so the 2,000-projectile step allocates nothing (TA-12 measured the per-call `ProjectileState.new()` at ~65 % of a 2.0-2.3 ms step against the 2.5 ms row of 4.2); with `out` omitted it allocates, which is what 05's `Ballistics.predict_impact` and 06's bomb-sight `Callable` wrapper may keep doing. Existing call sites are unchanged.
 
-`step_ship` takes and returns a `ShipState` object rather than writing SoA arrays so the identical function runs on the client prediction buffer (ADR-07). The server-side `ShipMotion.step_all()` copies slot fields into a reused `ShipState`, calls `step_ship`, and writes back; the copy is ~12 field moves and is in the 6 us budget of 4.2. `def` is the doctrine-resolved `ShipDef` of the owning player (`ResolvedDefs`). `Terrain` is passed for the impact test only; it is read-only and identical on both ends.
+`step_ship` takes and returns a `ShipState` object rather than writing SoA arrays so the identical function runs on the client prediction buffer (ADR-07). The server-side `ShipMotion.step_all()` copies slot fields into a reused `ShipState`, calls `step_ship`, and writes back; the copy is ~12 field moves and is in the 6 us budget of 4.2. `def` is the doctrine-resolved `ShipDef` of the owning player (`ResolvedDefs`). `Terrain` is passed for the impact test only; it is read-only and identical on both ends. `ShipState.rate_mult` (R0 B.38 A-178, GD-37) is an input, not state: it scales the commanded pitch / yaw / roll rate targets only (the rate acceleration, the scripted flip and auto-level are unchanged), `step_ship` never writes it, and it is neither saved nor serialized. Every caller sets it before every call: `ShipMotion` to `flight_common.tow_turn_rate_mult` while the ship has F_TETHERED and to 1.0 otherwise; client `Prediction` from the pilot block's `TOWING` bit (04 s3.3, NET-65 / NET-18), 1.0 until the first pilot block.
 
 ### 5.3 The step (normative order)
 
@@ -752,7 +752,7 @@ The AI hook (3, 4.1) writes one `PilotInput` per tick per AI-driven entity into 
 
 ### 5.7 Tow tether (kinematic link, R0 C3-17)
 
-A towed wreck is not simulated as a pendulum. While a Hauler tows (`link[wreck]` = the Hauler's EntityId, flags bit7 TETHERED on both; R0 B.20 A-104, no side table), its anchor point is `HP_Tether` offset by `tether_len_m` (25) behind and `tether_drop_m` (8) below in the Hauler's body frame (a second wreck takes its offset from its attach slot, derived from wreck-slot order); each tick in step 5 the wreck's position follows the anchor through a critically damped spring with time constant `tether_tau_s` (0.4), using the wreck's own `pos` and `vel` (no extra state, no FORMAT change), and takes the Hauler's orientation; the towed wreck has no collision. Hooking and delivery are `Salvage`'s (step 10, `salvage_hook_m` / `salvage_deliver_m`, A-105); a ship that lands drops its tows first. While towing, the Hauler's turn rates are multiplied by `tow_turn_rate_mult` (0.6). All values from `flight_common` (02). Visible swing is presentation only (07 `vfx_tether` sway). Acceptance (GD-37): the wreck stays within 10 m of the attach point in a 1 g turn; tow released on Hauler death.
+A towed wreck is not simulated as a pendulum. While a Hauler tows (`link[wreck]` = the Hauler's EntityId, flags bit7 TETHERED on both; R0 B.20 A-104, no side table), its anchor point is `HP_Tether` offset by `tether_len_m` (25) behind and `tether_drop_m` (8) below in the Hauler's body frame (a second wreck takes its offset from its attach slot, derived from wreck-slot order); each tick in step 5 the wreck's position follows the anchor through a critically damped spring with time constant `tether_tau_s` (0.4), using the wreck's own `pos` and `vel` (no extra state, no FORMAT change), and takes the Hauler's orientation; the towed wreck has no collision. Hooking and delivery are `Salvage`'s (step 10, `salvage_hook_m` / `salvage_deliver_m`, A-105); a ship that lands drops its tows first. While towing, the Hauler's turn rates are multiplied by `tow_turn_rate_mult` (0.6) through `ShipState.rate_mult` (5.2, R0 B.38 A-178). A released wreck rests on the terrain surface point of its radial with `vel` 0, set in the release itself; there is no fall pass in v1 (R0 B.38 A-179). All values from `flight_common` (02). Visible swing is presentation only (07 `vfx_tether` sway). Acceptance (GD-37): the wreck stays within 10 m of the attach point in a 1 g turn; tow released on Hauler death.
 
 ---
 
@@ -1278,7 +1278,7 @@ Three tiers, **LOW / MEDIUM / HIGH** (one naming everywhere, R0 C2-29), stored a
 | Visible chunks cap | 90 | 120 | 150 |
 | Entity views cap (individually drawn meshes; rest via `_Far` pools, 10.1) | **200** | **400** | **800** |
 | Projectile pool | 1,024 | 2,048 | 2,048 |
-| Particles (live quads; 07 caps) | 1,000 | 2,000 | 4,000 |
+| Particles (live quads; 07 s6 caps, `particle_quads_cap`) | 500 | 1,000 | 2,000 |
 | Trails | off | on, 512 segments | on, 1,024 |
 | Local lights | 4 | 8 | 16 (8 per mesh still) |
 | Icon band starts | 1,800 m | 2,500 m | 2,500 m |
@@ -1912,3 +1912,4 @@ Every register row applied (R0 = `docs/reviews/R0-resolution-register.md`) and t
 | R0 B.31 A-152, A-153 (CONTRACT-0 amendments 25, 2026-11-19) | 4.1, 15.4 | GD-50 (PR #182): step 5 gains `BarrelSlew.step` after `GroundMotion.step` (ground `pitch` = barrel elevation rate); `SimView.barrel_elevation(id) -> float` appended; the barrel state is a saved section after the entity store (`SimSerialize.FORMAT` 18), not an `EntityStore` field (3.2 unchanged) |
 | R0 B.33 A-157..A-159 (CONTRACT-0 amendments 27, 2026-11-27) | 3.7, 6.4, 7.6 | PM-06 (BUG-3 PR #190 review): every structure has a radial `up` (GD-52 aligns `MapRelays`); the landing band's upper bound follows the sim terrain where it stands above the pad plane (BUG-6); vision between ground-level entities in a basin is the ADR-05 horizon rule, intended (GD-53 pins it) |
 | R0 B.37 A-173, A-175 (CONTRACT-0 amendments 31, 2026-12-07) | 6.1, 8.3 | PM-10: 6.1 ship-vs-structure row, the body is the footprint column at every altitude (GD-42, PR #242; "below the pad plane the sphere-sphere test applies" is replaced); 8.3 needs no edit, the `pslope.u8` row and the pairing sentence landed with TA-54 (PR #243), A-173 is their register row |
+| R0 B.38 A-178, A-179 (CONTRACT-0 amendments 32, 2026-12-07) | 5.2, 5.7, 13 | PM-11: 5.2 `ShipState` gains `rate_mult` (caller-set input, GD-37 PR #252) with the caller rule; 5.7 names it as the carrier of the tow turn cap and states the release rest (surface point of the wreck's radial, `vel` 0, no fall pass); 13 erratum, no decision: the Particles row printed 1,000 / 2,000 / 4,000 while deferring to 07, and now reads the 07 s6 / `quality_tiers.json` caps 500 / 1,000 / 2,000 (PR #250 Architect ruling; TA-47, R0 B.9 A-22; no data changes) |
