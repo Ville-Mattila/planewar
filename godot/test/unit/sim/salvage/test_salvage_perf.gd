@@ -69,9 +69,9 @@ func test_the_tow_follow_pass_at_the_standard_cap_is_cheap() -> void:
 	for _i: int in REPS:
 		fol.step(1.0 / 30.0)
 	var us: float = float(Time.get_ticks_usec() - t0) / float(REPS)
-	assert_bool(PerfGate.check("tow_follow_200_wrecks_16_tows", us, BOUND_US, "03 s4.2 row 2 (kinematics), GD-37 W14")).is_true()
+	assert_bool(PerfGate.check("tow_follow_200_wrecks_16_tows", us, BOUND_US, "03 s4.2 step 5 Kinematics, GD-37 W14 (200 us = the reused row-10 bound)")).is_true()
 	var empty: SimWorld = K.world()
 	var t1: int = Time.get_ticks_usec()
 	for _i: int in 10000:
 		empty.economy().salvage.follow.step(1.0 / 30.0)
-	assert_bool(PerfGate.check("tow_follow_no_wrecks", float(Time.get_ticks_usec() - t1) / 10000.0, 5.0, "03 s4.2 row 2 (kinematics), GD-37 W14")).is_true()
+	assert_bool(PerfGate.check("tow_follow_no_wrecks", float(Time.get_ticks_usec() - t1) / 10000.0, 5.0, "03 s4.2 step 5 Kinematics, GD-37 W14 (200 us = the reused row-10 bound)")).is_true()
