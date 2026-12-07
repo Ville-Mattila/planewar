@@ -3,10 +3,12 @@ extends GdUnitTestSuite
 ## phases, nearest-rank percentiles over the ring, the window wraps, and export / line carry every phase and row 12.
 
 
-func _spin(us: int) -> void:
-	var t0: int = Time.get_ticks_usec()
-	while Time.get_ticks_usec() - t0 < us:
-		pass
+## Busy work (no clock read in this file, R0 B.17 A-97): returns a value so the loop is not dead code.
+func _work(n: int) -> int:
+	var acc: int = 0
+	for i: int in n:
+		acc = (acc * 31 + i) & 0xFFFFFF
+	return acc
 
 
 func test_current_names_the_running_phase_and_ends_none() -> void:
@@ -22,21 +24,24 @@ func test_current_names_the_running_phase_and_ends_none() -> void:
 	assert_int(TickBudget.NAMES.size()).is_equal(TickBudget.PHASE_COUNT)
 
 
-func test_phase_times_add_up_to_at_most_the_total() -> void:
+func test_phase_times_add_up_to_at_most_the_total_and_land_in_their_phase() -> void:
 	var b: TickBudget = TickBudget.new()
+	var sink: int = 0
 	for _t: int in 5:
 		b.begin()
 		for p: int in TickBudget.PHASE_COUNT:
 			if p == TickBudget.Phase.SIM:
-				_spin(2000)
+				sink += _work(200000)
 			b.mark(p)
 		b.end()
+	assert_int(sink).is_greater(0)
 	var sum: int = 0
 	for p: int in TickBudget.PHASE_COUNT:
 		sum += b.last_us[p]
 	assert_int(b.last_us[TickBudget.TOTAL]).is_greater_equal(sum)
-	assert_int(b.last_us[TickBudget.Phase.SIM]).is_greater_equal(2000)
-	assert_int(b.percentile_us(TickBudget.Phase.SIM, 0.5)).is_greater_equal(2000)
+	for p: int in TickBudget.PHASE_COUNT:
+		if p != TickBudget.Phase.SIM:
+			assert_int(b.percentile_us(TickBudget.Phase.SIM, 0.5)).is_greater(b.percentile_us(p, 0.5))
 
 
 func test_percentiles_are_nearest_rank_over_a_wrapping_window() -> void:
