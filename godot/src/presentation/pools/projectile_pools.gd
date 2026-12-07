@@ -13,6 +13,7 @@ const WIDTH_M: float = 0.3
 const NEUTRAL: Color = Color(1.0, 0.91, 0.66)
 
 var faces: Array[MultiMeshPool] = []
+var weapon_driver: WeaponVfxDriver = null   ## optional (ART-42): fed the drawn ids so shots get muzzle / flame / beam
 var dropped: int = 0   ## projectiles skipped in the last sync because a face pool was full
 
 var _team_color: PackedColorArray = PackedColorArray()
@@ -61,6 +62,8 @@ func sync(view: SimView, ids: PackedInt32Array) -> void:
 			dropped += 1
 	for f: MultiMeshPool in faces:
 		f.commit()
+	if weapon_driver != null:
+		var _n: int = weapon_driver.observe(view, ids)
 
 
 func draw_calls() -> int:

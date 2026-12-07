@@ -11,6 +11,7 @@ var teams: Dictionary = {}       ## id -> team
 var hps: Dictionary = {}         ## id -> hp01
 var radii: Dictionary = {}       ## id -> metres
 var velocities: Dictionary = {}  ## id -> Vector3
+var owners: Dictionary = {}      ## id -> owner slot (default -1)
 
 
 func put(slot: int, p: Vector3, def: int, team: int = 0, r: float = 6.0, hp: float = 1.0, wreck: bool = false) -> int:
@@ -77,3 +78,7 @@ func read_poses(pids: PackedInt32Array, out_pos: PackedVector3Array, out_rot: Pa
 		if positions.has(pids[i]):
 			alive_n += 1
 	return alive_n
+
+
+func owner(id: int) -> int:
+	return owners.get(id, -1)

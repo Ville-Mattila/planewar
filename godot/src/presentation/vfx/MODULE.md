@@ -4,7 +4,7 @@ Pooled effects of `godot/src/presentation/vfx/` (TA-26 `VfxRouter`/`VfxPool`; AR
 
 | Field | Value |
 |---|---|
-| Responsibility | `VfxRouter` maps `SimEvent` kinds to pooled effects; `VfxPool` recycles hidden effect nodes under per-id live caps and a tier particle-quad budget; `DebrisPool` (200 ballistic chunks, 3 MultiMeshes); `WeaponVfx` (muzzle, rocket flame, flak burst, rail beam); `VfxCatalog` placeholder looks; `VfxPrewarm`. Scorch quads (`DecalPool`) and tracers (`ProjectilePools`) live in `presentation/pools/` |
+| Responsibility | `VfxRouter` maps `SimEvent` kinds to pooled effects; `VfxPool` recycles hidden effect nodes under per-id live caps and a tier particle-quad budget; `DebrisPool` (200 ballistic chunks, 3 MultiMeshes); `WeaponVfx` (muzzle, rocket flame, flak burst, rail beam) driven by `WeaponVfxDriver` (new slug = muzzle, rocket = muzzle + flame every 6 syncs, rail = beam; local FIRE1 press = `local_fire`; flak not driven: `needs sim: SimView flak burst accessor`); `VfxCatalog` placeholder looks; `VfxPrewarm`. Scorch quads (`DecalPool`) and tracers (`ProjectilePools`) live in `presentation/pools/` |
 | Lane owner tier | Sonnet |
 | Status | implemented (TA-26, ART-16); looks are placeholders until ART-13 |
 
@@ -64,6 +64,18 @@ func rocket_flame(pos: Vector3, dir: Vector3) -> bool
 func flak_burst(pos: Vector3) -> bool
 func rail_beam(from: Vector3, to: Vector3) -> bool
 
+class_name WeaponVfxDriver extends RefCounted   # ART-42: ProjectilePools.weapon_driver feeds observe() the drawn ids
+enum Cls { NONE, SLUG, ROCKET, RAIL, FLAK }
+const FLAME_EVERY_SYNCS: int = 6
+const RAIL_BEAM_S: float = 0.2
+var vfx: WeaponVfx = null
+var local_owner: int = -1
+var spawned: int = 0
+static func classify(def_id: StringName) -> int
+func setup(defs: Array[ProjectileDef]) -> void
+func local_fire(pos: Vector3, dir: Vector3) -> bool
+func observe(view: SimView, ids: PackedInt32Array) -> int
+
 class_name VfxPrewarm extends RefCounted
 const LIST_PATH: String = "res://content/vfx_prewarm.json"
 static func load_list(path: String = LIST_PATH) -> PackedStringArray
@@ -96,7 +108,7 @@ func drain(events: Array[SimEvent], view: SimView) -> int
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`. Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (indicative, dev box; pinned-runner row is ART-41): saturated 2,000-quad stress (`peak_quads == quad_cap`, 200 debris chunks, 700 slots) adds p50 3.36 / 3.74 / 3.80 ms over the empty scene in three A/B runs, i.e. over the 2 ms gate on this box (Ryzen AI 9 HX 370, RTX 5070 Laptop); not tuned to pass.
+`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`, `godot/test/unit/presentation/test_weapon_vfx_driver.gd` (ART-42). Demo/screenshot: `godot/scenes/presentation/vfx/weapon_vfx_demo.tscn` (`-- --frames=N --shot=<png>`). Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (indicative, dev box; pinned-runner row is ART-41): saturated 2,000-quad stress (`peak_quads == quad_cap`, 200 debris chunks, 700 slots) adds p50 3.36 / 3.74 / 3.80 ms over the empty scene in three A/B runs, i.e. over the 2 ms gate on this box (Ryzen AI 9 HX 370, RTX 5070 Laptop); not tuned to pass.
 
 ## How to add X
 
