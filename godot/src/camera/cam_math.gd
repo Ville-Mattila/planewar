@@ -14,6 +14,10 @@ const NEAR_ALT_RISE: float = 16.0
 ## Far plane, always (ADR-02).
 const FAR_PLANE: float = 40000.0
 
+## Transition hop (06 s5.4): hg gains 4 s (1 - s) max(0, HOP_K R gamma - max(h0, h1)); never below HOP_FLOOR_M.
+const HOP_K: float = 0.5
+const HOP_FLOOR_M: float = 2.0
+
 const _PERP_EPS2: float = 1e-6
 const _VIEW_EPS2: float = 1e-10
 const _ROLL_FREE_DEG: float = 90.0
@@ -21,6 +25,8 @@ const _ROLL_NONE_DEG: float = 150.0
 const _ROLL_CLAMP_DEG: float = 30.0
 const _VERTICAL_COS_LO: float = 0.8191520442889918   # cos 35 deg
 const _VERTICAL_COS_HI: float = 0.9659258262890683   # cos 15 deg
+const _OPPOSITE_RAD: float = 0.1745329251994330      # 10 deg: roll_toward obeys `prefer` this close to a reversal
+const _AXIS_EPS2: float = 1e-12
 
 
 ## Critically damped spring step. Returns [position, velocity]; exact for any dt, never overshoots a
@@ -109,3 +115,54 @@ static func near_plane_orbit_alt(a_g: float) -> float:
 ## Interpolates ln(near) between two planes (06 s5.5).
 static func near_lerp(n0: float, n1: float, s: float) -> float:
 	return exp(lerpf(log(n0), log(n1), s))
+
+
+## Look target d* (06 s5.2): normalize(f + lead (v_hat - f)) when |v| > v_min, else f (also when the blend
+## degenerates, v opposite f with lead 0.5).
+static func look_target(f: Vector3, v: Vector3, v_min: float, lead: float) -> Vector3:
+	var speed: float = v.length()
+	if speed <= v_min:
+		return f
+	var d: Vector3 = f + (v / speed - f) * lead
+	if d.length_squared() < _PERP_EPS2:
+		return f
+	return d.normalized()
+
+
+## Anti-flip up slew (UX-02, K12): turns u about unit d toward target (both taken perpendicular to d) by at most
+## max_step radians. Within 10 deg of a reversal the turn takes the sign of `prefer` (+ = counter-clockwise about
+## d; 0 = shortest), so a 180 deg jump of the head-up reference rolls at the cap in a stable direction.
+static func roll_toward(u: Vector3, target: Vector3, d: Vector3, max_step: float, prefer: float) -> Vector3:
+	var a: Vector3 = perp(u, d)
+	var b: Vector3 = perp(target, d)
+	if a.length_squared() < _VIEW_EPS2:
+		return view_basis(d, b).y
+	if b.length_squared() < _VIEW_EPS2:
+		return a.normalized()
+	a = a.normalized()
+	b = b.normalized()
+	var ang: float = atan2(d.dot(a.cross(b)), a.dot(b))
+	if prefer != 0.0 and absf(ang) > PI - _OPPOSITE_RAD and signf(ang) != signf(prefer):
+		ang -= signf(ang) * TAU
+	return perp(a.rotated(d, clampf(ang, -max_step, max_step)), d).normalized()
+
+
+## Transition height above ground hg(s) (06 s5.4): ln-space blend of h0 -> h1 plus a hop over long arcs
+## (gamma = great-circle angle, radians). The caller clamps the top (|P| <= R + A_MAX, ADR-03).
+static func hop_height(h0: float, h1: float, gamma: float, s: float, hop_k: float = HOP_K) -> float:
+	var lo: float = log(maxf(h0, HOP_FLOOR_M))
+	var hi: float = log(maxf(h1, HOP_FLOOR_M))
+	var hop: float = maxf(0.0, hop_k * Sphere.PLANET_RADIUS * gamma - maxf(h0, h1))
+	return maxf(exp(lerpf(lo, hi, s)) + 4.0 * s * (1.0 - s) * hop, HOP_FLOOR_M)
+
+
+## Unit axis of the great-circle rotation carrying unit c0 to unit c1 (by c0.angle_to(c1)). Equal or antipodal
+## input uses c0 x hint, so an antipodal jump leaves c0 toward `hint` (the camera forward); then any perpendicular.
+static func geodesic_axis(c0: Vector3, c1: Vector3, hint: Vector3) -> Vector3:
+	var axis: Vector3 = c0.cross(c1)
+	if axis.length_squared() > _AXIS_EPS2:
+		return axis.normalized()
+	axis = c0.cross(hint)
+	if axis.length_squared() < _PERP_EPS2:
+		axis = c0.cross(Vector3.UP if absf(c0.y) < 0.9 else Vector3.RIGHT)
+	return axis.normalized()

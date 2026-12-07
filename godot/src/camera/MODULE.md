@@ -12,7 +12,7 @@ math (`CamMath`, `OrbitMath`); the Node classes are tracked under "Open items".
 | May depend on | `core`, `presentation` (`tools/deps.json`) |
 | Must never touch | `sim`, `net`, `content` loaders, `ui`, `input`; no hard-coded 6,000 (use `Sphere.PLANET_RADIUS`, D6) |
 | Autoloads used | none |
-| Status | UX-10 math and UX-13 `OrbitController` implemented; UX-11, UX-14 planned |
+| Status | UX-10 math, UX-13 `OrbitController`, UX-02 spike (S-UX-2) appends and `camera.json` (provisional until UX-59); UX-11, UX-14 planned |
 
 ## Public API
 
@@ -36,6 +36,11 @@ static func view_basis(d: Vector3, u_cam: Vector3) -> Basis
 static func near_plane(h_cam: float) -> float                                    # default policy: clamp(0.3 + 0.004 h, 0.3, 20)
 static func near_plane_orbit_alt(a_g: float) -> float                            # named alternative orbit_alt
 static func near_lerp(n0: float, n1: float, s: float) -> float                   # interpolates ln(near)
+const HOP_K: float; const HOP_FLOOR_M: float                                    # 0.5, 2 m (06 s5.4); UX-02
+static func look_target(f: Vector3, v: Vector3, v_min: float, lead: float) -> Vector3   # d* (06 s5.2)
+static func roll_toward(u: Vector3, target: Vector3, d: Vector3, max_step: float, prefer: float) -> Vector3   # anti-flip up slew (K12)
+static func hop_height(h0: float, h1: float, gamma: float, s: float, hop_k: float = HOP_K) -> float   # hg(s), >= HOP_FLOOR_M
+static func geodesic_axis(c0: Vector3, c1: Vector3, hint: Vector3) -> Vector3   # antipode-safe great-circle axis (K13)
 
 class_name OrbitMath                  # all static; Tactical / Commander orbit on the sphere
 const A_FLOOR: float; const A_CLEARANCE: float; const A_MAX: float; const TACTICAL_A_MAX: float
@@ -97,12 +102,20 @@ func update(dt: float) -> void
   inside the polar cap and after it until the error is < 100 deg or the compass is tapped. Never NaN.
 - K11: fling decays with tau 0.35 s and stops below 0.002 rad/s; any grab, velocity pan or zoom dive cancels follow/fling as specified.
 - K8: no function hard-codes the planet radius; `R` is `Sphere.PLANET_RADIUS`.
+- K12: `roll_toward` returns a unit vector perpendicular to `d`, never turns more than `max_step`, and turns a
+  (nearly) reversed target in the direction of `prefer`, so a 180 deg jump of the head-up reference is a roll at
+  the capped rate, never a one-frame flip (UX-02: loops, inverted flight). Never NaN.
+- K13: `geodesic_axis` is a unit axis carrying `c0` to `c1` by `c0.angle_to(c1)`; for antipodal or equal input it is
+  perpendicular to `c0` and leans toward `hint`. `hop_height` is exact at s = 0 and 1 for heights >= `HOP_FLOOR_M`
+  (ln-space between), adds `4 s (1 - s) max(0, hop_k R gamma - max(h0, h1))` and never returns less than
+  `HOP_FLOOR_M`.
 
 ## Data owned
 
-None. Pure static functions; no state, no Nodes, no signals. Constants will be read from
-`godot/content/ui/camera.json` by the controllers (UX-02, UX-11, UX-13); the math classes take them as arguments or keep
-the spec defaults as `const`.
+`godot/content/ui/camera.json` (UX-02, R0 A-43): Chase, orbit, transition, near/far and comfort tuning. It carries
+`"provisional": true` and a `_doc` naming UX-59 until the reference devices are re-checked. Values that are also
+`const` here (CamMath, OrbitMath, OrbitController) equal those consts (`test_camera_json.gd`); the controllers read
+the file (UX-11 first), the math classes take tuned values as arguments or keep the spec defaults.
 
 ## Events emitted / consumed
 
@@ -111,14 +124,20 @@ allowed in `camera` Nodes only, never in the static math classes).
 
 ## Performance budget
 
-Per frame on the camera path: `OrbitMath.pose` + `CamMath.crit_damp` well under 10 us each on PC-mid; not on a
-hot sim path (one camera, one call per frame). Measured by the UX-02 spike.
+Per frame on the camera path (one camera): `OrbitMath.pose` + `CamMath.crit_damp` well under 10 us each on PC-mid.
+UX-02 dev box (`test/perf/camera/bench_camera.gd`): pose 0.48 us, crit_damp 0.43 us, roll_toward 0.64 us; the whole
+spike rig (Chase + orbit + transition, real terrain) 16-21 us p50, 33 us p95 per frame.
 
 ## Test entry points
 
 - `godot/test/unit/camera/test_cam_math.gd` (K5, K6, K7, bank, roll, smootherstep)
 - `godot/test/unit/camera/test_orbit_controller.gd` (K9 to K11, tilt curve, follow, dive, compass)
 - `godot/test/unit/camera/test_orbit_math.gd` (K1 to K4, poles and cube edges, grab pan, zoom and tilt curves)
+- `godot/test/unit/camera/test_cam_math_ux02.gd` (K12, K13, look_target)
+- UX-02 S-UX-2 acceptance on the spike rig (`godot/test/golden/camera/sux2_*.gd`, not shipped):
+  `test_sux2_chase.gd` (loop, inverted, split-S, barrel roll, pole crossing, hover gate, clearance, uncapped control),
+  `test_sux2_orbit_sweep.gd` (1 deg pole sweeps), `test_sux2_transitions.gd` (every 06 s5.4 transition),
+  `test_camera_json.gd`; flyable rating scene `godot/test/golden/camera/sux2_scene.tscn`.
 
 ## How to add X (recipes for the cheapest tier)
 
@@ -128,9 +147,11 @@ hot sim path (one camera, one call per frame). Measured by the UX-02 spike.
 
 ## Open items
 
-- UX-11 `ChaseController`, UX-14 `TransitionPlayer` and `NearFarPolicy` (RefCounted)
-  consume this math. UX-02 records the final constants in `camera.json`.
-- Near/far and orbit constants are `const` here until `camera.json` exists: interim confirmed by R0 B.10 A-43
-  (`docs/reviews/R0-amendments-03.md`). ADR-09 binds sim-affecting constants; camera tuning is presentation (06 s5.1).
-  UX-02 records the values; the first controller task after it (UX-11 or UX-13) reads the file and these `const`
-  values become its documented defaults. `content/ui/*.json` needs no schema (03 s9.4 covers `content/defs/`).
+- UX-11 `ChaseController`, UX-14 `TransitionPlayer` and `NearFarPolicy` (RefCounted) consume this math and read
+  `camera.json` (R0 A-43: the `const` values are its documented defaults). Port from the UX-02 spike rig
+  (`godot/test/golden/camera/sux2_chase.gd`, `sux2_transition.gd`): the up slew through `roll_toward` at
+  `up_rate_max_dps` (the plain 06 s5.2 lerp reverses the camera up in one frame at the top of a loop), the roll
+  target faded by (1 - w), the speed-gated hover view, the carried-frame orientation slerp with a per-move hemisphere,
+  jumps timed by the focus arc, and the `turn_rate_max_dps` duration floor.
+- UX-59 re-checks `camera.json` on the devices after TA-25 and removes `provisional`.
+- `content/ui/*.json` needs no schema (03 s9.4 covers `content/defs/`).
