@@ -17,6 +17,8 @@ var _id: int = 0                      ## the entity the Chase tier follows, 0 = 
 
 ## Wires the match, the orbit driver (its camera stays the output) and the content that holds the unit defs.
 func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, content: ContentSet) -> void:
+	if match_ctl != null and match_ctl.possession_changed.is_connected(_on_possession_changed):
+		match_ctl.possession_changed.disconnect(_on_possession_changed)   # a rebind never double-connects
 	match_ctl = mc
 	orbit = orbit_driver
 	camera = cam
