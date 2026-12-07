@@ -38,4 +38,3 @@ func test_fixture_block_is_byte_identical_with_towing_clear() -> void:
 	p.bombs = 2
 	p.hull = 100
 	assert_array(p.to_bytes()).is_equal(PackedByteArray([0xB4, 0x08, 0x7E, 0x01, 2, 0, 0x64, 0, 0, 0, 0, 0, 0, 0, 0]))
-
