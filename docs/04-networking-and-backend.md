@@ -782,7 +782,7 @@ None at the transport level in v1. The codec is already dense and ENet range cod
 
 ## 7. The dual-listener server loop
 
-`server/main.gd` is the headless entry point. It builds the transports from command-line flags, constructs the `ServerSession`, and drives it from `_physics_process` at `physics_ticks_per_second = 30`. The loop below is `ServerSession.tick()`; the pseudocode is close to the final GDScript and names the real methods. AI never runs here: `AiDriver` (sim_ai) is attached once with `_world.set_ai_hook(_ai)` and runs inside `SimWorld.step()` (R0 B.5 tick order, steps 3-4; R0 C2-04).
+`server/main.gd` is the headless entry point. It builds the transports from command-line flags, constructs the `ServerSession`, and drives it from `_physics_process` at `physics_ticks_per_second = 30`. The loop below is `ServerSession.tick()`; the pseudocode is close to the final GDScript and names the real methods. AI never runs here: `AiDriver` (sim_ai) is attached once with `_world.set_ai_hook(_ai)` and runs inside `SimWorld.step()` (R0 B.5 tick order, steps 3-4; R0 C2-04). **The block is pseudocode; `godot/src/server/MODULE.md` is the contract (R0 B.39 A-180, A-181).** Two places where the built loop differs on purpose, both in its invariant S4: events are routed after the snapshots (step 5 runs after step 6; channels 2 and 3 have no order between them, and on channel 3 this gives ENTITY_META -> EVENTS -> ROSTER_REMOVE, 3.1 / 3.6), and a joining peer's KEYFRAME is held to that peer's first tier-C tick, at most one tier-C period after LOADED (4.3), with nothing sent to the peer before it. The constructor is `_init(sim_world, content, driver, defs)` with `add_transport(t)` (A-180), not a transport array.
 
 ```gdscript
 class_name ServerSession extends RefCounted
@@ -802,7 +802,7 @@ var _phase: SessionPhase          # POOLED .. ABORTED (R0 B.3)
 var _tick_budget: TickBudget      # measures each phase of tick() for metrics
 
 func add_bot(slot: int, difficulty: StringName) -> void:
-    _ai.add_bot(slot, difficulty)                     # forwards; bots are PlayerSlots without a ClientLink
+    _ai.add_bot(slot, difficulty)                     # forwards to AiDriver.add_bot(slot, profile_id) (05 s1.3); difficulty = a bot_profiles.json tier id, the tier table is sim_ai + content's, never the server's (R0 A-181; built by AI-28, wired by NET-22); bots are PlayerSlots without a ClientLink
 
 func tick() -> void:
     _tick_budget.begin()
@@ -1552,3 +1552,4 @@ Applied 2026-10-10 from `docs/reviews/R0-resolution-register.md`, the owner deci
 | R0 B.31 A-152, A-153 (CONTRACT-0 amendments 25, 2026-11-19) | GD-50 (PR #182): 2.4 ground units read `pitch` as the barrel elevation slew rate (no layout change, `PROTOCOL_VERSION` stays 1); 3.7 gains the `barrel_elevation` row (not replicated until NET-61: 0.0 with `field_unknown` true; named path one u8 for barrel defs at tier A / FULL) | 2.4, 3.7 |
 | R0 B.34 A-165 (CONTRACT-0 amendments 28, 2026-11-28) | PM-07 (GD-40 PR #203 review): 5.2 says the client recomputes the DOCK claim (no server echo) and holds the A-164 latch; the tow state it needs (3.7: not replicated today) comes from the A-116 path, built by NET-63, which edits 3.3 / 3.6 / 3.7 when it lands | 5.2 |
 | NET-63 (R0 B.34 A-165, built; PR on `task/NET-63-tow-state-replication`) | 3.3 flags bit 6 per def class (Hauler: cargo or tow; wreck: towed); 3.6 rows 34 `TETHERED` and 35 `UNTETHERED` (wreck u16 + ship u16, roster scope on the wreck); 3.7 `link` tow end and `flags` TETHERED on both ends, late-joiner rule; 5.2 `[planned: NET-63]` closed; `PROTOCOL_VERSION` 2 -> 3 | 2.2, 3.3, 3.6, 3.7, 5.2 |
+| R0 B.39 A-180, A-181 (CONTRACT-0 amendments 33, 2026-12-07) | PM-12 (NET-15 PR #254 ruling): 7 says the block is pseudocode and `server/MODULE.md` the contract, names the two S4 departures (events routed after snapshots; the join KEYFRAME on the peer's first tier-C tick, nothing before it) and the `_init` + `add_transport` form; the `add_bot` comment names `AiDriver.add_bot(slot, profile_id)` and the owner of the difficulty -> tier table; text only, no wire change | 7 |
