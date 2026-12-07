@@ -12,9 +12,9 @@ var frames_target: int = 0
 var shot_path: String = ""
 var map_id: String = "cradle"
 
-var _mc: MatchController = MatchController.new()
+var _mc: MatchController = null
 var _mv: MatchView = null
-var _cam: Camera3D = Camera3D.new()
+var _cam: Camera3D = null
 var _content: ContentSet = null
 var _frame: int = 0
 var _ft: PackedFloat32Array = PackedFloat32Array()
@@ -29,6 +29,8 @@ func _ready() -> void:
 			shot_path = arg.substr(7)
 		elif arg.begins_with("--map="):
 			map_id = arg.substr(6)
+	_mc = MatchController.new()
+	_cam = Camera3D.new()
 	_content = _load_content()
 	add_child(_mc)
 	var s: MatchSetup = MatchSetup.new()
