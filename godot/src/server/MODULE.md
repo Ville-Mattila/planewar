@@ -1,17 +1,17 @@
 # server - MODULE.md
 
-Contract for `godot/src/server/**`, v0.1 (NET-14 `ClientLink`). Source of truth: 04 s2.2, s7, s8, s11 and R0 C2-12 / C2-27.
-NET-38 writes the final contract and NET-15 adds `ServerSession`; both append to this file. A change to "Public API" or
+Contract for `godot/src/server/**`, v0.2 (NET-14 `ClientLink`, NET-15 `ServerSession`). Source of truth: 04 s2.2, s7, s8, s11
+and R0 C2-04 / C2-12 / C2-27, B.19 A-101, B.32 A-156. NET-38 writes the final contract and appends to this file. A change to "Public API" or
 "Invariants" is a contract change: contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines.
 
 | Field | Value |
 |---|---|
-| Responsibility | The authoritative match process: per-client links (handshake, state machine, queues, rate limits, strikes), later `ServerSession`, `ProtocolValidator`, `MatchConfig`, FleetAgent. It owns no sim rules: game legality stays in `SimWorld.apply_command`. |
+| Responsibility | The authoritative match process: per-client links (handshake, state machine, queues, rate limits, strikes), the `ServerSession.tick()` loop of 04 s7 with its `TickBudget`, the `SimView` -> `SnapshotFrame` adapter, the headless entry `main.gd` and its flags; later `ProtocolValidator`, `MatchConfig`, FleetAgent. It owns no sim rules: game legality stays in `SimWorld.apply_command`. |
 | Lane owner tier | Sonnet for links and validators; Opus for `ServerSession.tick()` and handoff flows (NET-15, NET-19) |
 | May depend on | `core`, `content`, `sim`, `sim_ai`, `net`, `platform` (`tools/deps.json`) |
-| Must never touch | `presentation`, `ui`, `input`, `camera`, `app`; Nodes in link code; `await`; `Thread` (web is single-threaded, 03 s11) |
-| Autoloads used | None in link code (`Log` allowed elsewhere, never per packet) |
-| Status | `ClientLink`, `TokenBucket`, `LinkLimits`, `HelloMsg` implemented (NET-14); everything else planned |
+| Must never touch | `presentation`, `ui`, `input`, `camera`, `app`; Nodes anywhere but `main.gd`; `await`; `Thread` (web is single-threaded, 03 s11; only `app/offline_host.gd` may tick a session on a Thread) |
+| Autoloads used | None in link code; `Log` in `ServerSession.add_bot`, `ServerFeed` (a refused KEYFRAME) and `main.gd`, never per packet or entity |
+| Status | `ClientLink`, `TokenBucket`, `LinkLimits`, `HelloMsg` (NET-14); `ServerSession`, `ServerIngress`, `ServerFeed`, `ServerPeer`, `FrameFiller`, `ShotHarvest`, `TickBudget`, `ServerFlags`, `ServerMain` (NET-15); everything else planned |
 
 ## Public API
 
@@ -58,6 +58,81 @@ func send_command_result(seq: int, code: int, detail: int) -> void
 func add_strike(n: int, now_ms: int) -> void;  func strikes_recent(now_ms: int) -> int
 func update(now_ms: int) -> void                      # HELLO / LOADED timeouts and the delayed close
 func on_transport_closed() -> void;  func is_closed() -> bool
+class_name TickBudget extends RefCounted              # server/tick_budget.gd: per-phase wall time of ServerSession.tick() (04 s7, s14)
+enum Phase { POLL, COMMANDS, INPUTS, SIM, INTEREST, SNAPSHOTS, EVENTS, REPLAY, HOUSEKEEPING }
+const PHASE_COUNT: int; const NAMES: PackedStringArray; const TOTAL: int; const WINDOW: int; const NONE: int   # 9; phase names; 9 (whole tick); 900; -1
+var ticks: int; var current: int; var last_us: PackedInt64Array   # current = the phase running now, NONE outside a tick
+func begin() -> void;  func mark(phase: int) -> void;  func end() -> void   # mark closes `phase` and makes phase + 1 current
+func percentile_us(phase: int, q: float) -> int       # nearest rank over the last WINDOW ticks; TOTAL = the tick
+func export() -> Dictionary                           # {"ticks", "<phase>" / "total": {last_us, p50_us, p95_us, max_us}, "row12_p95_us"}
+func line() -> String                                 # "TICK_BUDGET ticks=N poll=p50/p95 ... total=... row12_p95=..."
+
+class_name ServerFlags extends RefCounted             # server/server_flags.gd: --role server --pool-slot N [--enet-port P] [--ws-port P]
+const ROLE_SERVER: StringName; const POOL_SLOTS: int; const ENET_PORT_BASE: int; const WS_PORT_BASE: int; const PORT_MAX: int   # &"server"; 7; 30000; 31000; 65535
+var role: StringName; var pool_slot: int; var enet_port: int; var ws_port: int; var error: String   # ports default to base + pool_slot (04 s12.2); 0 = off
+func ok() -> bool
+static func parse(args: PackedStringArray) -> ServerFlags   # never throws; `error` names the first problem
+static func from_role(all_args: PackedStringArray) -> PackedStringArray   # the engine's argument list from the first --role on
+
+class_name ServerMain extends Node                    # server/main.gd + main.tscn: the headless match process (04 s7)
+const EXIT_BAD_FLAGS: int                             # 2
+var flags: ServerFlags; var session: ServerSession
+func start(s: ServerSession, listeners: Array[Transport]) -> void   # then one session.tick() per _physics_process
+
+class_name ServerSession extends RefCounted           # server/server_session.gd: the 04 s7 loop
+const SLOTS: int; const TRANSPORT_SHIFT: int; const NO_SEAT: int   # 8; 16; -1
+var budget: TickBudget; var feed: ServerFeed; var phase: int; var limits: LinkLimits; var replay: ReplayWriter   # phase = Protocol.SessionPhase (PLAYING until NET-22)
+var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
+var refused: int; var commands_applied: int; var commands_rejected: int
+var seat_slot: PackedInt32Array; var seat_team: PackedInt32Array; var seat_key: PackedInt32Array; var bot_slot: PackedInt32Array; var bot_tier: PackedInt32Array
+var possessed: PackedInt32Array; var epoch: PackedInt32Array   # per slot: possessed EntityId (0 none), possession epoch u16
+func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null) -> void   # set_ai_hook(driver) once
+func world() -> SimWorld;  func ai() -> AiDriver;  func peers() -> Array[ServerPeer];  func peer_of_slot(slot: int) -> ServerPeer
+func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now_ms() -> int;  func match_slots() -> PackedInt32Array
+func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void
+func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.schedule_bot until AiDriver.add_bot exists (R0 A-181); bad slot / difficulty: Log.error, no change
+func claim_seat(p: ServerPeer) -> int                 # first free human seat or NO_SEAT (ServerIngress)
+func tick() -> void
+# `_init` / `add_transport` supersede 01 s9.4 (R0 A-180)
+
+class_name ServerIngress extends RefCounted           # server/server_ingress.gd: steps 2-3, static
+const HINT_BYTES: int; const REQUEST_BYTES: int; const LEAVE_BYTES: int   # 8; 2; 2
+static func pump_link(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> void   # HELLO, LOADED, control, COMMANDs
+static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void   # INPUT, SNAPSHOT_ACK, PING; PILOT_INPUT for sim_tick
+
+class_name ServerPeer extends RefCounted              # server/server_peer.gd: one connection's net state
+var key: int; var link: ClientLink; var store: BaselineStore; var interest: InterestClient; var roster: Roster; var audience: EventAudience
+var keyframes: KeyframePolicy; var refresh: RollingRefresh; var inputs: InputBuffer; var pilot: PilotBlock
+var joined: bool; var kf_scope: int; var kf_indices: PackedInt32Array; var c_live: PackedInt32Array; var refresh_out: PackedInt32Array
+var bytes_out: PackedInt64Array; var packets_out: PackedInt64Array; var max_unreliable: int; var snapshot_ticks: int; var keyframes_sent: int; var playing_since: int
+func _init(p_key: int, p_link: ClientLink) -> void;  func begin_play(slot: int, team: int, tick: int) -> void
+func send(channel: int, bytes: PackedByteArray) -> void;  func send_all(channel: int, list: Array[PackedByteArray]) -> void;  func is_playing() -> bool
+
+class_name ServerFeed extends RefCounted              # server/server_feed.gd: steps 5-6 (world -> wire)
+const TEAM_STATE_PERIOD: int; const DETAIL_PLAYER_BYTES: int; const DETAIL_HEAD_BYTES: int; const EARLY_NONE: int   # 15; 11; 12; 0xFFFF
+const PART_FILL: int; const PART_PREPARE: int; const PART_BEGIN: int; const PART_SHOTS: int; const PART_ASSIGN: int; const PART_COUNT: int
+var codec: SnapshotCodec; var part_us: PackedInt64Array; var interest: Interest; var router: EventRouter; var filler: FrameFiller
+var shots: ShotHarvest; var keyframe_codec: KeyframeCodec; var tick_hz: int   # part_us: the last tick's sub-timings (perf notes)
+func _init(content: ContentSet, defs: NetDefs = null) -> void
+func prepare(world: SimWorld, t: int, events: Array[SimEvent]) -> void   # fill, prepare_tick once, Interest.begin_tick once, shots
+func assign(p: ServerPeer, t: int, own_id: int) -> void   # interest, roster joins + ENTITY_META, keyframe trigger
+func send_world(p: ServerPeer, world: SimWorld, t: int, own_id: int, slots: PackedInt32Array) -> void   # KEYFRAME block or SNAPSHOT, TEAM_STATE
+func route(peers: Array[ServerPeer], t: int, events: Array[SimEvent]) -> void   # EVENTS, PROJECTILE_BATCH, then ROSTER_REMOVE
+func team_state_bytes(view: SimView, team: int, t: int) -> PackedByteArray
+static func team_detail_full(view: SimView, t: int, slots: PackedInt32Array) -> PackedByteArray   # FULL: players section; other sections NET-39
+
+class_name FrameFiller extends RefCounted             # server/frame_filler.gd: the SimView -> SnapshotFrame adapter + authoritative Roster
+const BOOST_STEPS: int                                # 63
+var frame: SnapshotFrame; var roster: Roster; var defs: NetDefs; var rows_entities: int
+func _init(content: ContentSet, net_defs: NetDefs = null) -> void
+func fill(world: SimWorld, tick: int) -> void;  func mark_under_fire(events: Array[SimEvent]) -> void
+func row_of_slot(s: int) -> int;  func id_at(i: int) -> int   # entity slot -> row (-1); roster index -> live EntityId (0)
+func pilot_block(world: SimWorld, id: int, out: PilotBlock) -> bool   # own possessed ship's 15 B block; boost rule S6
+
+class_name ShotHarvest extends RefCounted             # server/shot_harvest.gd: the tick's new slug / flak / rail shots
+const KIND_BITS: int; const STRAIGHT_KINDS: int
+var buffer: ShotBuffer
+func harvest(world: SimWorld, tick: int) -> void
 ```
 
 ## Invariants
@@ -78,28 +153,96 @@ func on_transport_closed() -> void;  func is_closed() -> bool
 8. I8: a command taken from the link carries `player = slot`; `taken_seqs[i]` is the wire seq of the i-th command of the latest `take_commands`.
 9. I9: a LOADED whose hash differs from `expected_map_hash` is a strike and leaves the link in LOADING.
 
+ServerSession (NET-15; tests in parentheses):
+1. S1: `tick()` runs the phases in `TickBudget.Phase` order, every phase marked once per tick, so `export()` carries every
+   phase (`test_server_session.gd` phase timings). Signal handlers only gate and queue (I1); the sim sees work only in
+   COMMANDS / INPUTS, peers in connection order, so a LocalTransport run replays identically.
+2. S2: the AiDriver is attached with `set_ai_hook` once in `_init` and is called only from inside `SimWorld.step()` (phase
+   SIM); `add_bot` forwards to `AiDriver.schedule_bot` until `AiDriver.add_bot` exists (R0 C2-04, A-181) and records
+   `bot_slot` / `bot_tier`; a bad slot or unknown difficulty is `Log.error` with no call and no change (the spy driver test).
+3. S3: one `prepare_tick` and one `Interest.begin_tick` per new world tick; nothing is encoded for a tick that did not advance.
+4. S4: channel-3 order per peer and tick: ENTITY_META -> KEYFRAME -> TEAM_DETAIL(FULL) (scope ALL only; ROSTER_REPAIR has
+   none after it) -> POSSESSED for new roster entries -> EVENTS -> ROSTER_REMOVE. META covers every record index of the
+   KEYFRAME (R0 B.19 A-101), so the client applies it on arrival without a MISSING_ROSTER hold; no SNAPSHOT goes to a peer
+   in its keyframe's tick. The join KEYFRAME is held to the peer's first tier-C tick of its interest schedule, at most one
+   tier-C period (`InterestClient.c_period`) after LOADED, so it carries the whole interest set. Pre-join rule: until that
+   KEYFRAME nothing is sent to the peer on any channel and it has no interest state (no assignment, no roster entry, no
+   META, no POSSESSED, no ROSTER_REMOVE); the join tick sends META for exactly the KEYFRAME's indices, then the KEYFRAME,
+   TEAM_DETAIL(FULL), MATCH_STATE(PLAYING) once, then POSSESSED / EVENTS. After the join the peer's Roster, its
+   InterestClient roster and the client's roster hold the same indices (`test_server_session_join.gd`, join phases 0-14).
+   An INTEREST_HINT pumped before LOADED is kept across `ServerPeer.begin_play`.
+5. S5: every frame row is filled by `set_entity`, then `set_barrel(i, NetDefs.barrel_byte(def_id, elevation))` with
+   NetDefs of the ContentSet the clients load; elevation = `SimView.barrel_elevation(id)` for a def with a barrel, 0.0
+   otherwise (barrel_byte is -1 there: no byte) (net N11, R0 B.32 A-156; zero MALFORMED with a slewed Crawler on every
+   client, `test_server_session_pilot.gd`).
+6. S6: the possessed unit's PilotBlock: boost_state = `PilotBlock.boost_byte(phase, remaining01)`, remaining01 = the boost
+   timer's remaining fraction while ACTIVE, `max(LocalSimView.boost_cooldown01, 1/63)` while COOLDOWN, so the client never
+   reads 0 mid-COOLDOWN and stays within 1/63 of the sim (GD-46 follow-up).
+7. S7: possession epoch: +1 (u16) per POSSESSED of a slot, the slot's InputBuffer restarts on it; a PILOT_INPUT is applied
+   once per tick for a possessing PLAYING slot (`Command.pilot(slot, tick + 1, InputBuffer.take(tick + 1))`); PILOT_INPUT
+   never arrives as a COMMAND (REJECTED_MALFORMED). POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER and every rejection
+   answer COMMAND_RESULT.
+8. S8: `ReplayWriter.record_tick(codec, tick, Interest.all_ids, roster, events, shots)` with the tick's ShotHarvest buffer
+   (NET-51: recordings carry FrameType.PROJECTILES).
+9. S9: HELLO: a version other than `Protocol.PROTOCOL_VERSION` -> REFUSE(VERSION); a set `content_hash` that differs ->
+   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; a non-PLAYER role or no free seat -> MATCH_FULL; else WELCOME with the
+   first free human seat.
+
 ## Data owned
 
 Per-link token buckets, the 60 s strike journal, and the command / control / input queues (bounded: `control_queue_max`
 newest-dropped, `input_queue_max` oldest-dropped; commands are bounded by the command bucket). Reads `rules.json`
 (`command_rate_per_s`, `command_burst`) and `match_rules.json` (`load_timeout_s`) only through `LinkLimits.from_defs`.
 The other limits are transport policy (not sim state) with 04 citations in `link_limits.gd`.
+ServerSession: seats and bots, per-slot possession and epoch, one ServerPeer per connection (BaselineStore, InterestClient,
+the Roster the client holds, KeyframePolicy, RollingRefresh, InputBuffer), the authoritative Roster and the per-slot
+caches of FrameFiller, the TickBudget rings. Wire constants only (04 s2.3 sizes, s12.2 ports, the 15-tick TEAM_STATE
+stagger); no sim constant.
 
 ## Events emitted / consumed
 
-None (no signals; ServerSession polls `state`). Consumes `Transport.packet` through `ServerSession._on_packet` -> `on_packet`.
+None (no signals; ServerSession polls `state`). Consumes `Transport.connected` / `disconnected` / `packet` (ServerSession
+creates, closes and feeds links) and drains `SimWorld.drain_events()` once per tick (POSSESSED / RELEASED keep the
+possession table, MATCH_END sets phase ENDED; everything is routed by EventRouter).
 
 ## Performance budget
 
 Not on a sim hot path. `on_packet` is O(1) per packet (a few bucket takes, one id lookup) plus one decode for COMMAND;
 8 links x 120 packets/s is < 1,000 calls/s. `strikes_recent` is O(strikes in window <= 20).
+ServerSession: phases INTEREST + SNAPSHOTS + EVENTS + REPLAY are the 03 s4.2 row 12 (4.0 ms p95 for 8 clients, R0 B.7);
+bandwidth 04 s4.6 (30 KB/s per client cap). NET-15 dev box (`bench_server_session.tscn`, ServerCanon: 04 s4.5 counts on
+the perf_tick world, ~1,275 rows, 8 clients with a Tactical hint each, 300 ticks): fill 5.3 / prepare 8.0 / begin_tick 0.5
+/ shots 0.3 / assign x 8 1.2 ms p50, snapshots 8.2, events 0.6 ms p50, row 12 p95 29.9 ms (this box is ~3.4x slower than
+NET-49's; the pinned-runner gate is NET-64 / TA-42); 285 B per client tick = 8.5 KB/s payload per client, largest packet
+1,198 B. FrameFiller caches the rotation (fwd / up unchanged) and hp01 (raw hp unchanged) per slot: fill 13.2 -> 4.4 ms
+with the same bytes (5.3 ms with the S5 barrel call on every row).
 
 ## Test entry points
 
 `godot/test/net/server/test_client_link.gd` (handshake, timeouts, queues, strikes, `HelloMsg`, `LinkLimits`),
 `godot/test/net/server/test_link_rates.gd` (every 04 s11.4 rate row), `godot/test/net/server/test_token_bucket.gd`.
+NET-15: `test_server_session.gd` (join order META -> KEYFRAME -> TEAM_DETAIL(FULL) with no hold, ROSTER_REPAIR, AI only in
+step + add_bot, phase timings, refusals, replay PROJECTILES), `test_server_session_join.gd` (anchored late joiner at every
+join phase: A-101 order, single META / POSSESSED, rosters in step, hint kept), `test_server_session_pilot.gd` (slewed Crawler, boost cycle),
+`test_server_session_canonical.gd` (8 clients, canonical scene, bytes), `test_tick_budget.gd`, `test_server_flags.gd`
+(+ main.tscn); helpers `server_rig.gd` (ServerRig), `server_canon.gd` (ServerCanon); bench `test/perf/bench_server_session.tscn`.
 
 ## How to add X (recipes for the cheapest tier)
 
 A new rate row: add the `var` to `LinkLimits` with its 04 citation, add a `TokenBucket` to `ClientLink._init`, take from it in
 `_route`, and add a positive and a negative case to `test_link_rates.gd`.
+A control message: parse it in `ServerIngress._control` (exact size check, ignore on mismatch) and add a ServerRig case.
+A per-tick message to clients: send it from `ServerFeed.send_world` (channel 2) or `route` (channel 3, after EVENTS) and
+extend the S4 order test if it is on channel 3.
+
+## Open items
+
+- needs AI-28: `AiDriver.add_bot(slot, profile_id)` (05:106, R0 A-181). needs NET-22: forward `add_bot` to it and delete
+  `_BOT_TIERS`. needs NET-20: `LinkLimits.kick_ban_ms` (REFUSE(RATE_LIMIT) for a kicked peer reconnecting, server I6).
+- needs NET-16: `ProtocolValidator.check` before `apply_command` in `ServerIngress._command`. needs NET-19: POSSESS_ACK
+  (carries the epoch; tests read `epoch_of`), RELEASED, LINK_BRIDGE from `InputBuffer.bridge`. needs NET-20: reconnect
+  (the WELCOME secret is random and unused). needs NET-22: SessionPhase lifecycle, MatchConfig seats, content / map hash,
+  names. needs NET-26: spectators (refused MATCH_FULL today). needs NET-39: TEAM_DETAIL factory / order / pad / supply /
+  field sections (the FULL message carries players only). needs NET-12 / NET-13: the listeners `main.gd` opens.
+- `ShotHarvest` derives shots from new ProjectileStore slots: weapon slot = local weapon def index, seed = slot low byte;
+  a shot freed in its spawn tick is not sent. `needs sim`: a per-tick shot record with the mount slot would replace it.

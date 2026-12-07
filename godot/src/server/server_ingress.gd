@@ -1,0 +1,134 @@
+class_name ServerIngress extends RefCounted
+## Steps 2-3 of ServerSession.tick() (04 s7, s2.2; NET-15), static: everything a peer's ClientLink queued since the last
+## tick, applied in a fixed order. `pump_link`: HELLO -> WELCOME (a free human seat) or REFUSE (VERSION, CONTENT_HASH,
+## MATCH_ENDED, MATCH_FULL: no seat, or a SPECTATOR / ADMIN role until NET-26); LOADED -> join (fresh peer state, keyframe
+## policy started, link PLAYING); control (INTEREST_HINT -> interest knobs, REQUEST_KEYFRAME -> KeyframePolicy.request,
+## LEAVE -> close; CHAT, QUICK_PING, DOCTRINE_PICK, SPECTATE_FOLLOW are NET-21 / NET-22 / NET-26's and are dropped here);
+## COMMANDs -> SimWorld.apply_command. `pump_inputs`: INPUT -> InputBuffer, SNAPSHOT_ACK / INPUT ack -> BaselineStore.ack,
+## PING -> PONG, then the possessing slot's PILOT_INPUT for the tick being simulated.
+
+const HINT_BYTES: int = 8                   ## INTEREST_HINT: id, camera_tier u8, focus_cell u16, altitude_m u16, radius_m u16
+const REQUEST_BYTES: int = 2
+const LEAVE_BYTES: int = 2
+
+
+static func pump_link(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> void:
+	var link: ClientLink = p.link
+	if link.state == ClientLink.State.PRE_HELLO and link.hello != null:
+		_hello(s, p, now_ms, tick)
+	if link.state == ClientLink.State.LOADED:
+		_join(s, p, tick)
+	for b: PackedByteArray in link.take_control():
+		_control(p, b, tick)
+	var cmds: Array[Command] = link.take_commands()
+	var seqs: PackedInt32Array = link.taken_seqs
+	for i: int in cmds.size():
+		_command(s, p, cmds[i], seqs[i])
+
+
+static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> void:
+	var h: HelloMsg = p.link.hello
+	var reason: int = -1
+	if h.version != Protocol.PROTOCOL_VERSION:
+		reason = Protocol.RefuseReason.VERSION
+	elif not s.content_hash.is_empty() and h.content_hash != s.content_hash:
+		reason = Protocol.RefuseReason.CONTENT_HASH
+	elif s.phase >= Protocol.SessionPhase.ENDED:
+		reason = Protocol.RefuseReason.MATCH_ENDED
+	elif h.role != Protocol.Role.PLAYER:
+		reason = Protocol.RefuseReason.MATCH_FULL
+	var seat: int = ServerSession.NO_SEAT if reason >= 0 else s.claim_seat(p)
+	if reason < 0 and seat == ServerSession.NO_SEAT:
+		reason = Protocol.RefuseReason.MATCH_FULL
+	if reason >= 0:
+		s.refused += 1
+		p.link.refuse(reason, Protocol.PROTOCOL_VERSION, "", now_ms)
+		return
+	var w: WelcomeInfo = WelcomeInfo.new()
+	w.conn_id = p.link.conn & 0xFFFF
+	w.slot = s.seat_slot[seat]
+	w.team = s.seat_team[seat]
+	w.session_id = p.key
+	w.secret = Crypto.new().generate_random_bytes(Protocol.SECRET_BYTES)
+	w.tick = tick
+	w.server_ms = now_ms & 0xFFFFFFFF
+	w.map_id = s.map_id
+	w.map_hash = s.map_hash
+	_players(s, w)
+	if not p.link.accept(w, now_ms):
+		s.seat_key[seat] = 0
+
+
+## WELCOME players[]: every human seat (doctrine hidden until the LOBBY_STATE reveal) and every bot, by slot.
+static func _players(s: ServerSession, w: WelcomeInfo) -> void:
+	var view: SimView = s.world().view()
+	for slot: int in s.match_slots():
+		var seat: int = s.seat_slot.find(slot)
+		if seat >= 0:
+			w.add_player(slot, s.seat_team[seat], Protocol.PlayerKind.HUMAN, Protocol.DOCTRINE_HIDDEN, 0, "")
+		else:
+			w.add_player(slot, view.player_state(slot).team, Protocol.PlayerKind.BOT, Protocol.DOCTRINE_HIDDEN, 0, "")
+
+
+static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
+	p.begin_play(p.link.slot, p.link.team, tick)
+	p.inputs.begin_epoch(s.epoch_of(p.link.slot))
+	p.link.start_playing()
+
+
+static func _control(p: ServerPeer, b: PackedByteArray, tick: int) -> void:
+	match b[0]:
+		Protocol.INTEREST_HINT:
+			if b.size() == HINT_BYTES and b[1] <= InterestClient.CameraTier.COMMANDER:
+				p.interest.camera_tier = b[1]
+				var cell: int = b.decode_u16(2)
+				p.interest.focus_cell = cell if cell < Codec.CELL_COUNT else InterestClient.NONE
+		Protocol.REQUEST_KEYFRAME:
+			if b.size() == REQUEST_BYTES and p.link.state == ClientLink.State.PLAYING:
+				var _ok: bool = p.keyframes.request(b[1], tick)
+		Protocol.LEAVE:
+			if b.size() == LEAVE_BYTES:
+				p.link.transport.close(p.link.conn, Transport.DisconnectReason.LOCAL_CLOSE)
+				p.link.on_transport_closed()
+
+
+## One COMMAND: PILOT_INPUT never travels as a COMMAND (INPUT only) and nothing applies before the peer plays. Replies
+## COMMAND_RESULT for POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER and for every rejection (04 s7 step 2).
+static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int) -> void:
+	var code: int = CommandResult.Code.ACCEPTED
+	var detail: int = 0
+	if p.link.state != ClientLink.State.PLAYING or s.phase != Protocol.SessionPhase.PLAYING:
+		code = CommandResult.Code.REJECTED_PHASE
+	elif cmd.kind == Command.Kind.PILOT_INPUT:
+		code = CommandResult.Code.REJECTED_MALFORMED
+	else:
+		var res: CommandResult = s.world().apply_command(cmd)
+		code = res.code
+		detail = res.reject if code == CommandResult.Code.REJECTED_PLACEMENT else 0
+	if code == CommandResult.Code.ACCEPTED:
+		s.commands_applied += 1
+	else:
+		s.commands_rejected += 1
+	var possess_class: bool = cmd.kind == Command.Kind.POSSESS or cmd.kind == Command.Kind.RELEASE \
+			or cmd.kind == Command.Kind.REQUEST_POSSESS or cmd.kind == Command.Kind.HANDOVER
+	if possess_class or code != CommandResult.Code.ACCEPTED:
+		p.link.send_command_result(seq, code, detail)
+
+
+## Channel-1 traffic of peer `p`, then its slot's PILOT_INPUT for `sim_tick` (the tick the next step produces).
+static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void:
+	var playing: bool = p.link.state == ClientLink.State.PLAYING
+	for b: PackedByteArray in p.link.take_inputs():
+		if not playing:
+			continue
+		if b[0] == Protocol.INPUT:
+			if p.inputs.submit(b, sim_tick) >= 0:
+				p.store.ack(p.inputs.ack_tick)
+		elif b[0] == Protocol.SNAPSHOT_ACK and b.size() == SessionCodec.ACK_BYTES:
+			p.store.ack(b.decode_u32(1))
+		elif b[0] == Protocol.PING and b.size() == SessionCodec.PING_BYTES:
+			p.send(Protocol.CH_INPUT, SessionCodec.encode_pong(b.decode_u32(1), sim_tick - 1, now_ms & 0xFFFFFFFF))
+	var own: int = s.possessed_of(p.link.slot)
+	if playing and own != EntityId.NULL_ID and s.phase == Protocol.SessionPhase.PLAYING:
+		var input: PilotInput = p.inputs.take(sim_tick)
+		var _r: CommandResult = s.world().apply_command(Command.pilot(p.link.slot, sim_tick, input))
