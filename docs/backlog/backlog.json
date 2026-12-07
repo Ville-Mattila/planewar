@@ -3937,7 +3937,10 @@
       "07 s8.2",
       " 07 ART-25"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-07",
+    "pr": 248,
+    "notes": "presentation/audio/ (nested MODULE.md); round 2 fixed ALERT kind read from ev.a; needs app wiring (apply_native_limiter, AudioEmitter.update, SfxRouter.drain); nits: layout dB assert, scratch allocs, unknown bus names, structure-hit sounds"
   },
   {
     "id": "ART-34",
