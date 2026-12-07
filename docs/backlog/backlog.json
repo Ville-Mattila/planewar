@@ -6039,6 +6039,25 @@
     "notes": "Doc follows shipped 260x140 widget (Architect ack); table lives in 06 s4.3. Overlap at 720x340 COMPACT -> UX-56."
   },
   {
+    "id": "DOC-08",
+    "title": "tools: regenerate the 09 s2.3 backlog table from backlog.json by script (backlog_report.py --doc-table / --check)",
+    "lane": "tools+docs",
+    "tier": "Sonnet",
+    "size_days": 0.25,
+    "depends_on": [
+      "PM-12"
+    ],
+    "milestone": "M3",
+    "acceptance": "`python tools/backlog_report.py --doc-table` rewrites the 09 s2.3 table (between the s2.3 heading and the next ### heading) from docs/backlog/backlog.json: every task once, sorted by milestone then id, the existing columns (ID, Title, Lane, Tier, Size, Depends on ('-' when none), Milestone, Acceptance (short) = the record's acceptance cut at a word boundary to <= 200 characters with '...', acceptance_append left out), pipes and newlines escaped, heading count updated to the real task count; `--doc-table --check` exits 1 with a diff summary when the table differs and 0 when it matches; stdlib only; pytest tests in tools/tests cover sort order, escaping, truncation, the heading count and check mode against a fixture; the PR commits the regenerated table (the PM-12 'lagging mirror' note is removed) and a 09 revision-log row; not wired into CI (the orchestrator runs it after backlog commits)",
+    "docs": [
+      "09 s2.1",
+      "09 s2.3",
+      "tools/backlog_report.py"
+    ],
+    "status": "todo",
+    "note": "Owner asked 2026-12-07 to regenerate the 09 table by script (PM-12 found 147 tasks without a row)."
+  },
+  {
     "id": "QA-01",
     "title": "Device and browser test matrix (PC-mid, Deck, Android-mid, 3 GB Android, Chrome desktop/Android, Firefox, Edge) and the manual QA checklist per platform",
     "lane": "test",
