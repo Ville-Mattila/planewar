@@ -214,6 +214,8 @@ const DEFAULT_CAPACITY: int = 64
 const SHRINK_FRACTION: float = 0.33
 const RING_TUBE: float = 0.08
 var spawned_total: int = 0
+var dropped: int = 0
+var quad_cap: int = 2000
 var last_id: StringName = &""
 var counts: Dictionary = {}
 func setup(max_effects: int = DEFAULT_CAPACITY) -> void
@@ -221,8 +223,33 @@ func capacity() -> int
 func active_count() -> int
 func material_for(id: StringName) -> ShaderMaterial
 func spawn(id: StringName, pos: Vector3, scale_mult: float = 1.0, up: Vector3 = Vector3.ZERO) -> bool
+func spawn_span(id: StringName, from: Vector3, to: Vector3, width_m: float) -> bool
+func live_quads() -> int
+func live_of(id: StringName) -> int
 func clear() -> void
 func update(delta: float) -> void
+
+class_name VfxBudget extends RefCounted
+static func cap(id: StringName) -> int
+static func quads(id: StringName) -> int
+
+class_name DebrisPool extends Node3D
+const CAPACITY: int = 200
+const LIFE_S: float = 1.2
+var gravity_mps2: float = 6.0
+func setup(p_capacity: int = CAPACITY) -> void
+func capacity() -> int
+func live_count() -> int
+func burst(pos: Vector3, up: Vector3, n: int, power: float = 1.0) -> void
+func update(delta: float) -> void
+func position_at(i: int, t: float) -> Vector3
+func instance_total() -> int
+
+class_name WeaponVfx extends RefCounted
+func muzzle(pos: Vector3, dir: Vector3) -> bool
+func rocket_flame(pos: Vector3, dir: Vector3) -> bool
+func flak_burst(pos: Vector3) -> bool
+func rail_beam(from: Vector3, to: Vector3) -> bool
 
 class_name VfxPrewarm extends RefCounted
 const LIST_PATH: String = "res://content/vfx_prewarm.json"
@@ -239,6 +266,7 @@ const HIT_SCALE_MAX: float = 3.0
 const SCORCH_RADIUS_M: float = 14.0
 var pool: VfxPool = null
 var decals: DecalPool = null
+var debris: DebrisPool = null
 var smoke_hp01: PackedFloat32Array = SMOKE_HP01
 var handled: int = 0
 static func route(kind: int) -> StringName
@@ -258,6 +286,7 @@ func drain(events: Array[SimEvent], view: SimView) -> int
 - V7: Team colour, damage step and wreck state come from the shared `UnitMaterialCache`; no per-view material is created.
 - V8: `VfxRouter.route` is a pure table over `SimEvent.Kind`; kinds without an effect route to the empty id. HIT adds smoke when hp01 is below `smoke_hp01` (0.75 / 0.5 / 0.25).
 - V9: Pools never allocate Nodes per frame; `VfxPool` recycles oldest-first when full.
+- V11 (ART-16): `VfxPool` never holds more than `VfxBudget.cap(id)` live effects of one id (the oldest of that id is recycled) and never more than `quad_cap` live particle quads (`VfxBudget.quads` per effect; tier cap 500 / 1,000 / 2,000, 07 s6); a spawn the budget cannot take returns false and counts in `dropped`. `DebrisPool` holds <= 200 chunks (3 MultiMeshes), analytic gravity, no physics engine, fixed RNG seed.
 - V10: Decals lie in the surface tangent plane (spec 7.10 says camera-facing; a flat scorch reads better on slopes).
 
 ## Data owned
@@ -280,7 +309,7 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`. Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
+`godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`. Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
 
 ## How to add X
 

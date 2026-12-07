@@ -10,6 +10,8 @@ const SHRINK_FRACTION: float = 0.33
 const RING_TUBE: float = 0.08
 
 var spawned_total: int = 0
+var dropped: int = 0          ## spawns refused by the particle-quad budget
+var quad_cap: int = 2000      ## tier `particle_quads_cap` (500 / 1,000 / 2,000, 07 s6); set from the quality tier
 var last_id: StringName = &""
 var counts: Dictionary = {}   ## effect id -> spawns since setup (tests, pre-warm)
 
@@ -17,6 +19,9 @@ var _nodes: Array[MeshInstance3D] = []
 var _age: PackedFloat32Array = PackedFloat32Array()
 var _life: PackedFloat32Array = PackedFloat32Array()
 var _size: PackedFloat32Array = PackedFloat32Array()
+var _ids: Array[StringName] = []
+var _quads: PackedInt32Array = PackedInt32Array()
+var _live_quads: int = 0
 var _next: int = 0
 var _materials: Dictionary = {}   ## id -> ShaderMaterial
 var _meshes: Array[Mesh] = []
@@ -50,6 +55,9 @@ func setup(max_effects: int = DEFAULT_CAPACITY) -> void:
 	var _r2: int = _age.resize(max_effects)
 	var _r3: int = _life.resize(max_effects)
 	var _r4: int = _size.resize(max_effects)
+	var _r5: int = _quads.resize(max_effects)
+	var _r6: int = _ids.resize(max_effects)
+	_quads.fill(0)
 	_life.fill(0.0)
 
 
@@ -76,34 +84,106 @@ func material_for(id: StringName) -> ShaderMaterial:
 	return m
 
 
-## Spawns effect `id` at `pos` (world), `scale` multiplies its catalog size; false for an unknown id.
+## Live particle quads (the sum of `VfxBudget.quads` over live effects); never above `quad_cap`.
+func live_quads() -> int:
+	return _live_quads
+
+
+## Live effects of one id.
+func live_of(id: StringName) -> int:
+	var c: int = 0
+	for i: int in _nodes.size():
+		if _nodes[i].visible and _ids[i] == id:
+			c += 1
+	return c
+
+
+## Slot for a new `id`: at its live cap the oldest live effect of that id is recycled, else the ring's next slot.
+func _slot_for(id: StringName) -> int:
+	if live_of(id) >= VfxBudget.cap(id):
+		var best: int = -1
+		for i: int in _nodes.size():
+			if _nodes[i].visible and _ids[i] == id and (best < 0 or _age[i] > _age[best]):
+				best = i
+		if best >= 0:
+			return best
+	var i2: int = _next
+	_next = (_next + 1) % _nodes.size()
+	return i2
+
+
+## Spawns effect `id` at `pos` (world), `scale` multiplies its catalog size; false for an unknown id or when the
+## per-id cap recycles nothing and the particle-quad budget is full.
 func spawn(id: StringName, pos: Vector3, scale_mult: float = 1.0, up: Vector3 = Vector3.ZERO) -> bool:
 	if not VfxCatalog.has(id) or _nodes.is_empty():
 		return false
-	var i: int = _next
-	_next = (_next + 1) % _nodes.size()
+	var i: int = _claim(id)
+	if i < 0:
+		return false
 	var n: MeshInstance3D = _nodes[i]
 	n.mesh = _meshes[VfxCatalog.shape(id)]
 	n.material_override = material_for(id)
-	_age[i] = 0.0
 	_life[i] = VfxCatalog.life_s(id)
 	_size[i] = VfxCatalog.size_m(id) * scale_mult
 	var u: Vector3 = up if up != Vector3.ZERO else pos.normalized()
 	var ref: Vector3 = Vector3.FORWARD if absf(u.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
 	var x: Vector3 = u.cross(ref).normalized()
 	n.transform = Transform3D(Basis(x, u, x.cross(u)).scaled(Vector3.ONE * _size[i] * 0.1), pos)
-	n.visible = true
+	_finish_spawn(i, id)
+	return true
+
+
+## Spawns a stretched effect (rail beam, tether) between two world points, `width_m` wide.
+func spawn_span(id: StringName, from: Vector3, to: Vector3, width_m: float) -> bool:
+	if not VfxCatalog.has(id) or _nodes.is_empty():
+		return false
+	var i: int = _claim(id)
+	if i < 0:
+		return false
+	var d: Vector3 = to - from
+	var len_m: float = maxf(d.length(), 0.001)
+	var z: Vector3 = d / len_m
+	var ref: Vector3 = Vector3.UP if absf(z.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+	var x: Vector3 = z.cross(ref).normalized()
+	var n: MeshInstance3D = _nodes[i]
+	n.mesh = _meshes[VfxCatalog.shape(id)]
+	n.material_override = material_for(id)
+	_life[i] = VfxCatalog.life_s(id)
+	_size[i] = -1.0   ## marks a span: `update` leaves its stretched basis alone
+	n.transform = Transform3D(Basis(x * width_m, x.cross(z) * width_m, z * len_m), (from + to) * 0.5)
+	_finish_spawn(i, id)
+	return true
+
+
+## Picks the slot for `id` and charges its quads; -1 when the budget cannot take it.
+func _claim(id: StringName) -> int:
+	var i: int = _slot_for(id)
+	var q: int = VfxBudget.quads(id)
+	var freed: int = _quads[i] if _nodes[i].visible else 0
+	if _live_quads - freed + q > quad_cap:
+		dropped += 1
+		return -1
+	_live_quads += q - freed
+	_quads[i] = q
+	_ids[i] = id
+	_age[i] = 0.0
+	return i
+
+
+func _finish_spawn(i: int, id: StringName) -> void:
+	_nodes[i].visible = true
 	spawned_total += 1
 	last_id = id
 	var prior: int = counts.get(id, 0)
 	counts[id] = prior + 1
-	return true
 
 
 ## Hides every live effect (after the pre-warm).
 func clear() -> void:
 	for n: MeshInstance3D in _nodes:
 		n.visible = false
+	_live_quads = 0
+	_quads.fill(0)
 
 
 ## Advances every live effect by `delta` seconds.
@@ -116,7 +196,11 @@ func update(delta: float) -> void:
 		var t: float = _age[i] / maxf(_life[i], 0.001)
 		if t >= 1.0:
 			n.visible = false
+			_live_quads -= _quads[i]
+			_quads[i] = 0
 			continue
+		if _size[i] < 0.0:
+			continue   ## a span keeps its stretched basis until it expires
 		var grow: float = 0.1 + 0.9 * sqrt(t)
 		var fade: float = 1.0 if t < 1.0 - SHRINK_FRACTION else (1.0 - t) / SHRINK_FRACTION
 		n.scale = Vector3.ONE * (_size[i] * grow * fade)
