@@ -79,6 +79,11 @@ func is_loaded() -> bool:
 	return _is_loaded
 
 
+## The set built by the last successful load_all / load_mod_pack (CONTENT-10); null before a load or after a failed one (N3).
+func content_set() -> ContentSet:
+	return _set
+
+
 func def_index(id: StringName) -> int:
 	return _set.entity_index.get(id, -1) if _set != null else -1
 
