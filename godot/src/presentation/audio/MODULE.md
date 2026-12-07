@@ -107,7 +107,7 @@ func drain(events: Array[SimEvent]) -> int
 ## Invariants
 
 - V11: `AudioEmitter` creates its `AudioStreamPlayer3D` pool once in `setup` (32 web/mobile, 48 PC, 07 s8.2) and never allocates nodes in `request`; when full it steals the lowest-priority, farthest voice only if that voice ranks below the request; priority 9 (Alerts) is never stolen. Per-def `cooldown_ms` and `max_instances` gate requests.
-- V12: Bus ducking is code on every platform (`BusDucker`, no bus effects); `res://default_bus_layout.tres` equals `AudioBuses.build_layout()` (07 s8.2). `LANDING` plays `touchdown_hard` for grades CRASH, BENT, HARD (extra[0] 0..2), else `touchdown_soft`.
+- V12: Bus ducking is code on every platform (`BusDucker`, no bus effects); `res://default_bus_layout.tres` equals `AudioBuses.build_layout()` (07 s8.2). `LANDING` plays `touchdown_hard` for grades CRASH, BENT, HARD (`ev.extra[0]` 0..2), else `touchdown_soft`. `route` reads the `AlertKind` of `ALERT` from `ev.a` (never `extra`, which holds the optional reason byte) and the grade of `LANDING` from `ev.extra[0]`; ints are pinned to `LandingGrade.Grade` / `AlertKind.Kind` by `test_ordinals_pinned_to_sim_enums`.
 
 ## Data owned
 

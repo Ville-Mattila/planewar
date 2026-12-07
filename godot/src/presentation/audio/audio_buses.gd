@@ -25,7 +25,7 @@ const ALERT_DUCK_MUSIC_DB: float = 6.0
 const ALERT_DUCK_WORLD_DB: float = 3.0
 const ALERT_DUCK_S: float = 1.2
 const OWN_DUCK_WORLD_DB: float = 3.0
-const OWN_DUCK_HOLD_S: float = 0.25
+const OWN_DUCK_HOLD_S: float = 0.25  ## tuning, not 07
 
 
 static func default_db(bus: StringName) -> float:

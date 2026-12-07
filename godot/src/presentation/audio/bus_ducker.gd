@@ -3,8 +3,8 @@ extends RefCounted
 ## Code ducking (07 s8.2): per-bus dB offsets ramped toward a target each `update`, applied as
 ## `base_db + offset_db` to `AudioServer`. One code path on every platform. Per-bus sliders set `base_db`.
 
-const ATTACK_DB_PER_S: float = 120.0
-const RELEASE_DB_PER_S: float = 24.0
+const ATTACK_DB_PER_S: float = 120.0   ## tuning, not 07
+const RELEASE_DB_PER_S: float = 24.0   ## tuning, not 07
 
 var _base: Dictionary[StringName, float] = {}    ## slider / default dB
 var _offset: Dictionary[StringName, float] = {}  ## current offset, <= 0

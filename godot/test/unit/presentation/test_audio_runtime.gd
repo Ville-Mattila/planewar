@@ -35,6 +35,14 @@ func _ev(kind: int, extra0: int = -1) -> SimEvent:
 	return ev
 
 
+## An ALERT as the sim emits it: AlertKind in `a`, subject in `b`, and a decoy reason byte in `extra[0]`.
+func _alert(kind: int) -> SimEvent:
+	var ev: SimEvent = _ev(SimEvent.Kind.ALERT, AlertKind.Kind.UNIT_LOST)
+	ev.a = kind
+	ev.b = 77
+	return ev
+
+
 func test_bus_layout_matches_spec_and_saved_file() -> void:
 	var saved: AudioBusLayout = load("res://default_bus_layout.tres") as AudioBusLayout
 	assert_object(saved).is_not_null()
@@ -185,11 +193,23 @@ func test_touchdown_selection_by_landing_grade() -> void:
 
 func test_alert_map_covers_every_kind() -> void:
 	assert_int(SfxRouter.ALERT_IDS.size()).is_equal(32)
-	assert_str(str(SfxRouter.alert_id(0))).is_equal("alert_core_attack")
-	assert_str(str(SfxRouter.alert_id(29))).is_equal("alert_dusk")
-	assert_str(str(SfxRouter.alert_id(17))).is_equal("uplink_fade_static")
+	assert_str(str(SfxRouter.alert_id(AlertKind.Kind.CORE_UNDER_ATTACK))).is_equal("alert_core_attack")
+	assert_str(str(SfxRouter.alert_id(AlertKind.Kind.DUSK_WARN))).is_equal("alert_dusk")
+	assert_str(str(SfxRouter.alert_id(AlertKind.Kind.LINK_WEAK))).is_equal("uplink_fade_static")
 	assert_str(str(SfxRouter.alert_id(32))).is_equal("")
-	assert_str(str(SfxRouter.route(_ev(SimEvent.Kind.ALERT, 3)))).is_equal("alert_base_attack")
+	assert_str(str(SfxRouter.route(_alert(AlertKind.Kind.BASE_UNDER_ATTACK)))).is_equal("alert_base_attack")
+	var bare: SimEvent = _ev(SimEvent.Kind.ALERT)
+	bare.a = AlertKind.Kind.BUILD_DONE
+	assert_str(str(SfxRouter.route(bare))).is_equal("alert_info")
+
+
+func test_ordinals_pinned_to_sim_enums() -> void:
+	assert_int(SfxRouter.ALERT_IDS.size()).is_equal(AlertKind.Kind.size())
+	var hard: PackedInt32Array = [LandingGrade.Grade.CRASH, LandingGrade.Grade.BENT, LandingGrade.Grade.HARD]
+	assert_array(SfxRouter.HARD_GRADES).is_equal(hard)
+	for g: int in LandingGrade.Grade.values():
+		var want: String = "touchdown_hard" if hard.has(g) else "touchdown_soft"
+		assert_str(str(SfxRouter.touchdown_id(g))).is_equal(want)
 
 
 func test_router_requests_through_emitter() -> void:
@@ -199,7 +219,7 @@ func test_router_requests_through_emitter() -> void:
 	add_child(e)
 	e.setup(cat, 4)
 	var r: SfxRouter = SfxRouter.new(e)
-	var evs: Array[SimEvent] = [_ev(SimEvent.Kind.LANDING, 2), _ev(SimEvent.Kind.ALERT, 3), _ev(SimEvent.Kind.SPAWN)]
+	var evs: Array[SimEvent] = [_ev(SimEvent.Kind.LANDING, 2), _alert(AlertKind.Kind.BASE_UNDER_ATTACK), _ev(SimEvent.Kind.SPAWN)]
 	assert_int(r.drain(evs)).is_equal(2)
 	assert_int(e.active_of(&"touchdown_hard")).is_equal(1)
 	e.update(0.1)

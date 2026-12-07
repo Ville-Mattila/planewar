@@ -41,7 +41,7 @@ static func alert_id(kind: int) -> StringName:
 	return StringName(ALERT_IDS[kind])
 
 
-## Sound id for an event; `ALERT` and `LANDING` read `ev.extra[0]`. Kinds without a sound give the empty id.
+## Sound id for an event; `ALERT` reads the `AlertKind` from `ev.a`, `LANDING` the grade from `ev.extra[0]`. Kinds without a sound give the empty id.
 static func route(ev: SimEvent) -> StringName:
 	match ev.kind:
 		SimEvent.Kind.DEATH: return &"explode_ship"
@@ -61,7 +61,7 @@ static func route(ev: SimEvent) -> StringName:
 		SimEvent.Kind.LANDING:
 			return touchdown_id(ev.extra[0] if not ev.extra.is_empty() else -1)
 		SimEvent.Kind.ALERT:
-			return alert_id(ev.extra[0] if not ev.extra.is_empty() else -1)
+			return alert_id(ev.a)
 	return &""
 
 
