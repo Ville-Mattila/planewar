@@ -75,11 +75,27 @@ func test_rocket_gets_muzzle_then_flame_refresh() -> void:
 	assert_int(flames).is_equal(1)
 
 
+class RecVfx extends WeaponVfx:
+	var spans: Array[Vector3] = []
+
+	func rail_beam(from: Vector3, to: Vector3) -> bool:
+		spans.append(from)
+		spans.append(to)
+		return super.rail_beam(from, to)
+
+
 func test_rail_slug_draws_beam_span_once() -> void:
-	var r: int = _proj(0, 4, Vector3(0.0, 1500.0, 0.0))
+	var rec: RecVfx = RecVfx.new(_pool)
+	_driver.vfx = rec
+	var vel: Vector3 = Vector3(0.0, 1500.0, 0.0)
+	var r: int = _proj(0, 4, vel)
 	assert_int(_driver.observe(_view, _ids([r]))).is_equal(1)
 	assert_int(_driver.observe(_view, _ids([r]))).is_equal(0)
 	assert_int(_pool.live_of(&"vfx_rail_beam")).is_equal(1)
+	assert_int(rec.spans.size()).is_equal(2)
+	var p: Vector3 = _view.positions[r]
+	assert_vector(rec.spans[0]).is_equal(p)
+	assert_vector(rec.spans[1]).is_equal_approx(p + vel.normalized() * 1500.0 * WeaponVfxDriver.RAIL_BEAM_S, Vector3(0.01, 0.01, 0.01))
 
 
 func test_flak_and_bomb_spawn_nothing() -> void:
