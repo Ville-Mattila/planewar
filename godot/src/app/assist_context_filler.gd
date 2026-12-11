@@ -40,6 +40,11 @@ func on_possess(id: int, view: SimView) -> void:
 	ctx.secondary_is_bomb = _secondary_is_bomb(_ship)
 
 
+## The def id of the possessed ship (`&""` while none): the key of `theta_trim_overrides_deg` (UX-62).
+func ship_id() -> StringName:
+	return _ship.id if _ship != null else &""
+
+
 func _secondary_is_bomb(sd: ShipDef) -> bool:
 	var wi: int = _content.weapon_index.get(sd.secondary_weapon, -1)
 	return wi >= 0 and _content.weapons[wi - DefRanges.WEAPON_BASE].kind == &"bomb"

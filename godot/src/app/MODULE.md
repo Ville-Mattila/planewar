@@ -115,6 +115,7 @@ const TARGET_RANGE_M: float                     # 1000
 var ctx: AssistContext; var predictor: BombPredictor
 func _init(content: ContentSet) -> void
 func on_possess(id: int, view: SimView) -> void  # reads the ship def: secondary_is_bomb; 0 = released
+func ship_id() -> StringName                      # UX-62: def id of the possessed ship, &"" while none
 func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void   # valid only for a live ship possessed by `slot`
 
 class_name ChaseCameraDriver extends Node   # UX-60: Chase tier while the local slot possesses, OrbitController otherwise; hard cut both ways (UX-14 adds the transition)
@@ -139,7 +140,8 @@ func possess(id: int) -> CommandResult;  func release() -> CommandResult;  func 
 func is_paused() -> bool;  func set_paused(on: bool) -> void
 const CHASE_HUD_SCENE: String;  var hud_host: ChaseHudHost               # UX-54
 func attach_hud(root: HudRoot) -> ChaseHudHost   # single-call (a second call returns the existing host, no duplicate HUD or connections); instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
-func apply_settings(prefs: Dictionary) -> void                          # InputRouter.set_assist_profile; also on input_class_changed
+func apply_settings(prefs: Dictionary) -> void                          # AssistProfile.build_tuned from the content's assists.json snapshot -> InputRouter.set_assist_profile; also on input_class_changed
+func assist_profile() -> AssistProfile                                   # UX-62: the live profile; theta_trim_deg is set for the possessed ship on every possess
 ```
 
 ## Invariants
