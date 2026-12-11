@@ -26,24 +26,31 @@ func test_dir_at_starts_at_the_phase_and_turns_about_x() -> void:
 	assert_vector(SunPath.dir_at(0.0, 99.0, 90.0)).is_equal(Vector3.BACK)             # fixed sun ignores both
 
 
-## 02 s16.3 sun_phase_deg: the document says 74, but with the slot-2 base (equator, longitude 22.5 + 45 x 2) that puts dusk
-## at 636 s, not the 540 s (9:00) 02 s16.2 M5 names; 90 gives 540. One line to change once the Architect rules.
-const M5_PHASE_DEG: float = 90.0
+const M5_PHASE_DEG: float = 90.0               ## 02 s16.3 m05_long_night as amended by R0 A-185 (the document said 74)
+const M5_SLOT: int = 2                          ## R0 slot rule: equator, longitude 22.5 + 45 k
+
+
+func _m5_up() -> Vector3:
+	return Sphere.from_lat_lon(0.0, deg_to_rad(22.5 + 45.0 * M5_SLOT), 1.0)
 
 
 func test_crossing_time_matches_the_configured_phase_within_two_seconds() -> void:
 	# M5 (02 s16.2, s16.3): sun_period_s 2160, the player's base (slot 2: equator, longitude 22.5 + 45 x 2) crosses into
 	# night at 9:00 = 540 s. The crossing is read back by scanning the sun's elevation at the base once per second.
-	var up: Vector3 = Sphere.from_lat_lon(0.0, deg_to_rad(22.5 + 45.0 * 2.0), 1.0)
+	var up: Vector3 = Sphere.from_lat_lon(0.0, deg_to_rad(22.5 + 45.0 * M5_SLOT), 1.0)
 	var t: float = SunPath.crossing_s(PERIOD, M5_PHASE_DEG, up, true)
-	assert_float(absf(t - 540.0)).is_less_equal(2.0)
+	assert_float(t).is_between(538.0, 542.0)
 	assert_float(_elev(up, M5_PHASE_DEG, t - 2.0)).is_greater(0.0)
 	assert_float(_elev(up, M5_PHASE_DEG, t + 2.0)).is_less(0.0)
 	var found: float = -1.0
 	for s: int in int(PERIOD):
 		if _elev(up, M5_PHASE_DEG, float(s)) >= 0.0 and _elev(up, M5_PHASE_DEG, float(s + 1)) < 0.0:
 			found = float(s)
-	assert_float(absf(found - 540.0)).is_less_equal(2.0)
+	assert_float(found).is_between(538.0, 542.0)
+
+
+func test_the_old_document_phase_74_puts_dusk_at_636_s() -> void:
+	assert_float(SunPath.crossing_s(PERIOD, 74.0, _m5_up(), true)).is_between(635.0, 637.0)
 
 
 func test_dawn_is_half_a_period_after_dusk_and_the_crossing_wraps() -> void:
@@ -117,3 +124,9 @@ func test_s4_carries_the_rules_and_continues_byte_exact() -> void:
 	var _y: Array[SimEvent] = EconomyTestKit.run(a, 20 * HZ)
 	var _z: Array[SimEvent] = EconomyTestKit.run(copy, 20 * HZ)
 	assert_bool(copy.serialize() == a.serialize()).is_true()
+
+
+func test_round_trip_a_derived_phase_off_the_equator() -> void:
+	var up: Vector3 = _up(10.0, 30.0)
+	var phase: float = rad_to_deg(PI - atan2(up.z, up.y) - TAU * 540.0 / PERIOD)    # R0 A-185 general rule
+	assert_float(SunPath.crossing_s(PERIOD, phase, up, true)).is_between(538.0, 542.0)

@@ -1646,7 +1646,7 @@ enum Phase { PLAYING, EXPOSURE, ENDED }                                      # r
 var mode: StringName; var caps_profile: StringName; var caps: CapsDef; var sim_budget_profile: PackedInt32Array
 var core_exposure_s: float; var hard_end_s: float                           # from modes.json per mode (campaign: per mission)
 var debug_commands: bool; var profile_enabled: bool; var friendly_fire: bool; var adjutant_allowed: StringName   # off | economy | full
-var sun_period_s: float; var ranked: bool
+var sun_period_s: float; var sun_phase_deg: float; var cold_trap_sunlit_mult: float; var ranked: bool   # GD-33, R0 A-185: X axis only in v1
 func phase(tick: int) -> Phase;  func arc(tick: int) -> MatchArc
 class_name MatchArc                                                          # enum holder: OPEN, EXPAND, SIEGE, OVERTIME (B.3; clock band, 05 uses it)
 
