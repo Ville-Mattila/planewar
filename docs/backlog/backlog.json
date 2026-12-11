@@ -2630,7 +2630,10 @@
       "05 s11.1",
       " 05 AI-21"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 277,
+    "notes": "SituationCapture + FakeSimView; ai_capture dev command folded into UX-66"
   },
   {
     "id": "AI-22",
@@ -3090,7 +3093,8 @@
       " 03 s13",
       " 06 s8"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked"
   },
   {
     "id": "UX-03",
@@ -8722,8 +8726,10 @@
       "06 platforms",
       ".github/workflows"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 273,
+    "notes": "web-export headless smoke with storage blocked (engine boot); main-menu marker moved to APP-01"
   },
   {
     "id": "BUG-3",
@@ -9751,8 +9757,11 @@
       "sim/build/MODULE.md",
       "PR #259 Architect ruling"
     ],
-    "status": "todo",
-    "note": "Opus review (sim). Filed from the Architect ruling on PR #259 (UX-39)."
+    "status": "done",
+    "note": "Opus review (sim). Filed from the Architect ruling on PR #259 (UX-39).",
+    "merged": "2026-12-11",
+    "pr": 268,
+    "notes": "SimWorld.load_map marks Cold Trap cells in the build grid"
   },
   {
     "id": "AI-56",
@@ -10219,7 +10228,10 @@
       "godot/src/presentation/audio/MODULE.md",
       "godot/src/presentation/planet/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 270,
+    "notes": "MatchView runs the 03 s10.2 frame loop (plain match.tscn mount + MatchView.new())"
   },
   {
     "id": "UX-66",
@@ -10245,6 +10257,7 @@
       "godot/src/ui/hud/MODULE.md",
       "godot/src/input/MODULE.md"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; AI-21 remainder (PR #277, orchestrator 2026-12-11): a dev key runs ai_capture on the entity under the cursor: SituationCapture.capture + to_json written to user://captures/<tick>_<id>.json"
   }
 ]
