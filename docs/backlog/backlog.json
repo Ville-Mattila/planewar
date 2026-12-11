@@ -8847,7 +8847,10 @@
       "R0 B.34 A-165",
       "R0 A-178"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 263,
+    "notes": "pilot block TOWING bit (dock_state bit 7)"
   },
   {
     "id": "CONTENT-5",
@@ -9118,10 +9121,11 @@
       "godot/src/app/MODULE.md",
       "godot/src/ui/hud/MODULE.md"
     ],
-    "status": "todo",
-    "merged": null,
-    "notes": "Depends on UX-39 (app/match_controller.gd does not exist yet; found 2026-12-01).",
-    "acceptance_append": "; the app calls ChaseHudHost.bind_input(router, store) when it wires the host (UX-58, PR #247)"
+    "status": "done",
+    "merged": "2026-12-07",
+    "notes": "MatchController.attach_hud (single-call) feeds ChaseHud; review approve + nit 2 fixed",
+    "acceptance_append": "; the app calls ChaseHudHost.bind_input(router, store) when it wires the host (UX-58, PR #247)",
+    "pr": 266
   },
   {
     "id": "UX-55",

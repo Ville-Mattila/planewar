@@ -2,10 +2,12 @@ class_name PilotBlock extends RefCounted
 ## The 15-byte pilot block of SNAPSHOT (04 s3.3, s3.5), own possessed unit only, little-endian:
 ## fuel u16 (0.1 s), ammo u16, bombs u8, rockets u8, hull u16 (exact HP), incoming_rockets u8, boost_state u8
 ## (bits 0-1 READY / ACTIVE / COOLDOWN, bits 2-7 remaining fraction in 1/63), flip_cooldown01 u8, dock_state u8
-## (Protocol.DockState), service_progress 3 x u8 (refuel, rearm, repair; 255 complete, 0 when not docked).
+## (Protocol.DockState in bits 0-1, TOWING in bit 7, bits 2-6 zero; R0 A-178), service_progress 3 x u8 (refuel, rearm, repair; 255 complete, 0 when not docked).
 ## Values are stored as wire integers and clamp on write.
 
 const BYTES: int = 15
+const DOCK_MASK: int = 0x03                ## byte 11 bits 0-1 = Protocol.DockState (bits 2-6 zero, ignored on read)
+const TOWING_BIT: int = 0x80               ## byte 11 bit 7 = TOWING (NET-65, R0 A-178)
 enum Boost { READY, ACTIVE, COOLDOWN }
 
 var fuel_ds: int = 0
@@ -17,6 +19,7 @@ var incoming_rockets: int = 0
 var boost_state: int = 0
 var flip_cooldown: int = 0
 var dock_state: int = 0
+var towing: bool = false                   ## NET-65 (R0 A-178): wire byte 11 bit 7; the possessed ship has F_TETHERED (it tows a wreck)
 var service_refuel: int = 0
 var service_rearm: int = 0
 var service_repair: int = 0
@@ -54,7 +57,7 @@ func write(buf: PackedByteArray, at: int) -> int:
 	buf[at + 8] = clampi(incoming_rockets, 0, 255)
 	buf[at + 9] = boost_state & 0xFF
 	buf[at + 10] = clampi(flip_cooldown, 0, 255)
-	buf[at + 11] = clampi(dock_state, 0, 255)
+	buf[at + 11] = (dock_state & DOCK_MASK) | (TOWING_BIT if towing else 0)
 	buf[at + 12] = clampi(service_refuel, 0, 255)
 	buf[at + 13] = clampi(service_rearm, 0, 255)
 	buf[at + 14] = clampi(service_repair, 0, 255)
@@ -73,7 +76,8 @@ func read(buf: PackedByteArray, at: int) -> bool:
 	incoming_rockets = buf[at + 8]
 	boost_state = buf[at + 9]
 	flip_cooldown = buf[at + 10]
-	dock_state = buf[at + 11]
+	dock_state = buf[at + 11] & DOCK_MASK
+	towing = (buf[at + 11] & TOWING_BIT) != 0
 	service_refuel = buf[at + 12]
 	service_rearm = buf[at + 13]
 	service_repair = buf[at + 14]

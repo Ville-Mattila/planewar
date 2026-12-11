@@ -131,6 +131,8 @@ func alpha() -> float;  func render_pose(a: float) -> Transform3D       # camera
 func advance(delta: float) -> void;  func tick_once() -> void           # frame driver (_physics_process) / one sim tick
 func possess(id: int) -> CommandResult;  func release() -> CommandResult;  func submit(cmd: Command) -> CommandResult   # submit stamps player = local slot
 func is_paused() -> bool;  func set_paused(on: bool) -> void
+const CHASE_HUD_SCENE: String;  var hud_host: ChaseHudHost               # UX-54
+func attach_hud(root: HudRoot) -> ChaseHudHost   # single-call (a second call returns the existing host, no duplicate HUD or connections); instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
 func apply_settings(prefs: Dictionary) -> void                          # InputRouter.set_assist_profile; also on input_class_changed
 class_name MatchView extends Node3D          # UX-65: the 03 s10.2 client frame loop of a running match (scenes/app/match.tscn); builds sky, planet, pools, audio; _process drives them
 const TIER_ID: String; const VFX_SLOTS: int; const PROJECTILE_RANGE_M: float; const ALL_TEAMS_MASK: int; const DEFAULT_FOV_DEG: float   # "medium" until TA-31
@@ -168,6 +170,8 @@ func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera
 - `godot/test/unit/app/test_camera_intent_driver.gd` (touch through InputRouter, mouse/gamepad intents, flight modes inert)
 - `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `scenes/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
+
+- `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
 
 ## Open items
 
