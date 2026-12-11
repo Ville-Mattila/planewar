@@ -2,7 +2,8 @@ class_name AiSession extends RefCounted
 ## AI-58: assembles the shipped `AiDriver` from content alone (05 s1.3, s7.3, s7.8). `make` builds the class table, every
 ## class brain and its overlay from `autopilots.json` (the def's `autopilot` id picks the brain; a def whose autopilot has
 ## no brain yet, the Hauler, runs none), the per-team `TeamIntel` (`bot_profiles.json` `threat` + `perception.team`), the
-## map terrain and the `CommanderBrain` on the compiled `build_orders.json` books and the `opening_book` block. Reads
+## map terrain and the `CommanderBrain` on the compiled `build_orders.json` books and the `opening_book` block, with its
+## `MilitaryManager` on the `military` block (AI-27). Reads
 ## nothing under `res://test`. The caller hooks it (`SimWorld.set_ai_hook`), registers units spawned before the hook and
 ## `schedule_bot`s the bot slots; a restore calls `make` again before `SimWorld.deserialize` (S4 session configuration).
 
@@ -170,7 +171,11 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 		if ob == null:
 			return _fail("build_orders.json book %s does not compile: %s" % [bo.id, str(errs)])
 		books.append(ob)
+	var mp: MilitaryParams = MilitaryParams.from_dict(_block(c, "military"), c, c.rules.tick_hz)
+	if mp == null:
+		return _fail("bot_profiles.json: block `military` is missing, lacks a MilitaryParams key or names an unknown def")
 	var cb: CommanderBrain = CommanderBrain.new(c, bp, sites, c.rules.tick_hz)
 	cb.set_books(books)
+	cb.set_military(MilitaryManager.new(mp, sites, bp.lock_s, c.rules.tick_hz, c.entity_index))
 	d.set_brain(BOT_CLASS, cb, true)
 	return true

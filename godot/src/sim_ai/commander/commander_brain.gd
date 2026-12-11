@@ -6,10 +6,11 @@ class_name CommanderBrain extends AiBrain
 ## The book of a slot is picked once, by weighted draw among its doctrine's books on the driver's AI RNG. S4 state: the
 ## slots, their book ids and runs (`serialize`).
 
-const FORMAT: int = 1
+const FORMAT: int = 2                  ## AI-27: the military manager's section after the runs (FORMAT 1 bytes are refused)
 
 var st_thinks: int = 0
 var host: CommanderHost                ## the actions and their counters (`st_*`)
+var military: MilitaryManager = null   ## AI-27: squads, raids, sieges (05 s7.6); null: the book only
 
 var _c: ContentSet
 var _p: BookParams
@@ -33,6 +34,12 @@ func _init(content: ContentSet, params: BookParams, sites: MapSites, tick_hz: in
 	_planner = BuildPlanner.new(content, params, sites)
 	host = CommanderHost.new(content, params, _planner, tick_hz)
 	_ctx.size_defs(DefRanges.END)
+
+
+## AI-27: the military manager every slot's think runs after its book (and a book `raid` step feeds).
+func set_military(m: MilitaryManager) -> void:
+	military = m
+	host.military = m
 
 
 ## The books a doctrine's bots may open with (session configuration: from `ContentSet.build_orders` once compiled).
@@ -65,17 +72,22 @@ func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink
 	if i < 0:
 		i = _register(slot, view)
 	var run: BookRun = _runs[i]
-	if run == null or run.done or _intel == null:
+	if run == null or (run.done and military == null) or _intel == null:
 		return
 	var perc: Perception = _intel.perception(_teams[i])
 	if perc == null:
 		return
-	_planner.load_view(perc, view)
-	_planner.enemy_hint = _enemy_hint(perc, view, slot, _teams[i])
+	if not run.done:
+		_planner.load_view(perc, view)
+		_planner.enemy_hint = _enemy_hint(perc, view, slot, _teams[i])
 	_fill(perc, view, _teams[i], tick)
 	var cap: int = _p.cmds_per_think[clampi(tier, 0, _p.cmds_per_think.size() - 1)]
 	host.bind_think(view, sink, perc, slot, tick, cap, _ctx.have_done)
-	var _n: int = run.book.think(run, _ctx, host, tick, _hz, _p, cap)
+	if not run.done:
+		var _n: int = run.book.think(run, _ctx, host, tick, _hz, _p, cap)
+	var tmap: ThreatMap = _intel.threat_map(_teams[i])
+	if military != null and tmap != null:
+		military.think(slot, _teams[i], tier, tick, view, perc, tmap, host, run.done)
 
 
 ## `{slot, book, cursor, done, outcomes}` for the bot inspector and tests.
@@ -172,20 +184,24 @@ func serialize() -> PackedByteArray:
 		var rb: PackedByteArray = _runs[i].serialize() if _runs[i] != null else PackedByteArray()
 		b.put_u32(rb.size())
 		var _e: Error = b.put_data(rb)
+	var mb: PackedByteArray = military.serialize() if military != null else PackedByteArray()
+	b.put_u32(mb.size())
+	var _m: Error = b.put_data(mb)
 	return b.data_array
 
 
-## Empty bytes clear the slots; false for bytes that are malformed or name a book this session does not have.
+## Empty bytes clear the slots (and the military state); false (nothing kept) for bytes that are malformed, of another
+## FORMAT or name a book this session does not have.
 func deserialize(bytes: PackedByteArray) -> bool:
 	_slots.clear()
 	_teams.clear()
 	_runs.clear()
 	if bytes.is_empty():
-		return true
+		return military == null or military.deserialize(bytes)
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.data_array = bytes
 	if b.get_available_bytes() < 5 or b.get_u8() != FORMAT:
-		return false
+		return _fail()
 	var n: int = b.get_u32()
 	for _i: int in n:
 		if b.get_available_bytes() < 9:
@@ -204,7 +220,20 @@ func deserialize(bytes: PackedByteArray) -> bool:
 		var _a: bool = _slots.push_back(slot)
 		var _t: bool = _teams.push_back(team)
 		_runs.append(run)
-	return true
+	return _military_from(b)
+
+
+# AI-27: the military section (u32 length + bytes); a brain without a manager accepts only an empty section.
+func _military_from(b: StreamPeerBuffer) -> bool:
+	if b.get_available_bytes() < 4:
+		return _fail()
+	var len_m: int = b.get_u32()
+	if b.get_available_bytes() < len_m:
+		return _fail()
+	var mb: PackedByteArray = b.get_data(len_m)[1] if len_m > 0 else PackedByteArray()
+	if military == null:
+		return len_m == 0 or _fail()
+	return military.deserialize(mb) or _fail()
 
 
 # The run in `rb`: its book is the session book whose id the bytes name.
@@ -226,4 +255,6 @@ func _fail() -> bool:
 	_slots.clear()
 	_teams.clear()
 	_runs.clear()
+	if military != null:
+		var _r: bool = military.deserialize(PackedByteArray())
 	return false

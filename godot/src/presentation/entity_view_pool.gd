@@ -20,6 +20,8 @@ const DEFAULT_TICK_HZ: float = 30.0
 const DEFAULT_PX_PER_M: float = 704.0   ## 1080 p, 75 degree vertical fov
 const FAR_CAPACITY: int = 1280          ## 03 s7.10 icon / far capacity, Standard profile
 const WRECK_TINT: float = 0.35
+## SimView.flags bit 16 = EntityStore.F_BUILDING (sim/MODULE.md flags; ui/rts/drawer_model.gd pins the same value).
+const FLAG_BUILDING: int = 16
 
 var cam_pos: Vector3 = Vector3.ZERO
 var px_per_m: float = DEFAULT_PX_PER_M
@@ -57,6 +59,8 @@ var _s_cur: PackedVector3Array = PackedVector3Array()
 var _s_pq: Array[Quaternion] = []
 var _s_cq: Array[Quaternion] = []
 var _s_wreck: PackedByteArray = PackedByteArray()
+var _s_build: PackedFloat32Array = PackedFloat32Array()   ## build_progress while under construction, else -1
+var _build_mats: Array[ShaderMaterial] = []               ## per view index: its own unit_lit copy, made on first construction
 var _d2: PackedFloat32Array = PackedFloat32Array()
 var _mode: PackedByteArray = PackedByteArray()
 var _rank: PackedFloat32Array = PackedFloat32Array()
@@ -84,6 +88,8 @@ func setup(cfg: EntityViewConfig, classes: EntityClassTable, materials: UnitMate
 	var _r9: int = _s_wreck.resize(slots)
 	var _r10: int = _s_pq.resize(slots)
 	var _r11: int = _s_cq.resize(slots)
+	var _r15: int = _s_build.resize(slots)
+	var _r16: int = _build_mats.resize(cfg.view_cap)
 	for i: int in cfg.view_cap:
 		var v: EntityView = EntityView.new()
 		v.visible = false
@@ -288,18 +294,41 @@ func _adopt(view: SimView, id: int, s: int) -> void:
 	_s_wreck[s] = 1 if EntityId.is_wreck(id) else 0
 	_s_team[s] = clampi(view.team(id), 0, UnitMaterialCache.TEAM_COUNT - 1)
 	_s_state[s] = -1
+	_s_build[s] = -2.0
 	_refresh_state(view, id, s)
 
 
+## Team, damage step, wreck and construction state of one slot. Damage and wreck pick a shared (team, state)
+## material; a structure under construction (flags BUILDING) gets the view's own copy with `build_progress` = hp01
+## (sim/build/construction.gd; a fresh site starts at site_hp_fraction 0.1, so it reads 0.1, never 0). Both are
+## material swaps on the same MeshInstance3D: the draw count is untouched (ART-34).
 func _refresh_state(view: SimView, id: int, s: int) -> void:
 	var t: int = clampi(view.team(id), 0, UnitMaterialCache.TEAM_COUNT - 1)
-	var st: int = UnitMaterialCache.state_for(1.0 - view.hp01(id), _s_wreck[s] != 0)
-	if t == _s_team[s] and st == _s_state[s]:
+	var hp: float = view.hp01(id)
+	var wreck: bool = _s_wreck[s] != 0
+	var bp: float = hp if not wreck and (view.flags(id) & FLAG_BUILDING) != 0 else -1.0
+	var st: int = UnitMaterialCache.state_for(1.0 - hp, wreck) if bp < 0.0 else UnitMaterialCache.State.HEALTHY
+	if t == _s_team[s] and st == _s_state[s] and is_equal_approx(bp, _s_build[s]):
 		return
 	_s_team[s] = t
 	_s_state[s] = st
+	_s_build[s] = bp
 	if _s_view[s] >= 0:
-		_views[_s_view[s]].material_override = _materials.get_material(t, st)
+		_apply_material(_s_view[s], s)
+
+
+func _apply_material(vi: int, s: int) -> void:
+	var v: EntityView = _views[vi]
+	if _s_build[s] < 0.0:
+		v.material_override = _materials.get_material(_s_team[s], _s_state[s])
+		return
+	var m: ShaderMaterial = _build_mats[vi]
+	if m == null:
+		m = _materials.build_material(_s_team[s], _s_build[s])
+		_build_mats[vi] = m
+	else:
+		UnitMaterialCache.configure_build(m, _s_team[s], _s_build[s])
+	v.material_override = m
 
 
 func _bind(s: int, id: int) -> EntityView:
@@ -317,7 +346,7 @@ func _bind(s: int, id: int) -> EntityView:
 	v.id = id
 	v.group = _s_group[s]
 	v.mesh = PlaceholderMeshes.mesh_for(_classes.group_kind(v.group))
-	v.material_override = _materials.get_material(_s_team[s], _s_state[s])
+	_apply_material(vi, s)
 	v.visible = true
 	_s_view[s] = vi
 	return v

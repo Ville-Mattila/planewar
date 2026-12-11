@@ -24,6 +24,7 @@ var st_by_reject: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0
 var st_by_code: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])   ## every verdict by CommandResult.Code
 var st_waits: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])   ## WAIT answers of `build` by cause: WAIT_FUNDS, WAIT_SITE, WAIT_CMDS, WAIT_PRESENCE
 var st_raids: int = 0                  ## `raid` steps handed to the military manager (AI-27)
+var military: MilitaryManager = null   ## AI-27: a book `raid` step's receiver (CommanderBrain.set_military)
 
 var _c: ContentSet
 var _p: BookParams
@@ -259,9 +260,16 @@ func order(kind: int, classes: PackedInt32Array, tok: SiteToken) -> int:
 	return OpeningBook.Out.DONE if r.code == CommandResult.Code.ACCEPTED else _wait_or_fail(r.code)
 
 
-func raid(_target: StringName, _with: StringName) -> int:
+func raid(target: StringName, with: StringName) -> int:
 	st_raids += 1
+	if military != null:
+		military.request_raid(_slot, target, with)
 	return OpeningBook.Out.DONE
+
+
+## AI-27: one command of this think's cap through the sink (the military manager's orders); counted like the book's.
+func submit(cmd: Command) -> CommandResult:
+	return _submit(cmd)
 
 
 func _submit(cmd: Command) -> CommandResult:

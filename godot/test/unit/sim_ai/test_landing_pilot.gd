@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
 ## Unit tests for sim_ai/autopilot/landing_pilot.gd (AI-09; 05 s5.5 pad selection and reservation, s6 RTB rule)
 ## and the AI-09 AiState fields: pad scoring (eta, queue weights, fuel rejection, nearest fallback, exclusion,
-## enemy pads), team-local pad claims (busy for the second ship, stale claims ignored), the RTB rule's distance
-## term, DONE on dock, divert on an invalid pad or too many attempts, and the S4 round trip. The world is the
-## LandingWorld FakeSimView of test/sim/ai.
+## enemy pads), team-local pad claims (busy for the second ship, stale claims ignored, dropped by `release` for AI-27),
+## the RTB rule's distance term, DONE on dock, divert on an invalid pad or too many attempts, and the S4 round trip.
+## The world is the LandingWorld FakeSimView of test/sim/ai.
 ## timing: runaway guards only (R0 B.17 A-97)
 
 const R: float = Sphere.PLANET_RADIUS
@@ -71,6 +71,24 @@ func test_select_pad_fuel_rejects_far_pads_and_falls_back_to_nearest() -> void:
 	assert_int(_pilot.select_pad(id, _world, 0, _st)).is_equal(near)
 	_world.ss[_world.ship_index(id)].fuel = 0.0                    # all rejected: nearest
 	assert_int(_pilot.select_pad(id, _world, 0, _st)).is_equal(near)
+
+
+func test_release_drops_the_claim_and_ends_the_landing() -> void:
+	var pad: int = _world.add_pad(_dir(0.0, 0.0))
+	var a: int = _ship_at(1000.0, 0.0)
+	var b: int = _ship_at(1050.0, 10.0)
+	_pilot.begin(a, pad, _st)
+	_pilot.begin(b, pad, _st)
+	_pilot.think(a, _world, _st)
+	assert_int(_st.pad_claim[EntityId.slot(pad)]).is_equal(a)
+	_pilot.release(a, _st)                # AI-27: a's RETURN was replaced by another order
+	assert_int(_st.pad_claim[EntityId.slot(pad)]).is_equal(0)
+	assert_int(_pilot.phase(a, _st)).is_equal(LandingController.Phase.DONE)
+	_pilot.think(b, _world, _st)          # the pad is b's now
+	assert_int(_st.land_flags[EntityId.slot(b)] & AiState.LAND_BUSY).is_equal(0)
+	assert_int(_st.pad_claim[EntityId.slot(pad)]).is_equal(b)
+	_pilot.release(a, _st)                # releasing again leaves b's claim alone
+	assert_int(_st.pad_claim[EntityId.slot(pad)]).is_equal(b)
 
 
 func test_claim_makes_the_second_ship_hold() -> void:

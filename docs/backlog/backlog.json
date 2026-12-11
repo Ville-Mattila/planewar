@@ -2764,8 +2764,11 @@
       "05 s7.7",
       " 05 AI-27"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-184 (Architect ruling PR #272): bot_profiles.json block military is the fourth session block (A-183 condition 1 recipe in this PR; one-time lane grant for the military lines of godot/src/content/{MODULE.md,content_db.gd,content_loader.gd,content_set.gd}, tools/schemas/bot_profiles.schema.json and godot/test/unit/content/test_bot_blocks.gd); military.raid_period_s / siege_period_s / concurrent_squads are A-182 mirrors of the tier rows (order easy, normal, hard, brutal; values equal R0 B.1); military.muster is a tier-independent stand-in that is valid and inert when empty (unit test: empty muster builds params and issues no PRODUCE) and is deprecated in sim_ai/commander/MODULE.md Open items"
+    "status": "done",
+    "acceptance_append": "; R0 A-184 (Architect ruling PR #272): bot_profiles.json block military is the fourth session block (A-183 condition 1 recipe in this PR; one-time lane grant for the military lines of godot/src/content/{MODULE.md,content_db.gd,content_loader.gd,content_set.gd}, tools/schemas/bot_profiles.schema.json and godot/test/unit/content/test_bot_blocks.gd); military.raid_period_s / siege_period_s / concurrent_squads are A-182 mirrors of the tier rows (order easy, normal, hard, brutal; values equal R0 B.1); military.muster is a tier-independent stand-in that is valid and inert when empty (unit test: empty muster builds params and issues no PRODUCE) and is deprecated in sim_ai/commander/MODULE.md Open items",
+    "merged": "2026-12-12",
+    "pr": 272,
+    "notes": "MilitaryManager + SquadRunner (raids, sieges, defence; R0 A-184)"
   },
   {
     "id": "AI-28",
@@ -4024,7 +4027,10 @@
       "07 s4",
       " 07 ART-34"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 282,
+    "notes": "build-progress shader state via EntityViewPool (no extra draws); wreck readability left to the art pass"
   },
   {
     "id": "ART-36",
@@ -5734,7 +5740,8 @@
       " R0 C3-07",
       " 05 AI-31"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; AI-27 review (PR #272): track as soak metrics and tune against them: siege STRIKE rate (AI-27 soak seed 27: 2 of 9 sieges reached STRIKE) and aborts of zero-risk plans hitting the 30 DPS abort floor on first sighting (11 of 17 aborts); also attribute MilitaryManager.think peaks above the 700 us Commander row (875 us seen) once the 05 s7.2 three-slice split exists; MM6 wording in sim_ai/MODULE.md should say AI-26 empties muster and the tier arrays are mirrors (R0 A-184)"
   },
   {
     "id": "FEAT-20",

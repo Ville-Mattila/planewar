@@ -2,8 +2,8 @@ class_name UnitMaterialCache
 extends RefCounted
 ## (team, state) cache of shared `unit_lit` materials (07 s4.3 fallback; ART-01 REPORT s5, ART-03). One
 ## ShaderMaterial per team (8) x state bucket (healthy, three damage steps, wreck) = 40 shared materials,
-## created lazily. Per-instance duplicates exist only while a structure is under construction
-## (`build_material`), and the caller frees them when `build_progress` reaches 1. Compatibility draws every
+## created lazily. Per-instance duplicates exist only for structures under construction
+## (`build_material`; EntityViewPool keeps one per view and retargets it with `configure_build`). Compatibility draws every
 ## MeshInstance3D separately either way, so draw calls do not change. Not on a sim hot path: lookups are one
 ## Dictionary hit per view bind, not per frame.
 
@@ -53,6 +53,14 @@ func build_material(team: int, build_progress: float) -> ShaderMaterial:
 	var m: ShaderMaterial = _make(clampi(team, 0, TEAM_COUNT - 1), State.HEALTHY)
 	m.set_shader_parameter(&"build_progress", clampf(build_progress, 0.0, 1.0))
 	return m
+
+
+## Retargets a `build_material` copy in place (team, progress) so a rising build_progress allocates nothing.
+static func configure_build(m: ShaderMaterial, team: int, build_progress: float) -> void:
+	var t: int = clampi(team, 0, TEAM_COUNT - 1)
+	m.set_shader_parameter(&"team_index", t)
+	m.set_shader_parameter(&"team_color", team_color(t))
+	m.set_shader_parameter(&"build_progress", clampf(build_progress, 0.0, 1.0))
 
 
 func size() -> int:
