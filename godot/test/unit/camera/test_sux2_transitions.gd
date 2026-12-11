@@ -48,7 +48,7 @@ func _play(m: Sux2Metrics, _from_pose: Transform3D) -> int:
 ## `table_s` is the 06 s5.4 duration; every kind but possess is stretched to the UX-02 turn-rate floor.
 func _assert_transition(m: Sux2Metrics, frames: int, table_s: float, label: String) -> void:
 	var want: float = table_s
-	if _rig.tr.kind != Sux2Transition.Kind.POSSESS and not _rig.tr.reduced:
+	if _rig.tr.kind != TransitionPlayer.Kind.POSSESS and not _rig.tr.reduced:
 		want = maxf(table_s, _rig.tr.turn_floor(_rig.tr.kind, _rig.tr.turn))
 	print(m.summary(label) + " frames=%d want_s=%.3f table_s=%.3f turn_deg=%.0f" % [frames, want, table_s, rad_to_deg(_rig.tr.turn)])
 	assert_bool(m.ok()).override_failure_message(m.summary(label)).is_true()
@@ -194,10 +194,9 @@ func test_transition_endpoints_are_exact_for_every_kind() -> void:
 	var b_dir: Vector3 = Sphere.from_lat_lon(deg_to_rad(-20.0), deg_to_rad(70.0), 1.0)
 	var a: Transform3D = OrbitMath.pose(a_dir, OrbitMath.north_heading(a_dir), Sphere.PLANET_RADIUS, 900.0, deg_to_rad(45.0))
 	var b: Transform3D = OrbitMath.pose(b_dir, Sphere.tangent_frame(b_dir).x, Sphere.PLANET_RADIUS, 40.0, deg_to_rad(30.0))
-	for k: Sux2Transition.Kind in [Sux2Transition.Kind.POSSESS, Sux2Transition.Kind.RELEASE, Sux2Transition.Kind.PEEK_ON,
-			Sux2Transition.Kind.PEEK_OFF, Sux2Transition.Kind.JUMP, Sux2Transition.Kind.SNAP]:
-		var tr: Sux2Transition = Sux2Transition.new()
-		tr.setup(_t)
+	for k: TransitionPlayer.Kind in [TransitionPlayer.Kind.POSSESS, TransitionPlayer.Kind.RELEASE, TransitionPlayer.Kind.PEEK_ON,
+			TransitionPlayer.Kind.PEEK_OFF, TransitionPlayer.Kind.JUMP, TransitionPlayer.Kind.SNAP]:
+		var tr: TransitionPlayer = TransitionPlayer.new(CameraTuning.from_dict(_t.data))
 		tr.start(k, a, b)
 		tr.step(0.0, a, b, 70.0, 60.0)
 		assert_float(tr.xform.origin.distance_to(a.origin)).is_less(1e-2)
@@ -235,7 +234,7 @@ func test_possess_turn_floor_flag_stretches_a_reversed_possess_within_the_cap() 
 	_rig.possess()
 	var cap: float = _t.num("transitions", "possess_max_s")
 	assert_float(rad_to_deg(_rig.tr.turn)).is_greater(170.0)
-	assert_float(_rig.tr.duration).is_equal_approx(minf(_rig.tr.turn_floor(Sux2Transition.Kind.POSSESS, _rig.tr.turn), cap), 1e-4)
+	assert_float(_rig.tr.duration).is_equal_approx(minf(_rig.tr.turn_floor(TransitionPlayer.Kind.POSSESS, _rig.tr.turn), cap), 1e-4)
 	assert_float(_rig.tr.duration).is_less_equal(cap)
 	assert_float(_rig.tr.duration).is_greater(_t.num("transitions", "possess_s"))
 	var frames: int = _play(m, before)

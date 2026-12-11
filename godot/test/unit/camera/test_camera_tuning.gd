@@ -125,3 +125,32 @@ func test_empty_tuning_uses_spec_defaults() -> void:
 	assert_float(c.fov_user_deg).is_equal(70.0)
 	assert_float(rad_to_deg(c.up_rate_max)).is_equal_approx(300.0, 1e-3)
 	assert_bool(c.roll_fade_by_vertical).is_true()
+
+
+func test_transition_and_death_spec_defaults_equal_camera_json() -> void:
+	# UX-14 (MODULE.md "Data owned"): the new classes' fallback consts are the recorded values, key by key, and
+	# every recorded number is consumed.
+	var t: CameraTuning = CameraTuning.load_file()
+	var tr: Dictionary = t.section("transitions")
+	for key: String in TransitionPlayer.SPEC_DEFAULTS:
+		var want: float = TransitionPlayer.SPEC_DEFAULTS[key]
+		var got: float = t.num("orbit", key, -999.0) if key == "a_max_m" else CameraTuning.as_num(tr, key, -999.0)
+		assert_float(got).override_failure_message("transitions/" + key).is_equal(want)
+	for key: String in tr:
+		if key == "_doc" or key == "possess_turn_floor":
+			continue
+		assert_bool(TransitionPlayer.SPEC_DEFAULTS.has(key)).override_failure_message("transitions/" + key).is_true()
+	var death: Dictionary = t.section("chase/death")
+	for key: String in DeathCam.SPEC_DEATH:
+		assert_float(CameraTuning.as_num(death, key, -999.0)).override_failure_message("death/" + key) \
+			.is_equal(CameraTuning.as_num(DeathCam.SPEC_DEATH, key, 0.0))
+	for key: String in death:
+		if key != "_doc":
+			assert_bool(DeathCam.SPEC_DEATH.has(key)).override_failure_message("death/" + key).is_true()
+	assert_str(str(death.get("_doc", ""))).contains("06 s5.2")
+
+
+func test_death_cam_falls_back_to_the_chase_spec_defaults() -> void:
+	var dc: DeathCam = DeathCam.new(CameraTuning.from_dict({}))
+	assert_float(dc.orbit_m()).is_equal(40.0)
+	assert_float(dc.hold_s()).is_equal(1.5)
