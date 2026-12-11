@@ -5,7 +5,7 @@ extends Node3D
 ## exclude scenes/presentation/**; it borrows the perf scenario from test/perf).
 ## User args after `--`: `--tier=low|medium|high`, `--n=<entities>` (default 400), `--cam=chase|base|wide`
 ## (chase follows one ship through the set_local_override path), `--frames=N` (print timing and quit),
-## `--shot=<png path>`, `--novsync`, `--hud=0`, `--all-views` (every entity counts as close: the 800-view
+## `--shot=<png path>`, `--novsync`, `--hud=0`, `--states` (ART-34: staged row of healthy / damaged / nearly destroyed / building / wreck structures; use with `--cam=states`), `--all-views` (every entity counts as close: the 800-view
 ## sync budget case; combine with `--headless`).
 
 const TIERS: String = "res://content/defs/quality_tiers.json"
@@ -16,6 +16,8 @@ const CHASE_BACK_M: float = 45.0
 const CHASE_UP_M: float = 14.0
 const BASE_ALT_M: float = 140.0
 const BASE_BACK_M: float = 380.0
+const STATES_BACK_M: float = 110.0
+const STATES_ALT_M: float = 30.0
 const WIDE_ALT_M: float = 2600.0
 const WARMUP_FRAMES: int = 30
 const FOV_DEG: float = 75.0
@@ -29,6 +31,7 @@ var shot_path: String = ""
 var hud: bool = true
 var no_vsync: bool = false
 var all_views: bool = false
+var states: bool = false
 
 var world: RefCounted
 var terrain: Terrain
@@ -58,6 +61,8 @@ func _ready() -> void:
 	var driver: GDScript = load(DRIVER)
 	world = driver.new()
 	world.call("build", n_ships, n_ground, n_entities - n_ships - n_ground)
+	if states:
+		world.call("stage_states")
 	sim_view = world.call("view")
 	terrain = world.call("terrain")
 	_setup_world()
@@ -98,6 +103,8 @@ func _parse_args() -> void:
 			shot_path = arg.substr(7)
 		elif arg == "--all-views":
 			all_views = true
+		elif arg == "--states":
+			states = true
 		elif arg == "--novsync":
 			no_vsync = true
 		elif arg == "--hud=0":
@@ -169,6 +176,13 @@ func _place_camera(hero_p: Vector3, hero_b: Basis) -> void:
 			var p: Vector3 = (base + (-f.x) * (BASE_BACK_M / Sphere.PLANET_RADIUS)).normalized()
 			cam.global_position = p * (Sphere.PLANET_RADIUS + terrain.height_at(p) + BASE_ALT_M)
 			cam.global_basis = Basis.looking_at((base * (Sphere.PLANET_RADIUS + BASE_ALT_M) - cam.global_position).normalized(), p)
+		"states":   # ART-34: close view of the staged row (--states)
+			var sbase: Vector3 = world.call("base_pos")
+			var sb: Vector3 = sbase.normalized()
+			var sf: Basis = Sphere.tangent_frame(sb * Sphere.PLANET_RADIUS)
+			var sp: Vector3 = (sb + (-sf.x) * (STATES_BACK_M / Sphere.PLANET_RADIUS)).normalized()
+			cam.global_position = sp * (Sphere.PLANET_RADIUS + terrain.height_at(sp) + STATES_ALT_M)
+			cam.global_basis = Basis.looking_at((sb * (Sphere.PLANET_RADIUS + terrain.height_at(sb)) - cam.global_position).normalized(), sp)
 		"wide":
 			var p: Vector3 = hero_p.normalized()
 			cam.global_position = p * (Sphere.PLANET_RADIUS + WIDE_ALT_M)
