@@ -46,7 +46,7 @@ func _ready() -> void:
 	_cam.far = CamMath.FAR_PLANE
 	add_child(_cam)
 	_cam.make_current()
-	_mv = (load(SCENE) as PackedScene).instantiate() as MatchView
+	_mv = MatchView.new()
 	add_child(_mv)
 	var _e: Error = _mv.bind(_mc, _content, _cam)
 	_hero = _spawn_dart()

@@ -24,7 +24,7 @@ func before_test() -> void:
 	_cam = auto_free(Camera3D.new()) as Camera3D
 	add_child(_cam)
 	_cam.global_position = Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 600.0)
-	_mv = auto_free((load(SCENE) as PackedScene).instantiate()) as MatchView
+	_mv = auto_free(MatchView.new()) as MatchView
 	add_child(_mv)
 	assert_int(_mv.bind(_mc, _c, _cam)).is_equal(OK)
 
