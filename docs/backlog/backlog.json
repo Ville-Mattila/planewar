@@ -2372,8 +2372,11 @@
       "02 s9",
       " 02 GD-22"
     ],
-    "status": "todo",
-    "acceptance_append": "; cradle carries a start_refinery slot feature (02 s9.1) and spawn_start_kit places the Refinery there (R0 B.12 A-79.2)"
+    "status": "done",
+    "acceptance_append": "; cradle carries a start_refinery slot feature (02 s9.1) and spawn_start_kit places the Refinery there (R0 B.12 A-79.2)",
+    "merged": "2026-12-12",
+    "pr": 283,
+    "notes": "cradle resources: start_refinery slots + Noon Pole relay; 02 s9.3 totals"
   },
   {
     "id": "GD-26",
@@ -5474,7 +5477,8 @@
       "07 s9.4",
       " 07 ART-29"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; GD-22 review (PR #283): (a) the Refinery must spawn at the baked start_refinery_s<n> feature: sim/economy economy_hub.gd spawn_start_kit currently uses start_refinery_dist_m toward Home Field A, which only coincides on cradle; per R0 A-79 (2) the baked feature is canonical when present — make spawn_start_kit read it (fallback to the current rule when absent) in this PR under a one-time sim-lane grant, with a unit test on cradle (same point as today) and on anvil (bearing from the recipe), Opus review; (b) fix docs/02-game-design.md s9.2 Contested Ore lat +3 -> +2 (M6 admits ~236 m from the midpoint; +3 is ~314 m off; the cradle bake already uses +2)"
   },
   {
     "id": "ART-30",
