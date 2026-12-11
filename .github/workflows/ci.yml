@@ -237,6 +237,11 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends brotli >/dev/null
           python .github/scripts/size_gate.py build/${{ matrix.preset }} --budget-mb 20
+      - name: Web smoke with IndexedDB/storage blocked (TA-70; runner's preinstalled headless Chrome, stdlib driver)
+        if: matrix.preset == 'web'
+        run: |
+          # WEB_SMOKE_MENU_MARKER: set to the console line the app logs on entering main_menu once the app lane emits one.
+          python tools/web_smoke.py build/web --timeout 120
       - name: Upload build
         if: matrix.preset != 'web_spike_flight' && matrix.preset != 'web_review'
         uses: actions/upload-artifact@v4
