@@ -2617,7 +2617,10 @@
       "05 s11.2",
       " 05 AI-20"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 276,
+    "notes": "possession scenarios SC-13..27 on SimWorld (index test)"
   },
   {
     "id": "AI-21",
