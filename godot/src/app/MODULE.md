@@ -12,7 +12,7 @@ must pass; <= 300 lines.
 | May depend on | everything below it (`tools/deps.json`) |
 | Must never touch | sim internals; only `offline_host.gd` may use `Thread` (non-web branch) |
 | Autoloads used | `App` (stub) |
-| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver implemented; everything else planned |
+| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView implemented; everything else planned |
 
 ## Public API
 
@@ -140,6 +140,15 @@ func is_paused() -> bool;  func set_paused(on: bool) -> void
 const CHASE_HUD_SCENE: String;  var hud_host: ChaseHudHost               # UX-54
 func attach_hud(root: HudRoot) -> ChaseHudHost   # single-call (a second call returns the existing host, no duplicate HUD or connections); instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
 func apply_settings(prefs: Dictionary) -> void                          # InputRouter.set_assist_profile; also on input_class_changed
+class_name MatchView extends Node3D          # UX-65: the 03 s10.2 client frame loop of a running match (mount scene `scenes/app/match.tscn`: a plain Node3D, no script, because a script-bearing scene makes the exporter load the whole sim script graph and leak it at exit; the app adds `MatchView.new()` under it); builds sky, planet, pools, audio; _process drives them
+const TIER_ID: String; const VFX_SLOTS: int; const PROJECTILE_RANGE_M: float; const ALL_TEAMS_MASK: int; const DEFAULT_FOV_DEG: float   # "medium" until TA-31
+var controller: MatchController; var content: ContentSet; var camera: Camera3D; var sun_dir: Vector3; var tier: QualityTierDef
+var renderer: PlanetRenderer; var entity_pool: EntityViewPool; var projectiles: ProjectilePools; var trails: TrailPool; var decals: DecalPool
+var vfx_pool: VfxPool; var debris: DebrisPool; var weapon_driver: WeaponVfxDriver; var vfx_router: VfxRouter; var sfx_router: SfxRouter; var emitter: AudioEmitter
+var trace: PackedStringArray; var trace_on: bool   # test seam: step names of the last frame (start, override, camera_hook, planet, entity_sync, projectile_sync, pool_updates, audio)
+var camera_hook: Callable                    # UX-66: Callable(delta) run after the local override, before the planet plan
+var rebuilds: int                            # world swaps seen (save / load)
+func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera3D) -> Error   # once, inside the tree; ERR_UNCONFIGURED without a running controller / content / camera
 ```
 
 ## Invariants
@@ -156,6 +165,7 @@ func apply_settings(prefs: Dictionary) -> void                          # InputR
 - M6: a load seeds the fresh session's possession table from `SimView.player_state(local_slot).possessed` and follows it at once (mode, context, pose); `AssistState` (aim capture, cruise) is client memory and restarts on load.
 - M4: a save is `SimWorld.serialize` (world, RNG, tick, AiDriver bytes) in a `MatchSave`; load rebuilds the driver with `AiSession.make` before `SimWorld.deserialize` (S4), so the next tick is the saved tick + 1 and the run stays byte-identical to an uninterrupted one. A load while paused stays paused. Every tick is a boundary: nothing is saved mid-tick.
 - M5: a stall pays at most `MAX_CATCH_UP` ticks; the rest of the debt is dropped. The offline session runs on the main thread (`ServerSession.tick()` with no peers).
+- V1 (UX-65): `MatchView._process` order is override pose -> `PlanetRenderer.update_view(PlanetView.from_camera)` (renderer's own `camera` stays unset) -> `EntityViewPool.sync` at `(tick - 1 + alpha) / tick_hz` -> `ProjectilePools.sync` (projectiles near the camera, `weapon_driver` set, `local_fire` on the FIRE1 rising edge of the router's `pilot_input`) -> trail / decal / vfx / debris `update` -> `AudioEmitter.update` with `listener_pos` = camera. Each tick's events go once each to `VfxRouter.drain` and `SfxRouter.drain` on the controller's `ticked` (catch-up ticks lose none). A changed `controller.world()` (load) rebuilds the effect pools and invalidates the entity pool the next frame; the planet renderer is rebuilt only for another map. The native limiter is added once per audio server.
 - Every shown screen ends with a focus owner inside it (`initial_focus()` or the first focusable descendant).
 
 ## Test entry points
@@ -166,6 +176,7 @@ func apply_settings(prefs: Dictionary) -> void                          # InputR
 - `godot/test/unit/app/test_loading_job.gd`, `godot/test/unit/input/remap/test_binding_store_saves.gd` (TA-69)
 - `godot/test/unit/app/test_chase_camera_driver.gd` (possess cut, 180-frame follow with no up flip, release back to orbit, re-possess)
 - `godot/test/unit/app/test_camera_intent_driver.gd` (touch through InputRouter, mouse/gamepad intents, flight modes inert)
+- `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `test/perf/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
 
 - `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
@@ -173,5 +184,7 @@ func apply_settings(prefs: Dictionary) -> void                          # InputR
 ## Open items
 
 - Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
+- UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
+- UX-65: the possessed pose reaches the pool through `set_local_override(possessed_id, render_pose(alpha))` every frame (without it the possessed ship draws wrong). `MatchView.camera_hook` is where UX-66 binds the chase / orbit camera driver (UX-60 `ChaseCameraDriver`); until then the camera is placed by the caller (`match_view_demo.gd`).
 - UX-39: The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - C1 (UX-60): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.
