@@ -32,6 +32,8 @@ var vfx_router: VfxRouter = null
 var sfx_router: SfxRouter = null
 var emitter: AudioEmitter = null
 var camera_hook: Callable = Callable()      ## UX-66 hook: Callable(delta: float) -> void, run each frame after the local override and before the planet plan (a camera driver places `camera` here)
+var trace: PackedStringArray = PackedStringArray()   ## test seam: step names of the last frame when `trace_on`
+var trace_on: bool = false
 var rebuilds: int = 0                       ## world swaps seen (save / load)
 
 var _sun: DirectionalLight3D = null
@@ -161,23 +163,31 @@ func _process(delta: float) -> void:
 		_rebuild()
 	var a: float = controller.alpha()
 	var view: SimView = controller.view()
+	_mark("start", true)
 	_local_pose(a)
+	_mark("override")
 	if camera_hook.is_valid():
 		var _r: Variant = camera_hook.call(delta)
+	_mark("camera_hook")
 	var cam_pos: Vector3 = camera.global_position
 	_plan_planet(cam_pos)
+	_mark("planet")
 	entity_pool.cam_pos = cam_pos
 	entity_pool.px_per_m = _px_per_m()
 	entity_pool.sync(view, (float(view.tick() - 1) + a) / entity_pool.tick_hz)
+	_mark("entity_sync")
 	_scratch = view.projectiles_near(cam_pos, PROJECTILE_RANGE_M, ALL_TEAMS_MASK)
 	_fire_local(a)
 	projectiles.sync(view, _scratch)
+	_mark("projectile_sync")
 	trails.update(delta)
 	decals.update(delta)
 	vfx_pool.update(delta)
 	debris.update(delta)
+	_mark("pool_updates")
 	emitter.listener_pos = cam_pos
 	emitter.update(delta)
+	_mark("audio")
 
 
 ## R0 C1-07: the possessed unit draws at the controller's render pose, not the 30 Hz sample.
@@ -198,6 +208,13 @@ func _px_per_m() -> float:
 	var h: float = get_viewport().get_visible_rect().size.y
 	var fov: float = camera.fov if camera.fov > 0.0 else DEFAULT_FOV_DEG
 	return h / (2.0 * tan(deg_to_rad(fov) * 0.5))
+
+
+func _mark(step: String, first: bool = false) -> void:
+	if trace_on:
+		if first:
+			trace.clear()
+		var _a: bool = trace.append(step)
 
 
 ## The FIRE1 press of the local pilot: muzzle flash at the possessed pose before the sim shows the slug.

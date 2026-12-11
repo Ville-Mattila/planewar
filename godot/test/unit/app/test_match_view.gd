@@ -6,6 +6,7 @@ const SCENE: String = "res://scenes/app/match.tscn"
 
 var _mc: MatchController
 var _mv: MatchView
+var _mount: Node3D
 var _cam: Camera3D
 var _c: ContentSet
 
@@ -24,8 +25,10 @@ func before_test() -> void:
 	_cam = auto_free(Camera3D.new()) as Camera3D
 	add_child(_cam)
 	_cam.global_position = Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 600.0)
+	_mount = auto_free((load(SCENE) as PackedScene).instantiate()) as Node3D
+	add_child(_mount)
 	_mv = auto_free(MatchView.new()) as MatchView
-	add_child(_mv)
+	_mount.add_child(_mv)
 	assert_int(_mv.bind(_mc, _c, _cam)).is_equal(OK)
 
 
@@ -104,3 +107,39 @@ func test_camera_hook_runs_before_the_planet_plan() -> void:
 	_mv._process(0.25)
 	assert_int(seen.size()).is_equal(1)
 	assert_float(seen[0]).is_equal(0.25)
+
+
+func test_the_mount_scene_has_no_script_and_hosts_the_view() -> void:
+	assert_object(_mount.get_script()).is_null()
+	assert_object(_mv.get_parent()).is_same(_mount)
+	var base: Vector3 = _mc.view().pos(_mc.view().structures()[0])
+	_cam.global_position = base + base.normalized() * 60.0
+	for _i: int in 3:
+		_frame()
+	assert_int(_mv.entity_pool.bound_count()).is_greater(0)
+
+
+func test_frame_order_follows_03_s10_2() -> void:
+	_mv.trace_on = true
+	_mv.camera_hook = func(_d: float) -> void: pass
+	_frame()
+	var want: PackedStringArray = PackedStringArray(["start", "override", "camera_hook", "planet", "entity_sync", "projectile_sync", "pool_updates", "audio"])
+	assert_array(Array(_mv.trace)).is_equal(Array(want))
+
+
+func _limiters() -> int:
+	var n: int = 0
+	for i: int in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			n += 1
+	return n
+
+
+func test_the_native_limiter_is_applied_once_across_two_binds() -> void:
+	var first: int = _limiters()
+	var mv2: MatchView = auto_free(MatchView.new()) as MatchView
+	add_child(mv2)
+	assert_int(mv2.bind(_mc, _c, _cam)).is_equal(OK)
+	assert_int(_limiters()).is_equal(first)
+	if not OS.has_feature("web"):
+		assert_int(first).is_equal(1)
