@@ -136,7 +136,7 @@ func think(id: int, view: SimView, st: AiState) -> void:
 	if view.dock_state(id) == DOCKED:
 		st.land_phase[s] = LandingController.Phase.DONE
 		return
-	var kept: int = st.land_flags[s] & AiState.LAND_KEPT
+	var kept: int = st.land_flags[s] & (AiState.LAND_OPEN | AiState.LAND_POINT)
 	if (kept & AiState.LAND_POINT) != 0:
 		_think_point(id, s, view, st)
 		return

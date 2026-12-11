@@ -1,9 +1,8 @@
 class_name AiState extends RefCounted
 ## AI state proper, structure of arrays indexed by entity slot (05 s4.3; the entity store holds only `ai_tag`, R0 C2-07).
-## Beyond the 05 s4.3 fields: the driver's scheduling data (`cls`, `eid`, `stagger`, ...), the landing (AI-09), overlay
-## (AI-08), escort (AI-11) and brain fields (AI-13 FORMAT 5), `lock_tick` (AI-14, FORMAT 6), the last HIT each entity
-## landed (AI-17, FORMAT 7: `hits`), the ground follower (AI-16, FORMAT 8: `ground`), the orbit integrator (AI-53, FORMAT 9:
-## `orbit_i`); `tower_target_count` is derived. `serialize` writes only registered slots (`cls != NO_CLASS`), ascending.
+## Beyond the 05 s4.3 fields: the driver's scheduling data (`cls`, `eid`, `stagger`, ...), the landing (AI-09), overlay (AI-08),
+## escort (AI-11) and brain fields (AI-13 FORMAT 5), `lock_tick` (AI-14, 6), `hits` (AI-17, 7), `ground` (AI-16, 8), `orbit_i`
+## (AI-53, 9); `tower_target_count` is derived. `serialize` writes only registered slots (`cls != NO_CLASS`), ascending.
 
 const NO_CLASS: int = 255
 const FORMAT: int = 9
@@ -13,7 +12,6 @@ const LAND_THREAT: int = 2              ## land_flags: an enemy projectile is in
 const LAND_FOREIGN: int = 4             ## land_flags: the pad is no longer this ship's team's
 const LAND_OPEN: int = 8                ## AI-15 land_flags (kept across thinks): landing on an open pad of another team (Relay capture)
 const LAND_POINT: int = 16              ## AI-15 land_flags (kept): landing on the ground point `goal`, no pad (the Hauler's ferry)
-const LAND_KEPT: int = 24               ## AI-15: the land_flags bits `LandingPilot.think` keeps (LAND_OPEN | LAND_POINT)
 const RECORD_MIN: int = 297             ## slot u32, 17 u8, 15 i32, 27 f32 (9 Vector3), 12 f32, AiHitLog 21, AiGround 35, path count i32
 const ROSTER_WIDTH: int = 8             ## form_roster entries per escortee (class slots are at most this many)
 const NO_SLOT: int = 255                ## form_slot: no formation slot assigned
