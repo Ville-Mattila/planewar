@@ -19,10 +19,10 @@ func before() -> void:
 	var rel: float = float(_cfg["bomber_rel_m"])
 	_one = C06Rig.sweep(1, seeds, rel)
 	_two = C06Rig.sweep(2, seeds, rel)
-	for leg: Dictionary in [_one, _two]:   # AI-56: the record's re-measurement, printed for the PR
-		print("C-06 %s Flak: released %d, died %d (inbound %d, after abort %d), aborted %d, neither %d" % [
-			"one" if leg == _one else "two", leg["released"], leg["died"], leg["killed_inbound"], leg["killed_after_abort"],
-			leg["aborted"], leg["neither"]])
+	for leg: Dictionary in [_one, _two]:   # GD-59: the held legs' split, shells and hp01, printed for the PR
+		print("C-06 held %s Flak: released %d, killed inbound %d, after abort %d, neither %d; aborted %d; shells %d..%d; hp01 at release %.2f..%.2f" % [
+			"one" if leg == _one else "two", leg["released"], leg["killed_inbound"], leg["killed_after_abort"], leg["neither"],
+			leg["aborted"], leg["shells_lo"], leg["shells_hi"], leg["hp_rel_lo"], leg["hp_rel_hi"]])
 
 
 func _pct(n: int) -> float:
@@ -57,6 +57,31 @@ func test_c06_the_floors_never_exceed_the_02_band_and_the_measured_rates_clear_t
 func test_c06_the_recorded_measurement_is_what_the_sweep_measures() -> void:
 	assert_float(_pct(int(_one["released"]))).is_equal_approx(float(_cfg["measured"]["one_flak_survive_pct"]), 0.5)
 	assert_float(_pct(int(_two["died"]))).is_equal_approx(float(_cfg["measured"]["two_flak_die_pct"]), 0.5)
+
+
+## A-174: the held legs never abort and every run starts in RUN_IN (R2), so the 600 m legs measure Flak lethality.
+func test_c06_held_legs_never_abort_and_start_in_the_run_in() -> void:
+	for r: Dictionary in [_one, _two]:
+		assert_int(int(r["aborted"])).is_equal(0)
+		assert_int(int(r["start_run_in"])).is_equal(int(_cfg["seeds"]))
+
+
+## A-174 control: bands pinned, hull rules as shipped (PR #244's split): every run aborts in R2 with hp01 below
+## attack_run.abort_hp01 and none releases; pinned under `measured.shipped_hull_rules`.
+func test_c06_control_shipped_hull_rules_abort_in_r2_and_never_release() -> void:
+	var pin: Dictionary = _cfg["measured"]["shipped_hull_rules"]
+	var abort_hp: float = float(Ai14Kit.ap(&"bomber")["attack_run"]["abort_hp01"])
+	var n: int = int(pin["seeds"])
+	for n_flak: int in [1, 2]:
+		var r: Dictionary = C06Rig.sweep(n_flak, n, float(_cfg["bomber_rel_m"]), false)
+		var what: String = "%d Flak: %s" % [n_flak, str(r)]
+		assert_int(int(r["aborted"])).override_failure_message(what).is_equal(n)
+		assert_int(int(r["abort_in_r2"])).override_failure_message(what).is_equal(n)
+		assert_int(int(r["start_run_in"])).override_failure_message(what).is_equal(n)
+		assert_float(float(r["hp_abort_hi"])).override_failure_message(what).is_less(abort_hp)
+		assert_int(int(r["released"])).override_failure_message(what).is_equal(0)
+		assert_int(int(r["killed_inbound"])).override_failure_message(what).is_equal(int(pin["inbound_deaths_%d_flak" % n_flak]))
+		assert_array(Array(r["pre_fail"] as PackedStringArray)).override_failure_message(what).is_empty()
 
 
 func test_c06_control_without_a_flak_every_bomber_releases() -> void:
