@@ -219,6 +219,300 @@
         "cmds_per_think"
       ],
       "$comment": "05 s7.3 / s7.8: BookParams keys (sim_ai/commander/book_params.gd)"
+    },
+    "military": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "_doc": {
+          "$ref": "#/$defs/doc"
+        },
+        "raid_period_s": {
+          "$comment": "R0 A-184: an A-182 mirror of the bot_profiles tier rows (order easy, normal, hard, brutal); the row is authoritative",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 1
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "siege_period_s": {
+          "$comment": "R0 A-184: an A-182 mirror of the bot_profiles tier rows (order easy, normal, hard, brutal); the row is authoritative",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 1
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "concurrent_squads": {
+          "$comment": "R0 A-184: an A-182 mirror of the bot_profiles tier rows (order easy, normal, hard, brutal); the row is authoritative",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "raid_classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "siege_classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "raid_targets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minProperties": 1
+        },
+        "core_value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "core_pref_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "public_value_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stale_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stale_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "strength_cap_dps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "raid_strength_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "siege_strength_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "exposure_strength_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unknown_defence_dps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "raid_min_members": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "raid_max_members": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "siege_min_members": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "siege_max_members": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rally_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rally_max_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rally_step_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sensor_margin_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "deck_agl_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "siege_agl_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "form_radius_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "form_ready_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "form_timeout_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ingress_timeout_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "strike_radius_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "strike_timeout_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "egress_timeout_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "abort_loss_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "abort_risk_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "abort_risk_floor_dps": {
+          "type": "number",
+          "minimum": 0
+        },
+        "min_fuel01": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "min_hp01": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "candidates": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "defence_radius_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "defence_ratio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "defence_period_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "muster": {
+          "$comment": "R0 A-184: deprecated tier-independent stand-in for 05 s7.7; {} is valid and inert (AI-26 empties it); the key stays (10 s4.1)",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "muster_period_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "muster_reserve_ore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "muster_queue_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reach_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "search_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "siege_hold_s": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "raid_period_s",
+        "siege_period_s",
+        "concurrent_squads",
+        "raid_classes",
+        "siege_classes",
+        "raid_targets",
+        "core_value",
+        "core_pref_mult",
+        "public_value_mult",
+        "stale_s",
+        "stale_mult",
+        "strength_cap_dps",
+        "raid_strength_mult",
+        "siege_strength_mult",
+        "exposure_strength_mult",
+        "unknown_defence_dps",
+        "raid_min_members",
+        "raid_max_members",
+        "siege_min_members",
+        "siege_max_members",
+        "rally_m",
+        "rally_max_m",
+        "rally_step_m",
+        "sensor_margin_m",
+        "deck_agl_m",
+        "siege_agl_m",
+        "form_radius_m",
+        "form_ready_frac",
+        "form_timeout_s",
+        "ingress_timeout_s",
+        "strike_radius_m",
+        "strike_timeout_s",
+        "egress_timeout_s",
+        "abort_loss_frac",
+        "abort_risk_mult",
+        "abort_risk_floor_dps",
+        "min_fuel01",
+        "min_hp01",
+        "candidates",
+        "defence_radius_m",
+        "defence_ratio",
+        "defence_period_s",
+        "muster",
+        "muster_period_s",
+        "muster_reserve_ore",
+        "muster_queue_max",
+        "reach_frac",
+        "search_s",
+        "siege_hold_s"
+      ],
+      "$comment": "05 s7.6 military manager numbers (AI-27)"
     }
   },
   "required": [

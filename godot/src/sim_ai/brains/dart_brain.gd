@@ -188,6 +188,8 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 		return
 	if st.form_slot[s] != AiState.NO_SLOT and (head == null or head.kind != OrderSpec.Kind.ESCORT):
 		modes.escort.release(id, st)
+	if st.mode[s] == AiTag.Tag.RETURN and (head == null or head.kind != OrderSpec.Kind.RETURN):
+		modes.landing.release(id, st)   # AI-27: a replaced RETURN leaves no pad claim behind
 	st.order_tick[s] = issue
 	st.sub[s] = 0
 	st.passes[s] = 0
@@ -336,6 +338,8 @@ func _enter_pull_up(id: int, s: int, m: int, st: AiState, sink: CommandSink, tic
 # 05 s6.2 / R0 B.24 A-119 DOCKED: AiTag.DOCKED, no input, until the service is done (or paused with fuel01 >= the class's
 # auto_launch_fuel01, `DockedMode`); then LAUNCH, driven by `_act`. The think runs at the class's slice (05 s10).
 func _think_docked(id: int, s: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+	if st.land_phase[s] != LandingController.Phase.DONE:
+		modes.landing.release(id, st)   # AI-27: docked, the landing is over: no pad claim outlives it
 	if not DockedMode.leaves(id, s, view, st, _docked_needs_order(), prm.auto_launch_fuel01):
 		_mode(id, s, AiTag.Tag.DOCKED, st, sink, tick)
 		return
