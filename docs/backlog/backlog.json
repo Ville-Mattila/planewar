@@ -4041,7 +4041,10 @@
       "07 s4.6",
       " 07 ART-36"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 281,
+    "notes": "mesh LOD gate tool (silhouette IoU at switch distance, xvfb CI step)"
   },
   {
     "id": "GD-24",
