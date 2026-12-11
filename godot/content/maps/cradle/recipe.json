@@ -36,7 +36,8 @@
     "slot_features": [
       {"id": "home_field_a", "kind": "ore_field", "bearing_deg": 90, "distance_m": 1100, "capacity": 6000, "regen_per_s": 2.0, "radius_m": 150, "max_miners": 4},
       {"id": "home_field_b", "kind": "ore_field", "bearing_deg": 270, "distance_m": 1300, "capacity": 6000, "regen_per_s": 2.0, "radius_m": 150, "max_miners": 4},
-      {"id": "home_trap", "kind": "cold_trap", "bearing_deg": 180, "distance_m": 1700, "capacity": 2000, "rate_per_s": 0.8, "radius_m": 100}
+      {"id": "home_trap", "kind": "cold_trap", "bearing_deg": 180, "distance_m": 1700, "capacity": 2000, "rate_per_s": 0.8, "radius_m": 100},
+      {"id": "start_refinery", "kind": "start_refinery", "bearing_deg": 90, "distance_m": 500}
     ],
     "ring_features": [
       {"id": "contested", "kind": "ore_field", "lat_deg": 2, "lon_offset_deg": 22.5, "capacity": 10000, "regen_per_s": 3.0, "radius_m": 200, "max_miners": 6},
@@ -46,9 +47,10 @@
       {"id": "midnight_n", "kind": "cold_trap", "pole": "midnight", "bearing_deg": 0, "distance_m": 400, "capacity": 5000, "rate_per_s": 0.75, "radius_m": 100},
       {"id": "midnight_e", "kind": "cold_trap", "pole": "midnight", "bearing_deg": 90, "distance_m": 400, "capacity": 5000, "rate_per_s": 0.75, "radius_m": 100},
       {"id": "midnight_s", "kind": "cold_trap", "pole": "midnight", "bearing_deg": 180, "distance_m": 400, "capacity": 5000, "rate_per_s": 0.75, "radius_m": 100},
-      {"id": "midnight_w", "kind": "cold_trap", "pole": "midnight", "bearing_deg": 270, "distance_m": 400, "capacity": 5000, "rate_per_s": 0.75, "radius_m": 100}
+      {"id": "midnight_w", "kind": "cold_trap", "pole": "midnight", "bearing_deg": 270, "distance_m": 400, "capacity": 5000, "rate_per_s": 0.75, "radius_m": 100},
+      {"id": "noon_relay", "kind": "relay_station", "pole": "noon", "bearing_deg": 0, "distance_m": 0}
     ],
     "unused_slot_yield": 0.5
   },
-  "notes": "Cradle: balanced ranked-default map, broad equatorial maria, few large craters, highlands beyond 30 degrees (07 s9.4). Terrain blocks by ART-28; the resources block is a placeholder copy of the 02 s9.2 values that GD-22 replaces."
+  "notes": "Cradle: balanced ranked-default map, broad equatorial maria, few large craters, highlands beyond 30 degrees (07 s9.4). Terrain blocks by ART-28. Resources block by GD-22: 02 s9.2 cradle row (Start Refinery bearing 90 500 m, Home Fields A/B, Home Trap, Contested Ore, Mid-latitude Trap, Midnight Pole nodes, Noon Pole Relay Station at the pole; R0 B.2, A-79 (2)); totals match 02 s9.3. Open: 02 s9.2 gives Contested Ore lat +3, but M6 (about 236 m tolerance from the midpoint) admits lat +2 only, so lat +2 is kept (Architect ruling needed)."
 }

@@ -2,7 +2,7 @@
  "baker_version": "2",
  "face_resolution": 1024,
  "id": "cradle",
- "map_hash": "6663d28c78e181b85f2591878e8e78a13fdbddba9c29b70915e7cbbf5e3ee5d1",
+ "map_hash": "2ff62c91eb65cc5a15baa212a2361619b4f15df5476f730fd83a759712da00be",
  "outputs": {
   "face0.biome.u8": "40601a4a181ea64a2b862374ecc00b1b540d96dbf465ec8829cfae7aa0558df3",
   "face0.height.u16": "c7b480261e38f5b4efbfc8ee64b24949723d43e7d18d02a298d8e10886433c08",
@@ -34,10 +34,10 @@
   "face5.path.u8": "4fcbb3eaff93c31ea8d956c19b353076c60c371cfe19bcb96b1218e2a7c25d5b",
   "face5.pslope.u8": "60e75c1cda1daf8481ee01553700e54a0f3acb55cbf04b5cda9d8374dfe542a4",
   "face5.slope.u8": "47920a3b50067bf75011c6b6d3e05a740568593e358e6bb6530b0735e3cb9b31",
-  "features.json": "c2cc82d836d7720a8bc93d51ddfb733872313559737219d3a0aa234ee70a4122"
+  "features.json": "b8dea7cf95fb5ae616fca1aa9c9c8a4c2559e933d075881b71fe88e24c82388a"
  },
  "radius_m": 6000.0,
- "recipe_sha256": "6a7aff4e958925e09639b9a2520cc012bdc323cb2b17c0fbcadd5d8ea01e60df",
+ "recipe_sha256": "75054aef7249fd2a9fbebe87770e9c3b84c4ca4744f68a1340a31de6c5c29c70",
  "relief": {
   "max_m": 700,
   "min_m": -500
