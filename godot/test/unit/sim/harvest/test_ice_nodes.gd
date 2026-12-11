@@ -158,3 +158,4 @@ func test_mark_cells_marks_each_trap_cell_once_and_nothing_else() -> void:   # G
 	assert_int(g.flags_of(Sphere.cell_of(Vector3.UP, Sphere.GRID_BUILD))).is_equal(BuildGrid.OCCUPIED | BuildGrid.NODE | BuildGrid.COLD_TRAP)
 	assert_int(g.flags_of(Sphere.cell_of(Vector3.BACK, Sphere.GRID_BUILD))).is_equal(0)
 	IceNodes.new().mark_cells(g)   # an empty table marks nothing
+	assert_int(g.flags_of(Sphere.cell_of(Vector3.RIGHT, Sphere.GRID_BUILD))).is_equal(BuildGrid.NODE | BuildGrid.COLD_TRAP)
