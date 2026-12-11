@@ -5,7 +5,7 @@ class_name Protocol
 ## (04 s2.2: bump PROTOCOL_VERSION on any layout change). Enumerations are append-only (R0 B.3).
 
 ## 04 s2.2. A mismatch is REFUSE(VERSION); there is no negotiation in v1.
-const PROTOCOL_VERSION: int = 3             # 3: NET-63 TETHERED / UNTETHERED events + flags bit 6 on Hauler / wreck (R0 B.34 A-165); 2: NET-61 barrel u8 (R0 B.31 A-152)
+const PROTOCOL_VERSION: int = 4             # 4: NET-65 pilot block TOWING bit, dock_state byte bit 7 (R0 A-178); 3: NET-63 TETHERED / UNTETHERED events + flags bit 6 on Hauler / wreck (R0 B.34 A-165); 2: NET-61 barrel u8 (R0 B.31 A-152)
 
 # region message ids (04 s2.3). < 0x80 client -> server, >= 0x80 server -> client.
 const HELLO: int = 0x01

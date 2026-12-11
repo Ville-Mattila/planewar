@@ -177,7 +177,8 @@ ServerSession (NET-15; tests in parentheses):
    client, `test_server_session_pilot.gd`).
 6. S6: the possessed unit's PilotBlock: boost_state = `PilotBlock.boost_byte(phase, remaining01)`, remaining01 = the boost
    timer's remaining fraction while ACTIVE, `max(LocalSimView.boost_cooldown01, 1/63)` while COOLDOWN, so the client never
-   reads 0 mid-COOLDOWN and stays within 1/63 of the sim (GD-46 follow-up).
+   reads 0 mid-COOLDOWN and stays within 1/63 of the sim (GD-46 follow-up). `towing` (dock_state byte bit 7) = the ship's
+   `F_TETHERED` (it tows >= 1 wreck; Salvage tows only, never cargo), R0 A-178, `test_towing_bit.gd`.
 7. S7: possession epoch: +1 (u16) per POSSESSED of a slot, the slot's InputBuffer restarts on it; a PILOT_INPUT is applied
    once per tick for a possessing PLAYING slot (`Command.pilot(slot, tick + 1, InputBuffer.take(tick + 1))`); PILOT_INPUT
    never arrives as a COMMAND (REJECTED_MALFORMED). POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER and every rejection

@@ -8847,7 +8847,10 @@
       "R0 B.34 A-165",
       "R0 A-178"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 263,
+    "notes": "pilot block TOWING bit (dock_state bit 7)"
   },
   {
     "id": "CONTENT-5",
