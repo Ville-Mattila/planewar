@@ -2630,7 +2630,10 @@
       "05 s11.1",
       " 05 AI-21"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 277,
+    "notes": "SituationCapture + FakeSimView; ai_capture dev command folded into UX-66"
   },
   {
     "id": "AI-22",
@@ -10254,6 +10257,7 @@
       "godot/src/ui/hud/MODULE.md",
       "godot/src/input/MODULE.md"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; AI-21 remainder (PR #277, orchestrator 2026-12-11): a dev key runs ai_capture on the entity under the cursor: SituationCapture.capture + to_json written to user://captures/<tick>_<id>.json"
   }
 ]
