@@ -3332,8 +3332,32 @@
       " R0 C2-28",
       " 06 UX-14"
     ],
-    "status": "todo",
-    "acceptance_append": "; ports the UX-02 carried-frame orientation slerp with a per-move hemisphere, CamMath.geodesic_axis for antipodal jumps and the turn_rate_max_dps duration floor on every transition except possess; possess follows camera.json transitions.possess_turn_floor / possess_max_s (R0 A-177-a, default off = 0.5 s); reduced motion is always 0.2 s with no floor; an OrbitController compass slew that runs during a transition never takes the combined orientation rate over 600 deg/s (test: compass tap during a snap at 180 deg heading error); input is never gated on the end of a transition (01 s4.4) (R0 A-177)"
+    "status": "done",
+    "acceptance_append": "; ports the UX-02 carried-frame orientation slerp with a per-move hemisphere, CamMath.geodesic_axis for antipodal jumps and the turn_rate_max_dps duration floor on every transition except possess; possess follows camera.json transitions.possess_turn_floor / possess_max_s (R0 A-177-a, default off = 0.5 s); reduced motion is always 0.2 s with no floor; an OrbitController compass slew that runs during a transition never takes the combined orientation rate over 600 deg/s (test: compass tap during a snap at 180 deg heading error); input is never gated on the end of a transition (01 s4.4) (R0 A-177)",
+    "merged": "2026-12-12",
+    "pr": 279,
+    "notes": "TransitionPlayer, NearFarPolicy, DeathCam; runtime wiring filed as UX-67"
+  },
+  {
+    "id": "UX-67",
+    "title": "app: CameraRig hosts the UX-14 TransitionPlayer, NearFarPolicy and DeathCam in the match (possess/release/tier transitions, rejected-possess reverse with reason toast, death cam)",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "UX-14",
+      "UX-60",
+      "UX-65"
+    ],
+    "milestone": "M3",
+    "acceptance": "A CameraRig (app, owned by the match controller / MatchView camera_hook) plays TransitionPlayer for every Chase/Tactical/Commander change the app makes (POSSESS, RELEASE, tier switches) and applies NearFarPolicy.planes each frame; a rejected possess calls reverse() only when the active move is POSSESS (kind check first) and shows the 06 s5.4 reason toast (e.g. 'Piloted by <name>') through the existing toast/alert path; on the possessed ship's death DeathCam runs from the last Chase pose and hands back to the orbit view when is_done(); reduced motion honoured; tests: possess -> release plays both transitions with 06 s5.4 durations within 1 frame through the rig, rejected possess reverses and raises the toast once, death runs DeathCam then returns to orbit; UX-14 PR #279 needs-app/ui notes resolved",
+    "docs": [
+      "06 s5.4-5.5",
+      "godot/src/camera/MODULE.md K18-K21",
+      "godot/src/app/MODULE.md",
+      "PR #279"
+    ],
+    "status": "todo"
   },
   {
     "id": "UX-15",
