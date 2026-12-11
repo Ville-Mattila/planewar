@@ -64,7 +64,10 @@ static func queue_spawn(w: SimWorld, def: StringName, owner: int, team: int, p: 
 
 
 ## Spawns now: queues, steps once, returns the new EntityId (from the SPAWN event; other events are dropped).
+## Events queued before the call (load-time SPAWNs such as a baked Relay Station, GD-51) are dropped first, so the id
+## returned is the one this call spawned.
 static func spawn(w: SimWorld, def: StringName, owner: int, team: int, p: Vector3, v: Vector3 = Vector3.ZERO) -> int:
+	var _stale: Array[SimEvent] = w.drain_events()
 	var code: int = queue_spawn(w, def, owner, team, p, v)
 	assert(code == CommandResult.Code.ACCEPTED)
 	w.step()
