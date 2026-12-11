@@ -33,6 +33,8 @@ var _pending: PilotInput = null
 var _acc: float = 0.0
 var _period: float = 0.0
 var _prefs: Dictionary = {}
+var _profile: AssistProfile = null          ## UX-62: the live profile; its `theta_trim_deg` follows the possessed ship
+var _tuning: Dictionary = {}               ## UX-62: plain snapshot of `assists.json` (the input lane never sees ContentDB)
 
 
 func _init() -> void:
@@ -162,7 +164,15 @@ func render_pose(a: float) -> Transform3D:
 ## change; the router class change calls it too. Offline matches are never ranked.
 func apply_settings(prefs: Dictionary) -> void:
 	_prefs = prefs
-	router.set_assist_profile(AssistProfile.build(router.match_input_class(), router.input_class(), false, prefs))
+	_tuning = _content.assists.raw.duplicate(true) if _content != null and _content.assists != null else AssistProfile.default_tuning()
+	_profile = AssistProfile.build_tuned(router.match_input_class(), router.input_class(), false, prefs, _tuning)
+	_profile.theta_trim_deg = AssistProfile.theta_trim_for(_tuning, assists.ship_id() if assists != null else &"")
+	router.set_assist_profile(_profile)
+
+
+## UX-62: the live assist profile (numbers from the content's `assists.json`, trim of the possessed ship).
+func assist_profile() -> AssistProfile:
+	return _profile
 
 
 func _on_class_changed(_kind: int) -> void:
@@ -219,6 +229,7 @@ func _follow_possession() -> void:
 	if id != possessed_id:
 		possessed_id = id
 		assists.on_possess(id, v)
+		_trim_for_possessed()
 		router.assist_state.reset()
 		render.reset()
 		_apply_mode()
@@ -226,6 +237,12 @@ func _follow_possession() -> void:
 	assists.fill(possessed_id, setup.local_slot, v, terrain())
 	if possessed_id != 0 and v.alive(possessed_id):
 		render.push(v.pos(possessed_id), v.basis(possessed_id))
+
+
+## UX-62: the nose trim of the possessed ship (`theta_trim_overrides_deg` by ship id, else the default), on every possess.
+func _trim_for_possessed() -> void:
+	if _profile != null:
+		_profile.theta_trim_deg = AssistProfile.theta_trim_for(_tuning, assists.ship_id())
 
 
 func _apply_mode() -> void:
