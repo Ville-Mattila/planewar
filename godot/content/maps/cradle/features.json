@@ -455,6 +455,18 @@
    "slot": 0
   },
   {
+   "cell": 525110,
+   "dir": [
+    0.888820085,
+    0.458256322,
+    0.0
+   ],
+   "id": "start_refinery_s0",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 0
+  },
+  {
    "capacity": 10000,
    "cell": 558079,
    "dir": [
@@ -525,6 +537,18 @@
    "kind": "cold_trap",
    "radius_m": 100.0,
    "rate_per_s": 0.8,
+   "slot": 1
+  },
+  {
+   "cell": 2827776,
+   "dir": [
+    0.304454556,
+    0.952526862,
+    0.0
+   ],
+   "id": "start_refinery_s1",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
    "slot": 1
   },
   {
@@ -601,6 +625,18 @@
    "slot": 2
   },
   {
+   "cell": 2303488,
+   "dir": [
+    -0.458256322,
+    0.888820085,
+    0.0
+   ],
+   "id": "start_refinery_s2",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 2
+  },
+  {
    "capacity": 10000,
    "cell": 2097696,
    "dir": [
@@ -671,6 +707,18 @@
    "kind": "cold_trap",
    "radius_m": 100.0,
    "rate_per_s": 0.8,
+   "slot": 3
+  },
+  {
+   "cell": 1779200,
+   "dir": [
+    -0.952526862,
+    0.304454556,
+    0.0
+   ],
+   "id": "start_refinery_s3",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
    "slot": 3
   },
   {
@@ -747,6 +795,18 @@
    "slot": 4
   },
   {
+   "cell": 1254912,
+   "dir": [
+    -0.888820085,
+    -0.458256322,
+    0.0
+   ],
+   "id": "start_refinery_s4",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 4
+  },
+  {
    "capacity": 10000,
    "cell": 1049120,
    "dir": [
@@ -817,6 +877,18 @@
    "kind": "cold_trap",
    "radius_m": 100.0,
    "rate_per_s": 0.8,
+   "slot": 5
+  },
+  {
+   "cell": 3670326,
+   "dir": [
+    -0.304454556,
+    -0.952526862,
+    0.0
+   ],
+   "id": "start_refinery_s5",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
    "slot": 5
   },
   {
@@ -893,6 +965,18 @@
    "slot": 6
   },
   {
+   "cell": 3670838,
+   "dir": [
+    0.458256322,
+    -0.888820085,
+    0.0
+   ],
+   "id": "start_refinery_s6",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 6
+  },
+  {
    "capacity": 10000,
    "cell": 3703807,
    "dir": [
@@ -963,6 +1047,18 @@
    "kind": "cold_trap",
    "radius_m": 100.0,
    "rate_per_s": 0.8,
+   "slot": 7
+  },
+  {
+   "cell": 524598,
+   "dir": [
+    0.952526862,
+    -0.304454556,
+    0.0
+   ],
+   "id": "start_refinery_s7",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
    "slot": 7
   },
   {
@@ -1048,6 +1144,18 @@
    "kind": "cold_trap",
    "radius_m": 100.0,
    "rate_per_s": 0.75,
+   "slot": -1
+  },
+  {
+   "cell": 4719104,
+   "dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "id": "noon_relay",
+   "kind": "relay_station",
+   "radius_m": 40.0,
    "slot": -1
   }
  ],

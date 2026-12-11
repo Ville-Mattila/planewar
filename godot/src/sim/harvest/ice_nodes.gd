@@ -71,6 +71,13 @@ func load_nodes(nodes: Array) -> int:
 	return n
 
 
+## GD-61 (03:455): marks each Cold Trap's centre build cell `NODE | COLD_TRAP` so an Ice Extractor can be placed on it;
+## `mark_node` is idempotent, so a host that also marks changes nothing.
+func mark_cells(grid: BuildGrid) -> void:
+	for i: int in dirs.size():
+		grid.mark_node(Sphere.cell_of(dirs[i], Sphere.GRID_BUILD), true)
+
+
 func count() -> int:
 	return dirs.size()
 

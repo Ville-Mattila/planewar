@@ -20,7 +20,7 @@ UNIT_PARAM float wreck = 0.0;
 
 const float EMBLEM_V = 0.875;
 const float EMBLEM_STEP = 0.125;
-const float BUILD_DIM = 0.25;     // unbuilt part of a structure: dark frame (ART-03 replaces with hologram)
+const float BUILD_DIM = 0.25;     // a structure at build_progress 0 keeps 25 % light, ramping to 1 at progress 1
 const float DAMAGE_DIM = 0.45;    // fully damaged hull darkens to 55 %
 const float WRECK_DIM = 0.25;     // wrecks keep 25 % albedo and lose team light
 
@@ -51,7 +51,7 @@ void fragment() {
 		albedo = vec3(0.0);
 	}
 	float dim = (1.0 - DAMAGE_DIM * damage01) * mix(1.0, WRECK_DIM, wreck);
-	dim *= build_progress >= 1.0 ? 1.0 : BUILD_DIM;
+	dim *= mix(BUILD_DIM, 1.0, clamp(build_progress, 0.0, 1.0));
 	MoonLit ml = ml_shade(albedo * dim, v_world, NORMAL, VIEW, INV_VIEW_MATRIX);
 	ALBEDO = cls >= 2 ? vec3(0.0) : ml_encode(ml.albedo);   // unlit zones get no rim either: exact hex
 	EMISSION = ml_encode(ml.base + glow);

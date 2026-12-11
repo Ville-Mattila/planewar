@@ -11,7 +11,7 @@ contract tests first, same PR; `tools/gen_module_api.py --check` must pass; <= 3
 | May depend on | as `ui/MODULE.md`; `Protocol.MatchEndReason` (net) for the end reason |
 | Must never touch | sim internals, `input/`, `camera/`, `net/` sources |
 | Autoloads used | none (`ContentDB` only in tests) |
-| Status | UX-27 implemented; UX-09 remap screen |
+| Status | UX-27 implemented; UX-09 remap screen; UX-25 static screens (UX-37 lint pending) |
 
 ## Public API
 
@@ -185,7 +185,89 @@ func outcome_key() -> StringName
 func refresh() -> void
 ```
 
+```gdscript
+# UX-25 static screens (06 s8): pure models and thin scene scripts; numbers from content/ui/static_screens.json
+class_name StaticParams extends RefCounted   # reads res://content/ui/static_screens.json
+static func param(key: String) -> float
+static func id_list(key: String) -> PackedStringArray
+static func int_of(d: Dictionary, key: String, fallback: int) -> int
+static func bool_of(d: Dictionary, key: String, fallback: bool) -> bool
+class_name MenuModel extends RefCounted      # main menu states and item rules
+enum State { GUEST, SIGNED_IN, OFFLINE, CONTINUE_AVAILABLE, UPDATE_REQUIRED }
+static func state_for(signed_in: bool, reachable: bool, continue_available: bool, update_required: bool) -> State
+static func items(continue_available: bool, native: bool) -> PackedStringArray
+static func enabled(id: StringName, state: State) -> bool
+static func status_key(state: State) -> StringName
+static func footer_params(version: String, content_hash: String, git_sha: String) -> Dictionary
+class_name SetupModel extends RefCounted    # skirmish / co-op / custom setup rules, Lite caps notice
+enum Status { EDITING, INVALID, READY }
+static func max_slots(caps: Dictionary) -> int
+static func clamp_players(requested: int, slots_max: int) -> int
+static func default_players(slots_max: int) -> int
+static func status(players: int, slots_max: int) -> Status
+static func reason_key(players: int, slots_max: int) -> StringName
+static func show_cap_notice(lite: bool) -> bool
+static func cap_params(caps: Dictionary) -> Dictionary
+class_name CampaignModel extends RefCounted # campaign map states and assist keys
+enum MissionState { LOCKED, AVAILABLE, COMPLETE }
+static func mission_state(index: int, complete: bool, previous_complete: bool) -> MissionState
+static func states(complete: PackedByteArray) -> Array[MissionState]
+static func openable(state: MissionState) -> bool
+static func state_key(state: MissionState) -> StringName
+static func assist_name_key(id: StringName) -> StringName
+static func mission_title_key(id: StringName) -> StringName
+static func briefing_body_key(id: StringName) -> StringName
+static func assist_value_key(on: bool) -> StringName
+class_name ReplaysModel extends RefCounted  # replays list rules (EMPTY, LIST, INCOMPATIBLE_VERSION rows)
+enum ListState { EMPTY, LIST }
+enum RowStatus { OK, INCOMPATIBLE_VERSION }
+static func list_state(count: int) -> ListState
+static func visible_count(count: int) -> int
+static func row_status(entry: Dictionary, protocol_version: int, content_hash: String) -> RowStatus
+static func row_name(entry: Dictionary) -> String
+class_name MainMenuScreen extends ScreenBase  # scenes/ui/screens/main_menu.tscn
+signal item_chosen(id: StringName)
+func button_of(id: StringName) -> Button
+func status_text() -> String
+func footer_text() -> String
+func refresh() -> void
+class_name SetupScreen extends ScreenBase   # scenes/ui/screens/setup_skirmish.tscn; enter({caps, lite})
+signal start_requested(players: int)
+signal back_requested
+func can_start() -> bool
+func count_text() -> String
+func start_button() -> Button
+func refresh() -> void
+class_name CampaignScreen extends ScreenBase  # scenes/ui/screens/campaign.tscn; enter({missions})
+signal mission_chosen(id: StringName)
+signal assist_changed(id: StringName, on: bool)
+signal back_requested
+func mission_states() -> Array[CampaignModel.MissionState]
+func mission_button(index: int) -> Button
+func assist_button(id: StringName) -> Button
+func toggle_assist(id: StringName) -> void
+func refresh() -> void
+class_name BriefingScreen extends ScreenBase  # scenes/ui/screens/briefing.tscn; enter({mission})
+signal launch_requested(mission: StringName)
+signal back_requested
+func title_text() -> String
+func refresh() -> void
+class_name ReplaysScreen extends ScreenBase  # scenes/ui/screens/replays.tscn; enter({entries, protocol_version, content_hash})
+signal replay_chosen(index: int)
+signal back_requested
+func state() -> ReplaysModel.ListState
+func row_button(index: int) -> Button
+func row_statuses() -> Array[ReplaysModel.RowStatus]
+func refresh() -> void
+class_name AboutScreen extends ScreenBase   # scenes/ui/screens/about.tscn; enter({version})
+signal back_requested
+func version_text() -> String
+func refresh() -> void
+```
+
 ## Invariants
+
+- U23 (UX-25): Play online is disabled offline and while an update is required; Quit exists on native only; the setup count stays in [`min_players`, caps `slots`] and the setup is READY only inside it; a LOCKED mission cannot open; a replay whose protocol or content hash differs is INCOMPATIBLE_VERSION and the list shows at most `replay_cap` rows. Every static screen has an initial focus, buttons >= `button_h_du` and text >= `font_du_min` (test-enforced).
 
 - U17: Reconnecting auto-retries (`retry_due` every `reconnect_retry_s`) until `ContentDB.match_rules.reconnect_grace_s` (120) after `begin`, read directly, never mirrored; `LoadingModel` times out at `load_timeout_s` the same way; then `REJOIN_OFFERED` and no more automatic attempts until `rejoin()`. A stall starts RESYNCING and becomes RETRYING after `resync_drop_s` (60, 06 s9.1).
 - U18: Results bind every `MATCH_END` field of 06 s8 / R0 C2-17 (winner, `end_reason`, tick, `structure_value` per team; per player `score_pilot`, `score_commander`, medals in `medals.json` order, `structures_destroyed`, `sorties`, `ore_mined`, `ore_spent`, `ice_delivered`, `pilot_time_s[5]`, kills, manual landings). TIME_LIMIT iff `end_reason` is `Protocol.MatchEndReason.HARD_END_VALUE`; a `medals[i]` byte != 0 means earned.
@@ -196,13 +278,17 @@ func refresh() -> void
 
 ## Data owned
 
-`content/ui/screens.json`; `scenes/ui/screens/*.tscn`.
+`content/ui/screens.json`; `content/ui/static_screens.json` (UX-25: setup floor and default, replay cap, assist and mission ids; no schema yet); `scenes/ui/screens/*.tscn` (UX-27 overlays and the UX-25 `main_menu`, `setup_skirmish`, `campaign`, `briefing`, `replays`, `about`).
 
 ## Test entry points
 
-`godot/test/unit/ui/screens/` (`test_reconnect_model.gd`, `test_rematch_vote.gd`, `test_results_math.gd`, `test_overlay_models.gd`, `test_screens_scene.gd`, `test_remap_screen.gd`, `test_scroll_focus_pad.gd` (UX-53), `test_tab_row_gap.gd` (UX-55)).
+`godot/test/unit/ui/screens/` (`test_reconnect_model.gd`, `test_rematch_vote.gd`, `test_results_math.gd`, `test_overlay_models.gd`, `test_screens_scene.gd`, `test_remap_screen.gd`, `test_scroll_focus_pad.gd` (UX-53), `test_tab_row_gap.gd` (UX-55), `test_static_models.gd` (UX-25 pure models), `test_static_screens_scene.gd` (UX-25 scenes, floors, signals)).
 
 ## Open items
 
+needs app: ScreenFlow must route the static screens (`ScreenId` has no ABOUT id; About is also the Settings tab, 06 s8); the host passes `enter` args (menu flags and version from `App`, the caps profile from `Config`/match_rules, the local replay listing) and connects the signals.
+needs net: NET-42 adds the online replay entries to the `ReplaysScreen` entries array (the same dictionary shape) and the `replay_url` fetch.
+needs tools: a schema in `tools/schemas/` for `content/ui/static_screens.json` (outside this lane).
+UX-37 `tools/ui_lint.gd` is not yet in the repo; the static screens meet A11Y-04/05 by the floor tests only.
 needs app: ScreenFlow hosts `ScreenBase` (it casts to `app` `FlowScreen`, which ui may not name, D1); feed Results the decoded MATCH_END dictionary (keys in `ResultsData` / `ResultsRow.from_dict`; `Array` values, not packed arrays) and `ContentDB.medals` ids as `medal_order`; drive `ReconnectScreen.retry_due` into `ClientSession`; show `EliminatedOverlay` on `OverlayState.is_local_elimination`.
 needs net: `ClientSession` decodes only the MATCH_END head today; the per-player tail and the rematch-vote messages are not on the wire yet.

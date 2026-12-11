@@ -46,7 +46,6 @@ static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: 
 			return _fail("map %s has no start slot %d" % [setup.map_id, s.slot])
 		if not w.spawn_start_kit(s.slot, _dir(start.get("dir", [])), _toward(feat, s.slot)):
 			return _fail("start kit of slot %d does not fit" % s.slot)
-	_mark_cold_traps(w, feat)
 	return w
 
 
@@ -117,14 +116,6 @@ static func _toward(feat: Dictionary, slot: int) -> Vector3:
 		if n.get("kind", "") == "ore_field" and owner == slot:
 			return _dir(n.get("dir", []))
 	return Vector3.ZERO
-
-
-## Stopgap until GD-61: `SimWorld.load_map` will mark the Cold Trap cells itself and this (and the AI kit's copy) is deleted.
-static func _mark_cold_traps(w: SimWorld, feat: Dictionary) -> void:
-	for e: Variant in _list(feat.get("nodes", [])):
-		var n: Dictionary = _dict(e)
-		if n.get("kind", "") == "cold_trap":
-			w.economy().build.grid.mark_node(Sphere.cell_of(_dir(n.get("dir", [])), Sphere.GRID_BUILD), true)
 
 
 static func _dir(a: Variant) -> Vector3:

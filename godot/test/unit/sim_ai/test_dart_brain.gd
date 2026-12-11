@@ -190,6 +190,27 @@ func test_rtb_rule_prepends_one_system_return() -> void:
 		assert_int(d.state.mode[EntityId.slot(dart)]).is_equal(AiTag.Tag.LOITER)   # no friendly pad on the map
 
 
+# AI-27: a RETURN replaced by another order (a squad's MOVE) leaves no pad claim behind and ends the landing.
+func test_a_replaced_return_releases_the_pad_claim() -> void:
+	var w: SimWorld = DartKit.world(5)
+	var d: AiDriver = DartKit.driver(w)
+	var home: Vector3 = Vector3(1, 0, 0)
+	var pad: int = DartKit.spawn(w, &"pad", 0, DartKit.above(w, home, 0.0), Vector3.ZERO, Vector3(0, 1, 0))
+	var p: Vector3 = DartKit.above(w, DartKit.offset(home, 0.0, 900.0), 250.0)
+	var dart: int = DartKit.spawn(w, &"dart", 0, p, Vector3(0, -60, 0), Vector3(0, -1, 0))
+	DartKit.order(w, dart, OrderSpec.make(OrderSpec.Kind.RETURN))
+	var claimed: bool = false
+	for _k: int in 90:
+		w.step()
+		claimed = claimed or d.state.pad_claim[EntityId.slot(pad)] == dart
+	assert_bool(claimed).override_failure_message("the RETURN never claimed the pad").is_true()
+	DartKit.order(w, dart, OrderSpec.make(OrderSpec.Kind.MOVE, 0, DartKit.above(w, DartKit.offset(home, 3000.0, 0.0), 300.0)))
+	for _k: int in 40:
+		w.step()
+	assert_int(d.state.pad_claim[EntityId.slot(pad)]).is_not_equal(dart)
+	assert_int(d.state.land_phase[EntityId.slot(dart)]).is_equal(LandingController.Phase.DONE)
+
+
 # Brains read only what the team sees (05 s6, 02 s15): an enemy Bomber outside every team-0 sensor is never a target,
 # and an ATTACK on a never-seen structure flies no run (no aim point); once seen, both proceed.
 func test_vision_fairness() -> void:

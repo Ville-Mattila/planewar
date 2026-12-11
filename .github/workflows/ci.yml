@@ -237,6 +237,12 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends brotli >/dev/null
           python .github/scripts/size_gate.py build/${{ matrix.preset }} --budget-mb 20
+      - name: Web smoke with IndexedDB/storage blocked (TA-70; runner's preinstalled headless Chrome, stdlib driver)
+        if: matrix.preset == 'web'
+        run: |
+          # APP-01 adds --ready-marker here once boot reaches ScreenId.MAIN_MENU and logs a marker line.
+          # WEB_SMOKE_MENU_MARKER: set to the console line the app logs on entering main_menu once the app lane emits one.
+          python tools/web_smoke.py build/web --timeout 120
       - name: Upload build
         if: matrix.preset != 'web_spike_flight' && matrix.preset != 'web_review'
         uses: actions/upload-artifact@v4
@@ -318,6 +324,14 @@ jobs:
             --write-movie "$PWD/shots/shot.png" --fixed-fps 30 --quit-after 10 res://test/golden/shot_main.tscn
           ls -l shots
           python .github/scripts/png_check.py "$(ls shots/shot*.png | tail -1)" --min-ratio 0.01
+      - name: Mesh LOD gate (ART-36, 07 s4.6; xvfb + llvmpipe), renderer selftest then every committed model
+        run: |
+          python tools/art/lod_gate.py --godot godot --selftest
+          if [ -n "$(find godot/assets/models -name '*.glb' -print -quit 2>/dev/null)" ]; then
+            python tools/art/lod_gate.py --godot godot godot/assets/models --report lod_gate.json
+          else
+            echo "no committed models yet"
+          fi
       - name: Upload screenshot
         if: always()
         uses: actions/upload-artifact@v4

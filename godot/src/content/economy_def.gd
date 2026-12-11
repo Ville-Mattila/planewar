@@ -12,6 +12,7 @@ var salvage_pod_max_ore: int = 0
 var solar_band_deg: float = 0.0
 var solar_plateau_mult: float = 0.0
 var solar_plateau_radius_m: float = 0.0
+var cold_trap_sunlit_mult: float = 1.0        ## 02 s16.2 M5, s16.3: Ice rate of a sunlit Cold Trap under a moving sun
 var tower_offline_ratio: float = 0.0
 var production_min_speed: float = 0.0
 var pipe_radius_m: float = 0.0
@@ -42,7 +43,7 @@ var pad_queue_radius_m: float = 0.0           ## 05 s5.5 / R0 B.24 A-125: horizo
 
 const SPEC: Dictionary = {
 	"i": "start_ore start_ice salvage_pod_max_ore refinery_docks queue_max construction_slots_base construction_slots_max early_share_ore",
-	"f": "core_trickle_ore_per_s repair_ore_per_hp wreck_fraction wreck_lifetime_s solar_band_deg solar_plateau_mult solar_plateau_radius_m tower_offline_ratio production_min_speed pipe_radius_m hauler_transfer_per_s cancel_refund_queued cancel_refund_assembly self_repair_delay_s self_repair_min_hp_s self_repair_frac_per_s early_share_lock_s unused_slot_yield build_max_slope_deg outpost_presence_radius_m outpost_spacing_friendly_m outpost_spacing_enemy_m site_hp_fraction start_refinery_dist_m start_adjacent_dist_m auto_replenish_period_s salvage_hook_m salvage_deliver_m pad_queue_radius_m",
+	"f": "core_trickle_ore_per_s repair_ore_per_hp wreck_fraction wreck_lifetime_s solar_band_deg solar_plateau_mult solar_plateau_radius_m cold_trap_sunlit_mult tower_offline_ratio production_min_speed pipe_radius_m hauler_transfer_per_s cancel_refund_queued cancel_refund_assembly self_repair_delay_s self_repair_min_hp_s self_repair_frac_per_s early_share_lock_s unused_slot_yield build_max_slope_deg outpost_presence_radius_m outpost_spacing_friendly_m outpost_spacing_enemy_m site_hp_fraction start_refinery_dist_m start_adjacent_dist_m auto_replenish_period_s salvage_hook_m salvage_deliver_m pad_queue_radius_m",
 	"a": "start_kit",
 	"req": "start_ore start_ice start_kit core_trickle_ore_per_s repair_ore_per_hp self_repair_min_hp_s self_repair_frac_per_s wreck_fraction wreck_lifetime_s salvage_pod_max_ore queue_max early_share_lock_s early_share_ore build_max_slope_deg outpost_presence_radius_m outpost_spacing_friendly_m outpost_spacing_enemy_m site_hp_fraction start_refinery_dist_m start_adjacent_dist_m auto_replenish_period_s salvage_hook_m salvage_deliver_m pad_queue_radius_m",
 }

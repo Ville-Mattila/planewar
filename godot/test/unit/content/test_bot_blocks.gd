@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## AI-58: `ContentSet.bot_blocks` / `ContentDB.bot_blocks` carry the `perception`, `threat` and `opening_book` blocks of
+## AI-58 / AI-27: `ContentSet.bot_blocks` / `ContentDB.bot_blocks` carry the `perception`, `threat`, `opening_book` and `military` blocks of
 ## bot_profiles.json; a missing file leaves the dictionary empty; a block that is not an object is dropped.
 
 const DEFS: String = "res://content/defs/"
@@ -13,10 +13,10 @@ func _texts() -> Dictionary:
 	return out
 
 
-func test_loader_carries_the_three_blocks() -> void:
+func test_loader_carries_the_four_blocks() -> void:
 	var s: ContentSet = ContentLoader.build(_texts(), {})
 	assert_bool(s.ok()).is_true()
-	assert_array(s.bot_blocks.keys()).contains_exactly_in_any_order(["perception", "threat", "opening_book"])
+	assert_array(s.bot_blocks.keys()).contains_exactly_in_any_order(["perception", "threat", "opening_book", "military"])
 	var ob: Dictionary = s.bot_blocks["opening_book"]
 	assert_float(float(ob["book_end_s"])).is_equal(300.0)
 	var perc: Dictionary = s.bot_blocks["perception"]

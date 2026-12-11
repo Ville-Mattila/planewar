@@ -321,6 +321,13 @@ static func _claimed_by_other(id: int, pad: int, view: SimView, st: AiState) -> 
 	return st.aux_id[cs] == pad and ph != LandingController.Phase.HOLD and ph != LandingController.Phase.GO_AROUND
 
 
+## AI-27: the ship stops landing (its RETURN head was replaced by another order): its pad claim is dropped and its
+## phase is DONE, so a ship that leaves mid-approach never keeps its pad busy for the others.
+func release(id: int, st: AiState) -> void:
+	_release_claim(id, st)
+	st.land_phase[EntityId.slot(id)] = LandingController.Phase.DONE
+
+
 func _release_claim(id: int, st: AiState) -> void:
 	var pad: int = st.aux_id[EntityId.slot(id)]
 	if pad != 0 and st.pad_claim[EntityId.slot(pad)] == id:

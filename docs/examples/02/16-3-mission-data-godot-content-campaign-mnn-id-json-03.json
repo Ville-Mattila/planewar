@@ -1,6 +1,6 @@
 { "id": "m05_long_night", "map": "rimewater", "player_slot": 2,
   "teams": [[2], [6]],
-  "rules": { "sun_period_s": 2160, "sun_axis": "x", "sun_phase_deg": 74, "cold_trap_sunlit_mult": 0.5,
+  "rules": { "sun_period_s": 2160, "sun_axis": "x", "sun_phase_deg": 90, "cold_trap_sunlit_mult": 0.5,
              "core_exposure_s": 0, "hard_end_s": 0, "adjutant": "allowed", "start_ore": 800, "start_ice": 300,
              "start_kit": null, "allowed_defs": null },
   "assist_options": ["economy"],

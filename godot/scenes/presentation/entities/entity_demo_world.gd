@@ -82,6 +82,36 @@ func base_pos() -> Vector3:
 	return st.pos[st.structures[0]]
 
 
+## ART-34 screenshot: five copies of the first structure's def in a lateral row centred on it (damaged, nearly
+## destroyed, healthy, under construction at 40 %, wreck), team 0, all visible. `plain` keeps every hp full and nothing under construction (the draw-count baseline). Demo only; the sim is not stepped over them.
+func stage_states(plain: bool = false) -> void:
+	var st: EntityStore = world.store()
+	var s0: int = st.structures[0]
+	var base_p: Vector3 = st.pos[s0]
+	var f: Basis = Sphere.tangent_frame(base_p)
+	var d: int = st.def_id[s0]
+	var hpm: float = 0.0
+	for sd: StructureDef in _content.structures:
+		if _content.entity_index.get(sd.id, -1) == d:
+			hpm = float(sd.hp)
+	var hp01: PackedFloat32Array = [0.5, 0.15, 1.0, 0.4, 0.3]
+	for k: int in 5:
+		var s: int = s0 if k == 2 else EntityId.slot(st.alloc(EntityStore.K_WRECK if k == 4 else EntityStore.K_STRUCTURE, 0))
+		var dir: Vector3 = (base_p.normalized() + f.y * (float(k - 2) * 30.0 / Sphere.PLANET_RADIUS)).normalized()
+		st.pos[s] = dir * (base_p.length() + world.terrain().height_at(dir) - world.terrain().height_at(base_p.normalized()))
+		st.def_id[s] = d
+		st.owner[s] = 0
+		st.team[s] = 0
+		st.fwd[s] = f.y
+		st.up[s] = dir
+		st.radius[s] = 14.0
+		st.hp[s] = hpm * (1.0 if plain else hp01[k])
+		st.visible_mask[s] = 0xFF
+		st.spawn_tick[s] = 1 << 24   # a wreck never reaches its expiry cutoff during the shot
+		if k == 3 and not plain:
+			st.flags[s] |= EntityStore.F_BUILDING
+
+
 func _def_id(def: StringName) -> int:
 	var d: int = _content.entity_index.get(def, -1)
 	return d

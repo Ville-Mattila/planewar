@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## AI-58: every null path of `AiSession.make` (sim_ai/MODULE.md): a missing `threat` block, a missing `perception.team`, a
-## missing `opening_book` block, an unreadable map_dir, a book that does not compile, and a ship or ground def whose
-## autopilot is absent. Each returns null and leaves the reason in `AiSession.last_error` (sim_ai cannot log).
+## missing `opening_book` block, a missing or bad `military` block (AI-27), an unreadable map_dir, a book that does not
+## compile, and a ship or ground def whose autopilot is absent. Each returns null and leaves the reason in
+## `AiSession.last_error` (sim_ai cannot log).
 
 const MAP: String = "res://content/maps/cradle"
 
@@ -40,6 +41,22 @@ func test_missing_opening_book_block() -> void:
 	var d: AiDriver = _make(c)
 	c.bot_blocks = saved
 	assert_object(d).is_null()
+
+
+func test_missing_or_bad_military_block() -> void:
+	var c: ContentSet = Ai16Kit.content()
+	var saved: Dictionary = c.bot_blocks.duplicate(true)
+	c.bot_blocks.erase("military")
+	var d: AiDriver = _make(c)
+	c.bot_blocks = saved.duplicate(true)
+	assert_object(d).is_null()
+	assert_str(AiSession.last_error).contains("military")
+	var m: Dictionary = c.bot_blocks["military"]
+	m["raid_classes"] = ["no_such_ship"]                    # AI-27: a class the content lacks
+	var d2: AiDriver = _make(c)
+	c.bot_blocks = saved
+	assert_object(d2).is_null()
+	assert_str(AiSession.last_error).contains("military")
 
 
 func test_unreadable_map_dir() -> void:

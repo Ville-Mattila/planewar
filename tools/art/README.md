@@ -41,6 +41,27 @@ python tools/art/write_import.py godot/assets/models --check    # CI: exit 1 on 
 - Tests: `python -m unittest tools/tests/test_validate_glb.py tools/tests/test_art_import.py` (the Godot part needs `GODOT_BIN`
   or `godot` on PATH, otherwise skipped). CI job `art-import` runs them and validates every committed model.
 
+## Mesh LOD gate (ART-36, docs/07 s4.6)
+
+```
+python tools/art/lod_gate.py --godot "$GODOT_BIN" godot/assets/models     # report; exit 1 if any asset is under 90 % overlap
+python tools/art/lod_gate.py --godot "$GODOT_BIN" --selftest              # built-in sphere: passes LOD1-2, fails when all LODs are gated
+python tools/art/lod_gate.py --masks masks.json [--threshold-px 3.0] [--min-iou 0.9] [--max-lod 2] [--report r.json] [--list-only]
+```
+
+- `godot/tools/lod_gate_render.gd` (needs a real renderer: not `--headless`; CI runs it under xvfb + llvmpipe in the
+  `screenshot` job, locally it opens one short 64x64 window) loads each glb with `GLTFDocument` (no import needed, no `.import`
+  churn), skips `*Far` meshes, regenerates LODs with `ImporterMesh.generate_lods` (import defaults: merge 25 deg, split 60 deg)
+  and renders LOD0 and each LOD unshaded white on black, 256x256, fov 60, at the LOD's switch distance. Output: bit-packed masks as JSON.
+- Switch distance = `lod_size * focal_px / threshold_px`: the distance at which the LOD's simplification error projects to
+  `rendering/mesh_lod/lod_change/threshold_pixels` (1.0 PC, 3.0 mobile/web) pixels. This is the tool's model of Godot's
+  screen-coverage selection, not a read-out of the renderer; pass `--threshold-px 3.0` to check the mobile tier.
+- `lod_gate.py` computes the silhouette IoU (`silhouette_iou`) per LOD1..LOD2 and lists every asset under 90 %. Such an asset
+  gets an authored `<PascalId>Far` and `meshes/generate_lods=false` in its `.glb.import`; assets whose `.glb.import` already says
+  so are reported `exempt`. Assets with no generated LOD (too few triangles) are reported `no-lods`.
+- Tests: `python -m unittest tools/tests/test_lod_gate.py` (set `PW_LOD_GATE_RENDER=1` and `GODOT_BIN` to include the render
+  selftest); gdUnit `res://test/unit/tools/test_lod_gate_render.gd` for the GDScript helpers.
+
 ## CI wiring (for TA-03)
 
 TA-03 creates the workflows. Add these steps (no dependencies to install) to the art/tools job, triggered on

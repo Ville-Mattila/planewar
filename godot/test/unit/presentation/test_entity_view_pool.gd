@@ -177,6 +177,93 @@ func test_state_follows_damage_and_wrecks() -> void:
 	assert_int(cache.size()).is_equal(2)
 
 
+# ---- ART-34: wreck / damage01 / build_progress per instance, no extra draws ---------------------------------
+
+func _mat_float(v: EntityView, param: StringName) -> float:
+	return float((v.material_override as ShaderMaterial).get_shader_parameter(param))
+
+
+func test_build_progress_follows_hp_while_building_and_clears_when_done() -> void:
+	var cache: UnitMaterialCache = UnitMaterialCache.new()
+	var pool: EntityViewPool = EntityViewPool.new()
+	_root.add_child(pool)
+	pool.setup(_cfg(4), _classes(), cache)
+	pool.cam_pos = Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 300.0)
+	var v: StubSimView = StubSimView.new()
+	var dart: int = WorldTestKit.def_id(&"dart")
+	var a: int = v.put(0, Vector3(NEAR_M, 0.0, Sphere.PLANET_RADIUS + 300.0), dart, 1, 6.0, 0.4)
+	var b: int = v.put(1, Vector3(NEAR_M + 10.0, 0.0, Sphere.PLANET_RADIUS + 300.0), dart, 1, 6.0, 0.8)
+	v.flag_bits[a] = EntityViewPool.FLAG_BUILDING
+	v.flag_bits[b] = EntityViewPool.FLAG_BUILDING
+	pool.sync(v, 0.0)
+	assert_float(_mat_float(pool.view_for(a), &"build_progress")).is_equal_approx(0.4, 1e-5)
+	assert_float(_mat_float(pool.view_for(b), &"build_progress")).is_equal_approx(0.8, 1e-5)
+	assert_bool(pool.view_for(a).material_override == pool.view_for(b).material_override).is_false()
+	assert_int(cache.size()).is_equal(0)   # building views do not touch the shared (team, state) set
+	v.hps[a] = 0.6
+	for _t: int in EntityViewPool.STATE_REFRESH_TICKS:
+		v.advance()
+		pool.sync(v, 0.0)
+	assert_float(_mat_float(pool.view_for(a), &"build_progress")).is_equal_approx(0.6, 1e-5)
+	v.flag_bits.erase(a)
+	v.hps[a] = 1.0
+	for _t: int in EntityViewPool.STATE_REFRESH_TICKS:
+		v.advance()
+		pool.sync(v, 0.0)
+	assert_object(pool.view_for(a).material_override).is_same(cache.get_material(1, UnitMaterialCache.State.HEALTHY))
+
+
+func test_state_changes_add_no_draw_calls() -> void:
+	var cache: UnitMaterialCache = UnitMaterialCache.new()
+	var pool: EntityViewPool = EntityViewPool.new()
+	_root.add_child(pool)
+	pool.setup(_cfg(32), _classes(), cache)
+	pool.cam_pos = Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 300.0)
+	var v: StubSimView = StubSimView.new()
+	_fill(v, 24, NEAR_M)
+	pool.sync(v, 0.0)
+	var before: Dictionary = {}
+	for id: int in v.ids:
+		before[id] = pool.view_for(id).material_override
+	var children: int = pool.get_child_count()
+	var meshes: int = _mesh_instances(pool)
+	var plain: int = pool.draw_calls()
+	for i: int in v.ids.size():
+		var id: int = v.ids[i]
+		if i % 3 == 0:
+			v.hps[id] = 0.1
+		elif i % 3 == 1:
+			v.flag_bits[id] = EntityViewPool.FLAG_BUILDING
+			v.hps[id] = 0.3
+	for _t: int in EntityViewPool.STATE_REFRESH_TICKS:
+		v.advance()
+		pool.sync(v, 0.0)
+	for i: int in v.ids.size():
+		var ev: EntityView = pool.view_for(v.ids[i])
+		assert_int(ev.mesh.get_surface_count()).is_equal(1)       # one surface = one draw per view
+		assert_object(ev.material_overlay).is_null()              # no second pass
+		assert_object(ev.mesh.surface_get_material(0)).is_null()  # the state lives only in material_override
+		if i % 3 != 2:
+			assert_bool(ev.material_override == before[v.ids[i]]).is_false()
+		else:
+			assert_bool(ev.material_override == before[v.ids[i]]).is_true()
+	assert_int(pool.get_child_count()).is_equal(children)
+	assert_int(_mesh_instances(pool)).is_equal(meshes)
+	assert_int(pool.draw_calls()).is_equal(plain)
+	assert_int(cache.size()).is_less_equal(UnitMaterialCache.TEAM_COUNT * UnitMaterialCache.STATE_COUNT)
+
+
+func _mesh_instances(n: Node) -> int:
+	var c: int = 1 if n is MeshInstance3D else 0
+	for ch: Node in n.get_children():
+		c += _mesh_instances(ch)
+	return c
+
+
+func test_flag_building_matches_the_store_bit() -> void:
+	assert_int(EntityViewPool.FLAG_BUILDING).is_equal(EntityStore.F_BUILDING)
+
+
 # ---- R0 C1-07: render_state override -------------------------------------------------------------------------
 
 func test_override_pose_wins_over_the_sim_sample() -> void:

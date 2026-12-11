@@ -188,6 +188,8 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 		return
 	if st.form_slot[s] != AiState.NO_SLOT and (head == null or head.kind != OrderSpec.Kind.ESCORT):
 		modes.escort.release(id, st)
+	if st.mode[s] == AiTag.Tag.RETURN and (head == null or head.kind != OrderSpec.Kind.RETURN):
+		modes.landing.release(id, st)   # AI-27: a replaced RETURN leaves no pad claim behind
 	st.order_tick[s] = issue
 	st.sub[s] = 0
 	st.passes[s] = 0
@@ -201,8 +203,7 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 
 
 static func _order_bound(m: int) -> bool:
-	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LOITER or m == AiTag.Tag.BOMB or m == AiTag.Tag.MOVE or m == AiTag.Tag.ESCORT \
-		or DartModes.is_combat(m) or (m >= AiTag.Tag.FERRY_PICK and m <= AiTag.Tag.CAPTURE)   # AI-15: the Hauler's FERRY_PICK .. CAPTURE
+	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LOITER or m == AiTag.Tag.BOMB or m == AiTag.Tag.MOVE or m == AiTag.Tag.ESCORT or DartModes.is_combat(m) or (m >= AiTag.Tag.FERRY_PICK and m <= AiTag.Tag.CAPTURE)
 
 
 # One TerrainProbe pass (6 samples) + the height under the ship: TTI (ballistic), the A-69 drop-free lift and the
@@ -305,19 +306,15 @@ func _weapons(id: int, _s: int, m: int, view: SimView, st: AiState, out: PilotIn
 
 
 ## AI-14 hook: the AUTO home was just set to the home pad (`st.home`); the Lancer moves it to its structure cluster.
-func _on_home(_id: int, _s: int, _view: SimView, _st: AiState) -> void:
-	pass
+func _on_home(_id: int, _s: int, _view: SimView, _st: AiState) -> void: pass
 
 
-## AI-15 hook: true while a controller of its own flies `id` (the landing law of RETURN; the Hauler's point landings,
-## load / unload hold and takeoff climb): no PULL_UP entry, no shaping, the act is the controller's. Base: RETURN.
-func _self_flown(m: int, _s: int, _st: AiState) -> bool:
-	return m == AiTag.Tag.RETURN
+## AI-15 hook: true while a controller of its own flies `id` (RETURN's landing; the Hauler's stages): no PULL_UP, no shaping.
+func _self_flown(m: int, _s: int, _st: AiState) -> bool: return m == AiTag.Tag.RETURN
 
 
 ## AI-14 hook: true when a finished ATTACK is always followed by RETURN (the Bomber, 05 s6.4); the Dart only without bombs.
-func _return_after_attack() -> bool:
-	return false
+func _return_after_attack() -> bool: return false
 
 
 # Guidance.pull_up_due with the counters: one pull_up_loss per check while sinking.
@@ -343,6 +340,8 @@ func _enter_pull_up(id: int, s: int, m: int, st: AiState, sink: CommandSink, tic
 # 05 s6.2 / R0 B.24 A-119 DOCKED: AiTag.DOCKED, no input, until the service is done (or paused with fuel01 >= the class's
 # auto_launch_fuel01, `DockedMode`); then LAUNCH, driven by `_act`. The think runs at the class's slice (05 s10).
 func _think_docked(id: int, s: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+	if st.land_phase[s] != LandingController.Phase.DONE:
+		modes.landing.release(id, st)   # AI-27: docked, the landing is over: no pad claim outlives it
 	if not DockedMode.leaves(id, s, view, st, _docked_needs_order(), prm.auto_launch_fuel01):
 		_mode(id, s, AiTag.Tag.DOCKED, st, sink, tick)
 		return
