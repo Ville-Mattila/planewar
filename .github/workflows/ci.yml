@@ -324,6 +324,14 @@ jobs:
             --write-movie "$PWD/shots/shot.png" --fixed-fps 30 --quit-after 10 res://test/golden/shot_main.tscn
           ls -l shots
           python .github/scripts/png_check.py "$(ls shots/shot*.png | tail -1)" --min-ratio 0.01
+      - name: Mesh LOD gate (ART-36, 07 s4.6; xvfb + llvmpipe), renderer selftest then every committed model
+        run: |
+          python tools/art/lod_gate.py --godot godot --selftest
+          if [ -n "$(find godot/assets/models -name '*.glb' -print -quit 2>/dev/null)" ]; then
+            python tools/art/lod_gate.py --godot godot godot/assets/models --report lod_gate.json
+          else
+            echo "no committed models yet"
+          fi
       - name: Upload screenshot
         if: always()
         uses: actions/upload-artifact@v4
