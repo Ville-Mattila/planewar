@@ -3369,7 +3369,8 @@
       "godot/src/app/MODULE.md",
       "PR #279"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; UX-66 finding (PR #284): the chase camera sits inside the Siege Crawler box in GROUND mode — the rig frames ground units from their def size (no clipping into the hull), test with dev_match --possess=crawler"
   },
   {
     "id": "UX-15",
@@ -10314,7 +10315,42 @@
       "godot/src/ui/hud/MODULE.md",
       "godot/src/input/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; AI-21 remainder (PR #277, orchestrator 2026-12-11): a dev key runs ai_capture on the entity under the cursor: SituationCapture.capture + to_json written to user://captures/<tick>_<id>.json"
+    "status": "done",
+    "acceptance_append": "; AI-21 remainder (PR #277, orchestrator 2026-12-11): a dev key runs ai_capture on the entity under the cursor: SituationCapture.capture + to_json written to user://captures/<tick>_<id>.json",
+    "merged": "2026-12-12",
+    "pr": 284,
+    "notes": "dev offline match entry (dev_match.tscn, possess keys, ai_capture F9)"
+  },
+  {
+    "id": "GD-62",
+    "title": "sim: a possessed docked ship launches — PilotInput thrust on a Dart docked on its Shipyard/Core pad undocks and lifts off (UX-66 finding)",
+    "lane": "sim",
+    "tier": "Opus",
+    "size_days": 1,
+    "depends_on": [],
+    "milestone": "M3",
+    "acceptance": "Reproduce the UX-66 finding first (dev_match: possess a Dart still docked on its pad, hold thrust: it never launches) and state the cause in the PR. Then: a possessed DOCKED ship given PilotInput thrust above the launch threshold leaves DOCKED through the existing undock/launch path (same events and state transitions as an autopilot launch, deterministic), and release while docked keeps it docked under autopilot; the rule lives in defs if it needs a number; tests in test/sim: possess-docked -> thrust -> UNDOCKED/launch event within N ticks and altitude gain, release-docked stays docked, autopilot launch unchanged (checksum); afterwards the dev_match 'nearest Dart' key may stop skipping docked ships (app one-liner allowed in this PR)",
+    "docs": [
+      "02 s5",
+      "godot/src/sim/MODULE.md",
+      "PR #284"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-68",
+    "title": "ui: ChaseHud/FlightInstruments polish from the dev match — hide FUEL/flight-only readouts for ground units, landing-assist bars clear of the pitch ladder and the ship",
+    "lane": "ui",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [],
+    "milestone": "M3",
+    "acceptance": "ChaseHud shows FUEL (and other flight-only readouts) only for ships that have fuel; a Siege Crawler in GROUND mode shows no FUEL 0% line; the V-SPD/H-SPD/NOSE FROM VERT landing-assist bars no longer overlap the pitch ladder or the chase-view ship silhouette at 16:9 and 16:10 (1080p, 1280x800 Deck) — layout from content/ui data; screenshot via scenes/app/dev_match.tscn --possess=dart and --possess=crawler before/after in the PR; tests: crawler HUD has no fuel row, bar rects don't intersect the ladder rect",
+    "docs": [
+      "06 s6",
+      "godot/src/ui/MODULE.md",
+      "PR #284"
+    ],
+    "status": "todo"
   }
 ]
