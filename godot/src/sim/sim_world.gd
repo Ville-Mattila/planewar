@@ -351,6 +351,7 @@ func _wire(rules: MatchRules) -> void:
 	_view.score = _econ.score
 	_view.fields = _econ.harvest.fields
 	_sink = SimSink.new(_intake, _store, _inputs, _pathing)
+	_sink.orders = _control.orders   # AI-15: the brains complete / fail a head order (C4 / C5)
 	vision = Vision.new(_store, _defs, rules.tick_hz)
 	_view.vision = vision
 	_bridge = BridgeParams.table(c, _defs.rules, rules.tick_hz)

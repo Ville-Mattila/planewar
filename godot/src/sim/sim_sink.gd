@@ -8,6 +8,7 @@ var _intake: CommandIntake
 var _store: EntityStore
 var _inputs: InputSlots
 var _pathing: Pathing
+var orders: ControlOrders = null   ## AI-15: set by SimWorld after construction (`_init` keeps its signature); C4 / C5 for the brains
 
 
 func _init(intake: CommandIntake, store: EntityStore, inputs: InputSlots, path: Pathing = null) -> void:
@@ -54,3 +55,11 @@ func end_overlay(id: int) -> void:
 
 func pathing() -> Pathing:
 	return _pathing
+
+
+func complete_head(id: int) -> bool:
+	return orders != null and _store.alive(id) and orders.complete_head(EntityId.slot(id))
+
+
+func fail_head(id: int, reason: int) -> bool:
+	return orders != null and _store.alive(id) and orders.fail_head(EntityId.slot(id), reason)
