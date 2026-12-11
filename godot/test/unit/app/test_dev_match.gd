@@ -109,17 +109,11 @@ func test_hud_switch_and_clean_footage_option() -> void:
 
 
 func test_pick_under_ray_and_ai_capture() -> void:
-	_ticks(30)
+	var ship: int = _wait_for_dart()
+	assert_int(ship).is_not_equal(0)
 	var v: SimView = _dev.controller.view()
-	var ship: int = 0
-	for id: int in v.ships():
-		ship = id
-		break
-	if ship == 0:
-		var core: int = DevMatchPick.own_structure(v, 0, _c.entity_index[&"core"])
-		var p: Vector3 = v.pos(core)
-		assert_int(DevMatchPick.under_ray(v, p * 1.1, -p.normalized())).is_equal(core)
-		ship = core
+	var from: Vector3 = v.pos(ship) + v.pos(ship).normalized() * 100.0
+	assert_int(DevMatchPick.under_ray(v, from, (v.pos(ship) - from).normalized())).is_equal(ship)
 	var path: String = _dev.ai_capture(ship)
 	assert_str(path).is_not_empty()
 	assert_bool(FileAccess.file_exists(path)).is_true()
