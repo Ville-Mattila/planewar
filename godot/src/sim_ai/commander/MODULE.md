@@ -2,19 +2,19 @@
 
 Contract for `godot/src/sim_ai/commander/**`: the Commander bot's opening book (05 s7.3), site resolution
 (`BuildPlanner.resolve_site`, ADR-05 radius, 02 AR-1 Outpost presence and spacing) and the bot think that runs them;
-AI-23. Sub-module of `sim_ai` (R0 B.9 A-21 split pattern): `sim_ai/MODULE.md` keeps `AiBrain` / `AiDriver`. The reactive
-managers (AI-25 economy, AI-26 production, AI-27 military), the `CommandGovernor` (AI-28) and the Adjutant (AI-29) land here
-later. A change to "Public API" or "Invariants" is a contract change: contract tests first, same PR (ADR-11);
+AI-23; the military manager (squads, raids, sieges, 05 s7.6) AI-27. Sub-module of `sim_ai` (R0 B.9 A-21 split pattern):
+`sim_ai/MODULE.md` keeps `AiBrain` / `AiDriver`. The reactive managers (AI-25 economy, AI-26 production), the
+`CommandGovernor` (AI-28) and the Adjutant (AI-29) land here later. A change to "Public API" or "Invariants" is a contract change: contract tests first, same PR (ADR-11);
 `tools/gen_module_api.py --check` must pass; <= 300 lines (ADR-14).
 
 | Field | Value |
 |---|---|
-| Responsibility | Compile a `build_orders.json` entry into an `OpeningBook`, run it step by step for one bot slot (`BookRun`), resolve its location tokens to placeable sites, and turn each action into `Command`s through the `CommandSink`. Not here: the reactive planner (AI-25), the rosters (AI-26), squads and raids (AI-27), the rate governor (AI-28). |
+| Responsibility | Compile a `build_orders.json` entry into an `OpeningBook`, run it step by step for one bot slot (`BookRun`), resolve its location tokens to placeable sites, and turn each action into `Command`s through the `CommandSink`. The military manager (AI-27): squads, the raid and siege planners, the defence response and a muster stand-in. Not here: the reactive planner (AI-25), the rosters (AI-26), the rate governor (AI-28). |
 | Lane owner tier | Opus (Commander); Sonnet for recipes against this file |
 | May depend on | `core`, `content`, `sim`, `sim_ai` (Perception) (`tools/deps.json` row `sim_ai`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`; no `await`, signals, `Thread`, autoloads; never an entity the team does not see |
 | Autoloads used | None |
-| Status | implemented (AI-23). Constants: `godot/content/defs/bot_profiles.json` block `opening_book` (AI-58; `AiSession.make` builds the Commander on it); books: `godot/content/defs/build_orders.json` (AI-24: 3 doctrines x 2 books, schema `tools/schemas/build_orders.schema.json`, cross-file rules in `tools/validate_content.py` `check_books`); `godot/test/sim/ai/ai23_books.json` stays the interpreter's unit fixture. AI-55: Outpost presence and its book move read the resolved site (OB6, BP1). |
+| Status | implemented (AI-23). Constants: `godot/content/defs/bot_profiles.json` block `opening_book` (AI-58; `AiSession.make` builds the Commander on it); books: `godot/content/defs/build_orders.json` (AI-24: 3 doctrines x 2 books, schema `tools/schemas/build_orders.schema.json`, cross-file rules in `tools/validate_content.py` `check_books`); `godot/test/sim/ai/ai23_books.json` stays the interpreter's unit fixture. AI-55: Outpost presence and its book move read the resolved site (OB6, BP1). AI-27: block `military` (05 s7.6 numbers; the per-tier cadence rows until AI-28, the `muster` roster until AI-26; schema `tools/schemas/bot_profiles.schema.json`). |
 
 ## Public API
 
@@ -94,7 +94,8 @@ func think(run: BookRun, ctx: BookContext, host: BookHost, tick: int, hz: int, p
 
 class_name CommanderHost extends BookHost            # the bot's actions: Commands through the CommandSink, verdict -> Out
 const WAIT_REJECTS: PackedInt32Array
-var planner: BuildPlanner; var cmds_left: int
+var planner: BuildPlanner; var cmds_left: int; var military: MilitaryManager
+func submit(cmd: Command) -> CommandResult                                     # AI-27: one command on this think's cap
 const WAIT_FUNDS: int; const WAIT_SITE: int; const WAIT_CMDS: int; const WAIT_PRESENCE: int
 var st_by_code: PackedInt32Array; var st_waits: PackedInt32Array; var st_by_reject: PackedInt32Array; var st_cmds: int; var st_accepted: int; var st_placement_rejects: int; var st_repeat_rejects: int; var st_locked: int; var st_raids: int
 func _init(content: ContentSet, params: BookParams, plan: BuildPlanner, tick_hz: int) -> void
@@ -102,13 +103,77 @@ func bind_doctrine(slot: int, doctrine: StringName) -> void
 func bind_think(v: SimView, sink: CommandSink, perc: Perception, slot: int, tick: int, cap: int, have_done: PackedInt32Array) -> void
 
 class_name CommanderBrain extends AiBrain            # AiDriver.set_brain(cls, brain, true) + schedule_bot(slot, tier)
-const FORMAT: int
-var st_thinks: int; var host: CommanderHost
+const FORMAT: int                                                              # 2 (AI-27: the military section; FORMAT 1 refused)
+var st_thinks: int; var host: CommanderHost; var military: MilitaryManager
 func _init(content: ContentSet, params: BookParams, sites: MapSites, tick_hz: int) -> void
+func set_military(m: MilitaryManager) -> void                                  # AI-27; also the host's `raid` receiver
 func set_books(books: Array[OpeningBook]) -> void;  func pick_book(doctrine: StringName) -> OpeningBook
 func bind_rng(rng: Rng) -> void;  func bind_intel(intel: TeamIntel) -> void;  func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink) -> void
 func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
 func run_of(slot: int) -> BookRun;  func book_of(slot: int) -> OpeningBook;  func debug_state(slot: int) -> Dictionary
+
+class_name MilitaryParams extends RefCounted         # AI-27: block `military` + per-def tables (session configuration)
+const KEYS: PackedStringArray; const CLS_RAID: int; const CLS_SIEGE: int; const CLS_ESCORT: int; const CLS_FIGHTER: int
+var raid_period: PackedInt32Array; var siege_period: PackedInt32Array; var concurrent: PackedInt32Array
+var core_value: float; var core_pref_mult: float; var public_value_mult: float; var stale_ticks: int; var stale_mult: float
+var raid_mult: float; var siege_mult: float; var exposure_mult: float; var unknown_defence: float
+var raid_min: int; var raid_max: int; var siege_min: int; var siege_max: int
+var rally_m: float; var rally_max_m: float; var rally_step_m: float; var sensor_margin_m: float; var deck_agl_m: float; var siege_agl_m: float
+var form_radius_m: float; var form_ready_frac: float; var form_ticks: int; var siege_hold_ticks: int; var search_ticks: int; var ingress_ticks: int
+var strike_radius_m: float; var strike_ticks: int; var egress_ticks: int; var abort_loss_frac: float; var abort_risk_mult: float; var abort_risk_floor: float
+var min_fuel01: float; var min_hp01: float; var candidates: int; var defence_radius_m: float; var defence_ratio: float; var defence_ticks: int
+var muster_ticks: int; var muster_reserve_ore: float; var muster_queue_max: int; var core_def: int
+var strength: PackedFloat32Array; var raid_w: PackedFloat32Array; var cls: PackedByteArray; var muster_n: PackedInt32Array
+var value: PackedFloat32Array; var factory: PackedInt32Array; var reach: PackedFloat32Array; var muster_defs: PackedInt32Array
+static func from_dict(d: Dictionary, c: ContentSet, tick_hz: int) -> MilitaryParams     # null: a missing key, bad value or unknown def
+func raid_every(tier: int) -> int;  func siege_every(tier: int) -> int;  func squads_of(tier: int) -> int
+
+class_name Squad extends RefCounted                  # one squad: plan, members, state; S4 bytes
+enum Kind { RAID, SIEGE }
+enum State { FORM, INGRESS, STRIKE, EGRESS, DONE }
+const MAX_MEMBERS: int; const HEADER_BYTES: int
+var kind: Kind; var state: State; var slot: int; var target: int; var target_pos: Vector3; var rally: Vector3; var band: int
+var plan_risk: float; var value0: float; var lost: float; var members: PackedInt32Array; var member_value: PackedFloat32Array
+var leader: int; var defender: int; var since: int; var launched: int; var issued: bool; var aborted: bool; var struck: bool
+func enter(s: State, tick: int) -> void;  func has(id: int) -> bool;  func drop(i: int, dead: bool) -> void
+func write(b: StreamPeerBuffer) -> void;  static func read(b: StreamPeerBuffer) -> Squad
+
+class_name ForcePool extends RefCounted              # one bot's combat units this think (preallocated)
+var n: int; var id: PackedInt32Array; var def: PackedInt32Array; var pos: PackedVector3Array; var power: PackedFloat32Array
+var fuel: PackedFloat32Array; var taken: PackedByteArray; var have: PackedInt32Array; var first: PackedInt32Array; var stats_reads: int
+func _init(prm: MilitaryParams) -> void
+func load(perc: Perception, v: SimView, slot: int, tick: int, busy: PackedInt32Array, lock_ticks: int) -> void
+func is_free(oid: int, v: SimView, slot: int, tick: int, lock_ticks: int) -> bool
+func strength(mask: int, only: int) -> float;  func reach_max(mask: int, full: bool) -> float;  func def_of(oid: int) -> int
+func pick(at: Vector3, dist_m: float, mask: int, only: int, need: float, min_n: int, max_n: int, siege: bool, out: PackedInt32Array) -> int
+
+class_name RaidPlanner extends RefCounted            # 05 s7.6 raid planner (+ the plan fields both planners share)
+var stats_candidates: int; var stats_risks: int
+func _init(prm: MilitaryParams, sites: MapSites) -> void
+func plan(q: Squad, slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, pool: ForcePool, home: Vector3, avoid: PackedVector3Array, only: int, with_def: int, with_n: int) -> bool
+func fill_siege(q: Squad, slot: int, tick: int, target: int, at: Vector3, home: Vector3, v: SimView, perc: Perception, tmap: ThreatMap, picked: PackedInt32Array, defence: float) -> void
+static func arc_m(a: Vector3, b: Vector3) -> float
+static func rally_point(at: Vector3, home: Vector3, perc: Perception, v: SimView, prm: MilitaryParams, agl: float) -> Vector3
+
+class_name SiegePlanner extends RefCounted           # 05 s7.6 siege planner
+var stats_cells: int
+func _init(prm: MilitaryParams, sites: MapSites) -> void
+func plan(q: Squad, slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, pool: ForcePool, home: Vector3, raids: RaidPlanner, core_first: bool, exposure: bool) -> bool
+
+class_name SquadRunner extends RefCounted            # the squad state machine (FORM INGRESS STRIKE EGRESS, ABORT)
+var stats_aborts: int; var stats_strikes: int; var stats_dry: int
+func _init(prm: MilitaryParams) -> void
+func step(q: Squad, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, lock_ticks: int) -> bool
+
+class_name MilitaryManager extends RefCounted        # one per session, every bot slot; S4 bytes inside CommanderBrain's
+const FORMAT: int; const NO_REQUEST: int
+var prm: MilitaryParams; var runner: SquadRunner; var raids: RaidPlanner; var sieges: SiegePlanner; var pool: ForcePool
+var st_raids: PackedInt32Array; var st_sieges: PackedInt32Array; var st_raid_strikes: PackedInt32Array; var st_siege_strikes: PackedInt32Array
+var st_aborts: PackedInt32Array; var st_musters: PackedInt32Array; var st_guards: PackedInt32Array
+func _init(params: MilitaryParams, sites: MapSites, lock_s: float, tick_hz: int, index: Dictionary) -> void
+func request_raid(slot: int, target: StringName, with: StringName) -> void;  func squads_of(slot: int) -> Array[Squad]
+func think(slot: int, team: int, tier: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, handed_over: bool) -> void
+func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
 ```
 
 ## Invariants
@@ -122,10 +187,17 @@ func run_of(slot: int) -> BookRun;  func book_of(slot: int) -> OpeningBook;  fun
 - BP1 (ADR-05, 02 AR-1): `resolve_site` returns only candidates that pass the pre-check: footprint centre inside a finished friendly build radius, outside every known enemy build radius, clear of own footprints; an anchor outside every radius is pulled to the edge of the nearest one, except a structure on a node (Ice Extractor). Outposts: no radius; >= 800 m from friendly and >= 1,500 m from enemy Cores / Outposts (sites included); candidates within half the presence radius's horizontal reach of the anchor. The planner is a pure function of its loaded lists; the sim stays the judge. The resolved site is canonical (AI-55, 05 s7.3): an Outpost step's presence, its `order move` point and its `build` cell are one `resolve_site` answer for the same (def, token, slot, k, issued) and loaded lists; `anchor` is only the spiral's centre.
 - CB1 (05 s7.1, s7.9): the Commander reads positions only from the team's `Perception` (own list, known list) and `SimView` reads of own entities; the book's `order` picks only own units that are not POSSESSED and whose head order was not issued by another player within `lock_s`.
 - CB2: a think submits at most the tier's `cmds_per_think` commands (the stand-in for the `CommandGovernor`, AI-28); the book is chosen once per slot by weighted draw on the driver's AI RNG among the books of the slot's doctrine; a doctrine with no book idles.
-- CB3 (AI-33, SC-47): the slots, book ids and `BookRun`s are S4 bytes (`CommanderBrain.serialize`, written by `AiDriver` FORMAT 3 after the intel section); restore + continue is byte-identical (`test_sc47_commander_save_load.gd`). Books are session configuration: restore with the same books or the bytes are refused.
+- CB3 (AI-33, SC-47): the slots, book ids and `BookRun`s are S4 bytes (`CommanderBrain.serialize`, written by `AiDriver` FORMAT 3 after the intel section); restore + continue is byte-identical (`test_sc47_commander_save_load.gd`). Books are session configuration: restore with the same books or the bytes are refused. AI-27: `CommanderBrain.FORMAT` 2 appends the military section (u32 length + `MilitaryManager.serialize`: per-slot clocks, book raid requests, every `Squad`); FORMAT 1 bytes and any refusal reset both.
+- MM1 (05 s7.6, s7.1): the military manager runs after the book in the same think and on the same command cap (`CommanderHost.submit`); it reads only the team's `Perception` and `ThreatMap` and `SimView` reads of own entities; public targets are map and lobby data only (enemy start slots, their home Ore Fields). Before the book hands over it only steps squads and serves a book `raid` request (retried every think; after the hand-over, once).
+- MM2: a launch turn every `raid_period_s` (tier row) while the slot runs fewer than `concurrent_squads`: a due siege first (MatchArc EXPAND on, `siege_period_s` after the last, one at a time; one short of free units holds the raids up to `siege_hold_s`), else a raid. Raid: the best of `candidates` by `value / (1 + route_risk / strength)` x staleness whose squad forms (nearest free raid classes reaching `raid_strength_mult` x the target cell's deck threat, `raid_min..max`, each one's reach on its fuel covering the target). Siege: cells in reach scored `value / (1 + defence)` (a Core x `core_pref_mult` from MatchArc SIEGE or at Core Exposure), the first whose `siege_strength_mult` (`exposure_strength_mult`) x defence the free siege classes cover with `siege_min..max` units on a full tank.
+- MM3 (05 s7.6 states): FORM (raids FLAG_LOW to the rally point 2-3 km short of the target, outside known enemy sensor radii; a siege member short of fuel RETURNs first), INGRESS (leader MOVE, escorts ESCORT), STRIKE (ATTACK; a public point is searched `search_s`), EGRESS (rally, then RETURN). ABORT in INGRESS / STRIKE: losses > `abort_loss_frac` of the launch value, or (INGRESS) the leader's route risk > `abort_risk_mult` x the plan + `abort_risk_floor_dps`: EGRESS at once.
+- MM4 (05 s7.9): a squad never orders a POSSESSED unit, one another player ordered within `lock_s`, or one the RTB rule sent home (a system RETURN): such members leave the squad (not losses); the pool takes only units at or above `min_fuel01` / `min_hp01`.
+- MM5: one ORDER carries every member (`Squad.MAX_MEMBERS` 16 <= the wire's 32 ids); a state's orders go together or not at all; no allocation per think except the sim's `Command` objects and a launch's `Squad`.
+- MM6 (stand-ins): the defence response GUARDs the hottest own cell's most valuable structure with the free gun ships within `defence_radius_m` every `defence_period_s`; the muster queues the `muster` class with the largest deficit (factory standing, queue below `muster_queue_max`, `muster_reserve_ore` kept; a class the host cannot order yet passes to the next). AI-26 replaces the muster, AI-28 the tier rows.
 
 - Perf (AI-23, `test_commander_perf.gd`; 05 s10 / 03 s4.2 Commander row <= 0.7 ms per slice; dev laptop, SC-41 opening, two bots, vanguard_standard, 600 thinks over 0:00-5:00, best of 3): mean 104 us, p95 155 us, max 523 us. A think is `load_view` (own + known structure lists), one pass over the own list for the counts, then at most `cmds_per_think` steps; `resolve_site` scans <= `scan_cap` candidates against tens of own structures with chord compares (no trigonometry in the loops). No allocation per think except the sim's own `Command` objects. AI-55: an Outpost step's `presence` resolves the site (one `resolve_site`, at most 1 + 8 x 3 Outpost candidates; with ring 0 valid it stops at candidate 0) and the paired `order move` once more; worst case every candidate BLOCKED (`test_think_slice_with_every_outpost_candidate_blocked`, an Outpost stamped on each anchor, 260 thinks at the step, best of 3): mean 387 us vs 297 us before (one extra spiral scan), max ~1.0 ms both; CI runner: mean 265 us, max 765 us; the SC-41 opening row unchanged (227 vs 234 us, same machine and session).
+- Perf (AI-27, `test/sim/ai/test_ai27_military_perf.gd`; 05 s10 Commander row, the military share of the slice): two bots, 0:00-8:00, 960 thinks: mean 95 us, p95 283 us, max 584 us (dev laptop); <= `candidates` route risks per plan; one `ForcePool.load` per think, a handful of squads stepped, at most one plan.
 
 ## Test entry points
 
-`godot/test/unit/sim_ai/commander/`: `test_book_condition.gd` (grammar), `test_site_tokens.gd` (tokens, `MapSites`), `test_build_planner.gd` (BP1), `test_opening_book.gd` (OB1-OB5, `BookRun` bytes), `test_commander_brain.gd` (CB1, CB2, bytes), `test_commander_perf.gd` (the Commander row), `test_book_move_reach.gd` (OB6), `test_affordable_owed.gd`, `test_affordable_owed_book.gd` (OB1 affordable, owed, same-think deduction), `test_book_site_aim.gd` (OB6 / BP1: the build `presence` and a paired `order move` aim at, AI-55). Scenarios `godot/test/sim/ai/`: `test_sc40_opening_vanguard.gd` (SC-40), `test_sc41_all_books.gd` (SC-41), `test_sc43_commander_fog.gd` (SC-43 with the real Commander), `test_sc47_commander_save_load.gd` (CB3), `test_sc41_outpost_ring_k.gd` (OB6 / BP1 on the SC-41 world with ring 0 blocked, AI-55). Fixtures `ai23_kit.gd`, `bot_profiles.json`, `ai23_books.json`.
+`godot/test/unit/sim_ai/commander/`: `test_book_condition.gd` (grammar), `test_site_tokens.gd` (tokens, `MapSites`), `test_build_planner.gd` (BP1), `test_opening_book.gd` (OB1-OB5, `BookRun` bytes), `test_commander_brain.gd` (CB1, CB2, bytes), `test_commander_perf.gd` (the Commander row), `test_book_move_reach.gd` (OB6), `test_affordable_owed.gd`, `test_affordable_owed_book.gd` (OB1 affordable, owed, same-think deduction), `test_book_site_aim.gd` (OB6 / BP1: the build `presence` and a paired `order move` aim at, AI-55), `test_military.gd` (AI-27: `MilitaryParams`, `Squad`, `ForcePool.pick`, `MilitaryManager` bytes, CB3 FORMAT 2). Scenarios `godot/test/sim/ai/`: `test_sc40_opening_vanguard.gd` (SC-40), `test_sc41_all_books.gd` (SC-41), `test_sc43_commander_fog.gd` (SC-43 with the real Commander), `test_sc47_commander_save_load.gd` (CB3), `test_sc41_outpost_ring_k.gd` (OB6 / BP1 on the SC-41 world with ring 0 blocked, AI-55), `test_ai27_raid_launch.gd` (MM2, MM3: each bot raids; a siege from EXPAND), `test_ai27_ambush_abort.gd` (MM3 ABORT), `test_ai27_military_perf.gd` (MM perf); the AI-27 acceptance soak is `godot/test/soak/test_ai27_military_soak.gd` (4 bots, 20 min; dev box, not CI). Fixtures `ai23_kit.gd`, `bot_profiles.json`, `ai23_books.json`.

@@ -172,7 +172,7 @@ func _load_optional() -> void:
 		_take(d, "doctrines.json")
 		_s.doctrines.append(d)
 	var bp_top: Dictionary = _top("bot_profiles.json")
-	for blk: String in ["perception", "threat", "opening_book"]:
+	for blk: String in ["perception", "threat", "opening_book", "military"]:
 		if typeof(bp_top.get(blk)) == TYPE_DICTIONARY:
 			var bd: Dictionary = bp_top[blk]
 			_s.bot_blocks[blk] = bd
