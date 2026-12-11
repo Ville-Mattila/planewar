@@ -43,6 +43,7 @@ var rate_per_s: PackedFloat32Array;  var radius_m: PackedFloat32Array
 func add(dir: Vector3, cap: int, rate: float, radius: float) -> int          # a full node; its index
 func load_map_dir(map_dir: String) -> int                                    # clears, then loads `<dir>/features.json` `cold_trap` nodes (SimWorld.load_map calls it; -1 when unreadable)
 func clear() -> void;  func load_nodes(nodes: Array) -> int                  # the `cold_trap` nodes in file order; count added
+func mark_cells(grid: BuildGrid) -> void   # GD-61: NODE | COLD_TRAP on each trap's build cell; called by `SimWorld.load_map` (not on a restore)
 func count() -> int;  func remaining(i: int) -> int;  func capacity_of(i: int) -> int;  func rate_of(i: int) -> float;  func radius_of(i: int) -> float;  func dir_of(i: int) -> Vector3
 func node_at(dir: Vector3) -> int                                            # nearest node whose radius contains `dir`, else -1
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool   # S4: the whole table (self-describing)
@@ -98,7 +99,7 @@ dock count from `structures.json` `docks`; the delivery reach is `economy.json` 
   stays within [0, capacity], and never regenerates ("Ice does not regenerate"); the only writers are `IceExtract.step` and `read_state`.
   `SimWorld.load_map` of a map id calls `nodes.load_map_dir` (the flat datum has none). Test: `test_ice_nodes.gd`.
 - I2 Extractor. A finished (`F_BUILDING` clear), living structure whose def has `buffer_ice` > 0 and whose centre direction lies in a
-  node (`node_at`) takes `min(rate_per_s x dt, amount, buffer_ice - cargo)` from the node into its own `cargo` every tick
+  node (`node_at`) takes `min(rate_per_s x Economy.cold_trap_mult(node dir) x dt, amount, buffer_ice - cargo)` (GD-33: `cold_trap_mult` is `cold_trap_sunlit_mult` while a moving sun is above the node, else 1; always 1 with the fixed sun) from the node into its own `cargo` every tick
   (`cargo_kind` ICE (2) while `cargo` > 0); the buffer never passes `buffer_ice` (400). An Extractor in no node, or on an empty one, takes nothing.
   The buffer is `SimView.cargo(extractor)`; a dying Extractor loses it.
 - I3 Pipe (02 s8.3). An Extractor with a friendly finished living structure whose def has `docks` > 0 (the Refinery) within that def's
@@ -141,7 +142,7 @@ None. Consumes nothing.
 
 `godot/test/unit/sim/harvest/test_ore_fields.gd` (H1, H2, H8: table, load_nodes, field_at, regen, Exposure stop, state bytes, `field_remaining`),
 `test_harvest_cycle.gd` (H3-H8: trip time at 450 / 600 m, `max_miners`, slot freeing, depletion, docks, enemy Refinery, Exposure leaves mining, S4 mid-cycle),
-`test_harvest_map.gd` (H1a), `test_harvest_perf.gd` (H9). GD-14: `test_ice_nodes.gd` (I1, I7), `test_ice_extract.gd` (I2-I7), `test_relay_pad_service.gd` (I8), `test_ice_perf.gd` (I9); fixtures `ice_test_kit.gd`. Fixtures: `harvest_test_kit.gd` (flat-datum world, field / Refinery / Harvester by metres of arc, a straight-line stand-in driver).
+`test_harvest_map.gd` (H1a), `test_harvest_perf.gd` (H9). GD-14: `test_ice_nodes.gd` (I1, I7), `test_ice_extract.gd` (I2-I7), `test_sun_path.gd` (I2 sunlit rate, GD-33), `test_relay_pad_service.gd` (I8), `test_ice_perf.gd` (I9); fixtures `ice_test_kit.gd`. Fixtures: `harvest_test_kit.gd` (flat-datum world, field / Refinery / Harvester by metres of arc, a straight-line stand-in driver).
 
 ## How to add X (recipes for the cheapest tier)
 

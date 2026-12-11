@@ -115,10 +115,6 @@ static func world(seed_value: int = 7, map_id: StringName = &"cradle", with_enem
 			if nd["kind"] == "ore_field" and int(nd["slot"]) == slot and toward == Vector3.ZERO:
 				toward = _vec(nd["dir"])
 		assert(w.spawn_start_kit(slot, dir, toward), "start kit of slot %d" % slot)
-	for n: Variant in f["nodes"]:
-		var nd: Dictionary = n
-		if nd["kind"] == "cold_trap":
-			w.economy().build.grid.mark_node(Sphere.cell_of(_vec(nd["dir"]), Sphere.GRID_BUILD), true)
 	return w
 
 

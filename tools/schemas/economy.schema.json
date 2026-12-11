@@ -69,6 +69,11 @@
       "minimum": 0,
       "maximum": 5000
     },
+    "cold_trap_sunlit_mult": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
     "tower_offline_ratio": {
       "type": "number",
       "minimum": 0,

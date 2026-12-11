@@ -364,6 +364,96 @@ msgstr ""
 msgid "hud.wreck_hook"
 msgstr "{key}: kiinnitä hylky"
 
+msgid "ui.about.back"
+msgstr ""
+
+msgid "ui.about.credits"
+msgstr ""
+
+msgid "ui.about.licences"
+msgstr ""
+
+msgid "ui.about.privacy"
+msgstr ""
+
+msgid "ui.about.title"
+msgstr ""
+
+msgid "ui.about.version"
+msgstr ""
+
+msgid "ui.briefing.back"
+msgstr ""
+
+msgid "ui.briefing.launch"
+msgstr ""
+
+msgid "ui.briefing.m1.body"
+msgstr ""
+
+msgid "ui.briefing.m2.body"
+msgstr ""
+
+msgid "ui.briefing.m3.body"
+msgstr ""
+
+msgid "ui.briefing.title"
+msgstr ""
+
+msgid "ui.campaign.assist.aim_assist"
+msgstr ""
+
+msgid "ui.campaign.assist.auto_dock"
+msgstr ""
+
+msgid "ui.campaign.assist.auto_level"
+msgstr ""
+
+msgid "ui.campaign.assist.auto_throttle"
+msgstr ""
+
+msgid "ui.campaign.assist.bomb_release"
+msgstr ""
+
+msgid "ui.campaign.assist.line"
+msgstr ""
+
+msgid "ui.campaign.assist.off"
+msgstr ""
+
+msgid "ui.campaign.assist.on"
+msgstr ""
+
+msgid "ui.campaign.assists"
+msgstr ""
+
+msgid "ui.campaign.back"
+msgstr ""
+
+msgid "ui.campaign.mission.line"
+msgstr ""
+
+msgid "ui.campaign.mission.m1"
+msgstr ""
+
+msgid "ui.campaign.mission.m2"
+msgstr ""
+
+msgid "ui.campaign.mission.m3"
+msgstr ""
+
+msgid "ui.campaign.state.available"
+msgstr ""
+
+msgid "ui.campaign.state.complete"
+msgstr ""
+
+msgid "ui.campaign.state.locked"
+msgstr ""
+
+msgid "ui.campaign.title"
+msgstr ""
+
 msgid "ui.common.leave"
 msgstr ""
 
@@ -422,6 +512,57 @@ msgid "ui.medal.under_the_floor"
 msgstr ""
 
 msgid "ui.medal.uplink"
+msgstr ""
+
+msgid "ui.menu.footer"
+msgstr ""
+
+msgid "ui.menu.item.about"
+msgstr ""
+
+msgid "ui.menu.item.campaign"
+msgstr ""
+
+msgid "ui.menu.item.continue"
+msgstr ""
+
+msgid "ui.menu.item.coop"
+msgstr ""
+
+msgid "ui.menu.item.online"
+msgstr ""
+
+msgid "ui.menu.item.profile"
+msgstr ""
+
+msgid "ui.menu.item.quit"
+msgstr ""
+
+msgid "ui.menu.item.replays"
+msgstr ""
+
+msgid "ui.menu.item.settings"
+msgstr ""
+
+msgid "ui.menu.item.skirmish"
+msgstr ""
+
+msgid "ui.menu.status.continue"
+msgstr ""
+
+msgid "ui.menu.status.guest"
+msgstr ""
+
+msgid "ui.menu.status.offline"
+msgstr ""
+
+msgid "ui.menu.status.signed_in"
+msgstr ""
+
+msgid "ui.menu.status.update_required"
+msgstr ""
+
+msgid "ui.menu.title"
 msgstr ""
 
 msgid "ui.pause.item.chat"
@@ -739,6 +880,18 @@ msgstr ""
 msgid "ui.remap.title"
 msgstr ""
 
+msgid "ui.replays.back"
+msgstr ""
+
+msgid "ui.replays.empty"
+msgstr ""
+
+msgid "ui.replays.incompatible"
+msgstr ""
+
+msgid "ui.replays.title"
+msgstr ""
+
 msgid "ui.results.class.bomber"
 msgstr ""
 
@@ -836,4 +989,28 @@ msgid "ui.results.vote_failed"
 msgstr ""
 
 msgid "ui.results.vote_passed"
+msgstr ""
+
+msgid "ui.setup.back"
+msgstr ""
+
+msgid "ui.setup.cap_notice"
+msgstr ""
+
+msgid "ui.setup.fewer"
+msgstr ""
+
+msgid "ui.setup.invalid.slots"
+msgstr ""
+
+msgid "ui.setup.more"
+msgstr ""
+
+msgid "ui.setup.ready"
+msgstr ""
+
+msgid "ui.setup.start"
+msgstr ""
+
+msgid "ui.setup.title"
 msgstr ""

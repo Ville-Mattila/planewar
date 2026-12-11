@@ -364,6 +364,96 @@ msgstr "VS"
 msgid "hud.wreck_hook"
 msgstr "{key}: hook wreck"
 
+msgid "ui.about.back"
+msgstr "Back"
+
+msgid "ui.about.credits"
+msgstr "Made by the PLANEWAR team."
+
+msgid "ui.about.licences"
+msgstr "The fonts Inter and Rajdhani are under the SIL Open Font License."
+
+msgid "ui.about.privacy"
+msgstr "Version 1.0 has no ads and no tracking."
+
+msgid "ui.about.title"
+msgstr "About"
+
+msgid "ui.about.version"
+msgstr "Version {version}"
+
+msgid "ui.briefing.back"
+msgstr "Back"
+
+msgid "ui.briefing.launch"
+msgstr "Launch mission"
+
+msgid "ui.briefing.m1.body"
+msgstr "Fly Chase, land on the friendly pad and release the ship. Look down at the moon."
+
+msgid "ui.briefing.m2.body"
+msgstr "Destroy the enemy Dart and Bomber sorties. Watch the kill speeds on the scoreboard."
+
+msgid "ui.briefing.m3.body"
+msgstr "Build an Outpost, then possess a unit and release it. The autopilot keeps the base running."
+
+msgid "ui.briefing.title"
+msgstr "Briefing"
+
+msgid "ui.campaign.assist.aim_assist"
+msgstr "Aim assist"
+
+msgid "ui.campaign.assist.auto_dock"
+msgstr "Auto-dock"
+
+msgid "ui.campaign.assist.auto_level"
+msgstr "Auto-level"
+
+msgid "ui.campaign.assist.auto_throttle"
+msgstr "Auto-throttle"
+
+msgid "ui.campaign.assist.bomb_release"
+msgstr "Bomb release"
+
+msgid "ui.campaign.assist.line"
+msgstr "{name}: {value}"
+
+msgid "ui.campaign.assist.off"
+msgstr "Off"
+
+msgid "ui.campaign.assist.on"
+msgstr "On"
+
+msgid "ui.campaign.assists"
+msgstr "Assists"
+
+msgid "ui.campaign.back"
+msgstr "Back"
+
+msgid "ui.campaign.mission.line"
+msgstr "{title} ({state})"
+
+msgid "ui.campaign.mission.m1"
+msgstr "Landfall"
+
+msgid "ui.campaign.mission.m2"
+msgstr "Two kill speeds"
+
+msgid "ui.campaign.mission.m3"
+msgstr "Hands off"
+
+msgid "ui.campaign.state.available"
+msgstr "Available"
+
+msgid "ui.campaign.state.complete"
+msgstr "Complete"
+
+msgid "ui.campaign.state.locked"
+msgstr "Locked"
+
+msgid "ui.campaign.title"
+msgstr "Campaign"
+
 msgid "ui.common.leave"
 msgstr "Leave"
 
@@ -423,6 +513,57 @@ msgstr "Under the Floor"
 
 msgid "ui.medal.uplink"
 msgstr "Uplink"
+
+msgid "ui.menu.footer"
+msgstr "Version {version} | content {hash} | build {sha}"
+
+msgid "ui.menu.item.about"
+msgstr "About"
+
+msgid "ui.menu.item.campaign"
+msgstr "Campaign"
+
+msgid "ui.menu.item.continue"
+msgstr "Continue"
+
+msgid "ui.menu.item.coop"
+msgstr "Co-op"
+
+msgid "ui.menu.item.online"
+msgstr "Play online"
+
+msgid "ui.menu.item.profile"
+msgstr "Profile"
+
+msgid "ui.menu.item.quit"
+msgstr "Quit"
+
+msgid "ui.menu.item.replays"
+msgstr "Replays"
+
+msgid "ui.menu.item.settings"
+msgstr "Settings"
+
+msgid "ui.menu.item.skirmish"
+msgstr "Skirmish"
+
+msgid "ui.menu.status.continue"
+msgstr "A saved match is available"
+
+msgid "ui.menu.status.guest"
+msgstr "Playing as a guest"
+
+msgid "ui.menu.status.offline"
+msgstr "Offline: online play is unavailable"
+
+msgid "ui.menu.status.signed_in"
+msgstr "Signed in"
+
+msgid "ui.menu.status.update_required"
+msgstr "An update is required to play online"
+
+msgid "ui.menu.title"
+msgstr "PLANEWAR"
 
 msgid "ui.pause.item.chat"
 msgstr "Chat"
@@ -739,6 +880,18 @@ msgstr "GROUND UNITS"
 msgid "ui.remap.title"
 msgstr "CONTROLS"
 
+msgid "ui.replays.back"
+msgstr "Back"
+
+msgid "ui.replays.empty"
+msgstr "No replays yet. Finished offline matches are saved here."
+
+msgid "ui.replays.incompatible"
+msgstr "Recorded by another game version; it cannot be played."
+
+msgid "ui.replays.title"
+msgstr "Replays"
+
 msgid "ui.results.class.bomber"
 msgstr "Bomber"
 
@@ -837,3 +990,27 @@ msgstr "No rematch."
 
 msgid "ui.results.vote_passed"
 msgstr "Rematch accepted."
+
+msgid "ui.setup.back"
+msgstr "Back"
+
+msgid "ui.setup.cap_notice"
+msgstr "Web and mobile offline matches use the Lite limits: up to {slots} players, {units} units and {structures} structures per player, {projectiles} projectiles and {wrecks} wrecks."
+
+msgid "ui.setup.fewer"
+msgstr "Fewer"
+
+msgid "ui.setup.invalid.slots"
+msgstr "The player count is outside the allowed range."
+
+msgid "ui.setup.more"
+msgstr "More"
+
+msgid "ui.setup.ready"
+msgstr "Ready to start"
+
+msgid "ui.setup.start"
+msgstr "Start"
+
+msgid "ui.setup.title"
+msgstr "Skirmish setup"

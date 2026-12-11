@@ -30,6 +30,8 @@ var _n_struct: int = -1
 var _dirty: bool = true
 var _core_def: int = -1
 var sun_period_s: float = 0.0                            ## 0 = fixed sun +Z; > 0 = moving sun (MatchRules.sun_period_s, set by EconomyHub)
+var sun_phase_deg: float = 0.0                           ## the moving sun's angle at tick 0 (MatchRules.sun_phase_deg, GD-33)
+var cold_trap_sunlit_mult: float = 1.0                   ## Ice rate multiplier of a sunlit Cold Trap, moving sun only (GD-33, set by EconomyHub)
 ## Counts `mark_dirty` calls (BUILD_DONE, deaths, start kit): `SupplyNet` rebuilds when it moves. Derived, not state.
 var structure_epoch: int = 0
 var _clock: int = 0                                      ## sim tick set by `set_clock`; derived, not state
@@ -86,6 +88,14 @@ func set_plateaus(centres: PackedVector3Array) -> void:
 ## Tick clock of the moving sun: the solar factor refreshes once a second of sim time while `sun_period_s` > 0.
 func set_clock(tick: int) -> void:
 	_clock = tick
+
+
+## GD-33: Ice rate multiplier of the Cold Trap at unit direction `up` now (`cold_trap_sunlit_mult` while the moving sun
+## is up there, else 1; always 1 with a fixed sun).
+func cold_trap_mult(up: Vector3) -> float:
+	if sun_period_s <= 0.0 or _hz <= 0:
+		return 1.0
+	return SunPath.sunlit_mult(sun_period_s, float(_clock) / float(_hz), sun_phase_deg, up, cold_trap_sunlit_mult)
 
 
 ## 02 s8.4 production speed: `max(production_min_speed, ratio)`.
@@ -236,7 +246,7 @@ func _refresh() -> void:
 	_cores.fill(0)
 	_supply.fill(0.0)
 	_demand.fill(0.0)
-	var sun: Vector3 = SunPath.dir_at(sun_period_s, float(_clock) / float(maxi(_hz, 1)))
+	var sun: Vector3 = SunPath.dir_at(sun_period_s, float(_clock) / float(maxi(_hz, 1)), sun_phase_deg)
 	for s: int in _store.structures:
 		var o: int = _store.owner[s]
 		var tm: int = _store.team[s]

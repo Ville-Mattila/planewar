@@ -3,7 +3,7 @@
 Contract for `godot/src/camera/**` (06 s5, 06 s13; UX-10). A change to "Public API" or "Invariants" is a
 contract change: update the contract tests first, in the same PR (ADR-11); `tools/gen_module_api.py --check`
 must pass; <= 300 lines. Section order follows `docs/templates/MODULE.md.template`. UX-10 lands the pure
-math (`CamMath`, `OrbitMath`); UX-13 and UX-11 the RefCounted controllers; the Node rig is under "Open items".
+math (`CamMath`, `OrbitMath`); UX-13, UX-11 and UX-14 the RefCounted controllers and players; the Node rig is under "Open items".
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@ math (`CamMath`, `OrbitMath`); UX-13 and UX-11 the RefCounted controllers; the N
 | May depend on | `core`, `presentation` (`tools/deps.json`) |
 | Must never touch | `sim`, `net`, `content` loaders, `ui`, `input`; no hard-coded 6,000 (use `Sphere.PLANET_RADIUS`, D6) |
 | Autoloads used | none |
-| Status | UX-10 math, UX-13 `OrbitController`, UX-02 spike (S-UX-2) appends and `camera.json` (provisional until UX-59), UX-11 `ChaseController` + `CameraTuning`; UX-14 planned |
+| Status | UX-10 math, UX-13 `OrbitController`, UX-02 spike (S-UX-2) appends and `camera.json` (provisional until UX-59), UX-11 `ChaseController` + `CameraTuning`, UX-14 `TransitionPlayer`, `NearFarPolicy`, `DeathCam` |
 
 ## Public API
 
@@ -105,6 +105,38 @@ func follow(p: Vector3, fwd: Vector3, up: Vector3, v: Vector3, boosting: bool = 
 func set_aim(dir: Vector3) -> void                                              # MOUSE_AIM d* = a; ZERO clears
 func set_free_look(yaw01: float, pitch01: float) -> void;  func free_look_offset() -> Vector2
 func update(dt: float) -> void
+
+class_name NearFarPolicy extends RefCounted    # UX-14; 06 s5.5, replaceable (S-WORLD-1 may subclass `planes`)
+enum Kind { DEFAULT, ORBIT_ALT }
+const TIER_ANY: int                                                             # -1: the caller blends tiers
+var kind: Kind; var near_base: float; var near_per_m: float; var near_max: float; var far_m: float   # camera.json near_far
+func _init(tuning: CameraTuning = null) -> void;  func configure(tuning: CameraTuning) -> void
+func planes(_tier: int, agl: float) -> Vector2                                  # (near, far); DEFAULT = 03 formula
+func near(agl: float) -> float
+
+class_name TransitionPlayer extends RefCounted  # UX-14; 06 s5.4, time-stepped, endpoints passed every frame
+enum Kind { POSSESS, RELEASE, PEEK_ON, PEEK_OFF, JUMP, SNAP, REVERSE }          # REVERSE = rejected possess
+const SPEC_DEFAULTS: Dictionary;  const SETTLE_RAD: float
+var kind: Kind; var duration: float; var elapsed: float; var reduced: bool; var gamma: float; var duration_arc: float
+var turn: float; var xform: Transform3D; var fov: float; var near: float; var fade: float      # outputs after step()
+var ground_radius: Callable; var near_far: NearFarPolicy; var possess_turn_floor: bool        # R0 A-177-a, default off
+var turn_floor_on: bool; var rate_limit_on: bool; var world_slerp: bool; var orientation_rate_max_dps: float   # tests flip these
+func _init(tuning: CameraTuning = null) -> void;  func configure(tuning: CameraTuning) -> void
+func is_active() -> bool;  func progress() -> float
+func duration_for(k: Kind, arc: float) -> float;  func turn_floor(k: Kind, turn_rad: float) -> float
+func start(k: Kind, from: Transform3D, to: Transform3D, arc: float = -1.0) -> void   # arc = focus arc for JUMP
+func reverse(from: Transform3D, to: Transform3D) -> void                        # rejected possess plays back, no toast here
+func step(dt: float, from: Transform3D, to: Transform3D, fov0: float, fov1: float) -> void
+static func ease_of(k: Kind, u: float) -> float
+
+class_name DeathCam extends RefCounted         # UX-14; 06 s5.2: freeze on the wreck, orbit, then the chooser (06 s7.6)
+const SPEC_DEATH: Dictionary                                                    # = camera.json chase.death
+var xform: Transform3D; var reduced_motion: bool; var ground_radius: Callable
+func _init(tuning: CameraTuning = null) -> void;  func configure(tuning: CameraTuning) -> void
+func begin(wreck: Vector3, cam: Transform3D) -> void                            # cam = last Chase pose (continuous start)
+func update(dt: float) -> void;  func end() -> void
+func is_active() -> bool;  func is_done() -> bool                               # done = hold_s elapsed: show the chooser
+func orbit_m() -> float;  func hold_s() -> float;  func orbit_rate() -> float   # rad/s
 ```
 
 ## Invariants
@@ -143,18 +175,32 @@ func update(dt: float) -> void
   the LocalSimView interpolation, R0 C1-07): fed that at 60 fps, per-frame displacement std < 10 % of the mean.
 - K17: D0 = the def's `presentation.camera.chase_distance_m` when > 0, else camera.json `chase.distance_m`
   (`chase.ground.distance_m` in GROUND) (R0 A-177); `SPEC_DEFAULTS` equal the recorded `chase` section.
+- K18: `TransitionPlayer` lasts `possess_s` / `release_s` / `peek_s` / `snap_s` / the jump formula (focus arc, max `jump_max_s`)
+  within one 60 fps frame; every kind but POSSESS and REVERSE lasts at least the `turn_rate_max_dps` floor; POSSESS is
+  0.5 s unless `possess_turn_floor` (default off, R0 A-177-a), then floored and clamped to `possess_max_s`; reduced
+  motion is `reduced_motion_s` (0.2 s) with the black fade and a cut at the midpoint, never a floor.
+- K19: endpoints are exact (start = `from`, end = `to` live that frame); the near plane is `NearFarPolicy` of each
+  endpoint's height, interpolated in ln, so it never jumps; far is `far_m`. `NearFarPolicy` DEFAULT is
+  `clamp(0.3 + 0.004 h, 0.3, 20)`; ORBIT_ALT is the named alternative only.
+- K20: the combined orientation rate of a move never exceeds `max(orientation_rate_max_dps, own peak + (orientation_rate_max_dps
+  - turn_rate_max_dps))`: a compass slew (450 deg/s) under a snap at a 180 deg heading error stays <= 600 deg/s; a move
+  trailing its target keeps running (at most `rate_settle_max_s`). `reverse()` plays the REVERSE kind in the time the
+  move had run (`reverse_min_s` .. that possess move's own duration; only on an active POSSESS) and ends exactly on the pose the move left.
+- K21: `DeathCam` looks at the wreck every frame, orbits at `chase.death.orbit_m` and `orbit_dps` (0 in reduced motion),
+  `is_done()` after `hold_s`, stays `clearance_m` above the ground, starts continuous with the given Chase pose and turns
+  its up at most `up_rate_max_dps`. Nothing in this lane gates input on the end of a transition (01 s4.4, R0 A-177).
 
 ## Data owned
 
 `godot/content/ui/camera.json` (UX-02, R0 A-43): Chase, orbit, transition, near/far and comfort tuning. It carries
 `"provisional": true` and a `_doc` naming UX-59 until the reference devices are re-checked. Values that are also
 `const` here (CamMath, OrbitMath, OrbitController) equal those consts (`test_camera_json.gd`); the controllers read
-the file through `CameraTuning` (`ChaseController` first, UX-11), the math classes take tuned values as arguments
+the file through `CameraTuning` (`ChaseController` UX-11; `TransitionPlayer`, `NearFarPolicy`, `DeathCam` UX-14), the math classes take tuned values as arguments
 or keep the spec defaults. The camera lane never reads content types: callers pass a def's `PresentationDef.raw`.
 
 ## Events emitted / consumed
 
-None for the math. The planned `CameraRig` emits `tier_changed` and `transition_finished` (06 s5.1; signals are
+None for the math, players and controllers (UX-14 `TransitionPlayer` has no signals: the rig reads `is_active()`). The planned `CameraRig` emits `tier_changed` and `transition_finished` (06 s5.1; signals are
 allowed in `camera` Nodes only, never in the static math classes).
 
 ## Performance budget
@@ -162,7 +208,8 @@ allowed in `camera` Nodes only, never in the static math classes).
 Per frame on the camera path (one camera): `OrbitMath.pose` + `CamMath.crit_damp` well under 10 us each on PC-mid.
 UX-02 dev box (`test/perf/camera/bench_camera.gd`): pose 0.48 us, crit_damp 0.43 us, roll_toward 0.64 us; the whole
 spike rig (Chase + orbit + transition, real terrain) 16-21 us p50, 33 us p95 per frame. UX-11 `ChaseController`
-follow + update on the cradle map in a terrain-hugging run: 14 us p50, 15 us p95 per frame.
+follow + update on the cradle map in a terrain-hugging run: 14 us p50, 15 us p95 per frame. UX-14 `TransitionPlayer.step`
+is the transition share of the rig figure above (same code as the spike, one extra quaternion slerp for the rate cap); `DeathCam.update` is one crit_damp and one view basis per frame.
 
 ## Test entry points
 
@@ -174,6 +221,8 @@ follow + update on the cradle map in a terrain-hugging run: 14 us p50, 15 us p95
 - `godot/test/unit/camera/test_chase_acceptance.gd` (UX-11 acceptance, real Dart: terrain-hugging replay on cradle
   with a no-clearance control, scripted loop, reduced-motion variant, K16 displacement with a raw-tick control)
 - `godot/test/unit/camera/test_camera_tuning.gd` (K17, A-43 defaults, fixture def with and without the camera block)
+- `godot/test/unit/camera/test_transition_player.gd` (K18 to K20 on synthetic poses), `test_near_far_policy.gd` (K19),
+  `test_death_cam.gd` (K21), `test_transition_rig.gd` (compass tap during a snap, rejected possess, input not gated)
 - UX-02 S-UX-2 acceptance in `godot/test/unit/camera/` on the spike rig (`godot/test/golden/camera/sux2_*.gd`, not
   shipped; Chase = `ChaseController` since UX-11):
   `test_sux2_chase.gd` (loop, inverted, split-S, barrel roll, pole crossing, hover gate, clearance, uncapped control),
@@ -188,11 +237,8 @@ follow + update on the cradle map in a terrain-hugging run: 14 us p50, 15 us p95
 
 ## Open items
 
-- UX-14 `TransitionPlayer` and `NearFarPolicy` (RefCounted) consume this math and read `camera.json` through
-  `CameraTuning` (R0 A-43). Port from the UX-02 spike rig (`godot/test/golden/camera/sux2_transition.gd`): the
-  carried-frame orientation slerp with a per-move hemisphere, jumps timed by the focus arc, the `turn_rate_max_dps`
-  duration floor, and the death cam (`chase.death`). UX-11 ported the Chase half (`ChaseController`; the spike's
-  `sux2_chase.gd` is deleted and `Sux2Rig` drives the production controller).
+- UX-14 landed the three classes above; the Node `CameraRig` (06 s5.1) that owns them, shows the "Piloted by Aino" reason toast on
+  `reverse()` and emits `transition_finished` is a later task. The spike rig `Sux2Rig` drives the production player.
 - UX-60 wires `ChaseController` into the match controller: `follow()` every `_process` frame with the possessed
   entity's render pose, `set_ship(def.v_cruise, def.v_dive_max, def.presentation.raw)` and `set_mode` on possess.
 - UX-59 re-checks `camera.json` on the devices after TA-25 and removes `provisional`.

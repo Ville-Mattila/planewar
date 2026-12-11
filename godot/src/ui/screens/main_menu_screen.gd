@@ -1,0 +1,91 @@
+class_name MainMenuScreen extends ScreenBase
+## Main menu (06 s8): one button per MenuModel item, the status line and the footer (version, content hash, git SHA, ADR-12).
+## Thin: MenuModel decides. enter args: signed_in, reachable, continue_available, update_required, native, version,
+## content_hash, git_sha (the host reads them; ui names no autoload). scenes/ui/screens/main_menu.tscn.
+
+signal item_chosen(id: StringName)
+
+var state: MenuModel.State = MenuModel.State.GUEST
+var native: bool = true
+var _continue_available: bool = false
+var _footer_args: Dictionary = MenuModel.footer_params("", "", "")
+var _box: VBoxContainer
+var _status: Label
+var _items: VBoxContainer
+var _footer: Label
+var _buttons: Dictionary[StringName, Button] = {}
+
+
+func _ready() -> void:
+	_box = ScreenKit.shell(self, 420.0)
+	_box.add_child(ScreenKit.label(tr(&"ui.menu.title"), int(ScreenParams.param("title_font_du"))))
+	_status = ScreenKit.label("")
+	_box.add_child(_status)
+	_items = VBoxContainer.new()
+	_box.add_child(_items)
+	_footer = ScreenKit.label("", 0, UiTokens.UI_TEXT_DIM)
+	_box.add_child(_footer)
+	_rebuild_items()
+
+
+func enter(args: Dictionary) -> void:
+	var signed_in: bool = StaticParams.bool_of(args, "signed_in", false)
+	var reachable: bool = StaticParams.bool_of(args, "reachable", true)
+	_continue_available = StaticParams.bool_of(args, "continue_available", false)
+	state = MenuModel.state_for(signed_in, reachable, _continue_available, StaticParams.bool_of(args, "update_required", false))
+	native = StaticParams.bool_of(args, "native", true)
+	_footer_args = MenuModel.footer_params(
+		str(args.get("version", "")), str(args.get("content_hash", "")), str(args.get("git_sha", "")))
+	_rebuild_items()
+	refresh()
+
+
+func initial_focus() -> Control:
+	for id: StringName in _buttons:
+		if not _buttons[id].disabled:
+			return _buttons[id]
+	return null
+
+
+## Root of the menu: nothing to close here, so ScreenFlow pops (or quits on native).
+func handle_back() -> bool:
+	return false
+
+
+func button_of(id: StringName) -> Button:
+	if _buttons.has(id):
+		return _buttons[id]
+	return null
+
+
+func status_text() -> String:
+	return _status.text
+
+
+func footer_text() -> String:
+	return _footer.text
+
+
+func refresh() -> void:
+	if _status == null:
+		return
+	_status.text = tr(MenuModel.status_key(state))
+	_footer.text = tr(&"ui.menu.footer").format(_footer_args)
+	for id: StringName in _buttons:
+		_buttons[id].disabled = not MenuModel.enabled(id, state)
+
+
+func _rebuild_items() -> void:
+	if _items == null:
+		return
+	for c: Node in _items.get_children():
+		c.queue_free()
+		_items.remove_child(c)
+	_buttons.clear()
+	for raw: String in MenuModel.items(_continue_available, native):
+		var id: StringName = StringName(raw)
+		var b: Button = ScreenKit.button(tr(StringName("ui.menu.item." + raw)))
+		ScreenKit.on(b.pressed, func() -> void: item_chosen.emit(id))
+		_items.add_child(b)
+		_buttons[id] = b
+	refresh()
