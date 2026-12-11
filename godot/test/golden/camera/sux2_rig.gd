@@ -1,6 +1,6 @@
 class_name Sux2Rig extends RefCounted
 ## UX-02 (S-UX-2) spike rig: Chase (ChaseController since UX-11), Tactical/Commander (OrbitController, UX-13) and every 06 s5.4
-## transition (Sux2Transition) driven from one ship pose per frame. Pure and time-stepped like OrbitController,
+## transition (TransitionPlayer) driven from one ship pose per frame. Pure and time-stepped like OrbitController,
 ## so the headless tests and the flyable scene run the same code. Near plane: the default NearFarPolicy
 ## (CamMath.near_plane of the camera height above ground, 06 s5.5); far CamMath.FAR_PLANE. Not shipped.
 
@@ -11,7 +11,7 @@ var tier: Tier = Tier.TACTICAL
 var peeking: bool = false
 var chase: ChaseController = ChaseController.new()
 var orbit: OrbitController = OrbitController.new()
-var tr: Sux2Transition = Sux2Transition.new()
+var tr: TransitionPlayer = TransitionPlayer.new()
 var xform: Transform3D = Transform3D.IDENTITY
 var fov: float = 70.0
 var near: float = 0.3
@@ -37,7 +37,7 @@ func setup(t: Sux2Tuning, v_cruise: float, v_dive: float, ground: Callable) -> v
 	chase.configure(CameraTuning.from_dict(t.data))
 	chase.set_ship(v_cruise, v_dive)
 	chase.ground_radius = ground
-	tr.setup(t)
+	tr = TransitionPlayer.new(CameraTuning.from_dict(t.data))
 	tr.ground_radius = ground
 	_orbit_fov = t.num("chase", "fov_deg")
 
@@ -81,9 +81,20 @@ func start_chase() -> void:
 func possess() -> void:
 	chase.follow(_ship_p, _ship_fwd, _ship_up, _ship_v, _boost)
 	chase.update(0.0)
-	_begin(Sux2Transition.Kind.POSSESS, Src.FROZEN if tr.is_active() else Src.ORBIT, Src.CHASE)
+	_begin(TransitionPlayer.Kind.POSSESS, Src.FROZEN if tr.is_active() else Src.ORBIT, Src.CHASE)
 	tier = Tier.CHASE
 	peeking = false
+
+
+## Rejected possess (06 s5.4): the move plays back from where it is to the orbit pose it left.
+func reject_possess() -> void:
+	if not tr.is_active():
+		return
+	_freeze()
+	_src_from = Src.FROZEN
+	_src_to = Src.ORBIT
+	tr.reverse(_frozen, orbit.pose())
+	tier = Tier.TACTICAL if OrbitMath.is_tactical(orbit.altitude()) else Tier.COMMANDER
 
 
 ## Release (Chase -> Tactical, 0.6 s): ship ground point, ship heading, release_agl_m above ground.
@@ -92,7 +103,7 @@ func release() -> void:
 	orbit.ground_h = _gh(dir)
 	orbit.set_focus(dir, _heading_of(dir), orbit.ground_h + _t.num("orbit", "release_agl_m"))
 	orbit.follow(dir, false)
-	_begin(Sux2Transition.Kind.RELEASE, Src.CHASE, Src.ORBIT)
+	_begin(TransitionPlayer.Kind.RELEASE, Src.CHASE, Src.ORBIT)
 	tier = Tier.TACTICAL
 	peeking = false
 
@@ -106,9 +117,9 @@ func peek(on: bool) -> void:
 		var dir: Vector3 = _ship_p.normalized()
 		orbit.ground_h = _gh(dir)
 		orbit.set_focus(dir, _heading_of(dir), _t.num("orbit", "peek_altitude_m"))
-		_begin(Sux2Transition.Kind.PEEK_ON, Src.CHASE, Src.ORBIT)
+		_begin(TransitionPlayer.Kind.PEEK_ON, Src.CHASE, Src.ORBIT)
 	else:
-		_begin(Sux2Transition.Kind.PEEK_OFF, Src.ORBIT, Src.CHASE)
+		_begin(TransitionPlayer.Kind.PEEK_OFF, Src.ORBIT, Src.CHASE)
 
 
 ## Alert / group jump (orbit tiers): altitude max(alert_altitude_m, current if Tactical), heading transported.
@@ -134,7 +145,7 @@ func snap(altitude: float) -> void:
 	_freeze()
 	orbit.set_focus(orbit.d_f, orbit.h, altitude)
 	tier = Tier.TACTICAL if OrbitMath.is_tactical(altitude) else Tier.COMMANDER
-	_begin(Sux2Transition.Kind.SNAP, Src.FROZEN, Src.ORBIT)
+	_begin(TransitionPlayer.Kind.SNAP, Src.FROZEN, Src.ORBIT)
 
 
 func _refocus(dir: Vector3, heading: Vector3, alt: float) -> void:
@@ -142,7 +153,7 @@ func _refocus(dir: Vector3, heading: Vector3, alt: float) -> void:
 	var arc: float = orbit.d_f.angle_to(dir)
 	orbit.ground_h = _gh(dir)
 	orbit.set_focus(dir, heading, alt)
-	_begin(Sux2Transition.Kind.JUMP, Src.FROZEN, Src.ORBIT, arc)
+	_begin(TransitionPlayer.Kind.JUMP, Src.FROZEN, Src.ORBIT, arc)
 
 
 func _freeze() -> void:
@@ -159,7 +170,7 @@ func _heading_of(dir: Vector3) -> Vector3:
 	return hd.normalized()
 
 
-func _begin(k: Sux2Transition.Kind, from: Src, to: Src, arc: float = -1.0) -> void:
+func _begin(k: TransitionPlayer.Kind, from: Src, to: Src, arc: float = -1.0) -> void:
 	var src: Src = from
 	if src == Src.FROZEN or tr.is_active():
 		if src != Src.FROZEN:

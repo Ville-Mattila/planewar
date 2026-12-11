@@ -428,6 +428,15 @@
         "turn_rate_max_dps": {
           "type": "number"
         },
+        "orientation_rate_max_dps": {
+          "type": "number"
+        },
+        "reverse_min_s": {
+          "type": "number"
+        },
+        "rate_settle_max_s": {
+          "type": "number"
+        },
         "hop_k": {
           "type": "number"
         },

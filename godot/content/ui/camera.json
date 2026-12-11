@@ -74,7 +74,7 @@
     "peek_altitude_m": 2500.0
   },
   "transitions": {
-    "_doc": "06 s5.4. Easing: possess, release and jumps smootherstep, peek smoothstep, snap ease-out cubic on ln A; reduced motion fades to reduced_motion_black at the midpoint and cuts. orientation_lag delays the orientation blend (q uses e((t/T - lag) / (1 - lag))). UX-02: the orientation is slerped in a frame carried along the camera's great circle (world-space slerp tilts the horizon on long hops); an antipodal jump flies the way the camera looks (CamMath.geodesic_axis); the hop top is clamped so |P| <= R + orbit.a_max_m (ADR-03); jump durations are timed by the focus arc; every transition except possess (01 fixes 0.5 s) lasts at least long enough that its peak orientation rate (easing peak slope / (1 - orientation_lag) x turn / T) is turn_rate_max_dps, so a 180 deg heading change (home to north up after a pole crossing) is not a whip-pan. R0 A-177 (Architect ruling, PR #253): possess_turn_floor (default false = 01's fixed 0.5 s possess) is the A/B switch for owner decision A-177-a; when true, POSSESS also takes the turn-rate floor, clamped to possess_max_s (0.8 s, reached near a 180 deg turn). Reduced motion never takes a floor or stretch.",
+    "_doc": "06 s5.4. Easing: possess, release and jumps smootherstep, peek smoothstep, snap ease-out cubic on ln A; reduced motion fades to reduced_motion_black at the midpoint and cuts. orientation_lag delays the orientation blend (q uses e((t/T - lag) / (1 - lag))). UX-02: the orientation is slerped in a frame carried along the camera's great circle (world-space slerp tilts the horizon on long hops); an antipodal jump flies the way the camera looks (CamMath.geodesic_axis); the hop top is clamped so |P| <= R + orbit.a_max_m (ADR-03); jump durations are timed by the focus arc; every transition except possess (01 fixes 0.5 s) lasts at least long enough that its peak orientation rate (easing peak slope / (1 - orientation_lag) x turn / T) is turn_rate_max_dps, so a 180 deg heading change (home to north up after a pole crossing) is not a whip-pan. R0 A-177 (Architect ruling, PR #253): possess_turn_floor (default false = 01's fixed 0.5 s possess) is the A/B switch for owner decision A-177-a; when true, POSSESS also takes the turn-rate floor, clamped to possess_max_s (0.8 s, reached near a 180 deg turn). Reduced motion never takes a floor or stretch. UX-14: orientation_rate_max_dps caps the combined orientation rate of a move at the move's own scheduled peak plus (orientation_rate_max_dps - turn_rate_max_dps) and at least orientation_rate_max_dps itself, so an OrbitController compass slew (450 deg/s) that runs under a move never makes the camera whip-pan; a move that trails its target because of the cap runs on for at most rate_settle_max_s. reverse_min_s is the shortest rejected-possess reverse (06 s5.4: it plays back in the time it had run, at most possess_s).",
     "possess_s": 0.5,
     "possess_turn_floor": false,
     "possess_max_s": 0.8,
@@ -88,6 +88,9 @@
     "reduced_motion_black": 0.6,
     "orientation_lag": 0.2,
     "turn_rate_max_dps": 540.0,
+    "orientation_rate_max_dps": 600.0,
+    "reverse_min_s": 0.1,
+    "rate_settle_max_s": 1.0,
     "hop_k": 0.5,
     "hop_floor_m": 2.0
   },

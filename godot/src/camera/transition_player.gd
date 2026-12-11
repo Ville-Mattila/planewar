@@ -1,18 +1,27 @@
-class_name Sux2Transition extends RefCounted
-## UX-02 (S-UX-2) spike transition: 06 s5.4 geodesic camera move between two live endpoint poses, tuned by
-## camera.json `transitions`. Reference for UX-14's TransitionPlayer, not shipped.
-## Path: c(s) on the great circle locked at start (CamMath.geodesic_axis, the camera forward as the antipodal
-## hint), carried along with the drift of both endpoints since the start; height CamMath.hop_height clamped so
-## |P| <= R + orbit.a_max_m. Orientation: slerp in a frame transported along the same path (UX-02; world-space
-## slerp tilts the horizon on long hops; `world_slerp` keeps the 06 formula for comparison). FOV linear, near ln.
+class_name TransitionPlayer extends RefCounted
+## UX-14, 06 s5.4: the geodesic camera move between two live endpoint poses, tuned by camera.json `transitions`
+## (ported from the UX-02 spike). Time-stepped, no Nodes or signals; the rig passes both endpoints every frame.
+## Path: c(s) on the great circle locked at start (CamMath.geodesic_axis, camera forward as the antipodal hint),
+## carried with the drift of both endpoints; height CamMath.hop_height clamped to |P| <= R + orbit.a_max_m.
+## Orientation: slerp in a frame transported along that path, the hemisphere chosen once per move. FOV linear,
+## near ln (NearFarPolicy). Reduced motion: 0.2 s, fade to `reduced_motion_black` at the midpoint, cut, no floor.
+## Input is never gated on the end of a transition (01 s4.4, R0 A-177): this class has no input surface.
 
-enum Kind { POSSESS, RELEASE, PEEK_ON, PEEK_OFF, JUMP, SNAP }
+enum Kind { POSSESS, RELEASE, PEEK_ON, PEEK_OFF, JUMP, SNAP, REVERSE }   ## append-only; REVERSE = rejected possess
+
+const SPEC_DEFAULTS: Dictionary = {
+	"possess_s": 0.5, "possess_max_s": 0.8, "release_s": 0.6, "peek_s": 0.3, "jump_base_s": 0.4,
+	"jump_per_90deg_s": 0.3, "jump_max_s": 1.0, "snap_s": 0.35, "reduced_motion_s": 0.2, "reduced_motion_black": 0.6,
+	"orientation_lag": 0.2, "turn_rate_max_dps": 540.0, "orientation_rate_max_dps": 600.0, "reverse_min_s": 0.1,
+	"rate_settle_max_s": 1.0, "hop_k": 0.5, "hop_floor_m": 2.0, "a_max_m": 14000.0,
+}
+const SETTLE_RAD: float = 1e-4    ## residual orientation lag below which a rate-limited move is finished
 
 var kind: Kind = Kind.JUMP
 var duration: float = 0.0
 var elapsed: float = 0.0
 var reduced: bool = false
-var world_slerp: bool = false
+var world_slerp: bool = false           ## tests: the 06 world-space slerp control
 var gamma: float = 0.0                  ## camera great-circle arc of the move
 var duration_arc: float = 0.0           ## arc the duration was timed by (the focus move for jumps)
 var turn: float = 0.0                   ## orientation change of the move in the carried frame (radians)
@@ -21,8 +30,11 @@ var fov: float = 70.0
 var near: float = 0.3
 var fade: float = 0.0                   ## black overlay alpha (reduced motion only)
 var ground_radius: Callable = Callable()
+var near_far: NearFarPolicy = NearFarPolicy.new()
 var turn_floor_on: bool = true          ## tests turn the turn_rate_max_dps floor off for the 06-table control
-var possess_turn_floor: bool = false    ## R0 A-177 A/B: POSSESS takes the turn floor, clamped to possess_max_s
+var possess_turn_floor: bool = false    ## R0 A-177-a: POSSESS takes the turn floor, clamped to possess_max_s
+var rate_limit_on: bool = true          ## tests turn the orientation rate cap off for the control
+var orientation_rate_max_dps: float = 600.0   ## combined orientation rate never above this (plus the move's own)
 
 var _tr: Dictionary = {}
 var _a_max: float = 14000.0
@@ -33,12 +45,21 @@ var _active: bool = false
 var _has_q: bool = false
 var _qa_prev: Quaternion = Quaternion.IDENTITY
 var _qb_prev: Quaternion = Quaternion.IDENTITY
+var _q_out: Quaternion = Quaternion.IDENTITY
+var _cap_rad: float = 0.0
+var _reverse_s: float = 0.0
 
 
-func setup(t: Sux2Tuning) -> void:
-	_tr = t.section("transitions")
-	possess_turn_floor = Sux2Tuning.as_flag(_tr, "possess_turn_floor")
-	_a_max = t.num("orbit", "a_max_m")
+func _init(tuning: CameraTuning = null) -> void:
+	configure(tuning if tuning != null else CameraTuning.new())
+
+
+func configure(tuning: CameraTuning) -> void:
+	_tr = tuning.section("transitions")
+	possess_turn_floor = CameraTuning.as_flag(_tr, "possess_turn_floor", false)
+	_a_max = tuning.num("orbit", "a_max_m", SPEC_DEFAULTS["a_max_m"])
+	orientation_rate_max_dps = _num("orientation_rate_max_dps")
+	near_far.configure(tuning)
 
 
 func is_active() -> bool:
@@ -62,6 +83,8 @@ func duration_for(k: Kind, arc: float) -> float:
 			return _num("peek_s")
 		Kind.SNAP:
 			return _num("snap_s")
+		Kind.REVERSE:
+			return maxf(_reverse_s, _num("reverse_min_s"))
 	return minf(_num("jump_base_s") + _num("jump_per_90deg_s") * arc / (PI * 0.5), _num("jump_max_s"))
 
 
@@ -76,13 +99,24 @@ func start(k: Kind, from: Transform3D, to: Transform3D, arc: float = -1.0) -> vo
 	var carry: Quaternion = Quaternion(_axis, gamma)
 	turn = from.basis.get_rotation_quaternion().angle_to(carry.inverse() * to.basis.get_rotation_quaternion())
 	duration = duration_for(k, duration_arc)
-	if not reduced and turn_floor_on and k != Kind.POSSESS:
+	var floored: bool = k != Kind.POSSESS and k != Kind.REVERSE
+	if not reduced and turn_floor_on and floored:
 		duration = maxf(duration, turn_floor(k, turn))
-	elif not reduced and turn_floor_on and possess_turn_floor:
+	elif not reduced and turn_floor_on and possess_turn_floor and k == Kind.POSSESS:
 		duration = minf(maxf(duration, turn_floor(k, turn)), _num("possess_max_s"))
+	_cap_rad = _rate_cap(k, turn)
 	elapsed = 0.0
 	_active = true
 	_has_q = false
+	_q_out = from.basis.get_rotation_quaternion()
+	xform = from
+
+
+## Rejected possess (06 s5.4): the move plays back from where it is (`from`, the pose it reached) to `to`, the
+## pose it left, in the time it had run (>= reverse_min_s, <= possess_s). The rig shows the reason toast.
+func reverse(from: Transform3D, to: Transform3D) -> void:
+	_reverse_s = clampf(elapsed, _num("reverse_min_s"), _num("possess_s"))
+	start(Kind.REVERSE, from, to)
 
 
 ## Advance by dt with the endpoints as they are this frame; fov0/fov1 are the endpoint FOVs.
@@ -91,6 +125,7 @@ func step(dt: float, from: Transform3D, to: Transform3D, fov0: float, fov1: floa
 		return
 	elapsed += dt
 	var u: float = progress()
+	var done: bool = u >= 1.0
 	if reduced:
 		var cut: bool = u >= 0.5
 		xform = to if cut else from
@@ -98,14 +133,18 @@ func step(dt: float, from: Transform3D, to: Transform3D, fov0: float, fov1: floa
 		near = _near_of(xform.origin)
 		fade = _num("reduced_motion_black") * (1.0 - absf(2.0 * u - 1.0))
 	else:
-		_blend(u, from, to, fov0, fov1)
+		var lag: float = _blend(u, dt, from, to, fov0, fov1)
 		fade = 0.0
-	if u >= 1.0:
+		# A rate-limited move (a compass slew under way) may still trail its target: keep going, bounded.
+		done = done and (lag <= SETTLE_RAD or elapsed >= duration + _num("rate_settle_max_s"))
+		if done:
+			xform = Transform3D(to.basis, xform.origin)
+	if done:
 		_active = false
 		fade = 0.0
 
 
-func _blend(u: float, from: Transform3D, to: Transform3D, fov0: float, fov1: float) -> void:
+func _blend(u: float, dt: float, from: Transform3D, to: Transform3D, fov0: float, fov1: float) -> float:
 	var s: float = ease_of(kind, u)
 	var lag: float = _num("orientation_lag")
 	var s_q: float = ease_of(kind, clampf((u - lag) / (1.0 - lag), 0.0, 1.0))
@@ -126,14 +165,36 @@ func _blend(u: float, from: Transform3D, to: Transform3D, fov0: float, fov1: flo
 		q = q0.slerp(q1, s_q)
 	else:
 		q = m * _carried_slerp(_carry(d0, d1, 0.0).inverse() * q0, _carry(d0, d1, 1.0).inverse() * q1, s_q)
-	xform = Transform3D(Basis(q.normalized()), c * (g + maxf(hg, _num("hop_floor_m"))))
+	q = q.normalized()
+	var q_lim: Quaternion = _limit(q, dt)
+	xform = Transform3D(Basis(q_lim), c * (g + maxf(hg, _num("hop_floor_m"))))
 	fov = lerpf(fov0, fov1, s)
 	near = CamMath.near_lerp(_near_of(from.origin), _near_of(to.origin), s)
+	return q_lim.angle_to(q)
+
+
+## Orientation rate cap (the compass-slew rule, R0 A-177): the move's own peak rate plus the allowance
+## (orientation_rate_max_dps - turn_rate_max_dps), never below orientation_rate_max_dps.
+func _rate_cap(k: Kind, turn_rad: float) -> float:
+	var allowance: float = maxf(orientation_rate_max_dps - _num("turn_rate_max_dps"), 0.0)
+	var own: float = _peak_slope(k) / (1.0 - _num("orientation_lag")) * turn_rad / maxf(duration, 1e-6)
+	return maxf(deg_to_rad(orientation_rate_max_dps), own + deg_to_rad(allowance))
+
+
+func _limit(q: Quaternion, dt: float) -> Quaternion:
+	var out: Quaternion = q
+	if rate_limit_on and dt > 0.0:
+		var step_a: float = _q_out.angle_to(q)
+		var lim: float = _cap_rad * dt
+		if step_a > lim:
+			out = _q_out.slerp(q, lim / step_a)
+	_q_out = out
+	return out
 
 
 ## Slerp without the per-frame shortest-path choice: the hemisphere is chosen once at the start and each
 ## endpoint keeps its sign from frame to frame, so a moving endpoint near a 180 deg turn cannot switch the
-## turn direction mid-move (a one-frame flip the plain slerp produced in the UX-02 reversed-possess case).
+## turn direction mid-move.
 func _carried_slerp(qa_in: Quaternion, qb_in: Quaternion, t: float) -> Quaternion:
 	var qa: Quaternion = qa_in
 	var qb: Quaternion = qb_in
@@ -159,12 +220,17 @@ func _carry(d0: Quaternion, d1: Quaternion, s: float) -> Quaternion:
 	return b * a * r
 
 
-## UX-02 comfort floor: the shortest duration whose peak orientation rate (easing peak slope / (1 - lag) x turn
-## / T) stays at transitions.turn_rate_max_dps. POSSESS keeps 01's fixed 0.5 s unless possess_turn_floor
-## (R0 A-177 A/B switch) is on; then it takes the floor clamped to possess_max_s.
+## Turn-rate floor (UX-02): the shortest duration whose peak orientation rate (easing peak slope / (1 - lag) x
+## turn / T) stays at transitions.turn_rate_max_dps. POSSESS keeps 01's fixed 0.5 s unless possess_turn_floor.
 func turn_floor(k: Kind, turn_rad: float) -> float:
-	var peak: float = 3.0 if k == Kind.SNAP else (1.5 if (k == Kind.PEEK_ON or k == Kind.PEEK_OFF) else 1.875)
-	return peak / (1.0 - _num("orientation_lag")) * turn_rad / deg_to_rad(_num("turn_rate_max_dps"))
+	return _peak_slope(k) / (1.0 - _num("orientation_lag")) * turn_rad / deg_to_rad(_num("turn_rate_max_dps"))
+
+
+## Peak slope of the easing: ease-out cubic 3, smoothstep 1.5, smootherstep 1.875.
+static func _peak_slope(k: Kind) -> float:
+	if k == Kind.SNAP:
+		return 3.0
+	return 1.5 if (k == Kind.PEEK_ON or k == Kind.PEEK_OFF) else 1.875
 
 
 ## Easing per 06 s5.4: smootherstep (possess, release, jumps), smoothstep (peek), ease-out cubic (snap).
@@ -179,7 +245,7 @@ static func ease_of(k: Kind, u: float) -> float:
 
 
 func _near_of(p: Vector3) -> float:
-	return CamMath.near_plane(p.length() - _ground_r(p))
+	return near_far.planes(NearFarPolicy.TIER_ANY, p.length() - _ground_r(p)).x
 
 
 func _ground_r(dir: Vector3) -> float:
@@ -190,4 +256,5 @@ func _ground_r(dir: Vector3) -> float:
 
 
 func _num(key: String) -> float:
-	return Sux2Tuning.as_num(_tr, key)
+	var fallback: float = SPEC_DEFAULTS[key]
+	return CameraTuning.as_num(_tr, key, fallback)
