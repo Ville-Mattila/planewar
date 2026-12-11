@@ -9719,7 +9719,10 @@
       "05 s6.3",
       "godot/test/sim/balance/c06_rig.gd"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 274,
+    "notes": "C-06 holds the Bomber on its run (held brain, measured figures pinned)"
   },
   {
     "id": "GD-60",
