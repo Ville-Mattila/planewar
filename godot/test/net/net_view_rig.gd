@@ -213,6 +213,7 @@ func pilot_for(slot: int) -> PilotBlock:
 			p.boost_state = PilotBlock.boost_byte(local.boost_state(id), local.boost_cooldown01(id))
 			p.flip_cooldown = roundi(local.flip_cooldown01(id) * 255.0)
 			p.dock_state = local.dock_state(id)
+			p.towing = (local.flags(id) & NetSimView.F_TETHERED) != 0
 			return p
 	return null
 

@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "assists.schema.json",
+  "title": "AssistDef (godot/content/defs/assists.json)",
+  "$comment": "06 s3.6 assist numbers (UX-08, Architect ruling PR #249). Singleton: one file-level _doc citing each value. Inside the content hash (R0 C2-34). Tier keys are the input/assists Tier names.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "_doc": {
+      "$ref": "#/$defs/doc"
+    },
+    "aim_assist_deg": {
+      "$ref": "#/$defs/per_tier",
+      "$comment": "06 s3.6 Aim assist: FULL 6, STANDARD 3, RAW 0 (degrees of cone)"
+    },
+    "aim_assist_k": {
+      "$ref": "#/$defs/per_tier_k",
+      "$comment": "06 s3.6 Aim assist: k 0.4 FULL, 0.25 STANDARD, RAW 0"
+    },
+    "aim_range_m": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000,
+      "$comment": "06 s3.6 Aim assist: hostiles <= 800 m"
+    },
+    "aim_hold_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "$comment": "06 s3.6 Aim assist: 0.5 s after FIRE1"
+    },
+    "aim_oppose": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "$comment": "06 s3.6 Aim assist: no effect against opposing input > 0.5"
+    },
+    "level_delay_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5,
+      "$comment": "06 s3.6 Auto-level: engages after 0.25 s of neutral input"
+    },
+    "theta_trim_deg": {
+      "type": "number",
+      "minimum": -30,
+      "maximum": 30,
+      "$comment": "06 s3.6 Auto-level: nose trim per ship, default 4 deg"
+    },
+    "theta_trim_overrides_deg": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": -30,
+        "maximum": 30
+      },
+      "$comment": "06 s3.6: optional per-ship overrides of theta_trim_deg, keyed by ship id"
+    },
+    "throttle_gain_mps": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 100,
+      "$comment": "06 s3.6 Auto-throttle: thrust = clamp((v* - v_fwd) / 15, 0, 1)"
+    },
+    "throttle_brake_mps": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 200,
+      "$comment": "06 s3.6 Auto-throttle: BRAKE when v_fwd - v* > 25 m/s"
+    },
+    "bomb_release_assist": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "radius_m",
+        "tier"
+      ],
+      "properties": {
+        "radius_m": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500,
+          "$comment": "06 s3.6 Bomb release: predicted impact within 15 m of an enemy footprint or ground unit"
+        },
+        "tier": {
+          "enum": [
+            "FULL"
+          ],
+          "$comment": "06 s3.6 Bomb release: FULL only (R0 C3-23)"
+        }
+      }
+    },
+    "cruise": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "heading_gain",
+        "max_bank_deg",
+        "alt_gain_deg_per_m",
+        "max_climb_deg",
+        "yaw_span_deg",
+        "yaw_coord"
+      ],
+      "properties": {
+        "heading_gain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "$comment": "UX-07 cruise_assist.gd HEADING_GAIN: bank target per radian of heading error"
+        },
+        "max_bank_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90,
+          "$comment": "UX-07 cruise_assist.gd MAX_BANK_RAD 30 deg"
+        },
+        "alt_gain_deg_per_m": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "$comment": "UX-07 cruise_assist.gd ALT_GAIN_RAD_PER_M 0.1 deg per m"
+        },
+        "max_climb_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90,
+          "$comment": "UX-07 cruise_assist.gd MAX_CLIMB_RAD 15 deg"
+        },
+        "yaw_span_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90,
+          "$comment": "UX-07 cruise_assist.gd YAW_SPAN_RAD 10 deg"
+        },
+        "yaw_coord": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "$comment": "UX-07 cruise_assist.gd YAW_COORD 0.3 (coordination)"
+        }
+      }
+    }
+  },
+  "required": [
+    "aim_assist_deg",
+    "aim_assist_k",
+    "aim_range_m",
+    "aim_hold_s",
+    "aim_oppose",
+    "level_delay_s",
+    "theta_trim_deg",
+    "theta_trim_overrides_deg",
+    "throttle_gain_mps",
+    "throttle_brake_mps",
+    "bomb_release_assist",
+    "cruise"
+  ],
+  "$defs": {
+    "doc": {
+      "type": "string",
+      "$comment": "hash-excluded one-line rationale (ADR-09, 03 s9.4)"
+    },
+    "per_tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "RAW",
+        "STANDARD",
+        "FULL"
+      ],
+      "properties": {
+        "RAW": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90
+        },
+        "STANDARD": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90
+        },
+        "FULL": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90
+        }
+      }
+    },
+    "per_tier_k": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "RAW",
+        "STANDARD",
+        "FULL"
+      ],
+      "properties": {
+        "RAW": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "STANDARD": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "FULL": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "$comment": "lowercase snake_case, loads as StringName (R0 B)"
+    }
+  }
+}
