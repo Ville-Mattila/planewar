@@ -168,7 +168,7 @@ func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera
 - `godot/test/unit/app/test_chase_hud_host_input.gd` (UX-58: class switch and remap change the wreck-prompt label)
 - `godot/test/unit/app/test_loading_job.gd`, `godot/test/unit/input/remap/test_binding_store_saves.gd` (TA-69)
 - `godot/test/unit/app/test_camera_intent_driver.gd` (touch through InputRouter, mouse/gamepad intents, flight modes inert)
-- `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `scenes/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
+- `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `test/perf/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
 
 - `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
