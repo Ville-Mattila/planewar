@@ -6058,8 +6058,11 @@
       "09 s2.3",
       "tools/backlog_report.py"
     ],
-    "status": "todo",
-    "note": "Owner asked 2026-12-07 to regenerate the 09 table by script (PM-12 found 147 tasks without a row)."
+    "status": "done",
+    "note": "Owner asked 2026-12-07 to regenerate the 09 table by script (PM-12 found 147 tasks without a row).",
+    "merged": "2026-12-11",
+    "pr": 271,
+    "notes": "backlog_report.py --doc-table / --check regenerates 09 s2.3"
   },
   {
     "id": "QA-01",
@@ -10099,7 +10102,10 @@
       "godot/src/camera/MODULE.md",
       "R0 C1-01"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 269,
+    "notes": "match controller drives ChaseController from the possessed entity"
   },
   {
     "id": "UX-61",
