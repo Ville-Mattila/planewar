@@ -65,7 +65,7 @@ var muster_n: PackedInt32Array = PackedInt32Array()
 var value: PackedFloat32Array = PackedFloat32Array()
 var factory: PackedInt32Array = PackedInt32Array()
 var reach: PackedFloat32Array = PackedFloat32Array()       ## ship def: one-way range (m) = v_cruise x fuel_s x reach_frac / 2
-var muster_defs: PackedInt32Array = PackedInt32Array()     ## the muster block's defs in file order
+var muster_defs: PackedInt32Array = PackedInt32Array()     ## the muster block's defs in def id order (empty: no muster)
 
 const CLS_RAID: int = 1
 const CLS_SIEGE: int = 2
@@ -191,8 +191,8 @@ func _classes(v: Variant, c: ContentSet, bit: int) -> bool:
 
 func _weights(d: Dictionary, c: ContentSet) -> bool:
 	var rt: Dictionary = TargetParams.dict_of(d, "raid_targets")
-	var mu: Dictionary = TargetParams.dict_of(d, "muster")
-	if rt.is_empty() or mu.is_empty():
+	var mu: Dictionary = TargetParams.dict_of(d, "muster")      # R0 A-184: {} is valid and inert (AI-26 empties it)
+	if rt.is_empty() or not (d.get("muster") is Dictionary):
 		return false
 	for k: Variant in rt.keys():
 		var id: int = BookParams.def_of(c.entity_index, StringName(str(k)))
@@ -205,6 +205,7 @@ func _weights(d: Dictionary, c: ContentSet) -> bool:
 			return false
 		muster_n[id2] = roundi(Def.num(mu[k]))
 		var _a: bool = muster_defs.push_back(id2)
+	muster_defs.sort()                                           # def order: ties never hang on the file's key order
 	return true
 
 

@@ -16,26 +16,27 @@ var runner: SquadRunner
 var raids: RaidPlanner
 var sieges: SiegePlanner
 var pool: ForcePool
-## Counters by player slot (not S4 state): raids and sieges launched, squads that reached STRIKE by kind, muster
-## PRODUCE commands accepted, defence GUARD commands accepted.
-var st_raids: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var st_sieges: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var st_raid_strikes: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var st_siege_strikes: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var st_aborts: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var st_musters: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var st_guards: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
+## Counters by player slot (not S4 state): raids and sieges launched, squads that reached STRIKE by kind, aborts (all;
+## the ones fired in STRIKE, the rest fired in INGRESS), muster PRODUCE commands accepted, defence GUARD commands accepted.
+var st_raids: PackedInt32Array = PackedInt32Array()
+var st_sieges: PackedInt32Array = PackedInt32Array()
+var st_raid_strikes: PackedInt32Array = PackedInt32Array()
+var st_siege_strikes: PackedInt32Array = PackedInt32Array()
+var st_aborts: PackedInt32Array = PackedInt32Array()
+var st_aborts_strike: PackedInt32Array = PackedInt32Array()
+var st_musters: PackedInt32Array = PackedInt32Array()
+var st_guards: PackedInt32Array = PackedInt32Array()
 
 var _sites: MapSites
 var _lock_ticks: int = 0
 var _squads: Array[Squad] = []
-var _next_raid: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var _next_siege: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var _next_muster: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var _next_defence: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
-var _req_def: PackedInt32Array = PackedInt32Array([NO_REQUEST, NO_REQUEST, NO_REQUEST, NO_REQUEST, NO_REQUEST, NO_REQUEST, NO_REQUEST, NO_REQUEST])
-var _req_with: PackedInt32Array = PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1])
-var _req_n: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
+var _next_raid: PackedInt32Array = PackedInt32Array()
+var _next_siege: PackedInt32Array = PackedInt32Array()
+var _next_muster: PackedInt32Array = PackedInt32Array()
+var _next_defence: PackedInt32Array = PackedInt32Array()
+var _req_def: PackedInt32Array = PackedInt32Array()
+var _req_with: PackedInt32Array = PackedInt32Array()
+var _req_n: PackedInt32Array = PackedInt32Array()
 var _busy: PackedInt32Array = PackedInt32Array()
 var _avoid: PackedVector3Array = PackedVector3Array()
 var _sieging: bool = false          ## the slot being thought runs a siege (`_collect`)
@@ -54,6 +55,11 @@ func _init(params: MilitaryParams, sites: MapSites, lock_s: float, tick_hz: int,
 	raids = RaidPlanner.new(params, sites)
 	sieges = SiegePlanner.new(params, sites)
 	pool = ForcePool.new(params)
+	st_raids = _per_slot(); st_sieges = _per_slot(); st_raid_strikes = _per_slot(); st_siege_strikes = _per_slot()
+	st_aborts = _per_slot(); st_aborts_strike = _per_slot(); st_musters = _per_slot(); st_guards = _per_slot()
+	_next_raid = _per_slot(); _next_siege = _per_slot(); _next_muster = _per_slot(); _next_defence = _per_slot()
+	_req_def = _per_slot(); _req_with = _per_slot(); _req_n = _per_slot()
+	_reset()
 
 
 ## A book `raid` step (05 s7.3): `target` a raid def or `<def>_line` (e.g. `harvester_line`), `with` `<class>:<n>`;
@@ -163,8 +169,10 @@ func _step_squads(slot: int, tick: int, v: SimView, perc: Perception, tmap: Thre
 			continue
 		var was_struck: bool = q.struck
 		var aborts: int = runner.stats_aborts
+		var in_strike: int = runner.stats_aborts_strike
 		var alive: bool = runner.step(q, tick, v, perc, tmap, host, _lock_ticks)
 		st_aborts[slot] += runner.stats_aborts - aborts
+		st_aborts_strike[slot] += runner.stats_aborts_strike - in_strike
 		if q.struck and not was_struck:
 			if q.kind == Squad.Kind.RAID:
 				st_raid_strikes[slot] += 1
@@ -186,25 +194,17 @@ func _home(slot: int, perc: Perception) -> Vector3:
 	return perc.own_pos[0] if perc.n_own > 0 else Vector3.ZERO
 
 
-# 05 s7.6 defence response: the hottest own cell under more pressure than defence -> its most valuable own structure is
-# GUARDed by the free gun ships within `defence_radius_m` (one command; ships already guarding it are left alone).
+# 05 s7.6 defence response: the hottest own structure (its cell's pressure / own defence above `defence_ratio`; ties:
+# the more valuable) is GUARDed by the free gun ships within `defence_radius_m` of it (one command; ships already
+# guarding it are left alone). A cell under pressure without a structure (a Harvester line) draws no GUARD.
 func _defend(slot: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost) -> void:
-	var c: int = tmap.hottest_own_cell()
-	if c < 0 or host.cmds_left <= 0:
+	if host.cmds_left <= 0:
 		return
-	var dfn: float = maxf(tmap.ch[ThreatMap.OWN_DEFENCE * ThreatMap.CELLS + c], tmap.tables.defence_floor)
-	if tmap.pressure(c) / dfn <= prm.defence_ratio:
+	var gi: int = _hottest_structure(perc, tmap)
+	if gi < 0:
 		return
-	var guard: int = 0
-	var best_v: float = -1.0
-	for i: int in perc.n_own:
-		var d: int = perc.own_def[i]
-		if d >= DefRanges.STRUCTURE_BASE and perc.own_cell[i] == c and prm.value[d] + (prm.core_value if d == prm.core_def else 0.0) > best_v:
-			best_v = prm.value[d] + (prm.core_value if d == prm.core_def else 0.0)
-			guard = perc.own_id[i]
-	if guard == 0:
-		return
-	var at: Vector3 = tmap.tables.centre[c] * Sphere.PLANET_RADIUS
+	var guard: int = perc.own_id[gi]
+	var at: Vector3 = perc.own_pos[gi]
 	var r2: float = prm.defence_radius_m * prm.defence_radius_m
 	var _z: int = _ids.resize(0)
 	for k: int in pool.n:
@@ -221,6 +221,26 @@ func _defend(slot: int, v: SimView, perc: Perception, tmap: ThreatMap, host: Com
 	_spec.flags = 0
 	if host.submit(Command.order(slot, _ids, _spec)).code == CommandResult.Code.ACCEPTED:
 		st_guards[slot] += 1
+
+
+# The own-asset index of the structure whose cell has the highest pressure / own defence above `defence_ratio` (ties:
+# the more valuable, a Core counting `core_value` more); -1 when none.
+func _hottest_structure(perc: Perception, tmap: ThreatMap) -> int:
+	var best: int = -1
+	var best_r: float = prm.defence_ratio
+	var best_v: float = -1.0
+	for i: int in perc.n_own:
+		var d: int = perc.own_def[i]
+		if d < DefRanges.STRUCTURE_BASE:
+			continue
+		var c: int = perc.own_cell[i]
+		var r: float = tmap.pressure(c) / maxf(tmap.ch[ThreatMap.OWN_DEFENCE * ThreatMap.CELLS + c], tmap.tables.defence_floor)
+		var val: float = prm.value[d] + (prm.core_value if d == prm.core_def else 0.0)
+		if r > best_r or (best >= 0 and r == best_r and val > best_v):
+			best = i
+			best_r = r
+			best_v = val
+	return best
 
 
 # Stand-in for AI-26: queue one unit of the `muster` class with the largest deficit fraction whose factory stands, has
@@ -293,6 +313,14 @@ func deserialize(bytes: PackedByteArray) -> bool:
 			return false
 		_squads.append(q)
 	return true
+
+
+# A zeroed array of one int per player slot.
+static func _per_slot() -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	var _r: int = out.resize(PlayerTable.SLOTS)
+	out.fill(0)
+	return out
 
 
 static func _slots(b: StreamPeerBuffer) -> PackedInt32Array:
