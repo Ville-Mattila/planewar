@@ -211,7 +211,7 @@ func clear() -> void
 - V4: The possessed unit (`set_local_override`) is always drawn as a view and takes the override pose, not the sim sample (R0 C1-07).
 - V5: `SimView` is read once per sim tick; frames between ticks interpolate the last two ticks with `render_time` (alpha = render_time x tick_hz - (tick - 1), clamped).
 - V6: A view whose entity left the visible list lingers `linger_s` (2 s) before returning to the pool; lingering views are stolen first when the pool is full.
-- V7: Team colour, damage step and wreck state come from the shared `UnitMaterialCache`; no per-view material is created except one `build_material` copy per view that ever shows a structure under construction (flags BUILDING, `build_progress` = hp01, retargeted in place, ART-34). Damage, wreck and build state are material swaps on the same view: they add no draw call.
+- V7: Team colour, damage step and wreck state come from the shared `UnitMaterialCache`; no per-view material is created except one `build_material` copy per view that ever shows a structure under construction (flags BUILDING, `build_progress` = hp01, retargeted in place, never released: bounded by `view_cap`, ART-34). Damage, wreck and build state are material swaps on the same view: they add no draw call.
 - V8: `VfxRouter.route` is a pure table over `SimEvent.Kind`; kinds without an effect route to the empty id. HIT adds smoke when hp01 is below `smoke_hp01` (0.75 / 0.5 / 0.25).
 - V9: Pools never allocate Nodes per frame; `VfxPool` recycles oldest-first when full.
 - V10: Decals lie in the surface tangent plane (spec 7.10 says camera-facing; a flat scorch reads better on slopes).

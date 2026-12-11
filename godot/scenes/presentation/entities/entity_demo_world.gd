@@ -83,8 +83,8 @@ func base_pos() -> Vector3:
 
 
 ## ART-34 screenshot: five copies of the first structure's def in a lateral row centred on it (damaged, nearly
-## destroyed, healthy, under construction at 40 %, wreck), team 0, all visible. Demo only; the sim is not stepped over them.
-func stage_states() -> void:
+## destroyed, healthy, under construction at 40 %, wreck), team 0, all visible. `plain` keeps every hp full and nothing under construction (the draw-count baseline). Demo only; the sim is not stepped over them.
+func stage_states(plain: bool = false) -> void:
 	var st: EntityStore = world.store()
 	var s0: int = st.structures[0]
 	var base_p: Vector3 = st.pos[s0]
@@ -105,10 +105,10 @@ func stage_states() -> void:
 		st.fwd[s] = f.y
 		st.up[s] = dir
 		st.radius[s] = 14.0
-		st.hp[s] = hpm * hp01[k]
+		st.hp[s] = hpm * (1.0 if plain else hp01[k])
 		st.visible_mask[s] = 0xFF
 		st.spawn_tick[s] = 1 << 24   # a wreck never reaches its expiry cutoff during the shot
-		if k == 3:
+		if k == 3 and not plain:
 			st.flags[s] |= EntityStore.F_BUILDING
 
 

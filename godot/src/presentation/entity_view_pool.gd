@@ -300,8 +300,8 @@ func _adopt(view: SimView, id: int, s: int) -> void:
 
 ## Team, damage step, wreck and construction state of one slot. Damage and wreck pick a shared (team, state)
 ## material; a structure under construction (flags BUILDING) gets the view's own copy with `build_progress` = hp01
-## (the sim raises hp with progress, sim/build/construction.gd). Both are material swaps on the same MeshInstance3D:
-## the draw count is untouched (ART-34).
+## (sim/build/construction.gd; a fresh site starts at site_hp_fraction 0.1, so it reads 0.1, never 0). Both are
+## material swaps on the same MeshInstance3D: the draw count is untouched (ART-34).
 func _refresh_state(view: SimView, id: int, s: int) -> void:
 	var t: int = clampi(view.team(id), 0, UnitMaterialCache.TEAM_COUNT - 1)
 	var hp: float = view.hp01(id)

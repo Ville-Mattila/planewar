@@ -222,28 +222,46 @@ func test_state_changes_add_no_draw_calls() -> void:
 	var v: StubSimView = StubSimView.new()
 	_fill(v, 24, NEAR_M)
 	pool.sync(v, 0.0)
-	var plain: int = pool.draw_calls()
-	assert_int(plain).is_equal(24)
-	var mats: int = cache.size()
-	var k: int = 0
+	var before: Dictionary = {}
 	for id: int in v.ids:
-		match k % 4:
-			0:
-				v.hps[id] = 0.1
-			1:
-				v.hps[id] = 0.5
-			2:
-				v.flag_bits[id] = EntityViewPool.FLAG_BUILDING
-				v.hps[id] = 0.3
-		k += 1
-	pool.invalidate()
+		before[id] = pool.view_for(id).material_override
+	var children: int = pool.get_child_count()
+	var meshes: int = _mesh_instances(pool)
+	var plain: int = pool.draw_calls()
+	for i: int in v.ids.size():
+		var id: int = v.ids[i]
+		if i % 3 == 0:
+			v.hps[id] = 0.1
+		elif i % 3 == 1:
+			v.flag_bits[id] = EntityViewPool.FLAG_BUILDING
+			v.hps[id] = 0.3
 	for _t: int in EntityViewPool.STATE_REFRESH_TICKS:
 		v.advance()
 		pool.sync(v, 0.0)
+	for i: int in v.ids.size():
+		var ev: EntityView = pool.view_for(v.ids[i])
+		assert_int(ev.mesh.get_surface_count()).is_equal(1)       # one surface = one draw per view
+		assert_object(ev.material_overlay).is_null()              # no second pass
+		assert_object(ev.mesh.surface_get_material(0)).is_null()  # the state lives only in material_override
+		if i % 3 != 2:
+			assert_bool(ev.material_override == before[v.ids[i]]).is_false()
+		else:
+			assert_bool(ev.material_override == before[v.ids[i]]).is_true()
+	assert_int(pool.get_child_count()).is_equal(children)
+	assert_int(_mesh_instances(pool)).is_equal(meshes)
 	assert_int(pool.draw_calls()).is_equal(plain)
-	assert_int(pool.bound_count()).is_equal(24)
 	assert_int(cache.size()).is_less_equal(UnitMaterialCache.TEAM_COUNT * UnitMaterialCache.STATE_COUNT)
-	assert_bool(mats > 0).is_true()
+
+
+func _mesh_instances(n: Node) -> int:
+	var c: int = 1 if n is MeshInstance3D else 0
+	for ch: Node in n.get_children():
+		c += _mesh_instances(ch)
+	return c
+
+
+func test_flag_building_matches_the_store_bit() -> void:
+	assert_int(EntityViewPool.FLAG_BUILDING).is_equal(EntityStore.F_BUILDING)
 
 
 # ---- R0 C1-07: render_state override -------------------------------------------------------------------------

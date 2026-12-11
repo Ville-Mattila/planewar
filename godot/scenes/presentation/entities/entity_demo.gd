@@ -5,7 +5,8 @@ extends Node3D
 ## exclude scenes/presentation/**; it borrows the perf scenario from test/perf).
 ## User args after `--`: `--tier=low|medium|high`, `--n=<entities>` (default 400), `--cam=chase|base|wide`
 ## (chase follows one ship through the set_local_override path), `--frames=N` (print timing and quit),
-## `--shot=<png path>`, `--novsync`, `--hud=0`, `--states` (ART-34: staged row of healthy / damaged / nearly destroyed / building / wreck structures; use with `--cam=states`), `--all-views` (every entity counts as close: the 800-view
+## `--shot=<png path>`, `--novsync`, `--hud=0`, `--states` (ART-34: staged
+## row of damaged / nearly destroyed / healthy / building / wreck structures; use with `--cam=states`; `--states=plain` = same entities, all healthy), `--all-views` (every entity counts as close: the 800-view
 ## sync budget case; combine with `--headless`).
 
 const TIERS: String = "res://content/defs/quality_tiers.json"
@@ -32,6 +33,7 @@ var hud: bool = true
 var no_vsync: bool = false
 var all_views: bool = false
 var states: bool = false
+var states_plain: bool = false
 
 var world: RefCounted
 var terrain: Terrain
@@ -62,7 +64,7 @@ func _ready() -> void:
 	world = driver.new()
 	world.call("build", n_ships, n_ground, n_entities - n_ships - n_ground)
 	if states:
-		world.call("stage_states")
+		world.call("stage_states", states_plain)
 	sim_view = world.call("view")
 	terrain = world.call("terrain")
 	_setup_world()
@@ -103,8 +105,9 @@ func _parse_args() -> void:
 			shot_path = arg.substr(7)
 		elif arg == "--all-views":
 			all_views = true
-		elif arg == "--states":
+		elif arg == "--states" or arg == "--states=plain":
 			states = true
+			states_plain = arg.ends_with("plain")
 		elif arg == "--novsync":
 			no_vsync = true
 		elif arg == "--hud=0":
