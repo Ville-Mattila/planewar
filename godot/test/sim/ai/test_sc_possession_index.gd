@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## AI-20 index of the fifteen 05 s11.2 possession edge-case scenarios SC-13..SC-27: each id names the test file and function
 ## that carries it; the suite fails when one is renamed or deleted, so "all listed scenarios run on every PR" cannot rot
-## silently (same shape as GD-26's `test_c_index.gd`). SC-13, 14, 15, 24, 26 and 27 are in `test_sc_possession.gd`; the rest
+## silently (same shape as GD-26's `test_c_index.gd`). SC-13, 14, 15, 16, 24, 26 and 27 are in `test_sc_possession.gd`; the rest
 ## run in their feature suites. Wall time of the six new scenarios: a few seconds (see the PR perf note); the whole set
 ## is well under the 90 s acceptance.
 
@@ -12,7 +12,7 @@ const INDEX: Dictionary = {
 	"SC-13": [AI + "test_sc_possession.gd", "test_sc13_release_resumes_saved_queue"],
 	"SC-14": [AI + "test_sc_possession.gd", "test_sc14_pending_overrides_saved"],
 	"SC-15": [AI + "test_sc_possession.gd", "test_sc15_pending_invalid_falls_back"],
-	"SC-16": [AI + "test_sc16_handoff.gd", "test_dart_possessed_in_l5_lands"],
+	"SC-16": [AI + "test_sc_possession.gd", "test_sc16_possess_during_final_approach"],
 	"SC-17": [AI + "test_docked_mode.gd", "test_sc17_possess_while_docked_and_launch"],
 	"SC-18": [AI + "test_docked_mode.gd", "test_sc18_disconnect_while_docked"],
 	"SC-19": [AI + "test_sc_bomber.gd", "test_sc19_release_mid_bomb_run_continue"],

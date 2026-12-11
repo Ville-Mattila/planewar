@@ -3,8 +3,8 @@ extends GdUnitTestSuite
 ## (released mid-run 1,800 m out within 10 degrees of the target: the run-in continues, no new IP), SC-20 (released
 ## 60 degrees off: a new IP, the attack completes) and SC-21 (the pilot drops every bomb; on release the ATTACK is done,
 ## RETURN, the Bomber lands tail-down on the Core pad and docks). Flat datum. The target is an enemy Refinery; a
-## friendly Sensor Mast 1 km from it gives the team the picture (vision only). Docking (GD-15) is not built: a touchdown
-## inside the pad volume within the R0 B.5 safe limits is docked by the test (F_DOCKED + link), as GD-15 will.
+## friendly Sensor Mast 1 km from it gives the team the picture (vision only). Landing and docking are the sim's own
+## (Docking, GD-15): the tests read the LANDING and DOCKED events.
 
 const HZ: int = 30
 const ME: int = 0   ## the possessing player (human, team 0)
@@ -185,53 +185,30 @@ func test_sc21_release_after_all_bombs() -> void:
 	var done_tick: int = -1
 	var return_tick: int = -1
 	var docked_tick: int = -1
-	var td: Vector3 = Vector3(-1, -1, -1)
-	var common: FlightCommonDef = Ai14Kit.content().flight_common
+	var landing: SimEvent = null
 	for _k: int in 300 * HZ:
-		var _y: Array[SimEvent] = Ai14Kit.step(w)
+		var evs: Array[SimEvent] = Ai14Kit.step(w)
 		var v: SimView = w.view()
+		for e: SimEvent in evs:
+			if e.a == bomber and e.kind == SimEvent.Kind.LANDING and landing == null:
+				landing = e
+			if e.a == bomber and e.kind == SimEvent.Kind.DOCKED and docked_tick < 0:
+				docked_tick = w.tick()
 		if done_tick < 0 and AttackRun.step_of(d.state, s) == AttackRun.Step.DONE:
 			done_tick = w.tick()
 		if return_tick < 0 and v.order_head(bomber) != null and v.order_head(bomber).kind == OrderSpec.Kind.RETURN:
 			return_tick = w.tick()
-		if docked_tick < 0 and return_tick >= 0:
-			td = _touchdown(w, bomber, core)
-			if td.x >= 0.0 and td.x <= common.landing_safe_v_vert and td.y <= common.landing_safe_v_hor \
-					and td.z <= common.landing_safe_pitch_deg:
-				_dock(w, bomber, core)   # GD-15 stand-in
-				docked_tick = w.tick()
 		if docked_tick >= 0 and w.tick() > docked_tick + 2 * d.think_period():
 			break
-	var what: String = "SC-21: release +%d, run done +%d, RETURN head +%d (issuer %d), docked +%d (touchdown vz %.2f vh %.2f tilt %.1f), tag %d, hp %.2f" % [
-		0, done_tick - t_rel, return_tick - t_rel, w.view().order_issuer(bomber), docked_tick - t_rel, td.x, td.y, td.z,
+	var what: String = "SC-21: release +%d, run done +%d, RETURN head +%d (issuer %d), docked +%d, tag %d, hp %.2f" % [
+		0, done_tick - t_rel, return_tick - t_rel, w.view().order_issuer(bomber), docked_tick - t_rel,
 		w.view().ai_tag(bomber), w.view().hp01(bomber)]
 	print(what)
 	assert_int(done_tick).override_failure_message(what).is_between(t_rel, t_rel + 4 * HZ)
 	assert_int(return_tick).override_failure_message(what).is_between(t_rel, t_rel + 5 * HZ)
 	assert_int(w.view().order_issuer(bomber)).override_failure_message(what).is_equal(-1)
+	assert_bool(landing != null).override_failure_message(what + ": no LANDING event").is_true()
+	assert_int(landing.extra[0]).override_failure_message(what).is_not_equal(LandingGrade.Grade.CRASH)
 	assert_int(docked_tick).override_failure_message(what).is_greater(0)
 	assert_int(w.view().ai_tag(bomber)).override_failure_message(what).is_equal(AiTag.Tag.DOCKED)
 	assert_float(w.view().hp01(bomber)).override_failure_message(what).is_equal(1.0)
-
-
-# R0 B.5 / A-31 pad volume test of `ship` on `pad`: (descent speed along the pad normal, horizontal speed, tilt of the
-# thrust axis from the normal, degrees) when inside the volume and in contact, else x = -1.
-func _touchdown(w: SimWorld, ship: int, pad: int) -> Vector3:
-	var v: SimView = w.view()
-	var n: Vector3 = v.basis(pad).y
-	var rel: Vector3 = v.pos(ship) - v.pos(pad)
-	var h: float = rel.dot(n)
-	var off: float = (rel - n * h).length()
-	var radius: float = Ai14Kit.ship(&"bomber").bounding_radius
-	if off > 12.0 or h > radius + 0.5:
-		return Vector3(-1, -1, -1)
-	var vel: Vector3 = v.vel(ship)
-	var tilt: float = rad_to_deg((-v.basis(ship).z).angle_to(n))
-	return Vector3(maxf(-vel.dot(n), 0.0), (vel - n * vel.dot(n)).length(), tilt)
-
-
-func _dock(w: SimWorld, ship: int, pad: int) -> void:
-	var s: int = EntityId.slot(ship)
-	w.store().flags[s] |= EntityStore.F_DOCKED
-	w.store().link[s] = pad
-	w.store().vel[s] = Vector3.ZERO

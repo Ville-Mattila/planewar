@@ -56,7 +56,7 @@ func _to(player: int, id: int, spec: OrderSpec) -> void:
 
 
 # A friendly Dart 1.5 km west: a valid GUARD target while it lives (killing a Core would end the match, C16).
-func _core() -> int:
+func _guarded() -> int:
 	return _dart(-1500.0)
 
 
@@ -102,7 +102,7 @@ func test_sc13_release_resumes_saved_queue() -> void:
 # Pass: head = GUARD (issuer B); ALERT(PENDING_ORDER) went to the pilot; the pilot stayed in control meanwhile.
 func test_sc14_pending_overrides_saved() -> void:
 	var id: int = _dart()
-	var core: int = _core()
+	var core: int = _guarded()
 	_to(A, id, _patrol(2))
 	_possess(A, id)
 	_to(B, id, OrderSpec.make(OrderSpec.Kind.GUARD, core))
@@ -130,7 +130,7 @@ func test_sc14_pending_overrides_saved() -> void:
 # Pass: ORDER_FAILED(INVALID_ON_RESUME) (to the GUARD's issuer); head = PATROL, progress kept.
 func test_sc15_pending_invalid_falls_back() -> void:
 	var id: int = _dart()
-	var core: int = _core()
+	var core: int = _guarded()
 	_to(A, id, _patrol(2))
 	var _e: Array[SimEvent] = _run(1)
 	assert_bool(_w._orders.set_progress(EntityId.slot(id), OrderQueue.STANDING, 0, 1)).is_true()
@@ -153,22 +153,74 @@ func test_sc15_pending_invalid_falls_back() -> void:
 	assert_int(_w.view().order_issuer(id)).is_equal(A)
 
 
-# SC-24 double_possess_same_tick: two players POSSESS the same Dart in one tick. Pass: the first is accepted, the second is
-# REJECTED_ALREADY_POSSESSED; one POSSESSED event, for the first; the loser possesses nothing.
+# SC-16 possess_during_final_approach: a Dart on RETURN (autopilot) to a friendly Core pad until L5 HOVER; the player then
+# possesses and holds DOCK every tick (the sim's AutoDock flies it). Pass: LANDING (grade AUTO) and DOCKED events, no overlay
+# on any possessed tick, no hull damage, no altitude gain over the pad axis beyond 1 m.
+func test_sc16_possess_during_final_approach() -> void:
+	var east: Vector3 = Vector3(1, 0, 0)
+	var core: int = Ai14Kit.core(_w, DartKit.offset(east, 2500.0, 0.0), 0)
+	var p0: Vector3 = DartKit.above(_w, east, 300.0)
+	var fwd: Vector3 = DartKit.heading(p0, _w.view().pos(core))
+	var id: int = DartKit.spawn(_w, &"dart", 0, p0, fwd * Ai14Kit.ship(&"dart").v_cruise, fwd)
+	var s: int = EntityId.slot(id)
+	DartKit.order(_w, id, OrderSpec.make(OrderSpec.Kind.RETURN))
+	var hz: int = Ai14Kit.content().rules.tick_hz
+	var guard: int = 0
+	while _d.state.land_phase[s] != LandingController.Phase.HOVER and guard < 120 * hz:
+		_w.step()
+		_w.drain_events()
+		guard += 1
+	assert_int(_d.state.land_phase[s]).override_failure_message("never reached L5 (%d ticks)" % guard).is_equal(LandingController.Phase.HOVER)
+	_ok(Command.possess(A, id))
+	var up: Vector3 = _w.view().basis(core).y
+	var h0: float = (_w.view().pos(id) - _w.view().pos(core)).dot(up)
+	var h_max: float = h0
+	var overlay_ticks: int = 0
+	var landing: SimEvent = null
+	var docked: bool = false
+	for _k: int in 90 * hz:
+		_ok(Command.pilot(A, _w.tick() + 1, _dock_input()))
+		_w.step()
+		for e: SimEvent in _w.drain_events():
+			if e.kind == K.LANDING and e.a == id:
+				landing = e
+			docked = docked or (e.kind == K.DOCKED and e.a == id)
+		if _w.view().alive(id) and _w.view().possessor(id) == A:
+			overlay_ticks += 1 if OverlayKit.overlay(_w, id) != ControlMachine.Overlay.NONE else 0
+			h_max = maxf(h_max, (_w.view().pos(id) - _w.view().pos(core)).dot(up))
+		if docked:
+			break
+	assert_bool(landing != null).override_failure_message("no LANDING event").is_true()
+	assert_int(landing.extra[0]).is_equal(LandingGrade.Grade.AUTO)
+	assert_bool(docked).is_true()
+	assert_int(overlay_ticks).override_failure_message("an overlay ran while possessed").is_equal(0)
+	assert_float(_w.view().hp01(id)).is_equal(1.0)
+	assert_float(h_max - h0).override_failure_message("altitude gain %.2f m" % (h_max - h0)).is_less_equal(1.0)
+	assert_int(_w.view().possessor(id)).is_equal(A)
+
+
+func _dock_input() -> PilotInput:
+	var inp: PilotInput = PilotInput.new()
+	inp.buttons = PilotInput.DOCK
+	return inp
+
+
+# SC-24 double_possess_same_tick: two players POSSESS the same Dart in one tick. Pass: the first to arrive (slot 3, before slot 0) is accepted, the
+# second is REJECTED_ALREADY_POSSESSED; one POSSESSED event, for the first; the loser possesses nothing.
 func test_sc24_double_possess_same_tick() -> void:
 	var id: int = _dart()
-	var first: CommandResult = _w.apply_command(Command.possess(A, id))
-	var second: CommandResult = _w.apply_command(Command.possess(B, id))
+	var first: CommandResult = _w.apply_command(Command.possess(B, id))     # arrival order, not slot order: slot 3 first
+	var second: CommandResult = _w.apply_command(Command.possess(A, id))
 	assert_int(first.code).is_equal(CommandResult.Code.ACCEPTED)
 	assert_int(second.code).is_equal(CommandResult.Code.REJECTED_ALREADY_POSSESSED)
 	var ev: Array[SimEvent] = _run(1)
 	var got: Array[SimEvent] = _of(ev, K.POSSESSED)
 	assert_int(got.size()).is_equal(1)
 	assert_int(got[0].a).is_equal(id)
-	assert_int(got[0].b).is_equal(A)
-	assert_int(_w.view().possessor(id)).is_equal(A)
-	assert_int(_w.view().player_state(B).possessed).is_equal(0)
-	assert_int(_w.apply_command(Command.possess(B, id)).code).override_failure_message("still refused next tick").is_equal(
+	assert_int(got[0].b).is_equal(B)
+	assert_int(_w.view().possessor(id)).is_equal(B)
+	assert_int(_w.view().player_state(A).possessed).is_equal(0)
+	assert_int(_w.apply_command(Command.possess(A, id)).code).override_failure_message("still refused next tick").is_equal(
 		CommandResult.Code.REJECTED_ALREADY_POSSESSED)
 
 
@@ -238,12 +290,13 @@ func test_sc27_bot_respects_human_lock() -> void:
 	assert_int(_w.view().order_head(control).kind).is_equal(OrderSpec.Kind.MOVE)
 	var id: int = _sc27(true, 2)
 	var tick0: int = _w._orders.head_tick(EntityId.slot(id))
-	for _k: int in 60 * HZ:
+	var open_at: int = tick0 + roundi(Ai23Kit.params().lock_s * float(HZ))
+	while _w.tick() < open_at - 1:
 		_w.step()
 		var _e: Array[SimEvent] = _w.drain_events()
-		var h: OrderSpec = _w.view().order_head(id)
 		assert_int(_w.view().order_issuer(id)).override_failure_message("the bot ordered the locked Dart at tick %d" % _w.tick()).is_equal(1)
-		assert_int(h.kind).is_equal(OrderSpec.Kind.HOLD)
+		assert_int(_w.view().order_head(id).kind).is_equal(OrderSpec.Kind.HOLD)
 	assert_int(_w._orders.head_tick(EntityId.slot(id))).is_equal(tick0)
 	assert_int(ControlTestKit.standing(_w, id)).is_equal(1)
-
+	var _after: Array[SimEvent] = Ai23Kit.run(_w, 5 * HZ)   # the lock has run out: the pending book step takes the Dart
+	assert_int(_w.view().order_issuer(id)).override_failure_message("the bot still leaves the Dart alone after the lock").is_equal(0)
