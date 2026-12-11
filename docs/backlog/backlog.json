@@ -2738,7 +2738,7 @@
       " 05 AI-26"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key"
+    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file"
   },
   {
     "id": "AI-27",
@@ -2757,7 +2757,8 @@
       "05 s7.7",
       " 05 AI-27"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-184 (Architect ruling PR #272): bot_profiles.json block military is the fourth session block (A-183 condition 1 recipe in this PR; one-time lane grant for the military lines of godot/src/content/{MODULE.md,content_db.gd,content_loader.gd,content_set.gd}, tools/schemas/bot_profiles.schema.json and godot/test/unit/content/test_bot_blocks.gd); military.raid_period_s / siege_period_s / concurrent_squads are A-182 mirrors of the tier rows (order easy, normal, hard, brutal; values equal R0 B.1); military.muster is a tier-independent stand-in that is valid and inert when empty (unit test: empty muster builds params and issues no PRODUCE) and is deprecated in sim_ai/commander/MODULE.md Open items"
   },
   {
     "id": "AI-28",
@@ -2777,7 +2778,7 @@
       " 05 AI-28"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks"
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks; R0 A-184 (Architect ruling PR #272): check_profiles also rejects a file whose military.raid_period_s[i], military.siege_period_s[i] or military.concurrent_squads[i] differs from the same-named field of the bot_profiles row of tier i (order easy, normal, hard, brutal) and names both paths (one failing fixture per key under tools/tests); MilitaryParams keeps reading the block"
   },
   {
     "id": "AI-29",
