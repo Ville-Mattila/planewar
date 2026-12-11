@@ -185,7 +185,7 @@ func orbit_m() -> float;  func hold_s() -> float;  func orbit_rate() -> float   
 - K20: the combined orientation rate of a move never exceeds `max(orientation_rate_max_dps, own peak + (orientation_rate_max_dps
   - turn_rate_max_dps))`: a compass slew (450 deg/s) under a snap at a 180 deg heading error stays <= 600 deg/s; a move
   trailing its target keeps running (at most `rate_settle_max_s`). `reverse()` plays the REVERSE kind in the time the
-  move had run (`reverse_min_s` .. `possess_s`) and ends exactly on the pose the move left.
+  move had run (`reverse_min_s` .. that possess move's own duration; only on an active POSSESS) and ends exactly on the pose the move left.
 - K21: `DeathCam` looks at the wreck every frame, orbits at `chase.death.orbit_m` and `orbit_dps` (0 in reduced motion),
   `is_done()` after `hold_s`, stays `clearance_m` above the ground, starts continuous with the given Chase pose and turns
   its up at most `up_rate_max_dps`. Nothing in this lane gates input on the end of a transition (01 s4.4, R0 A-177).

@@ -219,4 +219,4 @@ func update(dt: float) -> void:
 	var src: Src = Src.ORBIT if (tier != Tier.CHASE or peeking) else Src.CHASE
 	xform = _pose_of(src)
 	fov = _fov_of(src)
-	near = CamMath.near_plane(xform.origin.length() - Sphere.PLANET_RADIUS - _gh(xform.origin))
+	near = tr.near_far.planes(NearFarPolicy.TIER_ANY, xform.origin.length() - Sphere.PLANET_RADIUS - _gh(xform.origin)).x

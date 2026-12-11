@@ -53,7 +53,7 @@ func _compass_during_snap(limit_on: bool, delay: int, alt: float) -> Sux2Metrics
 	_frames(delay, m)
 	_rig.orbit.compass_tap(_dir)
 	var frames: int = _play(m)
-	assert_int(frames).is_less(120)
+	assert_int(frames).is_less(46)   # snap 0.35 s + the rest of the 0.4 s compass slew
 	_frames(40, m)   # the 0.4 s compass slew outlasts the 0.35 s snap
 	assert_float(_rig.xform.basis.get_rotation_quaternion().angle_to(_rig.orbit.pose().basis.get_rotation_quaternion())).is_less(1e-3)
 	assert_float(_rig.orbit.h.distance_to(OrbitMath.north_heading(_dir))).is_less(1e-2)

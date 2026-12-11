@@ -113,9 +113,12 @@ func start(k: Kind, from: Transform3D, to: Transform3D, arc: float = -1.0) -> vo
 
 
 ## Rejected possess (06 s5.4): the move plays back from where it is (`from`, the pose it reached) to `to`, the
-## pose it left, in the time it had run (>= reverse_min_s, <= possess_s). The rig shows the reason toast.
+## pose it left, in the time it had run (>= reverse_min_s, <= the possess move's own duration). Acts only on an
+## active POSSESS. The rig shows the reason toast.
 func reverse(from: Transform3D, to: Transform3D) -> void:
-	_reverse_s = clampf(elapsed, _num("reverse_min_s"), _num("possess_s"))
+	if not _active or kind != Kind.POSSESS:
+		return
+	_reverse_s = clampf(elapsed, _num("reverse_min_s"), duration)
 	start(Kind.REVERSE, from, to)
 
 
@@ -135,6 +138,7 @@ func step(dt: float, from: Transform3D, to: Transform3D, fov0: float, fov1: floa
 	else:
 		var lag: float = _blend(u, dt, from, to, fov0, fov1)
 		fade = 0.0
+		# On the rate_settle_max_s timeout the orientation snaps to the target in one frame: the accepted bound.
 		# A rate-limited move (a compass slew under way) may still trail its target: keep going, bounded.
 		done = done and (lag <= SETTLE_RAD or elapsed >= duration + _num("rate_settle_max_s"))
 		if done:
@@ -245,7 +249,7 @@ static func ease_of(k: Kind, u: float) -> float:
 
 
 func _near_of(p: Vector3) -> float:
-	return near_far.planes(NearFarPolicy.TIER_ANY, p.length() - _ground_r(p)).x
+	return near_far.planes(NearFarPolicy.TIER_ANY, p.length() - _ground_r(p.normalized())).x
 
 
 func _ground_r(dir: Vector3) -> float:

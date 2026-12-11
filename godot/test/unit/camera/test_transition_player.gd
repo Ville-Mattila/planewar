@@ -97,7 +97,8 @@ func test_possess_turn_floor_flag_stretches_within_possess_max() -> void:
 func test_reduced_motion_is_0_2_s_with_a_fade_and_no_floor() -> void:
 	_tp.reduced = true
 	var p: Array[Transform3D] = _reversed_pair()
-	for k: TransitionPlayer.Kind in [TransitionPlayer.Kind.POSSESS, TransitionPlayer.Kind.JUMP, TransitionPlayer.Kind.SNAP, TransitionPlayer.Kind.PEEK_ON]:
+	for k: TransitionPlayer.Kind in [TransitionPlayer.Kind.POSSESS, TransitionPlayer.Kind.RELEASE, TransitionPlayer.Kind.JUMP,
+			TransitionPlayer.Kind.SNAP, TransitionPlayer.Kind.PEEK_ON, TransitionPlayer.Kind.PEEK_OFF]:
 		_tp.start(k, p[0], p[1])
 		assert_float(_tp.duration).is_equal_approx(0.2, 1e-6)
 		var n: int = 0
@@ -203,3 +204,50 @@ func test_inactive_player_ignores_steps() -> void:
 	_tp.step(DT, p[0], p[1], 70.0, 70.0)
 	assert_bool(_tp.is_active()).is_false()
 	assert_bool(_tp.xform == before).is_true()
+
+
+## K19 across the Chase <-> orbit tiers: near goes between the Chase value (0.3 m at the ground) and the orbit value.
+func _near_run(k: TransitionPlayer.Kind, from: Transform3D, to: Transform3D) -> float:
+	var n0: float = CamMath.near_plane(from.origin.length() - Sphere.PLANET_RADIUS)
+	var n1: float = CamMath.near_plane(to.origin.length() - Sphere.PLANET_RADIUS)
+	_tp.start(k, from, to)
+	_tp.step(0.0, from, to, 70.0, 70.0)
+	assert_float(_tp.near).is_equal_approx(n0, 1e-4)
+	var prev: float = n0
+	var worst: float = 1.0
+	var n: int = 0
+	while _tp.is_active() and n < 300:
+		_tp.step(DT, from, to, 70.0, 70.0)
+		worst = maxf(worst, maxf(_tp.near / prev, prev / _tp.near))
+		prev = _tp.near
+		n += 1
+	assert_float(_tp.near).is_equal_approx(n1, 1e-3)
+	return worst
+
+
+func test_near_plane_is_continuous_for_possess_and_release() -> void:
+	var dir: Vector3 = _dir(10.0, 5.0)
+	var h: Vector3 = OrbitMath.north_heading(dir)
+	var chase: Transform3D = Transform3D(CamMath.view_basis(h, dir), dir * Sphere.PLANET_RADIUS)   # 0 m AGL: near 0.3
+	var orbit_hi: Transform3D = _pose(dir, h, 1800.0)
+	var orbit_lo: Transform3D = _pose(dir, h, 600.0)
+	assert_float(_near_run(TransitionPlayer.Kind.POSSESS, orbit_hi, chase)).is_less(1.25)
+	assert_float(_near_run(TransitionPlayer.Kind.RELEASE, chase, orbit_lo)).is_less(1.25)
+
+
+func test_reverse_acts_only_on_an_active_possess_and_clamps_to_its_own_duration() -> void:
+	var p: Array[Transform3D] = _reversed_pair()
+	_tp.reverse(p[0], p[1])   # nothing running
+	assert_bool(_tp.is_active()).is_false()
+	_tp.start(TransitionPlayer.Kind.RELEASE, p[0], p[1])
+	_tp.reverse(p[0], p[1])   # not a possess
+	assert_int(_tp.kind).is_equal(TransitionPlayer.Kind.RELEASE)
+	_tp.possess_turn_floor = true
+	_tp.start(TransitionPlayer.Kind.POSSESS, p[0], p[1])
+	var long_s: float = _tp.duration
+	assert_float(long_s).is_greater(0.5)
+	_tp.step(long_s - DT, p[0], p[1], 70.0, 70.0)
+	_tp.reverse(_tp.xform, p[0])
+	assert_float(_tp.duration).is_equal_approx(long_s - DT, 1e-4)   # not cut at possess_s
+	_tp.reverse(_tp.xform, p[0])   # already REVERSE: ignored
+	assert_float(_tp.duration).is_equal_approx(long_s - DT, 1e-4)

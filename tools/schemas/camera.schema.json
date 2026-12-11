@@ -227,6 +227,9 @@
             "hold_s"
           ],
           "properties": {
+            "_doc": {
+              "type": "string"
+            },
             "orbit_m": {
               "type": "number"
             },

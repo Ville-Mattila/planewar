@@ -13,7 +13,9 @@ var reduced_motion: bool = false
 var ground_radius: Callable = Callable()          ## (dir: Vector3) -> ground distance from the moon centre
 
 var _death: Dictionary = {}
-var _chase: Dictionary = {}
+var _omega: float = ChaseController.SPEC_DEFAULTS["spring_omega"]
+var _clearance: float = ChaseController.SPEC_DEFAULTS["clearance_m"]
+var _up_rate: float = deg_to_rad(ChaseController.SPEC_DEFAULTS["up_rate_max_dps"])   ## rad/s
 var _wreck: Vector3 = Vector3.ZERO
 var _off: Vector3 = Vector3.BACK
 var _off_vel: Vector3 = Vector3.ZERO
@@ -28,7 +30,10 @@ func _init(tuning: CameraTuning = null) -> void:
 
 func configure(tuning: CameraTuning) -> void:
 	_death = tuning.section("chase/death")
-	_chase = tuning.section("chase")
+	var chase: Dictionary = tuning.section("chase")
+	_omega = CameraTuning.as_num(chase, "spring_omega", ChaseController.SPEC_DEFAULTS["spring_omega"])
+	_clearance = CameraTuning.as_num(chase, "clearance_m", ChaseController.SPEC_DEFAULTS["clearance_m"])
+	_up_rate = deg_to_rad(CameraTuning.as_num(chase, "up_rate_max_dps", ChaseController.SPEC_DEFAULTS["up_rate_max_dps"]))
 
 
 ## Start on the wreck at `wreck` (world position) from the Chase camera's last pose `cam`.
@@ -83,8 +88,7 @@ func update(dt: float) -> void:
 	if horiz.length_squared() > 1e-6 and absf(height) < want_len:
 		# Keep the camera's elevation, close the arm to the orbit radius.
 		tgt = horiz.normalized() * sqrt(want_len * want_len - height * height) + n * height
-	var omega: float = CameraTuning.as_num(_chase, "spring_omega", 12.0)
-	var r: PackedVector3Array = CamMath.crit_damp(_off, _off_vel, tgt, omega, dt)
+	var r: PackedVector3Array = CamMath.crit_damp(_off, _off_vel, tgt, _omega, dt)
 	_off = r[0]
 	_off_vel = r[1]
 	_place(dt, n)
@@ -92,15 +96,14 @@ func update(dt: float) -> void:
 
 func _place(dt: float, n: Vector3) -> void:
 	var pos: Vector3 = _wreck + _off
-	var floor_r: float = _ground_r(pos) + CameraTuning.as_num(_chase, "clearance_m", 2.5)
+	var floor_r: float = _ground_r(pos) + _clearance
 	if pos.length() < floor_r:
 		pos = pos.normalized() * floor_r
 	var d: Vector3 = (_wreck - pos)
 	if d.length_squared() < 1e-6:
 		return
 	d = d.normalized()
-	var step: float = deg_to_rad(CameraTuning.as_num(_chase, "up_rate_max_dps", 300.0)) * dt
-	_up = CamMath.roll_toward(_up, n, d, step, 0.0)
+	_up = CamMath.roll_toward(_up, n, d, _up_rate * dt, 0.0)
 	xform = Transform3D(CamMath.view_basis(d, _up), pos)
 
 
