@@ -10210,7 +10210,10 @@
       "R0 C2-34",
       "01 ADR-09"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 275,
+    "notes": "assist tuning from AssistProfile/default_tuning (append-only wrappers)"
   },
   {
     "id": "UX-63",
