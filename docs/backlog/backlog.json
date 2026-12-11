@@ -9751,8 +9751,11 @@
       "sim/build/MODULE.md",
       "PR #259 Architect ruling"
     ],
-    "status": "todo",
-    "note": "Opus review (sim). Filed from the Architect ruling on PR #259 (UX-39)."
+    "status": "done",
+    "note": "Opus review (sim). Filed from the Architect ruling on PR #259 (UX-39).",
+    "merged": "2026-12-11",
+    "pr": 268,
+    "notes": "SimWorld.load_map marks Cold Trap cells in the build grid"
   },
   {
     "id": "AI-56",
