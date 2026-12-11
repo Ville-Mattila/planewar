@@ -126,3 +126,11 @@ func test_pick_under_ray_and_ai_capture() -> void:
 	var parsed: Dictionary = SituationCapture.parse(FileAccess.get_file_as_string(path))
 	assert_int(int(parsed.get("id", 0))).is_equal(ship)
 	assert_str(_dev.ai_capture(0)).is_empty()
+
+
+func test_launcher_scene_is_a_plain_mount_and_loads_the_dev_script() -> void:
+	var scene: PackedScene = load("res://scenes/app/dev_match.tscn") as PackedScene
+	assert_object(scene).is_not_null()
+	var root: Node = auto_free(scene.instantiate()) as Node
+	assert_bool(root is DevMatchLauncher).is_true()
+	assert_object(load(DevMatchLauncher.DEV_SCRIPT)).is_not_null()

@@ -7,6 +7,8 @@ const DEV_SCRIPT: String = "res://src/app/dev_match.gd"
 
 func _ready() -> void:
 	var s: GDScript = load(DEV_SCRIPT) as GDScript
-	var n: Node = s.new() as Node
-	n.name = "DevMatch"
-	add_child(n)
+	var inst: Variant = s.new()
+	if inst is Node:
+		var n: Node = inst
+		n.name = "DevMatch"
+		add_child(n)

@@ -56,7 +56,7 @@ func start(o: DevMatchOptions, content: ContentSet = null) -> Result:
 		return res
 	var _n: int = production.queue_all(controller, _content)
 	for r: String in production.rejected:
-		Log.warn(&"dev_match", "PRODUCE rejected: %s (needs content if the start funds cannot pay)" % r)
+		Log.info(&"dev_match", "PRODUCE not queued: %s" % r)
 	for _i: int in o.warp_ticks:
 		controller.tick_once()
 	_build_view()
@@ -98,6 +98,7 @@ func _build_view() -> void:
 
 
 func _step_camera(delta: float) -> void:
+	orbit.controller.ground_h = controller.terrain().height_at(orbit.controller.d_f)   # the orbit pose is relative to the ground under its focus
 	chase.step(delta)
 
 
