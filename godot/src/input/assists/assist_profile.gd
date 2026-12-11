@@ -19,19 +19,24 @@ var bomb_release: bool = false           # FULL only (C3-23)
 var aim_assist_deg: float = 0.0          # FULL 6, STANDARD 3, RAW 0
 var aim_assist_k: float = 0.0            # FULL 0.4, STANDARD 0.25
 var invert_pitch: bool = false
-var theta_trim_deg: float = 4.0          # auto-level nose trim per ship (default 4 deg)
-var level_delay_s: float = 0.25          # neutral time before auto-level / cruise engage
-var throttle_gain_mps: float = 15.0      # thrust = clamp((v* - v_fwd) / 15, 0, 1)
-var throttle_brake_mps: float = 25.0     # BRAKE when v_fwd - v* > 25
-var aim_range_m: float = 800.0           # AimAssist candidate range
-var aim_hold_s: float = 0.5              # AimAssist stays on this long after FIRE1 is released
-var aim_oppose: float = 0.5              # AimAssist yields to opposing input above this
-var cruise_heading_gain: float = 1.0     # bank target per radian of heading error
-var cruise_max_bank_deg: float = 30.0
-var cruise_alt_gain_deg_per_m: float = 0.1
-var cruise_max_climb_deg: float = 15.0
-var cruise_yaw_span_deg: float = 10.0
-var cruise_yaw_coord: float = 0.3
+var theta_trim_deg: float = 0.0          # auto-level nose trim per ship (default 4 deg)
+var level_delay_s: float = 0.0          # neutral time before auto-level / cruise engage
+var throttle_gain_mps: float = 0.0      # thrust = clamp((v* - v_fwd) / 15, 0, 1)
+var throttle_brake_mps: float = 0.0     # BRAKE when v_fwd - v* > 25
+var aim_range_m: float = 0.0           # AimAssist candidate range
+var aim_hold_s: float = 0.0              # AimAssist stays on this long after FIRE1 is released
+var aim_oppose: float = 0.0              # AimAssist yields to opposing input above this
+var cruise_heading_gain: float = 0.0     # bank target per radian of heading error
+var cruise_max_bank_deg: float = 0.0
+var cruise_alt_gain_deg_per_m: float = 0.0
+var cruise_max_climb_deg: float = 0.0
+var cruise_yaw_span_deg: float = 0.0
+var cruise_yaw_coord: float = 0.0
+
+
+## A fresh profile holds the 06 s3.6 default numbers (`default_tuning()`), so the values exist once.
+func _init() -> void:
+	_apply_numbers(self, {})
 
 
 ## The 06 s3.6 values in the shape of `defs/assists.json`: the defaults `build` applies and the fallback of any key a

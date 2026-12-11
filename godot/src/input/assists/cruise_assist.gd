@@ -16,8 +16,15 @@ static func capture(st: AssistState, ctx: AssistContext) -> void:
 	st.cruise_on = true
 
 
-## Holds the captured heading and altitude (gains and nose trim from `profile`): writes roll, pitch, yaw (thrust is the caller's, via `speed_target`).
-static func apply(st: AssistState, ctx: AssistContext, profile: AssistProfile, out: PilotInput) -> void:
+## Holds the captured heading and altitude: writes roll, pitch, yaw (thrust is the caller's, via `speed_target`).
+static func apply(st: AssistState, ctx: AssistContext, trim_rad: float, out: PilotInput) -> void:
+	var p: AssistProfile = AssistProfile.new()
+	p.theta_trim_deg = rad_to_deg(trim_rad)
+	apply_profile(st, ctx, p, out)
+
+
+## `apply` with gains and nose trim from the profile (UX-62).
+static func apply_profile(st: AssistState, ctx: AssistContext, profile: AssistProfile, out: PilotInput) -> void:
 	var trim_rad: float = deg_to_rad(profile.theta_trim_deg)
 	var max_bank: float = deg_to_rad(profile.cruise_max_bank_deg)
 	var max_climb: float = deg_to_rad(profile.cruise_max_climb_deg)

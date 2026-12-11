@@ -75,20 +75,20 @@ func test_aim_assist_reads_range_hold_and_oppose_from_the_profile() -> void:
 	c.targets_vel = PackedVector3Array([Vector3.ZERO])
 	var p: AssistProfile = AssistProfile.build(-1, PAD, false, FULL_PREFS)
 	var out: PilotInput = PilotInput.new()
-	AimAssist.apply(c, p, 0.0, out)
+	AimAssist.apply_profile(c, p, 0.0, out)
 	assert_float(out.yaw).is_less(0.0)
 	p.aim_range_m = 300.0   # target now out of range
 	out = PilotInput.new()
-	AimAssist.apply(c, p, 0.0, out)
+	AimAssist.apply_profile(c, p, 0.0, out)
 	assert_float(out.yaw).is_equal(0.0)
 	p.aim_range_m = 800.0
 	p.aim_hold_s = 2.0
 	out = PilotInput.new()
-	AimAssist.apply(c, p, 1.5, out)
+	AimAssist.apply_profile(c, p, 1.5, out)
 	assert_float(out.yaw).is_less(0.0)
 	p.aim_oppose = 0.9
 	out = AssistKit.raw(0.0, 0.8)   # 0.8 no longer counts as strong opposing input
-	AimAssist.apply(c, p, 0.0, out)
+	AimAssist.apply_profile(c, p, 0.0, out)
 	assert_float(out.yaw).is_less(0.8)
 
 
@@ -100,10 +100,10 @@ func test_cruise_reads_its_gains_from_the_profile() -> void:
 	var p: AssistProfile = AssistProfile.build(-1, PAD, false, FULL_PREFS)
 	p.theta_trim_deg = 0.0
 	var a: PilotInput = PilotInput.new()
-	CruiseAssist.apply(st, c, p, a)
+	CruiseAssist.apply_profile(st, c, p, a)
 	p.cruise_yaw_coord = 0.6
 	var b: PilotInput = PilotInput.new()
-	CruiseAssist.apply(st, c, p, b)
+	CruiseAssist.apply_profile(st, c, p, b)
 	assert_float(b.yaw).is_equal_approx(a.yaw * 2.0, 0.0001)
 
 
@@ -117,3 +117,37 @@ func test_a_changed_assists_json_changes_the_content_hash() -> void:
 	t["aim_range_m"] = 801
 	texts["assists.json"] = JSON.stringify(t)
 	assert_bool(ContentHash.hash_texts(texts) == before).is_false()
+
+
+func test_a_fresh_profile_equals_default_tuning() -> void:
+	var p: AssistProfile = AssistProfile.new()
+	var d: Dictionary = AssistProfile.default_tuning()
+	var c: Dictionary = d["cruise"]
+	assert_float(p.theta_trim_deg).is_equal(float(d["theta_trim_deg"]))
+	assert_float(p.level_delay_s).is_equal(float(d["level_delay_s"]))
+	assert_float(p.throttle_gain_mps).is_equal(float(d["throttle_gain_mps"]))
+	assert_float(p.throttle_brake_mps).is_equal(float(d["throttle_brake_mps"]))
+	assert_float(p.aim_range_m).is_equal(float(d["aim_range_m"]))
+	assert_float(p.aim_hold_s).is_equal(float(d["aim_hold_s"]))
+	assert_float(p.aim_oppose).is_equal(float(d["aim_oppose"]))
+	assert_float(p.cruise_heading_gain).is_equal(float(c["heading_gain"]))
+	assert_float(p.cruise_max_bank_deg).is_equal(float(c["max_bank_deg"]))
+	assert_float(p.cruise_alt_gain_deg_per_m).is_equal(float(c["alt_gain_deg_per_m"]))
+	assert_float(p.cruise_max_climb_deg).is_equal(float(c["max_climb_deg"]))
+	assert_float(p.cruise_yaw_span_deg).is_equal(float(c["yaw_span_deg"]))
+	assert_float(p.cruise_yaw_coord).is_equal(float(c["yaw_coord"]))
+
+
+func test_deprecated_wrappers_match_the_profile_forms() -> void:
+	var c: AssistContext = AssistKit.ctx(0.0, 0.0)
+	c.targets_pos = PackedVector3Array([c.pos + Vector3(30.0, 0.0, -400.0)])
+	c.targets_vel = PackedVector3Array([Vector3.ZERO])
+	var p: AssistProfile = AssistProfile.new()
+	p.aim_assist_deg = 6.0
+	p.aim_assist_k = 0.4
+	var a: PilotInput = PilotInput.new()
+	var b: PilotInput = PilotInput.new()
+	AimAssist.apply(c, 6.0, 0.4, 0.0, a)
+	AimAssist.apply_profile(c, p, 0.0, b)
+	assert_float(a.yaw).is_equal(b.yaw)
+	assert_vector(AimAssist.pick(c, deg_to_rad(6.0))).is_equal(AimAssist.pick_within(c, deg_to_rad(6.0), p.aim_range_m))

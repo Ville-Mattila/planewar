@@ -26,13 +26,13 @@ static func apply(raw: PilotInput, ctx: AssistContext, profile: AssistProfile, s
 		state.cruise_on = false
 	var trim: float = deg_to_rad(profile.theta_trim_deg)
 	if cruising:
-		CruiseAssist.apply(state, ctx, profile, raw)
+		CruiseAssist.apply_profile(state, ctx, profile, raw)
 	elif engaged and profile.auto_level:
 		AutoLevel.apply(phi, AssistMath.pitch_angle(ctx.basis, n), ctx.vel.dot(n), trim, raw)
 	if engaged and (cruising or profile.auto_level):
 		state.aim = Vector3.ZERO   # MOUSE_AIM restarts from the nose when the pilot moves again
 	_thrust(raw, ctx, profile, state)
-	AimAssist.apply(ctx, profile, state.fire_s, raw)
+	AimAssist.apply_profile(ctx, profile, state.fire_s, raw)
 	gate_buttons(raw, ctx, profile)
 	return raw
 
