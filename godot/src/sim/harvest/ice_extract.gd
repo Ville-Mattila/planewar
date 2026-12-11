@@ -83,7 +83,8 @@ func _extract(e: int, node: int, dt: float) -> void:
 	if node >= 0:
 		var sd: StructureDef = _defs.base.structure(_store.def_id[e])
 		var room: float = maxf(float(sd.buffer_ice) - _store.cargo[e], 0.0)
-		var take: float = minf(minf(nodes.rate_per_s[node] * dt, nodes.amount[node]), room)
+		var rate: float = nodes.rate_per_s[node] * _economy.cold_trap_mult(nodes.dirs[node])   # GD-33: sunlit trap sublimates
+		var take: float = minf(minf(rate * dt, nodes.amount[node]), room)
 		if take > 0.0:
 			nodes.amount[node] -= take
 			_store.cargo[e] += take
