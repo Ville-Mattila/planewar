@@ -27,7 +27,8 @@ func credit(team: int, ore: int, ice: int, player: int = -1) -> void         # c
 func try_pay(player: int, ore: int, ice: int) -> Pay                         # SHORT (pool), LOCKED (early share lock), else spends and grows `Build.spent_ore`
 func spend_locked(player: int, ore: int) -> bool                             # (GD-17) the early share lock would forbid `ore` more; auto-replenish checks it before queuing
 func refund(player: int, ore: int, ice: int) -> void                         # credit + lowers `Build.spent_ore` (S12 cancels)
-var sun_period_s: float                                                      # 0 = fixed sun +Z, > 0 moving (EconomyHub copies MatchRules.sun_period_s)
+var sun_period_s: float;  var sun_phase_deg: float;  var cold_trap_sunlit_mult: float   # 0 = fixed sun +Z, > 0 moving; phase at tick 0; Ice rate of a sunlit Cold Trap (EconomyHub copies MatchRules, the multiplier falling back to economy.json; GD-33)
+func cold_trap_mult(up: Vector3) -> float                                    # GD-33: cold_trap_sunlit_mult while the moving sun is up at `up`, else 1 (always 1 with a fixed sun); IceExtract scales the node rate by it
 func set_clock(tick: int) -> void;  func set_plateaus(centres: PackedVector3Array) -> void   # moving-sun refresh clock; unit-vector Plateau centres (GD-13)
 func production_speed(team: int) -> float                                    # max(production_min_speed, ratio)
 func tower_rates() -> PackedFloat32Array                                     # per team: ratio, 0 below tower_offline_ratio; cache only (step 9 safe)
@@ -46,8 +47,11 @@ var refill: bool                                                             # f
 func _init(store: EntityStore, defs: WorldDefs, hz: int)
 func step(tick: int, epoch: int) -> void                                     # rebuild when `epoch` (Economy.structure_epoch) or the structure count moved, then refill supplied towers
 func is_supplied(slot: int) -> bool                                          # unsupplied[slot] == 0
-class_name SunPath extends RefCounted                                        # GD-13; GD-33 adds phase and the terminator crossing
-static func dir_at(period_s: float, t_s: float) -> Vector3                   # +Z when period_s <= 0, else turning about X once per period from +Z
+class_name SunPath extends RefCounted                                        # GD-13; GD-33 (02 s8.3, s8.4, s16.3): phase, terminator crossing, sunlit Cold Trap rule
+static func dir_at(period_s: float, t_s: float, phase_deg: float = 0.0) -> Vector3   # +Z when period_s <= 0, else turning about X once per period from +Z advanced by phase_deg (GD-33)
+static func dir_at(period_s: float, t_s: float, phase_deg: float = 0.0) -> Vector3
+static func crossing_s(period_s: float, phase_deg: float, up: Vector3, setting: bool = true) -> float   # second in [0, period) the terminator crosses `up` (dusk / dawn); INF fixed sun or on the X axis
+static func sunlit_mult(period_s: float, t_s: float, phase_deg: float, up: Vector3, mult: float) -> float
 static func on_plateau(up: Vector3, centres: PackedVector3Array, radius_m: float) -> bool   # arc distance on the datum sphere
 static func load_plateaus(map_dir: String) -> PackedVector3Array         # GD-23: unit centres of the `plateau` named_features of `<dir>/features.json`; SimWorld.load_map feeds Economy.set_plateaus
 ```
@@ -85,5 +89,6 @@ Emits LOW_POWER, ALERT (LOW_POWER, STORAGE_FULL). Consumes nothing; `Constructio
 `godot/test/unit/sim/economy/test_supply_net.gd` (GD-18): root radius, Pylon chain, mid-chain cut on the next tick, root loss and relink, sites do not link, lone Pylon, Outpost root, teammate / enemy, refill to the pool and exact fractional ticks, unsupplied no refill and half rate, rebuild only on change, S4 + determinism.
 `godot/test/unit/sim/economy/test_economy.gd`: start kit, per-player start Ore, pay / refund / ledger, early share lock, caps clamp, power ratio, solar factor, trip time, trickle, determinism.
 `godot/test/unit/sim/economy/test_power.gd` (GD-13): solar factor at -1 / 0 / +0.25 / +1 degrees and on the Plateau, sun path, fade at night, ratio math, tower / shield rates, C-12, LOW_POWER wire, S4 + determinism with a moving sun.
+`godot/test/unit/sim/economy/test_sun_path.gd` (GD-33): dir_at with phase, dusk / dawn crossing within +-2 s of the configured phase (found by scanning the solar factor), INF cases, sunlit_mult, Ice rate halved while sunlit and full in the dark and under a fixed sun, S4 of the new rules.
 `godot/test/unit/sim/economy/test_self_repair.gd` (GD-16): rate floor, delay, Ore payment, hit restarts the delay, pause without Ore, unsupplied / site exclusions, S4 + determinism.
 `godot/test/unit/sim/economy/test_stockpiles.gd` (GD-11): caps, 60 Ore/min trickle, try_spend atomicity, STORAGE_FULL once per crossing, S4 flags, determinism, EventCodec round trip of the alert.

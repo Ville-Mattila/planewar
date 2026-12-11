@@ -40,6 +40,9 @@ func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, rules: Mat
 	build = Build.new(defs, store, players, terrain, rules)
 	economy = Economy.new(store, players, defs, rules.tick_hz, events, build)
 	economy.sun_period_s = rules.sun_period_s
+	economy.sun_phase_deg = rules.sun_phase_deg
+	economy.cold_trap_sunlit_mult = rules.cold_trap_sunlit_mult if rules.cold_trap_sunlit_mult >= 0.0 \
+			else (defs.economy.cold_trap_sunlit_mult if defs.economy != null else 1.0)
 	construction = Construction.new(store, players, defs, events, economy, build)
 	construction.applier = applier
 	production = Production.new(store, players, defs, rules, events, economy, applier)
