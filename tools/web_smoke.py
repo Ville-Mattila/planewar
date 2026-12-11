@@ -139,7 +139,13 @@ def make_handler(root: Path, verdict: Verdict):
             if self.path != PROBE_PATH:
                 self.send_error(404)
                 return
-            n = int(self.headers.get("Content-Length", "0"))
+            try:
+                n = int(self.headers.get("Content-Length", ""))
+                if n < 0:
+                    raise ValueError
+            except ValueError:
+                self.send_error(400, "missing or invalid Content-Length")
+                return
             try:
                 verdict.add(json.loads(self.rfile.read(n).decode("utf-8", "replace")))
             except ValueError:

@@ -25,6 +25,10 @@ try { localStorage.setItem('a', 'b'); console.log('Godot Engine v4.7.2 storage w
 """)
 
 
+BAD_SESSION = page("try { sessionStorage.setItem('a', 'b'); console.log('Godot Engine v4.7.2 session worked'); } catch (e) { throw e; }")
+BAD_CACHES = page("console.log('Godot Engine v4.7.2 caches'); var c = window.caches; console.log('caches reachable');")
+
+
 class InjectTests(unittest.TestCase):
     def test_probe_goes_first_in_head_and_is_idempotent(self):
         out = web_smoke.inject_probe("<html><head><title>x</title></head></html>")
@@ -77,6 +81,30 @@ class BrowserTests(unittest.TestCase):
 
     def test_storage_is_really_blocked(self):
         self.assertEqual(self.run_page(BAD_IDB_UNBLOCKED_USE), 1)
+
+
+    def test_session_storage_blocked(self):
+        self.assertEqual(self.run_page(BAD_SESSION), 1)
+
+    def test_caches_blocked(self):
+        self.assertEqual(self.run_page(BAD_CACHES), 1)
+
+
+class PostGuardTests(unittest.TestCase):
+    def test_missing_content_length_is_400(self):
+        import http.client
+        import threading
+        with tempfile.TemporaryDirectory() as d:
+            srv = web_smoke.http.server.ThreadingHTTPServer(("127.0.0.1", 0), web_smoke.make_handler(Path(d), web_smoke.Verdict()))
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+                c.putrequest("POST", web_smoke.PROBE_PATH)
+                c.putheader("Content-Length", "abc")
+                c.endheaders()
+                self.assertEqual(c.getresponse().status, 400)
+            finally:
+                srv.shutdown()
 
 
 class CliTests(unittest.TestCase):
