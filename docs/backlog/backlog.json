@@ -3090,7 +3090,8 @@
       " 03 s13",
       " 06 s8"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked"
   },
   {
     "id": "UX-03",
@@ -8722,8 +8723,10 @@
       "06 platforms",
       ".github/workflows"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 273,
+    "notes": "web-export headless smoke with storage blocked (engine boot); main-menu marker moved to APP-01"
   },
   {
     "id": "BUG-3",
