@@ -10,6 +10,7 @@ class_name SituationCapture extends RefCounted
 
 const VERSION: int = 1
 const ALL_KINDS: int = Spatial.MASK_SHIP | Spatial.MASK_GROUND | Spatial.MASK_STRUCTURE
+## A debug capture window in metres (how far around the entity the dump looks); not a balance value, no sim reads it.
 const DEFAULT_RADIUS_M: float = 2000.0
 
 
@@ -30,9 +31,18 @@ static func capture(view: SimView, st: AiState, id: int, radius_m: float = DEFAU
 	out["others"] = others
 	var pad: int = view.nearest_friendly_pad(id)
 	out["pad"] = {"id": pad, "occupant": view.pad_occupant(pad)} if pad != 0 else null
+	if pad != 0 and view.alive(pad) and not _listed(others, pad):
+		others.append(entity(view, pad, team))   # a pad beyond the window is still needed by the brain (home / RETURN)
 	var s: int = EntityId.slot(id)
 	out["expect"] = {"mode": st.mode[s], "target": st.target[s]}
 	return out
+
+
+static func _listed(others: Array, id: int) -> bool:
+	for o: Variant in others:
+		if inum(dict_of(o), "id") == id:
+			return true
+	return false
 
 
 static func to_json(situation: Dictionary) -> String:

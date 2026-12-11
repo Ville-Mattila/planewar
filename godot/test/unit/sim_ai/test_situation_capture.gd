@@ -147,3 +147,19 @@ func test_replay_without_the_enemy_in_view_drops_the_target() -> void:
 	var r: Dictionary = SituationReplay.replay(d)
 	assert_int(r["target"] as int).is_equal(0)
 	assert_int(r["mode"] as int).is_not_equal(AiTag.Tag.ENGAGE)
+
+
+# A pad outside the capture window is still recorded, so FakeSimView places it where it was, not at the origin.
+func test_a_pad_beyond_the_radius_is_still_captured_with_its_position() -> void:
+	var f: Array = _fight()
+	var w: SimWorld = f[0] as SimWorld
+	var dart: int = f[2] as int
+	var pad: int = w.view().nearest_friendly_pad(dart)
+	assert_int(pad).is_not_equal(0)
+	var cap: Dictionary = SituationCapture.capture(w.view(), (f[1] as AiDriver).state, dart, 10.0)
+	assert_int(SituationCapture.inum(SituationCapture.dict(cap, "pad"), "id")).is_equal(pad)
+	var fake: FakeSimView = FakeSimView.new()
+	var _id: int = fake.load_situation(SituationCapture.parse(SituationCapture.to_json(cap)))
+	assert_bool(fake.alive(pad)).is_true()
+	assert_vector(fake.pos(pad)).is_equal(w.view().pos(pad))
+	assert_vector(fake.pos(pad)).is_not_equal(Vector3.ZERO)
