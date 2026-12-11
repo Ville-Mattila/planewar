@@ -140,7 +140,7 @@ func is_paused() -> bool;  func set_paused(on: bool) -> void
 const CHASE_HUD_SCENE: String;  var hud_host: ChaseHudHost               # UX-54
 func attach_hud(root: HudRoot) -> ChaseHudHost   # single-call (a second call returns the existing host, no duplicate HUD or connections); instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
 func apply_settings(prefs: Dictionary) -> void                          # InputRouter.set_assist_profile; also on input_class_changed
-class_name MatchView extends Node3D          # UX-65: the 03 s10.2 client frame loop of a running match (scenes/app/match.tscn); builds sky, planet, pools, audio; _process drives them
+class_name MatchView extends Node3D          # UX-65: the 03 s10.2 client frame loop of a running match (mount scene `scenes/app/match.tscn`: a plain Node3D, no script, because a script-bearing scene makes the exporter load the whole sim script graph and leak it at exit; the app adds `MatchView.new()` under it); builds sky, planet, pools, audio; _process drives them
 const TIER_ID: String; const VFX_SLOTS: int; const PROJECTILE_RANGE_M: float; const ALL_TEAMS_MASK: int; const DEFAULT_FOV_DEG: float   # "medium" until TA-31
 var controller: MatchController; var content: ContentSet; var camera: Camera3D; var sun_dir: Vector3; var tier: QualityTierDef
 var renderer: PlanetRenderer; var entity_pool: EntityViewPool; var projectiles: ProjectilePools; var trails: TrailPool; var decals: DecalPool

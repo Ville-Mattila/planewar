@@ -1,5 +1,5 @@
 class_name MatchView extends Node3D
-## UX-65: the 03 s10.2 client frame loop of a running offline match, in `scenes/app/match.tscn`. `bind` takes the match
+## UX-65: the 03 s10.2 client frame loop of a running offline match, mounted under `scenes/app/match.tscn` (a plain Node3D: a script on it makes the export load the sim graph and fail CI). `bind` takes the match
 ## controller (its `SimView`, `Terrain`, local slot, drained events, possessed render pose), the `ContentSet` and the
 ## active `Camera3D`; it builds the sky and light, the planet renderer, `EntityViewPool`, the projectile / trail /
 ## decal pools, `VfxPool` / `DebrisPool`, `WeaponVfxDriver` and the audio runtime. `_process` runs, in order: local
