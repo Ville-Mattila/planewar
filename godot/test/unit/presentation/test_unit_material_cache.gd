@@ -75,3 +75,15 @@ func test_build_material_is_a_fresh_duplicate_with_progress() -> void:
 	assert_float(float(a.get_shader_parameter(&"build_progress"))).is_equal_approx(0.4, 1e-6)
 	assert_float(float(shared.get_shader_parameter(&"build_progress"))).is_equal(1.0)
 	assert_int(cache.size()).is_equal(1)
+
+
+func test_configure_build_retargets_one_material_in_place() -> void:
+	var m: ShaderMaterial = UnitMaterialCache.new().build_material(1, 0.2)
+	UnitMaterialCache.configure_build(m, 5, 0.7)
+	assert_float(float(m.get_shader_parameter(&"build_progress"))).is_equal_approx(0.7, 1e-6)
+	assert_int(int(m.get_shader_parameter(&"team_index"))).is_equal(5)
+	var col: Color = m.get_shader_parameter(&"team_color")
+	assert_bool(col.is_equal_approx(UnitMaterialCache.team_color(5))).is_true()
+	UnitMaterialCache.configure_build(m, 99, 3.0)
+	assert_float(float(m.get_shader_parameter(&"build_progress"))).is_equal(1.0)
+	assert_int(int(m.get_shader_parameter(&"team_index"))).is_equal(UnitMaterialCache.TEAM_COUNT - 1)
