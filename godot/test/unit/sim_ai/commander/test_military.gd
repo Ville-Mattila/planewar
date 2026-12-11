@@ -3,9 +3,23 @@ extends GdUnitTestSuite
 ## per-tier rows, class bits, reach) and its null paths; `Squad` bytes and losses; `ForcePool.pick` (nearest first,
 ## the reach rule on fuel for raids and on a full tank for sieges, need / minimum / cap, nothing kept on a failure) and
 ## `reach_max`; `MilitaryManager` book raid requests and S4 bytes; `CommanderBrain` FORMAT 2 carries the military
-## section.
+## section; R0 A-184: an empty `muster` builds params and the manager issues no PRODUCE; MM6: the defence response
+## GUARDs the hottest own structure with the free fighters near it, past a hotter Harvester-only cell (a world, `think`
+## called on a recording sink).
 
 const HZ: int = 30
+const SLOTS: PackedInt32Array = [0, 2]
+
+
+## Records every command; accepts all (the manager's view of the sim; nothing reaches the world).
+class RecSink extends CommandSinkBase:
+	var cmds: Array[Command] = []
+
+	func submit(cmd: Command) -> CommandResult:
+		cmds.append(cmd)
+		var r: CommandResult = CommandResult.new()
+		r.code = CommandResult.Code.ACCEPTED
+		return r
 
 
 func _block() -> Dictionary:
@@ -230,3 +244,127 @@ func test_the_commander_bytes_carry_the_military_section() -> void:
 	old[0] = 1                                                                # FORMAT 1 (no military section)
 	assert_bool(cb2.deserialize(old)).is_false()
 	assert_int(cb2.military._req_n[0]).is_equal(0)                            # a refusal resets the manager
+
+
+func test_an_empty_muster_builds_params_and_produces_nothing() -> void:
+	var b: Dictionary = _block()
+	b["muster_reserve_ore"] = 0                                               # the funds the book leaves never block it
+	b["muster"] = {}
+	var p: MilitaryParams = MilitaryParams.from_dict(b, Ai16Kit.content(), HZ)
+	assert_object(p).is_not_null()
+	assert_int(p.muster_defs.size()).is_equal(0)
+	var w: SimWorld = Ai27Kit.world(27, SLOTS, [&"vanguard", &"bulwark"])
+	var d: AiDriver = Ai27Kit.driver(w, SLOTS, 2)
+	var _h: int = Ai27Kit.run(w, 3 * HZ)
+	var index: Dictionary = Ai16Kit.content().entity_index
+	var empty: RecSink = _think_twice(w, d, MilitaryManager.new(p, Ai23Kit.sites(), 60.0, HZ, index))
+	assert_int(_count(empty, Command.Kind.PRODUCE)).is_equal(0)
+	b["muster"] = {"scout": 2}                                                # control: a muster produces on the same state
+	var q: MilitaryParams = MilitaryParams.from_dict(b, Ai16Kit.content(), HZ)
+	var some: RecSink = _think_twice(w, d, MilitaryManager.new(q, Ai23Kit.sites(), 60.0, HZ, index))
+	assert_int(_count(some, Command.Kind.PRODUCE)).is_greater(0)
+
+
+func test_the_defence_response_guards_the_hottest_structure() -> void:
+	var w: SimWorld = Ai27Kit.world(27, SLOTS, [&"vanguard", &"bulwark"], &"skirmish", PackedInt32Array(), true)
+	var d: AiDriver = Ai27Kit.driver(w, SLOTS, 2)
+	var team: int = w.view().player_state(0).team
+	var perc: Perception = d.perception(team)
+	var _h: int = Ai27Kit.run(w, 2 * HZ)
+	var core: int = _own_core(perc)
+	assert_int(core).is_not_equal(-1)
+	var c: ContentSet = Ai16Kit.content()
+	var up: Vector3 = perc.own_pos[core].normalized()
+	for k: int in 2:
+		var dir: Vector3 = (up + Sphere.tangent_frame(up).x * (float(k + 1) * 400.0 / Sphere.PLANET_RADIUS)).normalized()
+		var at: Vector3 = dir * (Sphere.PLANET_RADIUS + w.terrain().height_at(dir) + 150.0)
+		var cmd: Command = CommandPayload.debug_spawn(0, int(c.entity_index[&"dart"]), 0, team, at, Vector3.ZERO,
+				Sphere.tangent_frame(dir).y)
+		assert_int(w.apply_command(cmd).code).is_equal(CommandResult.Code.ACCEPTED)
+	_h = Ai27Kit.run(w, 2 * HZ)
+	core = _own_core(perc)
+	var calm: RecSink = _think_once(w, d, _manager())
+	assert_int(_guards(calm, 0)).is_equal(0)                                  # no pressure: no GUARD
+	var tmap: ThreatMap = d.threat_map(team)
+	tmap.ch[ThreatMap.AIR_DECK * ThreatMap.CELLS + perc.own_cell[core]] = 1000.0
+	var bare: int = _cell_without_structures(perc)                           # a hotter own cell with no structure in it
+	tmap.ch[ThreatMap.OWN_VALUE * ThreatMap.CELLS + bare] = 100.0           # (a Harvester line)
+	tmap.ch[ThreatMap.AIR_DECK * ThreatMap.CELLS + bare] = 5000.0
+	assert_int(tmap.hottest_own_cell()).is_equal(bare)
+	var m: MilitaryManager = _manager()
+	var hot: RecSink = _think_once(w, d, m)
+	assert_int(_guards(hot, perc.own_id[core])).is_equal(1)
+	assert_int(m.st_guards[0]).is_equal(1)
+	assert_int(_order_ids(hot, OrderSpec.Kind.GUARD).size()).is_equal(2)      # both darts within defence_radius_m
+
+
+# Slot 0's own-asset index of its Core in `perc`; -1 when none.
+func _own_core(perc: Perception) -> int:
+	return _own_of(perc, &"core")
+
+
+func _cell_without_structures(perc: Perception) -> int:
+	for c: int in ThreatMap.CELLS:
+		var free: bool = true
+		for i: int in perc.n_own:
+			free = free and not (perc.own_cell[i] == c and perc.own_def[i] >= DefRanges.STRUCTURE_BASE)
+		if free:
+			return c
+	return -1
+
+
+func _own_of(perc: Perception, def: StringName) -> int:
+	for i: int in perc.n_own:
+		if perc.own_def[i] == _def(def):
+			return i
+	return -1
+
+
+# `m` thinks for slot 0 (handed over) on a recording sink now and one muster period later.
+func _think_twice(w: SimWorld, d: AiDriver, m: MilitaryManager) -> RecSink:
+	var rec: RecSink = _think_once(w, d, m)
+	_bind(w, d, rec, w.tick() + m.prm.muster_ticks)
+	m.think(0, 0, 2, w.tick() + m.prm.muster_ticks, w.view(), d.perception(0), d.threat_map(0), Ai27Kit.commander(d).host, true)
+	return rec
+
+
+func _think_once(w: SimWorld, d: AiDriver, m: MilitaryManager) -> RecSink:
+	var rec: RecSink = RecSink.new()
+	_bind(w, d, rec, w.tick())
+	m.think(0, 0, 2, w.tick(), w.view(), d.perception(0), d.threat_map(0), Ai27Kit.commander(d).host, true)
+	return rec
+
+
+func _bind(w: SimWorld, d: AiDriver, rec: RecSink, tick: int) -> void:
+	var sink: CommandSink = CommandSink.new()
+	sink.bind(rec)
+	var done: PackedInt32Array = PackedInt32Array()                           # every prerequisite met (the sim stays the judge)
+	var _r: int = done.resize(DefRanges.END)
+	done.fill(1)
+	Ai27Kit.commander(d).host.bind_think(w.view(), sink, d.perception(0), 0, tick, 8, done)
+
+
+func _count(rec: RecSink, kind: Command.Kind) -> int:
+	var n: int = 0
+	for cmd: Command in rec.cmds:
+		n += 1 if cmd.kind == kind else 0
+	return n
+
+
+# GUARD orders on `target` (0: any target).
+func _guards(rec: RecSink, target: int) -> int:
+	var n: int = 0
+	for cmd: Command in rec.cmds:
+		if cmd.kind == Command.Kind.ORDER and cmd.payload[0] == OrderSpec.Kind.GUARD:
+			var k: int = cmd.payload[3]
+			n += 1 if target == 0 or cmd.payload.decode_u32(4 + 4 * k) == target else 0
+	return n
+
+
+func _order_ids(rec: RecSink, kind: int) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for cmd: Command in rec.cmds:
+		if cmd.kind == Command.Kind.ORDER and cmd.payload[0] == kind:
+			for i: int in cmd.payload[3]:
+				var _a: bool = out.push_back(cmd.payload.decode_u32(4 + 4 * i))
+	return out

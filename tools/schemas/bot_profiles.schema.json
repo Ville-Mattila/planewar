@@ -228,6 +228,7 @@
           "$ref": "#/$defs/doc"
         },
         "raid_period_s": {
+          "$comment": "R0 A-184: an A-182 mirror of the bot_profiles tier rows (order easy, normal, hard, brutal); the row is authoritative",
           "type": "array",
           "items": {
             "type": "number",
@@ -237,6 +238,7 @@
           "maxItems": 4
         },
         "siege_period_s": {
+          "$comment": "R0 A-184: an A-182 mirror of the bot_profiles tier rows (order easy, normal, hard, brutal); the row is authoritative",
           "type": "array",
           "items": {
             "type": "number",
@@ -246,6 +248,7 @@
           "maxItems": 4
         },
         "concurrent_squads": {
+          "$comment": "R0 A-184: an A-182 mirror of the bot_profiles tier rows (order easy, normal, hard, brutal); the row is authoritative",
           "type": "array",
           "items": {
             "type": "integer",
@@ -425,12 +428,12 @@
           "minimum": 0
         },
         "muster": {
+          "$comment": "R0 A-184: deprecated tier-independent stand-in for 05 s7.7; {} is valid and inert (AI-26 empties it); the key stays (10 s4.1)",
           "type": "object",
           "additionalProperties": {
             "type": "integer",
             "minimum": 0
-          },
-          "minProperties": 1
+          }
         },
         "muster_period_s": {
           "type": "number",

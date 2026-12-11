@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
 ## AI-27 acceptance soak (05 s13 AI-27): a 4-bot, 20-minute free-for-all on cradle built the shipped way
 ## (`AiSession.make`, shipped defs; slots 0 / 2 / 4 / 6, doctrines vanguard / bulwark / foundry / vanguard, Hard
-## cadence, seed 27): every bot launches at least 3 raids and at least 1 siege. Prints the per-bot counts (raids,
-## raids that reached STRIKE, sieges, sieges that reached STRIKE, aborts, muster PRODUCE commands, defence GUARDs),
+## cadence, seed 27): every bot launches at least 3 raids and at least 1 siege. Prints the per-bot counts (raids
+## launched / reached STRIKE, sieges launched / reached STRIKE, aborts fired in INGRESS / in STRIKE, muster PRODUCE
+## commands, defence GUARDs),
 ## cross-team hits and the wall time. Dev-box soak (about 1 min wall); not in the CI gdUnit shards (CI proves the raid
 ## launch in test/sim/ai/test_ai27_raid_launch.gd).
 ## timing: wall time is report-only (R0 B.17 A-97)
@@ -30,7 +31,7 @@ func test_four_bots_raid_and_siege_in_twenty_minutes() -> void:
 func _line(mm: MilitaryManager) -> String:
 	var s: String = ""
 	for slot: int in SLOTS:
-		s += "| s%d raids %d/%d sieges %d/%d aborts %d musters %d guards %d " % [slot, mm.st_raids[slot],
-				mm.st_raid_strikes[slot], mm.st_sieges[slot], mm.st_siege_strikes[slot], mm.st_aborts[slot],
-				mm.st_musters[slot], mm.st_guards[slot]]
+		s += "| s%d raids %d/%d sieges %d/%d aborts %d/%d musters %d guards %d " % [slot, mm.st_raids[slot],
+				mm.st_raid_strikes[slot], mm.st_sieges[slot], mm.st_siege_strikes[slot],
+				mm.st_aborts[slot] - mm.st_aborts_strike[slot], mm.st_aborts_strike[slot], mm.st_musters[slot], mm.st_guards[slot]]
 	return s

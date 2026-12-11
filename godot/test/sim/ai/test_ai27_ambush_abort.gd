@@ -3,7 +3,8 @@ extends GdUnitTestSuite
 ## and 2 (seed 27, Hard cadence, DEBUG_SPAWN allowed). Once a raid flies INGRESS, enemy flak batteries and autocannon
 ## turrets are spawned on its route ahead of the leader, inside its team's sight. The route risk then rises above
 ## `abort_risk_mult` x the plan (+ `abort_risk_floor_dps`; or the losses pass `abort_loss_frac`): the squad aborts
-## (EGRESS, `aborted`, the bot's abort counter), and its members fly the bot's MOVE back to the rally point. A control
+## (EGRESS, `aborted`, the bot's abort counter), and its members fly the bot's MOVE back to the rally point (or already
+## its RETURN home: an abort near the rally point ends EGRESS on the next think). A control
 ## run without the ambush keeps the same squad from aborting over the same span.
 ## timing: runaway guards only (R0 B.17 A-97)
 
@@ -32,9 +33,10 @@ func test_an_ambush_on_the_route_aborts_the_raid() -> void:
 	var back: int = 0
 	for id: int in q.members:
 		var h: OrderSpec = w.view().order_head(id)
-		if h != null and h.kind == OrderSpec.Kind.MOVE and h.issuer == q.slot and h.point.is_equal_approx(q.rally):
-			back += 1
-	assert_int(back).override_failure_message("members flying back to the rally: %d of %d" % [back, q.members.size()]).is_equal(q.members.size())
+		var to_rally: bool = h != null and h.kind == OrderSpec.Kind.MOVE and h.point.is_equal_approx(q.rally)
+		if h != null and h.issuer == q.slot and (to_rally or h.kind == OrderSpec.Kind.RETURN):
+			back += 1                                         # EGRESS: the rally point, then home once the leader is there
+	assert_int(back).override_failure_message("members flying back (rally point or home): %d of %d" % [back, q.members.size()]).is_equal(q.members.size())
 
 
 func test_without_the_ambush_the_same_raid_flies_on() -> void:
