@@ -10225,7 +10225,10 @@
       "godot/src/presentation/audio/MODULE.md",
       "godot/src/presentation/planet/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-11",
+    "pr": 270,
+    "notes": "MatchView runs the 03 s10.2 frame loop (plain match.tscn mount + MatchView.new())"
   },
   {
     "id": "UX-66",
