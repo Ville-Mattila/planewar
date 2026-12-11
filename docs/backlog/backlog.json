@@ -4027,7 +4027,10 @@
       "07 s4",
       " 07 ART-34"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 282,
+    "notes": "build-progress shader state via EntityViewPool (no extra draws); wreck readability left to the art pass"
   },
   {
     "id": "ART-36",
