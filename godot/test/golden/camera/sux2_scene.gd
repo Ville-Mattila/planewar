@@ -215,7 +215,7 @@ func _process(delta: float) -> void:
 	metrics.add(rig.xform, flight.ground_radius(rig.xform.origin), dt if not rig.tr.reduced else 0.0)
 	if metrics.fast_frames > fast0:
 		print("SUX2_FAST t=%.2f tier=%s peek=%s transition=%s turn_deg=%.0f T=%.2f rot_deg=%.1f" % [_clock, Sux2Rig.Tier.keys()[rig.tier],
-			rig.peeking, Sux2Transition.Kind.keys()[rig.tr.kind] if rig.tr.is_active() else "-", rad_to_deg(rig.tr.turn),
+			rig.peeking, TransitionPlayer.Kind.keys()[rig.tr.kind] if rig.tr.is_active() else "-", rad_to_deg(rig.tr.turn),
 			rig.tr.duration, metrics.last_rot_deg])
 	_frame += 1
 	if _frame > 30:

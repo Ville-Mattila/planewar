@@ -1,0 +1,8 @@
+{
+  "_doc": "06 s8 static screens (UX-25): main menu, skirmish setup, campaign map, briefing, replays, about. min_players and web_default_players are the setup floor and default (06 s8 'web and mobile default to 1v1 / 2v2'; 1v1 is 2 players). replay_cap is the local .pwr cap (06 s8 Replays, NET-42: 20 files). assist_ids are the Assist toggles of 06 s8 campaign map and A11Y-12 (auto-level, aim assist, auto-throttle, auto-dock, bomb release); all start off here, the Gameplay settings own the class defaults. Caps values come from match_rules.json (caps.lite), not from this file.",
+  "min_players": 2,
+  "web_default_players": 2,
+  "replay_cap": 20,
+  "assist_ids": ["auto_level", "aim_assist", "auto_throttle", "auto_dock", "bomb_release"],
+  "mission_ids": ["m1", "m2", "m3"]
+}

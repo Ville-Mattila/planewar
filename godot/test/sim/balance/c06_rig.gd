@@ -36,10 +36,19 @@ var n_gun: int = 0                     # SC-53 variant (BUG-2): autocannon_turre
 var flak_ammo0: int = 0
 var flak_shells: int = 0               # shells the Flak spent (ammo drop) by the end of the run
 var in_range_with_bombs: bool = false  # the Bomber was within flak_gun range_m of the Flak with its bombs aboard
+var hold_run: bool = false             # A-174: the Bomber's attack_run.abort_hp01 and rtb.hp01 are pinned to 0 (the held 600 m legs)
+var first_step: int = -1               # first AttackRun step after the ATTACK order (RUN_IN expected: R2 from the start)
+var prev_step: int = -1                # AttackRun step on the previous tick
+var step_before_abort: int = -1        # AttackRun step on the tick before F_ABORTED was first seen
+var hp_at_abort: float = NAN           # hp01 on the tick F_ABORTED was first seen
+var hp_at_release: float = NAN         # hp01 on the release tick
 
 
 ## `rel_m` > 0 flies every attack band at that height (the C-06 setup, the Bomber 600 m over the Flak); 0 keeps the
 ## brain's own bands (05 s6.3: the DECK band, 60 m, once it knows a Flak covers the target).
+## A-174: `hold` (with `rel_m` > 0) also builds the Bomber brain from a copy of ap_bomber with attack_run.abort_hp01 and
+## rtb.hp01 at 0, so the Bomber is held on its run as 02 s18.3 / s10.4 say; `hold` false keeps the shipped hull rules
+## (the control leg: the Bomber aborts in R2 at hp01 < abort_hp01).
 ## A-139: the tolerance on the held height is the altitude law's own saturation error, vz_max_mps / kp_alt of the Bomber's
 ## guidance block (the altitude error at which the climb command reaches its cap), not a free number.
 static func rel_tol_m() -> float:
@@ -66,11 +75,25 @@ static func _flak_sensor_m() -> float:
 	return 0.0
 
 
-func build(seed_value: int, n_flak: int, rel_m: float = 0.0) -> void:
+## The pinned Bomber brain: a deep copy of the ap_bomber record with the two hull rules at 0. rtb.hp01 is copied into
+## LandingPilot's table when the brain is built, so the pin has to be in the record the brain is built from.
+static func held_bomber_brain(t: Terrain) -> BomberBrain:
+	var rec: Dictionary = Ai14Kit.ap(&"bomber").duplicate(true)
+	(rec["attack_run"] as Dictionary)["abort_hp01"] = 0.0
+	(rec["rtb"] as Dictionary)["hp01"] = 0.0
+	var b: BomberBrain = BomberBrain.create(Ai14Kit.content(), rec, Ai14Kit.ship(&"bomber"), t, FormationKit.ring2_m())
+	assert(b != null, "the pinned ap_bomber copy must build the Bomber brain")
+	return b
+
+
+func build(seed_value: int, n_flak: int, rel_m: float = 0.0, hold: bool = true) -> void:
 	rel_target_m = rel_m
+	hold_run = hold and rel_m > 0.0
 	w = Ai17Kit.world(seed_value)
 	driver = Ai14Kit.make_driver(w.terrain(), true, 3, [false, false, true, false])
 	driver.set_brain(Ai17Kit.tower_cls(), Ai17Kit.brain())
+	if hold_run:
+		driver.set_brain(Ai14Kit.cls(&"bomber"), held_bomber_brain(w.terrain()))
 	w.set_ai_hook(driver)
 	if rel_m > 0.0:
 		var prm: DartParams = (Ai14Kit.brain_of(driver, &"bomber") as BomberBrain).prm
@@ -158,8 +181,14 @@ func run() -> void:
 			death_tick = k
 			_count_shells()
 			break
+		var step_now: int = AttackRun.step_of(driver.state, EntityId.slot(bomber))
+		if first_step < 0 and step_now != AttackRun.Step.NONE:
+			first_step = step_now
 		if abort_tick < 0 and (driver.state.bflags[EntityId.slot(bomber)] & AttackRun.F_ABORTED) != 0:
 			abort_tick = k                                                          # set after the death check: an abort on the death tick is killed inbound
+			step_before_abort = prev_step
+			hp_at_abort = v.hp01(bomber)
+		prev_step = step_now
 		var d: float = v.pos(bomber).distance_to(v.pos(ref))
 		for f: int in flaks:
 			d = minf(d, v.pos(bomber).distance_to(v.pos(f)))
@@ -177,6 +206,7 @@ func run() -> void:
 			rel_max_in_range = maxf(rel_max_in_range, rel_now)
 		if v.bombs(bomber) < bombs0:
 			release_tick = k
+			hp_at_release = v.hp01(bomber)
 			_count_shells()
 			rel_at_release = v.pos(bomber).length() - v.pos(ref).length()
 			break
@@ -212,12 +242,19 @@ func killed_inbound() -> bool:
 
 
 ## One sweep over seeds 1..`seeds`: {released, died, pre_fail (messages), rel_lo / rel_hi (height over the Flak at release), seen_lo / seen_hi}. Run preconditions are checked when `n_flak` > 0.
-static func sweep(n_flak: int, seeds: int, rel_m: float) -> Dictionary:
+static func sweep(n_flak: int, seeds: int, rel_m: float, hold: bool = true) -> Dictionary:
 	var released_n: int = 0
 	var died_n: int = 0
 	var inbound_n: int = 0
 	var after_abort_n: int = 0
 	var aborted_n: int = 0
+	var shells_lo: int = 1 << 30
+	var shells_hi: int = -1
+	var hp_rel_lo: float = INF
+	var hp_rel_hi: float = -INF
+	var abort_in_r2_n: int = 0
+	var hp_abort_hi: float = -INF
+	var start_run_in_n: int = 0
 	var pre_fail: PackedStringArray = PackedStringArray()
 	var rel_lo: float = INF
 	var rel_hi: float = -INF
@@ -225,7 +262,7 @@ static func sweep(n_flak: int, seeds: int, rel_m: float) -> Dictionary:
 	var seen_hi: float = -INF
 	for sd: int in range(1, seeds + 1):
 		var r: C06Rig = C06Rig.new()
-		r.build(sd, n_flak, rel_m)
+		r.build(sd, n_flak, rel_m, hold)
 		for m: String in r.preconditions():
 			pre_fail.append("seed %d: %s" % [sd, m])
 		r.run()
@@ -237,9 +274,19 @@ static func sweep(n_flak: int, seeds: int, rel_m: float) -> Dictionary:
 			rel_hi = maxf(rel_hi, r.rel_at_release)
 		seen_lo = minf(seen_lo, r.first_seen_m)
 		seen_hi = maxf(seen_hi, r.first_seen_m)
+		shells_lo = mini(shells_lo, r.flak_shells)
+		shells_hi = maxi(shells_hi, r.flak_shells)
+		if r.released():
+			hp_rel_lo = minf(hp_rel_lo, r.hp_at_release)
+			hp_rel_hi = maxf(hp_rel_hi, r.hp_at_release)
+		if r.abort_tick >= 0:
+			abort_in_r2_n += 1 if r.step_before_abort == AttackRun.Step.RUN_IN else 0
+			hp_abort_hi = maxf(hp_abort_hi, r.hp_at_abort)
+		start_run_in_n += 1 if r.first_step == AttackRun.Step.RUN_IN else 0
 		released_n += 1 if r.released() else 0
 		died_n += 1 if r.death_tick >= 0 else 0
 		inbound_n += 1 if r.killed_inbound() else 0
 		after_abort_n += 1 if r.killed_after_abort() else 0
 		aborted_n += 1 if r.abort_tick >= 0 else 0
-	return {"neither": seeds - released_n - died_n, "aborted": aborted_n, "released": released_n, "died": died_n, "killed_inbound": inbound_n, "killed_after_abort": after_abort_n, "pre_fail": pre_fail, "rel_lo": rel_lo, "rel_hi": rel_hi, "seen_lo": seen_lo, "seen_hi": seen_hi}
+	return {"neither": seeds - released_n - died_n, "aborted": aborted_n, "released": released_n, "died": died_n, "killed_inbound": inbound_n, "killed_after_abort": after_abort_n, "pre_fail": pre_fail, "rel_lo": rel_lo, "rel_hi": rel_hi, "seen_lo": seen_lo, "seen_hi": seen_hi,
+		"shells_lo": shells_lo, "shells_hi": shells_hi, "hp_rel_lo": hp_rel_lo, "hp_rel_hi": hp_rel_hi, "abort_in_r2": abort_in_r2_n, "hp_abort_hi": hp_abort_hi, "start_run_in": start_run_in_n}

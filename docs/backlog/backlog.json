@@ -2437,7 +2437,11 @@
       " R0 O-4",
       " 02 GD-33"
     ],
-    "status": "todo"
+    "status": "done",
+    "acceptance_append": "; R0 A-185 (PR #278): the crossing test uses the configured M5 data, not a phase derived from the expected time: sun_period_s 2160, sun_phase_deg 90 (02 s16.3 as amended), player_slot 2 at Sphere.from_lat_lon(0, 22.5 + 45 x 2 deg): SunPath.crossing_s and an independent per-second elevation scan both give 540 +-2 s, and phase 74 gives 636 s; sun_phase_deg = the sun's angle at tick 0 from +Z toward +Y, turning about X; X axis only in v1, recorded as an invariant in sim/economy/MODULE.md, MatchRules gets no sun_axis; the PR also patches 02 s16.3 (74 -> 90) and the MatchRules line at 03:1649",
+    "merged": "2026-12-12",
+    "pr": 278,
+    "notes": "moving sun, terminator crossing, cold_trap_sunlit_mult (R0 A-185: M5 phase 90)"
   },
   {
     "id": "AI-13",
@@ -2613,7 +2617,10 @@
       "05 s11.2",
       " 05 AI-20"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 276,
+    "notes": "possession scenarios SC-13..27 on SimWorld (index test)"
   },
   {
     "id": "AI-21",
@@ -2738,7 +2745,7 @@
       " 05 AI-26"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key"
+    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file"
   },
   {
     "id": "AI-27",
@@ -2757,7 +2764,8 @@
       "05 s7.7",
       " 05 AI-27"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-184 (Architect ruling PR #272): bot_profiles.json block military is the fourth session block (A-183 condition 1 recipe in this PR; one-time lane grant for the military lines of godot/src/content/{MODULE.md,content_db.gd,content_loader.gd,content_set.gd}, tools/schemas/bot_profiles.schema.json and godot/test/unit/content/test_bot_blocks.gd); military.raid_period_s / siege_period_s / concurrent_squads are A-182 mirrors of the tier rows (order easy, normal, hard, brutal; values equal R0 B.1); military.muster is a tier-independent stand-in that is valid and inert when empty (unit test: empty muster builds params and issues no PRODUCE) and is deprecated in sim_ai/commander/MODULE.md Open items"
   },
   {
     "id": "AI-28",
@@ -2777,7 +2785,7 @@
       " 05 AI-28"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks"
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks; R0 A-184 (Architect ruling PR #272): check_profiles also rejects a file whose military.raid_period_s[i], military.siege_period_s[i] or military.concurrent_squads[i] differs from the same-named field of the bot_profiles row of tier i (order easy, normal, hard, brutal) and names both paths (one failing fixture per key under tools/tests); MilitaryParams keeps reading the block"
   },
   {
     "id": "AI-29",
@@ -3094,7 +3102,7 @@
       " 06 s8"
     ],
     "status": "todo",
-    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked"
+    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked; UX-25 remainder (PR #280, orchestrator 2026-12-12): ScreenFlow routes the six UX-25 static screens (main_menu, setup_skirmish, campaign, briefing, replays, about) with their enter args; ScreenId gains ABOUT appended at the end (append-only)"
   },
   {
     "id": "UX-03",
@@ -3330,8 +3338,32 @@
       " R0 C2-28",
       " 06 UX-14"
     ],
-    "status": "todo",
-    "acceptance_append": "; ports the UX-02 carried-frame orientation slerp with a per-move hemisphere, CamMath.geodesic_axis for antipodal jumps and the turn_rate_max_dps duration floor on every transition except possess; possess follows camera.json transitions.possess_turn_floor / possess_max_s (R0 A-177-a, default off = 0.5 s); reduced motion is always 0.2 s with no floor; an OrbitController compass slew that runs during a transition never takes the combined orientation rate over 600 deg/s (test: compass tap during a snap at 180 deg heading error); input is never gated on the end of a transition (01 s4.4) (R0 A-177)"
+    "status": "done",
+    "acceptance_append": "; ports the UX-02 carried-frame orientation slerp with a per-move hemisphere, CamMath.geodesic_axis for antipodal jumps and the turn_rate_max_dps duration floor on every transition except possess; possess follows camera.json transitions.possess_turn_floor / possess_max_s (R0 A-177-a, default off = 0.5 s); reduced motion is always 0.2 s with no floor; an OrbitController compass slew that runs during a transition never takes the combined orientation rate over 600 deg/s (test: compass tap during a snap at 180 deg heading error); input is never gated on the end of a transition (01 s4.4) (R0 A-177)",
+    "merged": "2026-12-12",
+    "pr": 279,
+    "notes": "TransitionPlayer, NearFarPolicy, DeathCam; runtime wiring filed as UX-67"
+  },
+  {
+    "id": "UX-67",
+    "title": "app: CameraRig hosts the UX-14 TransitionPlayer, NearFarPolicy and DeathCam in the match (possess/release/tier transitions, rejected-possess reverse with reason toast, death cam)",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "UX-14",
+      "UX-60",
+      "UX-65"
+    ],
+    "milestone": "M3",
+    "acceptance": "A CameraRig (app, owned by the match controller / MatchView camera_hook) plays TransitionPlayer for every Chase/Tactical/Commander change the app makes (POSSESS, RELEASE, tier switches) and applies NearFarPolicy.planes each frame; a rejected possess calls reverse() only when the active move is POSSESS (kind check first) and shows the 06 s5.4 reason toast (e.g. 'Piloted by <name>') through the existing toast/alert path; on the possessed ship's death DeathCam runs from the last Chase pose and hands back to the orbit view when is_done(); reduced motion honoured; tests: possess -> release plays both transitions with 06 s5.4 durations within 1 frame through the rig, rejected possess reverses and raises the toast once, death runs DeathCam then returns to orbit; UX-14 PR #279 needs-app/ui notes resolved",
+    "docs": [
+      "06 s5.4-5.5",
+      "godot/src/camera/MODULE.md K18-K21",
+      "godot/src/app/MODULE.md",
+      "PR #279"
+    ],
+    "status": "todo"
   },
   {
     "id": "UX-15",
@@ -3538,7 +3570,10 @@
       "06 s8",
       " 06 UX-25"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 280,
+    "notes": "static screens (main menu, setup, campaign, briefing, replays, about); routing folded into APP-01"
   },
   {
     "id": "UX-27",
@@ -4006,7 +4041,10 @@
       "07 s4.6",
       " 07 ART-36"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 281,
+    "notes": "mesh LOD gate tool (silhouette IoU at switch distance, xvfb CI step)"
   },
   {
     "id": "GD-24",
@@ -4927,7 +4965,8 @@
       " R0 C2-19",
       " 02 GD-29"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-185: the mission schema keeps rules.sun_axis as an optional key whose only accepted value is \"x\"; MissionRuntime (or the mission loader) fails the load with a named error for any other value, with a unit test; sun_phase_deg and cold_trap_sunlit_mult map to the MatchRules fields of GD-33"
   },
   {
     "id": "AI-34",
@@ -5147,7 +5186,8 @@
       " R0 C3-10",
       " 02 GD-31"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-185: m05_long_night carries sun_period_s 2160, sun_axis \"x\", sun_phase_deg 90 (not 74); \"crosses into night\" = the sun's elevation at the player Core's radial up falls through 0, asserted as SunPath.crossing_s(2160, phase, core_up) = 540 +-5 s and by the running sim; if the baked rimewater Core is not exactly on the slot direction, set sun_phase_deg = 180 - rad_to_deg(atan2(up.z, up.y)) - 90 (mod 360) from the Core's up and say so in the PR; if the lit hemisphere on screen does not follow the sim sun (MatchView feeding SunPath.dir_at with the rules' period and phase), write \"needs app:\" in the PR, do not patch app/"
   },
   {
     "id": "GD-32",
@@ -9718,7 +9758,10 @@
       "05 s6.3",
       "godot/test/sim/balance/c06_rig.gd"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 274,
+    "notes": "C-06 holds the Bomber on its run (held brain, measured figures pinned)"
   },
   {
     "id": "GD-60",
