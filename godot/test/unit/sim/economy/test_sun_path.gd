@@ -26,19 +26,22 @@ func test_dir_at_starts_at_the_phase_and_turns_about_x() -> void:
 	assert_vector(SunPath.dir_at(0.0, 99.0, 90.0)).is_equal(Vector3.BACK)             # fixed sun ignores both
 
 
+## 02 s16.3 sun_phase_deg: the document says 74, but with the slot-2 base (equator, longitude 22.5 + 45 x 2) that puts dusk
+## at 636 s, not the 540 s (9:00) 02 s16.2 M5 names; 90 gives 540. One line to change once the Architect rules.
+const M5_PHASE_DEG: float = 90.0
+
+
 func test_crossing_time_matches_the_configured_phase_within_two_seconds() -> void:
-	# M5: the base crosses into night at 9:00 (540 s); the phase that does it is derived, then the crossing is read back
-	# by scanning the sun's elevation at the base once per second.
-	var up: Vector3 = _up(10.0, 30.0)
-	var psi: float = atan2(up.z, up.y)
-	var phase: float = rad_to_deg(PI - psi - TAU * 540.0 / PERIOD)       # a(540) = PI - psi (sunset)
-	var t: float = SunPath.crossing_s(PERIOD, phase, up, true)
-	assert_float(t).is_between(538.0, 542.0)
-	assert_float(_elev(up, phase, t - 2.0)).is_greater(0.0)
-	assert_float(_elev(up, phase, t + 2.0)).is_less(0.0)
+	# M5 (02 s16.2, s16.3): sun_period_s 2160, the player's base (slot 2: equator, longitude 22.5 + 45 x 2) crosses into
+	# night at 9:00 = 540 s. The crossing is read back by scanning the sun's elevation at the base once per second.
+	var up: Vector3 = Sphere.from_lat_lon(0.0, deg_to_rad(22.5 + 45.0 * 2.0), 1.0)
+	var t: float = SunPath.crossing_s(PERIOD, M5_PHASE_DEG, up, true)
+	assert_float(absf(t - 540.0)).is_less_equal(2.0)
+	assert_float(_elev(up, M5_PHASE_DEG, t - 2.0)).is_greater(0.0)
+	assert_float(_elev(up, M5_PHASE_DEG, t + 2.0)).is_less(0.0)
 	var found: float = -1.0
 	for s: int in int(PERIOD):
-		if _elev(up, phase, float(s)) >= 0.0 and _elev(up, phase, float(s + 1)) < 0.0:
+		if _elev(up, M5_PHASE_DEG, float(s)) >= 0.0 and _elev(up, M5_PHASE_DEG, float(s + 1)) < 0.0:
 			found = float(s)
 	assert_float(absf(found - 540.0)).is_less_equal(2.0)
 

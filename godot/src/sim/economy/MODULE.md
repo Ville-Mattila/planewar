@@ -49,7 +49,6 @@ func step(tick: int, epoch: int) -> void                                     # r
 func is_supplied(slot: int) -> bool                                          # unsupplied[slot] == 0
 class_name SunPath extends RefCounted                                        # GD-13; GD-33 (02 s8.3, s8.4, s16.3): phase, terminator crossing, sunlit Cold Trap rule
 static func dir_at(period_s: float, t_s: float, phase_deg: float = 0.0) -> Vector3   # +Z when period_s <= 0, else turning about X once per period from +Z advanced by phase_deg (GD-33)
-static func dir_at(period_s: float, t_s: float, phase_deg: float = 0.0) -> Vector3
 static func crossing_s(period_s: float, phase_deg: float, up: Vector3, setting: bool = true) -> float   # second in [0, period) the terminator crosses `up` (dusk / dawn); INF fixed sun or on the X axis
 static func sunlit_mult(period_s: float, t_s: float, phase_deg: float, up: Vector3, mult: float) -> float
 static func on_plateau(up: Vector3, centres: PackedVector3Array, radius_m: float) -> bool   # arc distance on the datum sphere
