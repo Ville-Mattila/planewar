@@ -35,6 +35,7 @@ class_name BuildGrid extends RefCounted                                      # 6
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool   # (TA-21) the non-zero flag bytes as (sorted cells, flags), O(occupied); the slope cache refills from Terrain
 const OCCUPIED: int;  const NODE: int;  const COLD_TRAP: int
 func cell_count() -> int;  func flags_of(cell: int) -> int;  func occupy(cells: PackedInt32Array) -> void;  func release(cells: PackedInt32Array) -> void
+# mark_node is idempotent; `SimWorld.load_map` marks the map's Cold Trap cells (GD-61), hosts need not
 func mark_node(cell: int, cold_trap: bool) -> void;  func slope_deg(cell: int) -> float;  func set_slope_deg(cell: int, deg: float) -> void
 class_name Construction extends RefCounted                                   # (TA-19) sites of 02 s6.3; progress in the entity's `timer_a`
 enum State { NONE, QUEUED, ASSEMBLING }
