@@ -1306,6 +1306,9 @@
         },
         "harvest": {
           "$ref": "#/$defs/harvest"
+        },
+        "hauler": {
+          "$ref": "#/$defs/hauler"
         }
       },
       "required": [
@@ -1658,6 +1661,71 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 3600
+        }
+      }
+    },
+    "hauler": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI-15: the ap_hauler block of the Hauler brain (05 s6.5), all 8 keys required on ap_hauler",
+      "required": [
+        "ferry_min_buffer01",
+        "ferry_pick_buffer01",
+        "eta_scale_s",
+        "point_radius_m",
+        "touch_tol_m",
+        "reach_frac",
+        "tow_climb_agl_m",
+        "capture_hp_drop"
+      ],
+      "properties": {
+        "ferry_min_buffer01": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "AI-15: an Extractor whose buffer is below this share of the Hauler hold is not worth a trip"
+        },
+        "ferry_pick_buffer01": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "05 s6.5 FERRY_PICK: buffer share of the hold that makes an Extractor a candidate (else the fullest)"
+        },
+        "eta_scale_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "description": "05 s6.5 FERRY_PICK: buffer / (1 + eta_s / eta_scale_s)"
+        },
+        "point_radius_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "description": "AI-15: stand-in pad radius of a point landing (ferry load / drop, tow hook)"
+        },
+        "touch_tol_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50,
+          "description": "AI-15: a point landing counts as touched down at most this high above the terrain surface it rests on"
+        },
+        "reach_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "AI-15: the ground load / drop point sits this share of salvage_deliver_m outside the structure radius (inside the sim reach, I4 / I5 / W8)"
+        },
+        "tow_climb_agl_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "description": "05 s6.5 TOW: the cruise band of a loaded tow (after the hook climb)"
+        },
+        "capture_hp_drop": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "05 s6.5 CAPTURE: hull share lost on the pad that makes the Hauler take off and evade"
         }
       }
     }

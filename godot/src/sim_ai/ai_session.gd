@@ -1,7 +1,6 @@
 class_name AiSession extends RefCounted
 ## AI-58: assembles the shipped `AiDriver` from content alone (05 s1.3, s7.3, s7.8). `make` builds the class table, every
-## class brain and its overlay from `autopilots.json` (the def's `autopilot` id picks the brain; a def whose autopilot has
-## no brain yet, the Hauler, runs none), the per-team `TeamIntel` (`bot_profiles.json` `threat` + `perception.team`), the
+## class brain and its overlay from `autopilots.json` (the def's `autopilot` id picks the brain, the Hauler's included since AI-15), the per-team `TeamIntel` (`bot_profiles.json` `threat` + `perception.team`), the
 ## map terrain and the `CommanderBrain` on the compiled `build_orders.json` books and the `opening_book` block. Reads
 ## nothing under `res://test`. The caller hooks it (`SimWorld.set_ai_hook`), registers units spawned before the hook and
 ## `schedule_bot`s the bot slots; a restore calls `make` again before `SimWorld.deserialize` (S4 session configuration).
@@ -88,6 +87,8 @@ static func _ship_class(d: AiDriver, c: ContentSet, table: PackedByteArray, sd: 
 			b = BomberBrain.create(c, ap, sd, t, ring2)
 		&"ap_scout":
 			b = ScoutBrain.create(c, ap, sd, t, ring2)
+		&"ap_hauler":
+			b = HaulerBrain.create(c, ap, sd, t, ring2)
 		_:
 			return true
 	var op: OverlayParams = OverlayParams.for_ship(ap, sd, c.rules, c.rules.tick_hz, c.flight_common)

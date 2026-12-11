@@ -397,3 +397,85 @@ func test_bug7_below_rtb_hp_each_relanding_is_a_new_return_completed_at_its_laun
 	assert_array(Array(dones)).is_equal(Array(launches))                     # one RETURN completed at each launch, none else
 	assert_int(_count(SimEvent.Kind.DOCKED, id)).is_less(dones.size())        # every re-landing came on a newer RETURN
 	assert_int(_count(SimEvent.Kind.SERVICED, id)).is_equal(0)
+
+
+# --- AI-15: the Hauler runs DockedMode on a service pad (R0 B.24 A-119), never on a foreign one -------------------------
+
+# The same world with the SHIPPED defs and a driver whose Hauler class runs HaulerBrain (Ai14Kit's fixtures have none).
+func _hauler_world() -> void:
+	_w = Ai15Kit.world(11)
+	_d = Ai15Kit.driver(_w)
+	_pad = DockingTestKit.pad(_w, &"pad", 0, 0)
+	_w._players.team_ice[0] = 100000
+	_w._players.team_ore[0] = 100000
+
+
+func test_the_hauler_value_is_the_02_s2_3_fifty_percent_and_it_hears_the_pause() -> void:
+	var p: DartParams = DartParams.from_content(Ai15Kit.ap(&"hauler"), Ai15Kit.ship(&"hauler"), Ai15Kit.content())
+	assert_float(p.auto_launch_fuel01).is_equal(0.5)
+	_hauler_world()
+	assert_bool(Ai15Kit.brain_of(_d).hears_service_pause()).is_true()
+
+
+func test_the_hauler_tags_docked_through_a_full_service_then_launches_once_along_the_pad_normal() -> void:
+	_hauler_world()
+	var id: int = _docked(&"hauler", 0.4)
+	var tags: Dictionary = {}
+	var serviced: int = 0
+	var worst: float = 1.0
+	var n: Vector3 = _w.store().up[EntityId.slot(_pad)]
+	for k: int in 40 * _hz:
+		_w.step()
+		for e: SimEvent in _w.drain_events():
+			_log.append(e)
+			serviced = k + 1 if e.kind == SimEvent.Kind.SERVICED and e.a == id and serviced == 0 else serviced
+		if serviced == 0:
+			tags[_w.view().ai_tag(id)] = true
+			assert_int(_count(SimEvent.Kind.LAUNCHED, id)).override_failure_message("launched before SERVICED").is_equal(0)
+		if _docked_flag(id) and _w.view().ai_tag(id) == AiTag.Tag.LAUNCH:
+			worst = minf(worst, _w.store().fwd[EntityId.slot(id)].dot(n))
+		if _count(SimEvent.Kind.LAUNCHED, id) > 0:
+			break
+	assert_int(serviced).is_greater(0)
+	assert_bool(tags.has(AiTag.Tag.DOCKED)).is_true()
+	assert_bool(tags.has(AiTag.Tag.LAUNCH)).is_false()
+	assert_int(_count(SimEvent.Kind.LAUNCHED, id)).is_equal(1)
+	assert_float(worst).is_greater(0.9)   # LAUNCH held the nose on the pad normal (thrust 1.0 along basis(link).y)
+
+
+func test_a_paused_ice_service_launches_the_hauler_at_half_fuel_and_not_before() -> void:
+	_hauler_world()
+	_w._players.team_ice[0] = 0
+	var low: int = _docked(&"hauler", 0.3)
+	assert_int(_run(low, 4 * _hz, SimEvent.Kind.ALERT)).is_greater(0)
+	assert_int(_run(low, 20 * _hz)).override_failure_message("launched below auto_launch_fuel01").is_equal(0)
+	assert_int(_w.view().ai_tag(low)).is_equal(AiTag.Tag.DOCKED)
+	var pad2: int = DockingTestKit.pad(_w, &"pad", 0, 0, 900.0)
+	var id2: int = DockingTestKit.ship_over(_w, &"hauler", 0, 0, pad2, DockingTestKit.HIGH)
+	DockingTestKit.dock(_w, id2, pad2)
+	_w.store().fuel[EntityId.slot(id2)] = DockingTestKit.ship_def(&"hauler").fuel_s * 0.5
+	assert_int(_run(id2, 4 * _hz, SimEvent.Kind.ALERT)).is_greater(0)
+	assert_int(_run(id2, 3 * _hz)).override_failure_message("a paused service at 50 % fuel must launch").is_greater(0)
+	assert_int(_count(SimEvent.Kind.SERVICED, id2)).is_equal(0)
+
+
+func test_a_capture_stay_on_another_teams_open_pad_never_takes_the_paused_fuel_exit() -> void:
+	_hauler_world()
+	_w._players.team_ice[0] = 0
+	var relay: int = Ai15Kit.put_neutral(_w, &"relay_station", 1200.0)
+	var id: int = Ai15Kit.hauler(_w, _d, 0, Ai15Kit.above(_w, Ai15Kit.dir_at(300.0), 150.0), Vector3(0, 40, 0), Vector3(0, 1, 0))
+	Ai15Kit.haul(_w, id, OrderSpec.HaulMode.CAPTURE, relay)
+	var landed: int = 0
+	for k: int in 120 * _hz:
+		_w.step()
+		_log.append_array(_w.drain_events())
+		if _w.view().link(id) == relay:
+			landed = k + 1
+			break
+	assert_int(landed).override_failure_message("never landed on the relay").is_greater(0)
+	# Fuel is above 50 % and the pool is empty: on a service pad that is the paused-fuel exit; here no service ever comes.
+	assert_float(_w.view().fuel01(id)).is_greater_equal(0.5)
+	var left: int = _run(id, 12 * _hz)   # the capture takes 20 s
+	assert_int(left).is_equal(0)
+	assert_int(_w.view().link(id)).is_equal(relay)
+	assert_int(_w.view().ai_tag(id)).is_equal(AiTag.Tag.DOCKED)

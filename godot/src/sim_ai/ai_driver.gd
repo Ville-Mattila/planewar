@@ -185,6 +185,12 @@ func on_event(ev: SimEvent) -> void:
 				for id: int in _batches[c].ids:
 					if _brains[c].on_impact(id, ev, state):
 						var _w3: bool = wake(id, ev.tick)
+	elif ev.kind == SimEvent.Kind.SALVAGE_DELIVERED:   # AI-15: the delivering hauler's brain (A-108)
+		var hs: int = EntityId.slot(ev.a)
+		if hs > 0 and hs < state.capacity and state.cls[hs] != AiState.NO_CLASS and state.eid[hs] == ev.a:
+			var hb: AiBrain = _brains[state.cls[hs]]
+			if hb != null and hb.hears_salvage() and hb.on_salvage(ev.a, ev, state):
+				var _w4: bool = wake(ev.a, ev.tick)
 	elif ev.kind == SimEvent.Kind.DEATH:
 		var _u: bool = unregister(ev.a)
 		for b: AiBatch in _batches:

@@ -141,7 +141,7 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	if m == AiTag.Tag.LAUNCH and _agl(id, s, view, st) < prm.launch_climb_agl:
 		_mode(id, s, m, st, sink, tick)
 		return
-	if m != AiTag.Tag.PULL_UP and m != AiTag.Tag.RETURN and st.tti[s] < prm.pull_up_tti:
+	if m != AiTag.Tag.PULL_UP and not _self_flown(m, s, st) and st.tti[s] < prm.pull_up_tti:
 		_enter_pull_up(id, s, m, st, sink, tick)   # the think's TTI below safety_pull_up_tti_s: the 05 s2.4 threshold, ahead of act
 		m = AiTag.Tag.PULL_UP
 	if m == AiTag.Tag.PULL_UP:
@@ -162,7 +162,7 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	if kind == OrderSpec.Kind.ATTACK and AttackRun.step_of(st, s) == AttackRun.Step.DONE \
 			and (view.bombs(id) == 0 or _return_after_attack()) and (st.bflags[s] & B_RTB_SENT) == 0:
 		_send_rtb(id, s, view, st, sink)   # 05 s6.2 BOMB: run done -> RETURN if bombs = 0 (Bomber: always, s6.4)
-	if m != AiTag.Tag.RETURN and m != AiTag.Tag.ENGAGE:
+	if not _self_flown(m, s, st) and m != AiTag.Tag.ENGAGE:
 		_shape(id, s, m, view, st, modes.stats_choices != choices, tick)
 	_mode(id, s, m, st, sink, tick)
 
@@ -193,7 +193,7 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 	st.passes[s] = 0
 	st.wp[s] = 0
 	st.bflags[s] = 0
-	st.set_target(s, head.target if head != null and head.kind == OrderSpec.Kind.ATTACK else 0)
+	st.set_target(s, head.target if head != null and (head.kind == OrderSpec.Kind.ATTACK or head.kind == OrderSpec.Kind.HAUL) else 0)
 	if _order_bound(st.mode[s]):
 		st.mode[s] = AiTag.Tag.PATROL
 	if st.mode[s] == AiTag.Tag.PULL_UP and _order_bound(st.prev_mode[s]):
@@ -201,7 +201,8 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 
 
 static func _order_bound(m: int) -> bool:
-	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LOITER or m == AiTag.Tag.BOMB or m == AiTag.Tag.MOVE or m == AiTag.Tag.ESCORT or DartModes.is_combat(m)
+	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LOITER or m == AiTag.Tag.BOMB or m == AiTag.Tag.MOVE or m == AiTag.Tag.ESCORT \
+		or DartModes.is_combat(m) or (m >= AiTag.Tag.FERRY_PICK and m <= AiTag.Tag.CAPTURE)   # AI-15: the Hauler's FERRY_PICK .. CAPTURE
 
 
 # One TerrainProbe pass (6 samples) + the height under the ship: TTI (ballistic), the A-69 drop-free lift and the
@@ -306,6 +307,12 @@ func _weapons(id: int, _s: int, m: int, view: SimView, st: AiState, out: PilotIn
 ## AI-14 hook: the AUTO home was just set to the home pad (`st.home`); the Lancer moves it to its structure cluster.
 func _on_home(_id: int, _s: int, _view: SimView, _st: AiState) -> void:
 	pass
+
+
+## AI-15 hook: true while a controller of its own flies `id` (the landing law of RETURN; the Hauler's point landings,
+## load / unload hold and takeoff climb): no PULL_UP entry, no shaping, the act is the controller's. Base: RETURN.
+func _self_flown(m: int, _s: int, _st: AiState) -> bool:
+	return m == AiTag.Tag.RETURN
 
 
 ## AI-14 hook: true when a finished ATTACK is always followed by RETURN (the Bomber, 05 s6.4); the Dart only without bombs.
