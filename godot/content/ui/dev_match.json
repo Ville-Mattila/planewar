@@ -1,0 +1,7 @@
+{
+  "_doc": "UX-66 (06 s2.2 possess / release): the dev match entry (scenes/app/dev_match.tscn) queues these PRODUCE Commands for the local slot after the start kit lands, so a Dart and a Siege Crawler exist to possess. factory / unit are entity ids from ships.json / ground_units.json / structures.json; count <= economy.json queue_max. spawn_if_prereq_missing: siege_crawler requires an Outpost, which the start kit lacks, so a REJECTED_PREREQ PRODUCE falls back to a debug spawn beside the factory (dev match worlds run with debug_commands). A dev tool, never shipped (excluded from every export preset) and outside content/defs, so it is not in the content hash.",
+  "produce": [
+    {"factory": "shipyard", "unit": "dart", "count": 2},
+    {"factory": "vehicle_bay", "unit": "siege_crawler", "count": 1, "spawn_if_prereq_missing": true}
+  ]
+}
