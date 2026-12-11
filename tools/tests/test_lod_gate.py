@@ -87,6 +87,14 @@ class SwitchDistance(unittest.TestCase):
         self.assertTrue(math.isfinite(L.switch_distance(0.0, 0.0, 256, 60.0)))
 
 
+class ClampDistance(unittest.TestCase):
+    def test_tiny_lod_size_cannot_put_the_camera_inside(self):
+        self.assertAlmostEqual(L.clamp_distance(0.1, (6.0, 8.0, 0.0)), 5.25)
+
+    def test_far_distance_is_untouched(self):
+        self.assertEqual(L.clamp_distance(50.0, (6.0, 8.0, 0.0)), 50.0)
+
+
 class Evaluate(unittest.TestCase):
     def rows(self, *assets, **kw):
         return {r["id"]: r for r in L.evaluate(doc(*assets), **kw)}
@@ -120,6 +128,16 @@ class Evaluate(unittest.TestCase):
         self.assertIn("1 of 2 assets under 90 % overlap: bad", text)
         self.assertIn("bad: LOD1 at 10.0 m  IoU 50.0 %", text)
         self.assertIn("FAIL", text)
+
+
+class Timeout(unittest.TestCase):
+    def test_render_timeout_exits_with_a_message(self):
+        import subprocess
+        from unittest import mock
+        with mock.patch.object(L.subprocess, "run", side_effect=subprocess.TimeoutExpired("godot", 1)):
+            with self.assertRaises(SystemExit) as cm:
+                L.render("godot", [], True, 1.0, Path("x.json"))
+        self.assertIn("timed out", str(cm.exception))
 
 
 class Cli(unittest.TestCase):

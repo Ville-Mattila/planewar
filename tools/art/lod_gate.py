@@ -7,7 +7,7 @@ Rendering needs a real renderer, so the work is split: godot/tools/lod_gate_rend
 short windowed run locally) writes bit-packed silhouettes to JSON; this script does the maths and the report. Pure stdlib.
 
   python tools/art/lod_gate.py --godot "$GODOT_BIN" godot/assets/models          # render + report, exit 1 if any asset fails
-  python tools/art/lod_gate.py --godot "$GODOT_BIN" --selftest                   # built-in sphere (passes) and comb (fails)
+  python tools/art/lod_gate.py --godot "$GODOT_BIN" --selftest                   # built-in sphere (passes LOD1-2, fails all LODs)
   python tools/art/lod_gate.py --masks masks.json                                 # report from an existing render output
   --threshold-px 3.0 (mobile/web tier), --min-iou 0.9, --report out.json, --list-only (always exit 0)
 """
@@ -27,6 +27,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 MIN_IOU = 0.9
+RENDER_TIMEOUT_S = 240
 MAX_LOD = 2  # 07 s4.6 gates LOD1 and LOD2
 
 
@@ -35,6 +36,11 @@ def switch_distance(lod_size: float, threshold_px: float, res: int, fov_deg: flo
     lod_gate_render.gd switch_distance()."""
     focal_px = res / (2.0 * math.tan(math.radians(fov_deg) * 0.5))
     return lod_size * focal_px / max(threshold_px, 0.001)
+
+
+def clamp_distance(dist: float, extent: tuple[float, float, float]) -> float:
+    """Camera distance never inside the model's bounding sphere. Mirrors lod_gate_render.gd clamp_distance()."""
+    return max(dist, math.sqrt(sum(e * e for e in extent)) * 0.5 * 1.05)
 
 
 def unpack_mask(data: bytes, n_pixels: int) -> bytes:
@@ -108,7 +114,10 @@ def render(godot: str, glbs: list[Path], selftest: bool, threshold_px: float, ou
     cmd += [f"--glb={g.resolve()}" for g in glbs] + (["--selftest"] if selftest else [])
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and shutil.which("xvfb-run"):
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24"] + cmd
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=RENDER_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"lod_gate: render timed out after {RENDER_TIMEOUT_S} s (CI job limit is 15 min)")
     sys.stderr.write(proc.stderr)
     if proc.returncode != 0 or not out.is_file():
         raise SystemExit(f"lod_gate: render failed (exit {proc.returncode})\n{proc.stdout[-2000:]}")
@@ -126,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("paths", nargs="*", help=".glb files or directories")
     ap.add_argument("--godot", default=os.environ.get("GODOT_BIN") or shutil.which("godot"))
     ap.add_argument("--masks", help="skip rendering, read this render JSON")
-    ap.add_argument("--selftest", action="store_true", help="render the built-in sphere and comb and check the verdicts")
+    ap.add_argument("--selftest", action="store_true", help="render the built-in sphere and check the verdicts")
     ap.add_argument("--threshold-px", type=float, default=1.0, help="1.0 PC, 3.0 mobile/web (07 s4.6)")
     ap.add_argument("--min-iou", type=float, default=MIN_IOU)
     ap.add_argument("--max-lod", type=int, default=MAX_LOD, help="gate LOD1..N (07 s4.6: 2)")

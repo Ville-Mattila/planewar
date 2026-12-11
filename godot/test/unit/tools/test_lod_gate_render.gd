@@ -27,6 +27,12 @@ func test_pack_mask_thresholds_at_half() -> void:
 	assert_int(packed[0]).is_equal(0x10)
 
 
+func test_clamp_distance_keeps_the_camera_outside_the_model() -> void:
+	# 6x8x0 box: radius 5 m, clamp 5.25 m
+	assert_float(Render.clamp_distance(0.1, Vector3(6.0, 8.0, 0.0))).is_equal_approx(5.25, 0.001)
+	assert_float(Render.clamp_distance(50.0, Vector3(6.0, 8.0, 0.0))).is_equal_approx(50.0, 0.001)
+
+
 func test_switch_distance_matches_the_python_mirror() -> void:
 	# 256 px wide, 90 deg fov -> focal 128 px; 0.5 m error at 1 px -> 64 m (tools/tests/test_lod_gate.py::SwitchDistance)
 	assert_float(Render.switch_distance(0.5, 1.0, 256, 90.0)).is_equal_approx(64.0, 0.001)

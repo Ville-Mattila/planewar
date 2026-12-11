@@ -35,6 +35,12 @@ static func switch_distance(lod_size: float, threshold_px: float, res: int, fov_
 	return lod_size * focal_px / maxf(threshold_px, 0.001)
 
 
+## Camera distance for a model of size `extent` (AABB size): never inside the bounding sphere, however small `lod_size` is.
+## Mirrors lod_gate.clamp_distance().
+static func clamp_distance(dist: float, extent: Vector3) -> float:
+	return maxf(dist, extent.length() * 0.5 * 1.05)
+
+
 ## Row-major 1 bit per pixel, MSB first, rows padded to nothing (res * res is a multiple of 8). Mirrors lod_gate.unpack_mask().
 static func pack_mask(img: Image) -> PackedByteArray:
 	var w: int = img.get_width()
@@ -156,7 +162,7 @@ func _asset(id: String, meshes: Array[Part]) -> Dictionary:
 				tris += _tri_count(arrays)
 				res_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			lod_meshes.append(Part.new(res_mesh, meshes[i].xf))
-		var dist: float = switch_distance(size, _threshold_px, RES, FOV_DEG)
+		var dist: float = clamp_distance(switch_distance(size, _threshold_px, RES, FOV_DEG), aabb.size)
 		var ref_mask: PackedByteArray = await _render(meshes, aabb, dist)
 		var lod_mask: PackedByteArray = await _render(lod_meshes, aabb, dist)
 		lods.append({"lod": lod, "lod_size": size, "distance": dist, "tris": tris,

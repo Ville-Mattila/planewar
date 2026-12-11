@@ -59,7 +59,7 @@ python tools/art/lod_gate.py --masks masks.json [--threshold-px 3.0] [--min-iou 
 - `lod_gate.py` computes the silhouette IoU (`silhouette_iou`) per LOD1..LOD2 and lists every asset under 90 %. Such an asset
   gets an authored `<PascalId>Far` and `meshes/generate_lods=false` in its `.glb.import`; assets whose `.glb.import` already says
   so are reported `exempt`. Assets with no generated LOD (too few triangles) are reported `no-lods`.
-- Tests: `python -m pytest tools/tests/test_lod_gate.py` (set `PW_LOD_GATE_RENDER=1` and `GODOT_BIN` to include the render
+- Tests: `python -m unittest tools/tests/test_lod_gate.py` (set `PW_LOD_GATE_RENDER=1` and `GODOT_BIN` to include the render
   selftest); gdUnit `res://test/unit/tools/test_lod_gate_render.gd` for the GDScript helpers.
 
 ## CI wiring (for TA-03)
