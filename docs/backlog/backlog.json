@@ -2437,8 +2437,11 @@
       " R0 O-4",
       " 02 GD-33"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-185 (PR #278): the crossing test uses the configured M5 data, not a phase derived from the expected time: sun_period_s 2160, sun_phase_deg 90 (02 s16.3 as amended), player_slot 2 at Sphere.from_lat_lon(0, 22.5 + 45 x 2 deg): SunPath.crossing_s and an independent per-second elevation scan both give 540 +-2 s, and phase 74 gives 636 s; sun_phase_deg = the sun's angle at tick 0 from +Z toward +Y, turning about X; X axis only in v1, recorded as an invariant in sim/economy/MODULE.md, MatchRules gets no sun_axis; the PR also patches 02 s16.3 (74 -> 90) and the MatchRules line at 03:1649"
+    "status": "done",
+    "acceptance_append": "; R0 A-185 (PR #278): the crossing test uses the configured M5 data, not a phase derived from the expected time: sun_period_s 2160, sun_phase_deg 90 (02 s16.3 as amended), player_slot 2 at Sphere.from_lat_lon(0, 22.5 + 45 x 2 deg): SunPath.crossing_s and an independent per-second elevation scan both give 540 +-2 s, and phase 74 gives 636 s; sun_phase_deg = the sun's angle at tick 0 from +Z toward +Y, turning about X; X axis only in v1, recorded as an invariant in sim/economy/MODULE.md, MatchRules gets no sun_axis; the PR also patches 02 s16.3 (74 -> 90) and the MatchRules line at 03:1649",
+    "merged": "2026-12-12",
+    "pr": 278,
+    "notes": "moving sun, terminator crossing, cold_trap_sunlit_mult (R0 A-185: M5 phase 90)"
   },
   {
     "id": "AI-13",
