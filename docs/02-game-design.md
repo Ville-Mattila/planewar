@@ -798,8 +798,8 @@ Design statement: **there is no safe altitude over a mixed defence**. A base wit
 
 | Situation | Arithmetic | Result |
 |---|---|---|
-| One Flak Battery vs a lone Bomber at 600 m | Bomber crosses 1,500 m -> release point ~630 m short of target; with the Bomber held on its run (R0 B.37 A-174, C-06) one Flak spends 8 shells before the release, all hits: 8 x 30 = 240 damage (`hp01` 0.20 at release, 50 / 50 seeds, `spread_deg` 0.5; CI figures of GD-59) | 240 damage: **the Bomber survives and bombs** (one salvo of margin: 60 HP)
-| Two Flak Batteries vs the same Bomber | 300 HP = 10 hits of 30; the two Flak spend 12 shells before the Bomber dies (all 50 seeds, CI figures of GD-59, Bomber held on its run) | **Bomber dies before release**
+| One Flak Battery vs a lone Bomber at 600 m | Bomber crosses 1,500 m -> release point ~630 m short of target; with the Bomber held on its run (R0 B.37 A-174, C-06) one Flak spends 8 shells before the release, all hits: 8 x 30 = 240 damage (`hp01` 0.20 at release, 50 / 50 seeds, `spread_deg` 0.5; CI figures of GD-59) | 240 damage: **the Bomber survives and bombs** (one salvo of margin: 60 HP) |
+| Two Flak Batteries vs the same Bomber | 300 HP = 10 hits of 30; the two Flak spend 12 shells before the Bomber dies (all 50 seeds, CI figures of GD-59, Bomber held on its run) | **Bomber dies before release** |
 | Shield Projector vs a Bomber stick | charge 1,200 = 3 bombs; 4th bomb within 5 s passes and the dome collapses for 10 s | 2 Bombers break one dome |
 | Autocannon vs a strafing Dart | 5-round bursts, ~40 % hits = ~20 per burst every 1.2 s; Dart crossing 1,400 m of envelope at 110 m/s = 12.7 s | a straight pass dies; a boosted dive-and-exit (~5 s) survives with smoke |
 | Lancer vs Autocannon from 800 m | 8 rockets = 320; remaining 180 HP / (12 x 0.35 x 70 % hits x 8 rps) | ~13 s, zero return fire |

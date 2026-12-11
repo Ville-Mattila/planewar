@@ -2,8 +2,8 @@ extends GdUnitTestSuite
 ## C-06 (02 s18.3, R0 B.25 A-128, GD-26): the real BomberBrain ATTACK on a Refinery guarded by one, then two finished,
 ## powered and supplied flak_battery towers, the Bomber 600 m over them, 50 fixed seeds each (`C06Rig`). The preconditions
 ## are asserted first: a failure there is a BUG for the owning lane, not a C-06 result. The band is read from
-## `c06_bomber_vs_flak.json`: the 02 band (>= 60 % survive with one, >= 80 % die before release with two) while met,
-## else the measured rate minus 10 points as a regression floor with the band open for GD-34.
+## `c06_bomber_vs_flak.json`: the 02 band (>= 60 % survive with one, >= 80 % die before release with two), met with the
+## Bomber held on its run (R0 B.37 A-174, GD-59); a half that misses falls back to the measured rate minus 10 points (A-128).
 
 const FILE: String = "res://test/sim/balance/c06_bomber_vs_flak.json"
 
@@ -20,9 +20,10 @@ func before() -> void:
 	_one = C06Rig.sweep(1, seeds, rel)
 	_two = C06Rig.sweep(2, seeds, rel)
 	for leg: Dictionary in [_one, _two]:   # GD-59: the held legs' split, shells and hp01, printed for the PR
-		print("C-06 held %s Flak: released %d, killed inbound %d, after abort %d, neither %d; aborted %d; shells %d..%d; hp01 at release %.2f..%.2f" % [
+		var hp: String = "%.2f..%.2f" % [leg["hp_rel_lo"], leg["hp_rel_hi"]] if int(leg["released"]) > 0 else "n/a"
+		print("C-06 held %s Flak: released %d, killed inbound %d, after abort %d, neither %d; aborted %d; shells %d..%d; hp01 at release %s" % [
 			"one" if leg == _one else "two", leg["released"], leg["killed_inbound"], leg["killed_after_abort"], leg["neither"],
-			leg["aborted"], leg["shells_lo"], leg["shells_hi"], leg["hp_rel_lo"], leg["hp_rel_hi"]])
+			leg["aborted"], leg["shells_lo"], leg["shells_hi"], hp])
 
 
 func _pct(n: int) -> float:
@@ -155,9 +156,8 @@ func test_c06c_control_shipped_bands_dive_to_the_deck_under_the_flak_floor() -> 
 	assert_float(seen_hi).is_less_equal(float(pin["seen_max_m"]))
 
 
-## GD-58 (AI-53 F3): the split of each leg. Before AI-56 an aborted Bomber loitered inside Flak range, so A-139's "dies
-## before release" was all deaths AFTER the abort; GD-34 must not tune Flak data against those. The floors stay on the
-## sum. AI-56 (the LOITER on the DB9 orbit law) re-measured: one Flak 0 / 0 / 3 / 47, two Flak 0 / 0 / 0 / 50.
+## GD-58 (AI-53 F3): the split of each leg; GD-34 must not tune Flak data against deaths after an abort. The floors stay
+## on the sum. GD-59 (the Bomber held on its run): one Flak 50 / 0 / 0 / 0, two Flak 0 / 50 / 0 / 0.
 func _split(r: Dictionary) -> Dictionary:
 	return {"released": int(r["released"]), "killed_inbound": int(r["killed_inbound"]), "killed_after_abort": int(r["killed_after_abort"])}
 
@@ -171,6 +171,23 @@ func test_c06_the_split_adds_up_and_is_what_the_json_records() -> void:
 		assert_dict(_split(r)).override_failure_message("%s split drifted from the JSON: %s" % [leg, _split(r)]).is_equal(want)
 		assert_int(int(r["neither"])).is_equal(int(rec["neither"]))
 		assert_int(int(rec["released"]) + int(rec["killed_inbound"]) + int(rec["killed_after_abort"]) + int(rec["neither"])).is_equal(int(_cfg["seeds"]))
+
+
+## GD-59: shells spent and hp01 at release are pinned by the JSON (read from the same sweeps). The hp01 tolerance is half
+## a hit: flak_gun's damage over the Bomber's hp.
+func test_c06_held_legs_shells_and_hp01_at_release_are_what_the_json_records() -> void:
+	var m: Dictionary = _cfg["measured"]
+	assert_int(int(_one["shells_lo"])).is_equal(int(m["one_flak_shells"]))
+	assert_int(int(_one["shells_hi"])).is_equal(int(m["one_flak_shells"]))
+	assert_int(int(_two["shells_lo"])).is_equal(int(m["two_flak_shells"]))
+	assert_int(int(_two["shells_hi"])).is_equal(int(m["two_flak_shells"]))
+	var dmg: float = 0.0
+	for wd: WeaponDef in Ai17Kit.content().weapons:
+		if wd.id == &"flak_gun":
+			dmg = float(wd.damage_max)
+	var tol: float = 0.5 * dmg / float(Ai14Kit.ship(&"bomber").hp)
+	assert_float(float(_one["hp_rel_lo"])).is_equal_approx(float(m["one_flak_hp01_at_release"]), tol)
+	assert_float(float(_one["hp_rel_hi"])).is_equal_approx(float(m["one_flak_hp01_at_release"]), tol)
 
 
 func test_c06_the_floor_stays_on_the_sum_of_both_kinds_of_death() -> void:

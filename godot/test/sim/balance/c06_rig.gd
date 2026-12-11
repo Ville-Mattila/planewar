@@ -185,9 +185,9 @@ func run() -> void:
 		if first_step < 0 and step_now != AttackRun.Step.NONE:
 			first_step = step_now
 		if abort_tick < 0 and (driver.state.bflags[EntityId.slot(bomber)] & AttackRun.F_ABORTED) != 0:
-			abort_tick = k
+			abort_tick = k                                                          # set after the death check: an abort on the death tick is killed inbound
 			step_before_abort = prev_step
-			hp_at_abort = v.hp01(bomber)                                                          # set after the death check: an abort on the death tick is killed inbound
+			hp_at_abort = v.hp01(bomber)
 		prev_step = step_now
 		var d: float = v.pos(bomber).distance_to(v.pos(ref))
 		for f: int in flaks:
