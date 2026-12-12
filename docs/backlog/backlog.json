@@ -1575,7 +1575,8 @@
       " R0 C1-21",
       " 03 TA-28"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-187.2: the REPORT measures the Brotli size of map_cradle.pck and map_anvil.pck as exported (raw u16 faces) and with heights stored as row-delta byte planes (moonbake validate._delta_planes), beside M10's estimate (Architect pre-measure on a concatenated payload: cradle 5.27 MB raw / 2.23 MB filtered vs 3.59 MB estimate; anvil 5.43 / 2.17 vs 3.98); if the raw pack exceeds the 4 MB of 01 s8.2 the REPORT raises the delta-filter pack format (loader undoes the delta) as a contract question with those numbers; m10_size is then re-based on the measured codec in this task and 07 s9.5 M10 updated"
   },
   {
     "id": "UX-10",
@@ -5480,7 +5481,7 @@
       " 07 ART-29"
     ],
     "status": "todo",
-    "acceptance_append": "; GD-22 review (PR #283): (a) the Refinery must spawn at the baked start_refinery_s<n> feature: sim/economy economy_hub.gd spawn_start_kit currently uses start_refinery_dist_m toward Home Field A, which only coincides on cradle; per R0 A-79 (2) the baked feature is canonical when present — make spawn_start_kit read it (fallback to the current rule when absent) in this PR under a one-time sim-lane grant, with a unit test on cradle (same point as today) and on anvil (bearing from the recipe), Opus review; (b) fix docs/02-game-design.md s9.2 Contested Ore lat +3 -> +2 (M6 admits ~236 m from the midpoint; +3 is ~314 m off; the cradle bake already uses +2)"
+    "acceptance_append": "; GD-22 review (PR #283): (a) the Refinery must spawn at the baked start_refinery_s<n> feature: sim/economy economy_hub.gd spawn_start_kit currently uses start_refinery_dist_m toward Home Field A, which only coincides on cradle; per R0 A-79 (2) the baked feature is canonical when present — make spawn_start_kit read it (fallback to the current rule when absent) in this PR under a one-time sim-lane grant, with a unit test on cradle (same point as today) and on anvil (bearing from the recipe), Opus review; (b) fix docs/02-game-design.md s9.2 Contested Ore lat +3 -> +2 (M6 admits ~236 m from the midpoint; +3 is ~314 m off; the cradle bake already uses +2); R0 A-187 (PR #286 review): (1) 02 s9.2 Contested Ore row as ruled: anvil pair ratified as baked (lat +1 / lon +21.0 is the M6 midpoint field, lat +6 / lon +26.5 the second; state the final values and separation if the re-author moves them), rimewater lat +3 -> +2, cradle bracket ~2,365 m, plus the 02 revision-log row; 07 s9.5 M6 text = nearest ring Ore Field per gap within 5 % of the slot spacing, further fields only where 02 s9.2 lists them; tools/moonbake/validate.py m6_distances implements that (per gap the minimum midpoint distance over ring ore_field nodes vs tol; gaps without one skipped; the |lat| < 5 filter removed) with one failing and one passing test (one-time tools-lane grant); (2) 07 s9.4 scatter row becomes a ceiling and anvil 110 -> 70; 2 noise octaves accepted; 07 s9.5 M10 text and the m10_size docstring state the estimate's basis; the re-bake stays <= 4.00 MB on the current estimator (lower scatter if needed); (3) deck-cover score: cover.py BAND_LAT_DEG 45 and COVER_RISE_M 40 (lock_break_agl_m), a cover.py unit test (flat bake scores 0), test_anvil asserts anvil >= 1.10 x cradle (0.292 vs 0.246 on the PR bake), 07 s9.4 gains the measured score row, 07 s9.5 the definition paragraph, 07 s14 ART-29 row and the 07 revision-log row as in the ruling"
   },
   {
     "id": "ART-30",
@@ -5498,7 +5499,8 @@
       "R0 B.2",
       " 07 ART-30"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-187: Contested Ore is baked at lat +2, lon +22.5 (02 s9.2 as patched by ART-29; patch the rimewater cell here if PR #286 has not merged); M6 is the nearest-field rule; 07 s9.4 scatter 90 is a ceiling, ship the count that passes M10 on the estimator in force and state it in the PR; run `moonbake cover` (rise 40 m, |lat| <= 45): tools/tests/test_rimewater.py asserts rimewater > cradle, the PR reports the score against anvil's (not gated; if it exceeds anvil say so, do not re-author for it) and fills the rimewater cell of the 07 s9.4 deck-cover score row"
   },
   {
     "id": "ART-33",
