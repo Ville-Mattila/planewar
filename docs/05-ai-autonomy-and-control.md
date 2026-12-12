@@ -239,7 +239,7 @@ Ground units: SAFETY = brake for 0.5 s, then resume. Towers and production struc
 | **Release or disconnect while DOCKED** | C9/C12 with a SAFETY overlay that is satisfied on the pad at once. The ship stays DOCKED; the brain's `DOCKED` mode waits for full service, then resumes the saved order or the class AUTO behaviour (Dart relaunches to patrol; Bomber stays docked). |
 | **Release mid-bomb-run** | SAFETY first. ATTACK is then revalidated: target alive and bombs > 0 -> the brain re-plans; if the target is within 2,500 m and within 30 degrees of the nose it continues the run-in from where it is, otherwise it routes to a new initial point (s6.3). Bombs = 0 -> order complete -> RETURN. |
 | **Release nose-down at deck altitude after the last bomb** | SAFETY pull-up (TTI < 2 s) outranks everything; the RETURN rule follows. |
-| **Possess a unit with a non-empty order queue** | The whole queue, including progress (patrol leg index, harvest phase, haul leg), is the saved order. The HUD shows "Standing order: Patrol (resumes on release)". On release each order is revalidated in sequence; invalid ones are dropped with `ORDER_FAILED(reason=INVALID_ON_RESUME)`. |
+| **Possess a unit with a non-empty order queue** | The whole queue, including progress (the PATROL leg index; HARVEST and HAUL brains re-derive their phase from cargo and tow state and keep progress 0, R0 A-186), is the saved order. The HUD shows "Standing order: Patrol (resumes on release)". On release each order is revalidated in sequence; invalid ones are dropped with `ORDER_FAILED(reason=INVALID_ON_RESUME)`. |
 | **Orders sent to a possessed unit, then release** | The pending queue wins over the saved order if at least one pending order is valid (01 s4.4 rule 3). |
 | **Teammate hand-over during a dive** | C10 swaps the possessor at tick t. Until q's first input arrives (about one RTT), `LINK_BRIDGE` drives: pull-up if TTI < 2 s, else hold velocity. q's 0.5 s camera transition hides the bridge. p's last input is never replayed for q. |
 | **Possessed unit crosses the hard ceiling** | C11 on the first tick at altitude >= 2,000 m. `RECOVER_CEILING` descends to 1,400 m, then the saved or pending order resumes. Re-possession is refused (`REJECTED_UPLINK`) while altitude >= 1,950 m. The client shows the one-line reason (06). |
@@ -281,7 +281,7 @@ var escort_mode: EscortMode = EscortMode.FORM
 var flags: int = 0
 var issuer: int = -1             # player slot, -1 system
 var issue_tick: int = 0
-var progress: int = 0            # leg index / cycle phase, preserved across possession
+var progress: int = 0            # PATROL leg index (0 for other kinds in v1, R0 A-186), preserved across possession; written by the brain through CommandSinkBase.set_head_progress
 ```
 
 The wire encoding is 04's `ORDER` payload (R0 C2-06): `order_kind u8, flags u8 (QUEUE, LOW), haul_mode u8, count u8, ids[count] u32, target u32, point_count u8 (0-16), points[] vec3q (8 B)`, max 256 B; ESCORT's `escort_slot`, `focus` and `escort_mode` travel in a 6-byte trailer (`escort_mode u8, escort_slot u8 (0xFF = -1), focus u32`) present iff `order_kind` is ESCORT (R0 B.14 A-85; sim reader TA-60, codec NET-04); 04 s2.5 owns the exact packing. `PREPEND` is never accepted from clients.
@@ -657,7 +657,7 @@ The R1 band rule is canonical for the autopilot Bomber's attack altitude (R0 B.2
 | FERRY_PICK | AUTO: choose extractor with buffer >= 50 % of cargo capacity (or fullest) by `buffer / (1 + eta_s/60) * (1 - risk01)`; fly at 150 m AGL; land on the extractor pad point using `Landing` L4-L6 (no service) |
 | LOAD | sim loads while landed; wait until cargo full or buffer empty |
 | FERRY_DROP | fly to the nearest Refinery that is not inside the 500 m automatic pipe radius of the source (otherwise ferrying is pointless); land; unload |
-| TOW_SCAN | on each FERRY leg think: a wreck within `tow_scan_m` (800 m) of the route and no enemy within `tow_enemy_clear_m` (1,000 m) -> TOW |
+| TOW_SCAN | on each FERRY leg think: a wreck within `tow_scan_m` (800 m) of the route and no enemy within `tow_enemy_clear_m` (1,000 m) -> TOW; a wreck is skipped while SimView.wreck_life_s is known and shorter than the approach at v_cruise plus the tow to the nearest deliverable Refinery at v_cruise_loaded plus tow_life_margin_s (10 s; R0 A-186: W4 frees a wreck at wreck_lifetime_s, towed or not) |
 | TOW | descend to the wreck at 30 m AGL, hover (thrust-vector law), attach (sim), climb to 120 m, fly to a Refinery at `v_cruise_loaded`, keeping a 2 s terrain margin computed with `tether_drop_m` + the wreck's bounding radius added to clearance; hover-release at the Refinery |
 | CAPTURE (ORDERED only) | fly to the Relay Station, land, sit 20 s; take off and evade if HP drops > 20 % |
 
@@ -1073,7 +1073,7 @@ Each scenario is one gdUnit4 test function named after its ID. "Survives" = not 
 | SC-32 | harvester_cycle | 1 Harvester, 1 field, 1 Refinery | >= 3 full deliveries in 10 sim-min; never idle > 20 s |
 | SC-33 | harvester_flee_and_return | enemy Lancer attacks mining Harvester; friendly Autocannon 800 m away | flees toward tower within 1 think; resumes mining 15 s after threat dies |
 | SC-34 | harvester_repath_on_build | structure placed across Harvester path | repaths within 1 think; arrives; no STUCK |
-| SC-35 | hauler_ferry_loop | Extractor outside pipe radius, Refinery 3 km | >= 2 ferries in 6 min; lands within 10 m of points |
+| SC-35 | hauler_ferry_loop | Extractor outside pipe radius with a full buffer, Refinery 3 km; the Hauler starts empty at the Extractor (landed on its pad point or airborne within 150 m of it) | >= 2 ferries in 6 min, a ferry being one Extractor -> Refinery delivery that unloads > 0 Ice (the second load is what the buffer refilled, s6.5 LOAD; R0 A-186); lands within 10 m of points |
 | SC-36 | hauler_tow_wreck | wreck 500 m off route, no enemies | tows to Refinery; salvage credited; turn rates never exceed `tow_turn_rate_mult` x def rates; no terrain contact of ship or wreck |
 | SC-37 | hauler_skips_hot_wreck | as SC-36 with enemy Dart at 700 m | does not tow |
 | SC-38 | scout_explores_and_flees | Scout AUTO; enemy Dart patrol | visits >= 12 distinct interest cells in 3 min; survives first contact in >= 7/10 seeds |
@@ -1092,6 +1092,7 @@ Each scenario is one gdUnit4 test function named after its ID. "Survives" = not 
 | SC-51 | path_ticket_flow | 20 Harvesters re-path in one tick on `tiny_test` | every unit brakes while its ticket is pending; all paths arrive within 30 ticks |
 | SC-52 | canister_divert (SL-5, v1 stretch) | Dart AUTO at 40 % fuel; `SUPPLY_DROP` on it; no enemies | diverts, collects within 40 s, fuel +40 %, bombs unchanged; resumes PATROL |
 | SC-53 | bomber_deck_under_flak (R0 B.27 A-138; BUG-2) | Bomber ATTACK on a structure covered by one visible Flak and no Autocannon, 10 seeds; variant with one Autocannon added | ingress band DECK at R2; height over the Flak below `h_rel_min` 150 while inside `range_m`; Flak fires 0 shells; the stick is released. Variant: band LOW (250 m) and the Flak fires |
+| SC-54 | hauler_skips_expiring_wreck (R0 A-186) | as SC-36 with the only Refinery 2.5 km from a fresh wreck; then 1 km | does not hook the first (remaining life < tow time + margin); tows and delivers the second |
 
 ### 11.3 Soak metrics (bot-vs-bot, ADR-11)
 
@@ -1252,3 +1253,4 @@ Revised 2026-10-10 against `reviews/R0-resolution-register.md` and 01 v1.1.
 | R0 B.33 A-161..A-163 (CONTRACT-0 amendments 27, 2026-11-27) | PM-06 (AI-24 PR #193 review; AI-49): s6.7 names the required `ap_crawler` `siege` block (12 keys); s7.3: an absent `when` is `affordable` on a `build` / `produce` step (true on a step without a cost) and a funds wait is never a stall; only an Expansion pair may be gated at or after 5:00; `bulwark_standard` reaches its Extractor through the home-trap Outpost pair, the vanguard raid step (`t>=300`) and the foundry Reactor step (`t>=600`) leave the listing; SC-41's "without stall" is defined | s6.7, s7.3, s11.2 |
 | R0 B.34 A-166..A-169 (CONTRACT-0 amendments 28, 2026-11-28) | PM-07 (AI-45 PR #204 and AI-24 PR #193 reviews): s6.2 DOCKED keeps the service-pause memory until the ship flies; s3.2 RETURN is completed by `Docking` at `SERVICED` or `LAUNCHED` (BUG-7); s7.3 `affordable` subtracts what the team already owes (AI-52) and `foundry_standard`'s contested pair is a deferred tail at `t>=300` (CONTENT-6) | s3.2, s6.2, s7.3 |
 | R0 B.36 A-171, A-172 (CONTRACT-0 amendments 30, 2026-12-01) | PM-09 (AI-52 PR #229, CONTENT-8 PR #234): s7.3 `affordable` also leaves out the cost of the `build` / `produce` commands the same host had ACCEPTED earlier in the think; s4.4 `guidance` has nine keys, `hold_orbit_speed_mps` required with the block (the s3.2 HOLD / GUARD orbit speed) | s3.2, s4.4, s7.3 |
+| R0 A-186 (Architect ruling, 2026-12-12) | AI-15 (PR #285), AI-20 (PR #276): SC-35 names its start state and defines a ferry; s6.5 TOW_SCAN skips a wreck whose remaining life cannot cover the tow, SC-54 appended; s2.5 the saved progress is the PATROL leg index only and the auto-dock assist starts from a fresh landing state at possession | s2.5, s6.5, s11.2 |

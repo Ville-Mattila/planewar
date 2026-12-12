@@ -20,6 +20,7 @@ var gains: FlightGains
 var probe_params: ProbeParams
 var terrain: Terrain
 var pad_radius_by_def: PackedFloat32Array   ## StructureDef.pad_radius_m by def id (0 = no pad)
+var point_radius_m: float = 0.0             ## AI-15: the stand-in pad radius of a point landing (`begin_point`; set by the Hauler brain)
 var _common: FlightCommonDef
 var _rules: RulesDef
 var _rtb: PackedFloat32Array = PackedFloat32Array()   ## RTB_KEYS order
@@ -97,6 +98,33 @@ func begin(id: int, pad: int, st: AiState) -> void:
 	st.integ[s] = Vector2.ZERO
 
 
+## AI-15: a landing on the open pad `pad` of another team (Relay capture, 05 s6.5 CAPTURE): `begin` plus LAND_OPEN, so the
+## pad's team is no reason to abort and `think` never re-selects a pad (the brain owns the choice and ends the order).
+func begin_open(id: int, pad: int, st: AiState) -> void:
+	begin(id, pad, st)
+	st.land_flags[EntityId.slot(id)] = AiState.LAND_OPEN
+
+
+## AI-15: a landing on the ground point `at` (the Hauler's ferry load and unload, 05 s6.5): no pad, the stand-in pad is
+## `at` with the local up as its normal and `point_radius_m`; the same L1-L6 law (tail-down, the R0 B.5 limits).
+func begin_point(id: int, at: Vector3, st: AiState, at_phase: int = LandingController.Phase.TRANSIT) -> void:
+	begin(id, 0, st)
+	var s: int = EntityId.slot(id)
+	st.goal[s] = at
+	st.land_flags[s] = AiState.LAND_POINT
+	st.land_phase[s] = at_phase   # TRANSITION: the Hauler's flown leg hands over at L4
+
+
+## AI-15: true when a point landing of `id` has touched down: within `point_radius_m` of the point and no higher than
+## `touch_m` above the terrain surface it stands on (the ship rests at its bounding radius, Kinematics `_probe_terrain`).
+func on_point(id: int, view: SimView, st: AiState, touch_m: float) -> bool:
+	var at: Vector3 = st.goal[EntityId.slot(id)]
+	var rel: Vector3 = view.pos(id) - at
+	var n: Vector3 = at.normalized()
+	var hc: float = rel.dot(n)
+	return hc - def.bounding_radius <= touch_m and (rel - n * hc).length() <= point_radius_m
+
+
 ## Current landing phase of `id` (LandingController.Phase).
 func phase(id: int, st: AiState) -> int:
 	return st.land_phase[EntityId.slot(id)]
@@ -109,35 +137,64 @@ func think(id: int, view: SimView, st: AiState) -> void:
 	if view.dock_state(id) == DOCKED:
 		st.land_phase[s] = LandingController.Phase.DONE
 		return
+	var kept: int = st.land_flags[s] & (AiState.LAND_OPEN | AiState.LAND_POINT)
+	if (kept & AiState.LAND_POINT) != 0:
+		_think_point(id, s, view, st)
+		return
 	var pad: int = st.aux_id[s]
-	if not _pad_ok(id, pad, view) or st.land_abort[s] == LandingController.Abort.PAD_INVALID \
+	if (kept & AiState.LAND_OPEN) != 0:
+		if not view.alive(pad):
+			return   # the brain ends the order (the pad is destroyed)
+		if st.land_attempts[s] > prm.max_attempts:
+			begin_open(id, pad, st)
+	elif not _pad_ok(id, pad, view) or st.land_abort[s] == LandingController.Abort.PAD_INVALID \
 			or st.land_attempts[s] > prm.max_attempts or _hold_fuel_low(id, view, st):
 		var next: int = select_pad(id, view, pad, st)
 		begin(id, next if next != 0 else pad, st)
 		pad = st.aux_id[s]
-	var p: Vector3 = view.pos(id)
-	var v: Vector3 = view.vel(id)
-	TerrainProbe.probe(terrain, p, v, probe_params, probe_params.required_clearance(v.length()), _probe)
-	st.tti[s] = _probe.tti_s
-	st.lift[s] = _flown_lift()
-	st.ground_h[s] = terrain.height_at(p)
-	var flags: int = LandingPilot._busy_flag(id, pad, view, st)
-	if view.team(pad) != view.team(id):
+	_sense(id, s, view, st)
+	var flags: int = LandingPilot._busy_flag(id, pad, view, st) | kept
+	if view.team(pad) != view.team(id) and (kept & AiState.LAND_OPEN) == 0:
 		flags |= AiState.LAND_FOREIGN
 	var mask: int = ((1 << PlayerTable.TEAMS) - 1) & ~(1 << view.team(id))
 	if not view.projectiles_near(view.pos(pad), _rtb[6], mask).is_empty():
 		flags |= AiState.LAND_THREAT
 	st.land_flags[s] = flags
 	var ph: int = st.land_phase[s]
-	var d: float = view.pos(pad).angle_to(p) * view.pos(pad).length()
-	if ph == LandingController.Phase.TRANSIT and d < prm.gate_dist_m and st.land_bearing[s] == Vector3.ZERO:
-		_fill(id, pad, view, st)
-		st.land_bearing[s] = LandingController.choose_bearing(terrain, _pad, _ship, _no_threat, prm)
+	var d: float = view.pos(pad).angle_to(view.pos(id)) * view.pos(pad).length()
+	_bearing(id, s, d, view, st)
 	if (flags & AiState.LAND_BUSY) == 0 and (ph >= LandingController.Phase.TRANSITION
 			or ph == LandingController.Phase.APPROACH or (ph == LandingController.Phase.TRANSIT and d < prm.gate_dist_m)):
 		st.pad_claim[EntityId.slot(pad)] = id
 	elif ph == LandingController.Phase.GO_AROUND or ph == LandingController.Phase.HOLD:
 		_release_claim(id, st)
+
+
+# AI-15: the think of a point landing: the probe and the bearing, no pad, no claim, never busy; too many go-arounds start over.
+func _think_point(id: int, s: int, view: SimView, st: AiState) -> void:
+	if st.land_attempts[s] > prm.max_attempts:
+		begin_point(id, st.goal[s], st)
+	_sense(id, s, view, st)
+	st.land_flags[s] = AiState.LAND_POINT
+	var at: Vector3 = st.goal[s]
+	_bearing(id, s, at.angle_to(view.pos(id)) * at.length(), view, st)
+
+
+# One TerrainProbe pass: TTI, the flown lift and the terrain height under the ship (the landing's own memory).
+func _sense(id: int, s: int, view: SimView, st: AiState) -> void:
+	var p: Vector3 = view.pos(id)
+	var v: Vector3 = view.vel(id)
+	TerrainProbe.probe(terrain, p, v, probe_params, probe_params.required_clearance(v.length()), _probe)
+	st.tti[s] = _probe.tti_s
+	st.lift[s] = _flown_lift()
+	st.ground_h[s] = terrain.height_at(p)
+
+
+# L2 bearing at the gate: chosen once per approach (cleared by `begin` and by every go-around).
+func _bearing(id: int, s: int, d: float, view: SimView, st: AiState) -> void:
+	if st.land_phase[s] == LandingController.Phase.TRANSIT and d < prm.gate_dist_m and st.land_bearing[s] == Vector3.ZERO:
+		_fill(id, st.aux_id[s], view, st)
+		st.land_bearing[s] = LandingController.choose_bearing(terrain, _pad, _ship, _no_threat, prm)
 
 
 ## Act for one landing ship: LandingController.step into `out` (axes, thrust, BRAKE). Returns the phase.
@@ -178,6 +235,14 @@ func _fill(id: int, pad: int, view: SimView, st: AiState) -> void:
 	_ship.ground_h = st.ground_h[s]
 	_ship.lift_mps = st.lift[s]
 	_ship.tti_s = st.tti[s]
+	if (st.land_flags[s] & AiState.LAND_POINT) != 0:   # AI-15: the stand-in pad of a point landing
+		_pad.p = st.goal[s]
+		_pad.n = _pad.p.normalized()
+		_pad.radius_m = point_radius_m
+		_pad.valid = true
+		_pad.busy = false
+		_pad.threat = false
+		return
 	var ps: int = EntityId.slot(pad)
 	if _pad_cache_id[ps] != pad:   # pads do not move: position, normal and radius read once per pad id
 		_pad_cache_id[ps] = pad

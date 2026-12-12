@@ -1306,6 +1306,9 @@
         },
         "harvest": {
           "$ref": "#/$defs/harvest"
+        },
+        "hauler": {
+          "$ref": "#/$defs/hauler"
         }
       },
       "required": [
@@ -1658,6 +1661,104 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 3600
+        }
+      }
+    },
+    "hauler": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI-15: the ap_hauler block of the Hauler brain (05 s6.5), all 19 keys required on ap_hauler",
+      "required": [
+        "ferry_min_buffer01",
+        "ferry_pick_buffer01",
+        "eta_scale_s",
+        "point_radius_m",
+        "touch_tol_m",
+        "reach_frac",
+        "tow_climb_agl_m",
+        "capture_hp_drop",
+        "hook_hover_frac",
+        "hand_over_frac",
+        "fast_cap_mult",
+        "ramp_gain",
+        "level_off_frac",
+        "stage_launch_frac",
+        "lock_frac",
+        "hold_band_m",
+        "lane_clear_m",
+        "around_frac",
+        "hand_agl_mult"
+      ],
+      "properties": {
+        "ferry_min_buffer01": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "AI-15: an Extractor whose buffer is below this share of the Hauler hold is not worth a trip"
+        },
+        "ferry_pick_buffer01": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "05 s6.5 FERRY_PICK: buffer share of the hold that makes an Extractor a candidate (else the fullest)"
+        },
+        "eta_scale_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600,
+          "description": "05 s6.5 FERRY_PICK: buffer / (1 + eta_s / eta_scale_s)"
+        },
+        "point_radius_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "description": "AI-15: stand-in pad radius of a point landing (ferry load / drop, tow hook)"
+        },
+        "touch_tol_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 50,
+          "description": "AI-15: a point landing counts as touched down at most this high above the terrain surface it rests on"
+        },
+        "reach_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "AI-15: the ground load / drop point sits this share of salvage_deliver_m outside the structure radius (inside the sim reach, I4 / I5 / W8)"
+        },
+        "tow_climb_agl_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "description": "05 s6.5 TOW: the cruise band of a loaded tow (after the hook climb)"
+        },
+        "capture_hp_drop": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "05 s6.5 CAPTURE: hull share lost on the pad that makes the Hauler take off and evade"
+        },
+        "hook_hover_frac": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "AI-15 / 05 s6.5 TOW: the hover height above the wreck is this share of economy.salvage_hook_m (centre distance, W6)"
+        },
+        "hand_over_frac": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "AI-15 approach leg: the hand-over to the landing law (L4) is inside this share of landing.transition_dist_m"},
+        "fast_cap_mult": {"type": "number", "minimum": 1, "maximum": 10, "description": "AI-15 approach leg: a ship whose ground speed is above this x landing.transition_speed_cap_mps at the hand-over goes round again"},
+        "ramp_gain": {"type": "number", "exclusiveMinimum": 0, "maximum": 4, "description": "AI-15 approach leg: the speed ramp to the approach speed is k = (d - transition_dist_m) x ramp_gain / landing.gate_dist_m, clamped 0-1"},
+        "level_off_frac": {"type": "number", "minimum": 0, "maximum": 1, "description": "AI-15 approach leg: the glide slope levels off at the floor height inside this share of landing.gate_dist_m"},
+        "stage_launch_frac": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "AI-15: a stage leg faster than this share of landing.launch_max_speed_mps is not read as a fresh takeoff"},
+        "lock_frac": {"type": "number", "minimum": 1, "maximum": 3, "description": "AI-15 low-layer lock (HaulerLane): the final leg and the landing of a structure are taken one Hauler at a time from this x landing.gate_dist_m out; others hold on that ring at the cruise band"},
+        "hold_band_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000, "description": "AI-15: radial band (m) over which a holding Hauler steers back onto the lock ring (full correction at one band off)"},
+        "lane_clear_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "AI-15 low-layer lock: another holder's ground point must be farther than this from a new approach lane (m)"},
+        "around_frac": {"type": "number", "exclusiveMinimum": 0, "maximum": 3, "description": "AI-15: a final leg abandoned (too high or fast at the hand-over) flies away to this x landing.gate_dist_m from the structure, then starts the approach again"},
+        "hand_agl_mult": {"type": "number", "minimum": 1, "maximum": 5, "description": "AI-15: the hand-over to the landing law (L4) is taken from at most this x the landing floor height (hover_agl_m + ship radius) AGL; higher, the leg is abandoned (L5 sinks the rest at sink_max_mps)"},
+        "tow_life_margin_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "AI-15 / R0 A-186.2 (optional, default 10): a wreck whose remaining life (SimView.wreck_life_s) is shorter than the approach + the tow + this margin is skipped (05 s6.5 TOW_SCAN)"
         }
       }
     }

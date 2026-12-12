@@ -5,9 +5,7 @@ extends GdUnitTestSuite
 ## last_command_wins_echo, SC-27 bot_respects_human_lock (the real CommanderBrain on cradle). The other ids of SC-13..SC-27
 ## live in their feature suites; `test_sc_possession_index.gd` maps all fifteen to them.
 ## Players: 0 and 3 humans on team 0 (A and B / the teammate), 1 human team 1, 2 bot team 0.
-## Known gap (needs sim_ai): no brain writes `OrderSpec.progress` yet (nothing calls `OrderQueue.set_progress`), so SC-13 sets
-## leg 3 on the queue record and asserts the control machine keeps it across possess and release (05 s2 "preserved across
-## possession"); the leg the Dart then flies is the brain's own.
+## SC-13 (R0 A-186.3): the Dart brain writes the PATROL leg index to the head (`set_head_progress`), no stand-in.
 
 const A: int = 0
 const B: int = ControlTestKit.MATE
@@ -71,7 +69,8 @@ func _possess(player: int, id: int) -> void:
 
 
 # SC-13 release_resumes_saved_queue: Dart ORDERED PATROL leg 3 of 4 + a queued MOVE; possess 30 s; release.
-# Pass: head = PATROL with progress = 3; the queue length is unchanged. The silent pilot is held by LINK_BRIDGE.
+# Pass: the Dart flies to leg 3 by itself (progress 3 on the head), head = PATROL with progress 3 after release, points[3]
+# the first waypoint flown; the queue length is unchanged. The silent pilot is held by LINK_BRIDGE.
 func test_sc13_release_resumes_saved_queue() -> void:
 	var id: int = _dart()
 	var s: int = EntityId.slot(id)
@@ -80,7 +79,11 @@ func test_sc13_release_resumes_saved_queue() -> void:
 	_to(A, id, move)
 	var _e: Array[SimEvent] = _run(2)
 	assert_int(ControlTestKit.standing(_w, id)).is_equal(2)
-	assert_bool(_w._orders.set_progress(s, OrderQueue.STANDING, 0, 3)).is_true()
+	var guard: int = 0
+	while _w._orders.progress(s, OrderQueue.STANDING, 0) != 3 and guard < 120 * Ai14Kit.content().rules.tick_hz:
+		_e = _run(1)
+		guard += 1
+	assert_int(_w._orders.progress(s, OrderQueue.STANDING, 0)).override_failure_message("the Dart flew to leg 3 by itself").is_equal(3)
 	_possess(A, id)
 	var ev: Array[SimEvent] = _run(30 * Ai14Kit.content().rules.tick_hz)
 	assert_int(_w.view().possessor(id)).is_equal(A)
@@ -92,6 +95,11 @@ func test_sc13_release_resumes_saved_queue() -> void:
 	assert_int(_w.view().possessor(id)).is_equal(-1)
 	assert_int(_w.view().order_head(id).kind).is_equal(OrderSpec.Kind.PATROL)
 	assert_int(_w._orders.progress(s, OrderQueue.STANDING, 0)).is_equal(3)
+	var th: int = 8
+	for _k: int in th:
+		_e = _run(1)
+	assert_int(_d.state.wp[s]).override_failure_message("the first waypoint flown after release is points[3]").is_equal(3)
+	assert_vector(_d.state.guidance_point[s]).is_equal(_w.view().order_head(id).points[3])
 	assert_int(ControlTestKit.standing(_w, id)).is_equal(2)
 	assert_int(ControlTestKit.pending(_w, id)).is_equal(0)
 	assert_int(ControlTestKit.state(_w, id)).is_equal(ControlMachine.State.ORDERED)

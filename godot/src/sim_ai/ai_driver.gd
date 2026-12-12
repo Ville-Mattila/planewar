@@ -1,12 +1,8 @@
 class_name AiDriver extends SimAiHook
-## The AI's tick-order step 3 (05 s4.3, R0 B.5): schedules class-batched autopilot thinks and per-tick acts, plus the
-## staggered Commander bot thinks, and the overlays SAFETY / RECOVER_CEILING (AI-08, `Overlays`): a per-tick check of the
-## possessed entities sees the POSSESSED -> released edge, the overlay runs after the class's act (its input wins) and the
-## entity does not think until it ends; then it is woken. Think: when `(tick + stagger) % P == 0` (`stagger` is a per-entity
-## round-robin number, so every phase holds an equal share); `wake` forces a think on the next `on_tick`, at most once per
-## `WAKE_MIN_GAP` ticks per entity. Act: every tick over the whole class batch. No per-entity objects, no allocation per
-## tick (03 s4.2 "AI think + act", 6.0 ms; this is the scheduling share). Periods are constructor arguments whose defaults
-## mirror `autopilots.json` (10, cut-ladder rung 1: 15) and `bot_profiles.json` (90/30/30/30), passed by the session (A-43).
+## The AI's tick-order step 3 (05 s4.3, R0 B.5): class-batched autopilot thinks (when `(tick + stagger) % P == 0`; `wake` forces
+## one on the next `on_tick`, at most once per `WAKE_MIN_GAP` ticks), per-tick acts over the whole class batch, the staggered
+## Commander bot thinks and the overlays SAFETY / RECOVER_CEILING (AI-08: the overlay's input wins, the entity does not think
+## until it ends). No per-entity objects, no allocation per tick (03 s4.2, 6.0 ms). Periods: constructor arguments (A-43).
 
 const MAX_CLASSES: int = 16
 const WAKE_MIN_GAP: int = 5
@@ -154,8 +150,7 @@ func wake(id: int, tick: int) -> bool:
 	return true
 
 
-## The def -> class table SPAWN registration reads (`AiClassTable.from_content`); the session sets it after `load_map`.
-## Empty (the default): SPAWN registers nothing, rigs call `register` themselves.
+## The def -> class table SPAWN registration reads (`AiClassTable.from_content`), set after `load_map`; empty: rigs `register`.
 func set_class_table(table: PackedByteArray) -> void:
 	_class_table = table
 
@@ -185,6 +180,11 @@ func on_event(ev: SimEvent) -> void:
 				for id: int in _batches[c].ids:
 					if _brains[c].on_impact(id, ev, state):
 						var _w3: bool = wake(id, ev.tick)
+	elif ev.kind == SimEvent.Kind.SALVAGE_DELIVERED:   # AI-15: the delivering hauler's brain (A-108)
+		var hs: int = EntityId.slot(ev.a)
+		if hs > 0 and hs < state.capacity and state.cls[hs] != AiState.NO_CLASS and state.eid[hs] == ev.a:
+			if _brains[state.cls[hs]] != null and _brains[state.cls[hs]].hears_salvage() and _brains[state.cls[hs]].on_salvage(ev.a, ev, state):
+				var _w4: bool = wake(ev.a, ev.tick)
 	elif ev.kind == SimEvent.Kind.DEATH:
 		var _u: bool = unregister(ev.a)
 		for b: AiBatch in _batches:

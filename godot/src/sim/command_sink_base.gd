@@ -31,3 +31,22 @@ func end_overlay(_id: int) -> void:
 ## The base has none (null).
 func pathing() -> Pathing:
 	return null
+
+
+## AI-15 (R0 B.11 A-61, B.20 A-108): the brain completes the standing head order of a live entity (C4: pop, ORDER_DONE,
+## ORDERED or AUTO). False when the entity is dead or has no standing head. The base refuses.
+func complete_head(_id: int) -> bool:
+	return false
+
+
+## AI-15: the standing head of a live entity is impossible (C5: pop, ORDER_FAILED(reason), the heads behind it
+## revalidated); `reason` is a `ControlMachine.OrderFail`. False when the entity is dead or has no standing head.
+func fail_head(_id: int, _reason: int) -> bool:
+	return false
+
+
+## AI-15 (R0 A-186.3): the brain records the PATROL leg index it is flying to on the standing head, so it survives
+## possession (05 s2.5). False when the entity is dead, has no standing head or is POSSESSED (the saved order stays
+## untouched). No event. The base refuses.
+func set_head_progress(_id: int, _value: int) -> bool:
+	return false
