@@ -12,7 +12,7 @@ const ORE: float = 150.0
 func _setup(hot: bool) -> Dictionary:
 	var w: SimWorld = Ai15Kit.world(36)   # the shipped data, wreck_lifetime_s 90
 	var d: AiDriver = Ai15Kit.driver(w)
-	var refinery: int = Ai15Kit.put(w, &"refinery", 0, 1300.0, 300.0)
+	var refinery: int = Ai15Kit.put(w, &"refinery", 0, 1650.0, 500.0)
 	var wreck: int = Ai15Kit.wreck(w, &"dart", ORE, 1000.0, 500.0)
 	var p0: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(800.0), 150.0)
 	var h: int = Ai15Kit.hauler(w, d, 0, p0, Vector3(0, 40, 0), Vector3(0, 1, 0))

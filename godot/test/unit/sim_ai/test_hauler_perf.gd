@@ -14,19 +14,9 @@ const BATCHES: int = 6
 
 
 func _world() -> Array:
-	var w: SimWorld = Ai15Kit.world(24)
-	var d: AiDriver = Ai15Kit.driver(w)
-	var _r1: int = Ai15Kit.put(w, &"refinery", 0, 0.0)
-	var _r2: int = Ai15Kit.put(w, &"refinery", 0, -2500.0)
-	for k: int in 6:
-		var _e: int = Ai15Kit.extractor(w, 2000.0 + 400.0 * float(k), 8.0, 400.0)
-	var ids: PackedInt32Array = PackedInt32Array()
-	for i: int in UNITS:
-		var p: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(300.0 * float(i % 8), 80.0 * float(i / 8)), 150.0)
-		var _a: bool = ids.push_back(Ai15Kit.hauler(w, d, 0, p, Vector3(0, 40, 0), Vector3(0, 1, 0)))
-	w._players.team_ice[0] = 0
-	var _n: int = Ai15Kit.run(w, 40 * HZ)
-	return [w, d, ids]
+	var r: Array = Ai15Kit.crowd(24)
+	var _n: int = Ai15Kit.run(r[0], 40 * HZ)
+	return r
 
 
 func _think_us(b: HaulerBrain, v: SimView, st: AiState, sink: CommandSink, ids: PackedInt32Array, tick: int) -> float:

@@ -1667,7 +1667,7 @@
     "hauler": {
       "type": "object",
       "additionalProperties": false,
-      "description": "AI-15: the ap_hauler block of the Hauler brain (05 s6.5), all 14 keys required on ap_hauler",
+      "description": "AI-15: the ap_hauler block of the Hauler brain (05 s6.5), all 19 keys required on ap_hauler",
       "required": [
         "ferry_min_buffer01",
         "ferry_pick_buffer01",
@@ -1682,7 +1682,12 @@
         "fast_cap_mult",
         "ramp_gain",
         "level_off_frac",
-        "stage_launch_frac"
+        "stage_launch_frac",
+        "lock_frac",
+        "hold_band_m",
+        "lane_clear_m",
+        "around_frac",
+        "hand_agl_mult"
       ],
       "properties": {
         "ferry_min_buffer01": {
@@ -1744,6 +1749,11 @@
         "ramp_gain": {"type": "number", "exclusiveMinimum": 0, "maximum": 4, "description": "AI-15 approach leg: the speed ramp to the approach speed is k = (d - transition_dist_m) x ramp_gain / landing.gate_dist_m, clamped 0-1"},
         "level_off_frac": {"type": "number", "minimum": 0, "maximum": 1, "description": "AI-15 approach leg: the glide slope levels off at the floor height inside this share of landing.gate_dist_m"},
         "stage_launch_frac": {"type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "AI-15: a stage leg faster than this share of landing.launch_max_speed_mps is not read as a fresh takeoff"},
+        "lock_frac": {"type": "number", "minimum": 1, "maximum": 3, "description": "AI-15 low-layer lock (HaulerLane): the final leg and the landing of a structure are taken one Hauler at a time from this x landing.gate_dist_m out; others hold on that ring at the cruise band"},
+        "hold_band_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000, "description": "AI-15: radial band (m) over which a holding Hauler steers back onto the lock ring (full correction at one band off)"},
+        "lane_clear_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "AI-15 low-layer lock: another holder's ground point must be farther than this from a new approach lane (m)"},
+        "around_frac": {"type": "number", "exclusiveMinimum": 0, "maximum": 3, "description": "AI-15: a final leg abandoned (too high or fast at the hand-over) flies away to this x landing.gate_dist_m from the structure, then starts the approach again"},
+        "hand_agl_mult": {"type": "number", "minimum": 1, "maximum": 5, "description": "AI-15: the hand-over to the landing law (L4) is taken from at most this x the landing floor height (hover_agl_m + ship radius) AGL; higher, the leg is abandoned (L5 sinks the rest at sink_max_mps)"},
         "tow_life_margin_s": {
           "type": "number",
           "minimum": 0,

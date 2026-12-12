@@ -6,7 +6,7 @@ class_name HaulerParams extends RefCounted
 ## `from_content`; null on a missing key or def.
 
 const KEYS: PackedStringArray = ["ferry_min_buffer01", "ferry_pick_buffer01", "eta_scale_s", "point_radius_m", "touch_tol_m",
-	"reach_frac", "tow_climb_agl_m", "capture_hp_drop", "hook_hover_frac", "hand_over_frac", "fast_cap_mult", "ramp_gain", "level_off_frac", "stage_launch_frac"]
+	"reach_frac", "tow_climb_agl_m", "capture_hp_drop", "hook_hover_frac", "hand_over_frac", "fast_cap_mult", "ramp_gain", "level_off_frac", "stage_launch_frac", "lock_frac", "hold_band_m", "lane_clear_m", "around_frac", "hand_agl_mult"]
 const KEY_LIFE_MARGIN: String = "tow_life_margin_s"   ## optional (R0 A-186.2); absent: 0.0, no margin
 
 var min_buffer01: float = 0.0     ## an Extractor below this share of the hold is not worth a trip
@@ -27,6 +27,11 @@ var fast_cap_mult: float = 0.0    ## a ship faster than this x `transition_speed
 var ramp_gain: float = 0.0        ## the speed ramp to the approach speed: k = (d - transition_dist_m) x ramp_gain / gate_dist_m
 var level_off_frac: float = 0.0   ## the glide slope levels off at the floor height inside this share of `gate_dist_m`
 var stage_launch_frac: float = 0.0   ## a stage leg flying faster than this share of `launch_max_speed` is not a fresh takeoff
+var lock_frac: float = 0.0        ## the low-layer lock distance: this x `gate_dist_m` from the structure (HaulerLane)
+var hold_band_m: float = 0.0      ## the hold ring of a Hauler waiting for the lock: radial tolerance of the circle (m)
+var lane_clear_m: float = 0.0     ## no other holder's point within this of a new approach lane (m)
+var around_frac: float = 0.0     ## an abandoned final leg flies away to this x `gate_dist_m` and starts again
+var hand_agl_mult: float = 0.0   ## the hand-over to L4 is taken from at most this x the landing floor height AGL
 var hook_m: float = 0.0           ## economy.json salvage_hook_m
 var cargo_cap: float = 0.0        ## ShipDef.cargo_ice
 var v_loaded: float = 0.0         ## ShipDef.v_cruise_loaded
@@ -63,9 +68,14 @@ static func from_content(c: ContentSet, ap: Dictionary, def: ShipDef) -> HaulerP
 	p.ramp_gain = TargetParams.num(b, KEYS[11], 0.0)
 	p.level_off_frac = TargetParams.num(b, KEYS[12], 0.0)
 	p.stage_launch_frac = TargetParams.num(b, KEYS[13], 0.0)
+	p.lock_frac = TargetParams.num(b, KEYS[14], 0.0)
+	p.hold_band_m = TargetParams.num(b, KEYS[15], 0.0)
+	p.lane_clear_m = TargetParams.num(b, KEYS[16], 0.0)
+	p.around_frac = TargetParams.num(b, KEYS[17], 0.0)
+	p.hand_agl_mult = TargetParams.num(b, KEYS[18], 0.0)
 	p.cargo_cap = float(def.cargo_ice)
 	p.v_loaded = def.v_cruise_loaded
-	if p.eta_scale_s <= 0.0 or p.point_radius <= 0.0 or p.tow_scan <= 0.0 or p.tow_clear <= 0.0 or p.deliver_m <= 0.0:
+	if p.eta_scale_s <= 0.0 or p.point_radius <= 0.0 or p.tow_scan <= 0.0 or p.tow_clear <= 0.0 or p.deliver_m <= 0.0 or p.lock_frac <= 0.0 or p.hold_band_m <= 0.0 or p.lane_clear_m <= 0.0 or p.around_frac <= 0.0 or p.hand_agl_mult < 1.0:
 		return null
 	var n: int = DefRanges.END
 	var _r: int = p.extractor.resize(n) | p.refinery.resize(n) | p.open_pad.resize(n) | p.pipe_m.resize(n)

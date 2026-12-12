@@ -33,6 +33,16 @@ static func pick_extractor(id: int, view: SimView, hp: HaulerParams, st: AiState
 	return best if best != 0 else fullest
 
 
+## The friendly Extractor with a worthwhile buffer whose sim load reach (`radius + salvage_deliver_m`, 3D, I4) holds `id`; else 0.
+static func extractor_at(id: int, view: SimView, hp: HaulerParams) -> int:
+	var p: Vector3 = view.pos(id)
+	for sid: int in view.structures():
+		if hp.friendly(hp.extractor, sid, id, view) and view.cargo(sid) >= hp.min_buffer01 * hp.cargo_cap \
+				and p.distance_to(view.pos(sid)) <= view.radius(sid) + hp.deliver_m:
+			return sid
+	return 0
+
+
 ## 05 s6.5 FERRY_DROP: the nearest finished Refinery of the team that is not inside the automatic pipe radius of
 ## `source` (a live Extractor; else no exclusion: ferrying to a piped Refinery is pointless, the pipe already does it); the
 ## ground distance is scaled by 1 + the Haulers already bound to it (the eight spots).

@@ -127,6 +127,22 @@ static func run(w: SimWorld, n: int, each: Callable = Callable()) -> int:
 	return n
 
 
+## The dense world of the perf and collision tests: 24 Haulers on AUTO over six Extractors and two Refineries; returns [w, d, ids].
+static func crowd(seed_value: int) -> Array:
+	var w: SimWorld = world(seed_value)
+	var d: AiDriver = driver(w)
+	var _r1: int = put(w, &"refinery", 0, 0.0)
+	var _r2: int = put(w, &"refinery", 0, -2500.0)
+	for k: int in 6:
+		var _e: int = extractor(w, 2000.0 + 400.0 * float(k), 8.0, 400.0)
+	var ids: PackedInt32Array = PackedInt32Array()
+	for i: int in 24:
+		var p: Vector3 = above(w, dir_at(300.0 * float(i % 8), 80.0 * float(i / 8)), 150.0)
+		var _a: bool = ids.push_back(hauler(w, d, 0, p, Vector3(0, 40, 0), Vector3(0, 1, 0)))
+	w._players.team_ice[0] = 0
+	return [w, d, ids]
+
+
 ## A wreck of `def` worth `ore` on the ground at `east` / `north`, written into the store; returns its EntityId.
 static func wreck(w: SimWorld, def: StringName, ore: float, east: float, north: float = 0.0) -> int:
 	var st: EntityStore = w.store()
