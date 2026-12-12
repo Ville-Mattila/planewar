@@ -1575,7 +1575,8 @@
       " R0 C1-21",
       " 03 TA-28"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-187.2: the REPORT measures the Brotli size of map_cradle.pck and map_anvil.pck as exported (raw u16 faces) and with heights stored as row-delta byte planes (moonbake validate._delta_planes), beside M10's estimate (Architect pre-measure on a concatenated payload: cradle 5.27 MB raw / 2.23 MB filtered vs 3.59 MB estimate; anvil 5.43 / 2.17 vs 3.98); if the raw pack exceeds the 4 MB of 01 s8.2 the REPORT raises the delta-filter pack format (loader undoes the delta) as a contract question with those numbers; m10_size is then re-based on the measured codec in this task and 07 s9.5 M10 updated"
   },
   {
     "id": "UX-10",
@@ -2067,7 +2068,8 @@
       "01 ADR-11",
       " 03 TA-34"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-186.6: nightly.yml gains job soak-gdunit on the nightly cron and workflow_dispatch running every godot/test/soak/test_*.gd through .github/scripts/gdunit_shard.sh soak all soak (usage comment updated, TA-67 zero-case guard kept, timeout 30 min, reports uploaded); soak suites never join the PR gdunit matrix (03 s14.5 PR budget 15 min); wall time report-only (A-97); this clause does not depend on TA-22 and may land as the task's first commit"
   },
   {
     "id": "TA-35",
@@ -2510,7 +2512,7 @@
       " 05 AI-15"
     ],
     "status": "todo",
-    "acceptance_append": "; brains call ControlOrders.complete_head / fail_head for C4 / C5 (R0 B.11 A-61); R0 B.20 A-108: the Hauler brain completes a HAUL / TOW head order with ControlOrders.complete_head on SALVAGE_DELIVERED for its own id (Salvage emits no ORDER_DONE) and fails it with fail_head(INVALID_TARGET) when the target wreck dies first (DEATH with cause EXPIRED, or hooked by another ship); it reads the wreck's value through SimView.wreck_ore (GD-41) and hooks only through a HAUL / TOW standing order (sim/salvage/MODULE.md W6); hover height for the attach comes from salvage_hook_m (economy.json), not a brain constant; R0 B.34 A-166 / A-167: the Hauler's DockedMode uses the sticky pause memory as ratified; the Hauler brain never completes a RETURN head (Docking does); its complete_head / fail_head calls for HAUL / TOW (A-108) need a brain path to ControlOrders that does not exist: the task appends it to CommandSinkBase (10 s4.1 Append, 'Contract impact: append') or raises a contract question"
+    "acceptance_append": "; brains call ControlOrders.complete_head / fail_head for C4 / C5 (R0 B.11 A-61); R0 B.20 A-108: the Hauler brain completes a HAUL / TOW head order with ControlOrders.complete_head on SALVAGE_DELIVERED for its own id (Salvage emits no ORDER_DONE) and fails it with fail_head(INVALID_TARGET) when the target wreck dies first (DEATH with cause EXPIRED, or hooked by another ship); it reads the wreck's value through SimView.wreck_ore (GD-41) and hooks only through a HAUL / TOW standing order (sim/salvage/MODULE.md W6); hover height for the attach comes from salvage_hook_m (economy.json), not a brain constant; R0 B.34 A-166 / A-167: the Hauler's DockedMode uses the sticky pause memory as ratified; the Hauler brain never completes a RETURN head (Docking does); its complete_head / fail_head calls for HAUL / TOW (A-108) need a brain path to ControlOrders that does not exist: the task appends it to CommandSinkBase (10 s4.1 Append, 'Contract impact: append') or raises a contract question; R0 A-186.1: SC-35 is measured with the Hauler starting empty at the Extractor (landed on its pad point or airborne within 150 m) and a full buffer; a ferry = one Extractor -> Refinery delivery that unloads > 0 Ice; the PR patches the 05 s11.2 SC-35 row and adds the 05 amendment-log row as written in the ruling; R0 A-186.3: CommandSinkBase gains set_head_progress(id: int, value: int) -> bool beside complete_head / fail_head (SimSink -> OrderQueue.set_progress on the standing head; false when dead, no head or POSSESSED; no event; unit cases in test_sink_head_orders.gd); DartModes._legs calls it when an ORDERED PATROL waypoint switches and starts at head.progress mod n when head.progress > 0 (progress 0 and the AUTO patrol keep _next_wp); Hauler and Harvester brains leave progress 0; SC-13 flies to leg 3 without calling set_progress and asserts progress == 3 and points[3] as the first waypoint after release; 05:242 and 05:284 patched as in the ruling; if the #285 reviewer wants the Dart lines out, they move unchanged to FEAT-09 and the sink append stays; R0 A-186.2 (does not gate SC-35..SC-37; last commit of the PR): append SimView.wreck_life_s(id: int) -> float (remaining seconds of a live wreck, 0.0 otherwise, -1.0 no data; LocalSimView from spawn_tick and wreck_lifetime_s; NetSimView -1 with a needs net: Open item; TEST-02 clause and mutant as GD-41) under a one-time lane grant for the wreck_life_s lines of godot/src/sim/{sim_view.gd,local_sim_view.gd}, godot/src/sim/view/MODULE.md and their unit test; the Hauler brain skips, and fails an unhooked ordered HAUL / TOW with INVALID_TARGET, when life_s >= 0 and life_s < dist(hauler, wreck) / v_cruise + dist(wreck, nearest deliverable Refinery) / v_cruise_loaded + ap_hauler.tow_life_margin_s (new optional autopilots.json key, 10, schema 0-60, _doc citing 05 s6.5 and R0 A-186); a hooked wreck is towed to the end; SC-54 hauler_skips_expiring_wreck appended to 05 s11.2 and green; 05 s6.5 TOW_SCAN row patched as in the ruling; W4 and wreck_lifetime_s unchanged"
   },
   {
     "id": "AI-16",
@@ -2748,7 +2750,7 @@
       " 05 AI-26"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file"
+    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd (raids and sieges per bot) after the muster change"
   },
   {
     "id": "AI-27",
@@ -2791,7 +2793,7 @@
       " 05 AI-28"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks; R0 A-184 (Architect ruling PR #272): check_profiles also rejects a file whose military.raid_period_s[i], military.siege_period_s[i] or military.concurrent_squads[i] differs from the same-named field of the bot_profiles row of tier i (order easy, normal, hard, brutal) and names both paths (one failing fixture per key under tools/tests); MilitaryParams keeps reading the block"
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks; R0 A-184 (Architect ruling PR #272): check_profiles also rejects a file whose military.raid_period_s[i], military.siege_period_s[i] or military.concurrent_squads[i] differs from the same-named field of the bot_profiles row of tier i (order easy, normal, hard, brutal) and names both paths (one failing fixture per key under tools/tests); MilitaryParams keeps reading the block; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd on the changed tier rows"
   },
   {
     "id": "AI-29",
@@ -3369,7 +3371,8 @@
       "godot/src/app/MODULE.md",
       "PR #279"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; UX-66 finding (PR #284): the chase camera sits inside the Siege Crawler box in GROUND mode — the rig frames ground units from their def size (no clipping into the hull), test with dev_match --possess=crawler"
   },
   {
     "id": "UX-15",
@@ -4138,7 +4141,7 @@
       " 02 GD-34"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.37 A-174 (replaces the B.27 A-139 lever text): C-06 is closed by GD-59 with the Bomber held on its run; GD-34 does not sweep flak_gun.spread_deg for C-06, the 1.2 deg default is withdrawn and spread_deg is back inside the +-15 % anchor latitude; C-06 at floors 60 / 80 is a gate on every Flak or Bomber number GD-34 moves for a BAL band (flak_gun spread_deg / salvo / reload_s, flak_shell fuse_delay_s, Bomber hp / v_cruise): re-run it and quote both legs' split, shells spent and hp01 at release in the PR (the one-Flak leg passes with one salvo of margin; the two-Flak leg needs 10 hits before the release point); flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); GD-59 owns the wording of the two 02 s10.4 Flak rows: edit them only if a Flak or Bomber number moved, with the re-measured shells and damage and without changing their outcomes; re-check BAL-12 and the Flak columns of 02 s10.1 only if a Flak number moved; if GD-59 closed with a floor below 60 / 80, GD-34 owns the band by A-139's lever order read with A-174's cause, or files the design change as a contract question; C-08 is not GD-34's (AI-46, A-140)",
+    "acceptance_append": "; R0 B.37 A-174 (replaces the B.27 A-139 lever text): C-06 is closed by GD-59 with the Bomber held on its run; GD-34 does not sweep flak_gun.spread_deg for C-06, the 1.2 deg default is withdrawn and spread_deg is back inside the +-15 % anchor latitude; C-06 at floors 60 / 80 is a gate on every Flak or Bomber number GD-34 moves for a BAL band (flak_gun spread_deg / salvo / reload_s, flak_shell fuse_delay_s, Bomber hp / v_cruise): re-run it and quote both legs' split, shells spent and hp01 at release in the PR (the one-Flak leg passes with one salvo of margin; the two-Flak leg needs 10 hits before the release point); flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); GD-59 owns the wording of the two 02 s10.4 Flak rows: edit them only if a Flak or Bomber number moved, with the re-measured shells and damage and without changing their outcomes; re-check BAL-12 and the Flak columns of 02 s10.1 only if a Flak number moved; if GD-59 closed with a floor below 60 / 80, GD-34 owns the band by A-139's lever order read with A-174's cause, or files the design change as a contract question; C-08 is not GD-34's (AI-46, A-140); R0 A-186.5 (step 0, before any retune): the balance gates under godot/test/sim/balance/ run on the shipped autopilots.json: Ai14Kit.content() stops overriding it and ai14_autopilots.json is deleted when no suite needs it; a rig overrides only the keys its 02 s18.3 row names (C-06: the A-139 band heights and the A-174 hull rules) on a copy of the shipped record; C-06 and C-08 are re-measured and their measured pins and floors re-pinned by the existing rule (measured minus 10 points, floor 0), the 02 s18.3 and s10.4 rows edited only where a figure moved; a non-balance Ai14Kit suite that fails on shipped gains is listed in the PR as a finding and alone may keep the frozen fixture",
     "note": "R0 B.25 A-128: owns the C-06 band only if GD-59 closes with a floor below 60 / 80. R0 B.37 A-174: the C-06 legs measured the autopilot's hull abort (05 s6.3, abort_hp01 0.5 in R2), not Flak lethality; held Bomber probe meets the band with shipped data; the spread lever of A-139 is withdrawn; C-06 is a gate, GD-59 restores the floors."
   },
   {
@@ -4365,7 +4368,7 @@
       " 04 NET-18"
     ],
     "status": "todo",
-    "acceptance_append": "; local input reuse during a stall applies the A-44 button mask (BOOST/BRAKE held, FLIP/DOCK/RELEASE/FIRE cleared); R0 B.22 A-115: the perf note measures the full 03 s10.2 row (decode + NetSimView + prediction) on the canonical scene and states p50 / p95 on the dev box; report-only off the pinned runner (A-97); if the pinned runner later shows > 1.0 ms p95 the first lever is the A-115 L1 tier-C stagger in Interest, filed then; R0 B.34 A-165: predicted step 4 recomputes the W12 DOCK claim for the local player with Assist.dock_pick over the free wrecks NetSimView reports (TETHERED clear, NET-63), the DOCK edge from its own input history and the free tow slot from the def's tow_slots, the team's Doctrine and the wrecks linked to its ship; it skips Assist.auto_dock on a claimed tick and, per A-164, while that press stays held; the latch is corrected from the server: TETHERED(wreck, own ship) stamped with the edge tick sets it, a snapshot at or after the edge tick without that pair clears it; no server echo; a claim or latch mismatch is resolved by normal reconciliation; tests: a loaded Hauler (tow slots full) holding DOCK inside auto_dock_radius_m predicts the same auto-dock as the server (its own towed wreck is never claimed); an empty Hauler pressing DOCK with a free wreck in reach beside a free pad predicts no assist tick while held, as the server; a hook lost to another Hauler on the edge tick costs at most one reconciliation; R0 A-178: before every Kinematics.step_ship call (predict and replay) Prediction sets ShipState.rate_mult = flight_common.tow_turn_rate_mult when the newest pilot block has TOWING (dock_state byte bit 7, NET-65), else 1.0; the block of tick T applies to replayed ticks > T; 1.0 between POSSESS_ACK and the first pilot block; it never reads wire flags bit 6 or TETHERED pairs for this; prediction_test gains a towing-Hauler case (possessed while already towing, no TETHERED pair seen: p95 < 1 m, no hard snap through a full-stick turn, and through one hook and one drop)",
+    "acceptance_append": "; local input reuse during a stall applies the A-44 button mask (BOOST/BRAKE held, FLIP/DOCK/RELEASE/FIRE cleared); R0 B.22 A-115: the perf note measures the full 03 s10.2 row (decode + NetSimView + prediction) on the canonical scene and states p50 / p95 on the dev box; report-only off the pinned runner (A-97); if the pinned runner later shows > 1.0 ms p95 the first lever is the A-115 L1 tier-C stagger in Interest, filed then; R0 B.34 A-165: predicted step 4 recomputes the W12 DOCK claim for the local player with Assist.dock_pick over the free wrecks NetSimView reports (TETHERED clear, NET-63), the DOCK edge from its own input history and the free tow slot from the def's tow_slots, the team's Doctrine and the wrecks linked to its ship; it skips Assist.auto_dock on a claimed tick and, per A-164, while that press stays held; the latch is corrected from the server: TETHERED(wreck, own ship) stamped with the edge tick sets it, a snapshot at or after the edge tick without that pair clears it; no server echo; a claim or latch mismatch is resolved by normal reconciliation; tests: a loaded Hauler (tow slots full) holding DOCK inside auto_dock_radius_m predicts the same auto-dock as the server (its own towed wreck is never claimed); an empty Hauler pressing DOCK with a free wreck in reach beside a free pad predicts no assist tick while held, as the server; a hook lost to another Hauler on the edge tick costs at most one reconciliation; R0 A-178: before every Kinematics.step_ship call (predict and replay) Prediction sets ShipState.rate_mult = flight_common.tow_turn_rate_mult when the newest pilot block has TOWING (dock_state byte bit 7, NET-65), else 1.0; the block of tick T applies to replayed ticks > T; 1.0 between POSSESS_ACK and the first pilot block; it never reads wire flags bit 6 or TETHERED pairs for this; prediction_test gains a towing-Hauler case (possessed while already towing, no TETHERED pair seen: p95 < 1 m, no hard snap through a full-stick turn, and through one hook and one drop); R0 A-186.4: Prediction starts Assist.auto_dock from a fresh LandingState at POSSESS_ACK, as AutoDock does on the server; no landing phase, attempts, bearing or integrator is replicated or handed over at possession",
     "note": "R0 B.24 A-119: the service-pad launch is server-authoritative; a DOCKED ship is not stepped (03:553), the client holds the parked pose until wire flags bit 2 clears and LAUNCHED arrives; no prediction of the thrust hold."
   },
   {
@@ -5478,7 +5481,7 @@
       " 07 ART-29"
     ],
     "status": "todo",
-    "acceptance_append": "; GD-22 review (PR #283): (a) the Refinery must spawn at the baked start_refinery_s<n> feature: sim/economy economy_hub.gd spawn_start_kit currently uses start_refinery_dist_m toward Home Field A, which only coincides on cradle; per R0 A-79 (2) the baked feature is canonical when present — make spawn_start_kit read it (fallback to the current rule when absent) in this PR under a one-time sim-lane grant, with a unit test on cradle (same point as today) and on anvil (bearing from the recipe), Opus review; (b) fix docs/02-game-design.md s9.2 Contested Ore lat +3 -> +2 (M6 admits ~236 m from the midpoint; +3 is ~314 m off; the cradle bake already uses +2)"
+    "acceptance_append": "; GD-22 review (PR #283): (a) the Refinery must spawn at the baked start_refinery_s<n> feature: sim/economy economy_hub.gd spawn_start_kit currently uses start_refinery_dist_m toward Home Field A, which only coincides on cradle; per R0 A-79 (2) the baked feature is canonical when present — make spawn_start_kit read it (fallback to the current rule when absent) in this PR under a one-time sim-lane grant, with a unit test on cradle (same point as today) and on anvil (bearing from the recipe), Opus review; (b) fix docs/02-game-design.md s9.2 Contested Ore lat +3 -> +2 (M6 admits ~236 m from the midpoint; +3 is ~314 m off; the cradle bake already uses +2); R0 A-187 (PR #286 review): (1) 02 s9.2 Contested Ore row as ruled: anvil pair ratified as baked (lat +1 / lon +21.0 is the M6 midpoint field, lat +6 / lon +26.5 the second; state the final values and separation if the re-author moves them), rimewater lat +3 -> +2, cradle bracket ~2,365 m, plus the 02 revision-log row; 07 s9.5 M6 text = nearest ring Ore Field per gap within 5 % of the slot spacing, further fields only where 02 s9.2 lists them; tools/moonbake/validate.py m6_distances implements that (per gap the minimum midpoint distance over ring ore_field nodes vs tol; gaps without one skipped; the |lat| < 5 filter removed) with one failing and one passing test (one-time tools-lane grant); (2) 07 s9.4 scatter row becomes a ceiling and anvil 110 -> 70; 2 noise octaves accepted; 07 s9.5 M10 text and the m10_size docstring state the estimate's basis; the re-bake stays <= 4.00 MB on the current estimator (lower scatter if needed); (3) deck-cover score: cover.py BAND_LAT_DEG 45 and COVER_RISE_M 40 (lock_break_agl_m), a cover.py unit test (flat bake scores 0), test_anvil asserts anvil >= 1.10 x cradle (0.292 vs 0.246 on the PR bake), 07 s9.4 gains the measured score row, 07 s9.5 the definition paragraph, 07 s14 ART-29 row and the 07 revision-log row as in the ruling"
   },
   {
     "id": "ART-30",
@@ -5496,7 +5499,8 @@
       "R0 B.2",
       " 07 ART-30"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-187: Contested Ore is baked at lat +2, lon +22.5 (02 s9.2 as patched by ART-29; patch the rimewater cell here if PR #286 has not merged); M6 is the nearest-field rule; 07 s9.4 scatter 90 is a ceiling, ship the count that passes M10 on the estimator in force and state it in the PR; run `moonbake cover` (rise 40 m, |lat| <= 45): tools/tests/test_rimewater.py asserts rimewater > cradle, the PR reports the score against anvil's (not gated; if it exceeds anvil say so, do not re-author for it) and fills the rimewater cell of the 07 s9.4 deck-cover score row"
   },
   {
     "id": "ART-33",
@@ -5745,7 +5749,7 @@
       " 05 AI-31"
     ],
     "status": "todo",
-    "acceptance_append": "; AI-27 review (PR #272): track as soak metrics and tune against them: siege STRIKE rate (AI-27 soak seed 27: 2 of 9 sieges reached STRIKE) and aborts of zero-risk plans hitting the 30 DPS abort floor on first sighting (11 of 17 aborts); also attribute MilitaryManager.think peaks above the 700 us Commander row (875 us seen) once the 05 s7.2 three-slice split exists; MM6 wording in sim_ai/MODULE.md should say AI-26 empties muster and the tier arrays are mirrors (R0 A-184)"
+    "acceptance_append": "; AI-27 review (PR #272): track as soak metrics and tune against them: siege STRIKE rate (AI-27 soak seed 27: 2 of 9 sieges reached STRIKE) and aborts of zero-risk plans hitting the 30 DPS abort floor on first sighting (11 of 17 aborts); also attribute MilitaryManager.think peaks above the 700 us Commander row (875 us seen) once the 05 s7.2 three-slice split exists; MM6 wording in sim_ai/MODULE.md should say AI-26 empties muster and the tier arrays are mirrors (R0 A-184); R0 A-186.2: results.jsonl carries per match the tows that ended by wreck expiry on the tether (DEATH cause EXPIRED of a TETHERED wreck) and the wrecks the Hauler brain skipped by the wreck_life_s rule; these counts are the evidence GD-34 needs before proposing any change to wreck_lifetime_s or W4"
   },
   {
     "id": "FEAT-20",
@@ -10210,7 +10214,10 @@
       "R0 C2-34",
       "01 ADR-09"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-12",
+    "pr": 275,
+    "notes": "assist tuning from AssistProfile/default_tuning (append-only wrappers)"
   },
   {
     "id": "UX-63",
@@ -10311,7 +10318,43 @@
       "godot/src/ui/hud/MODULE.md",
       "godot/src/input/MODULE.md"
     ],
+    "status": "done",
+    "acceptance_append": "; AI-21 remainder (PR #277, orchestrator 2026-12-11): a dev key runs ai_capture on the entity under the cursor: SituationCapture.capture + to_json written to user://captures/<tick>_<id>.json",
+    "merged": "2026-12-12",
+    "pr": 284,
+    "notes": "dev offline match entry (dev_match.tscn, possess keys, ai_capture F9)"
+  },
+  {
+    "id": "GD-62",
+    "title": "sim: a possessed docked ship launches — PilotInput thrust on a Dart docked on its Shipyard/Core pad undocks and lifts off (UX-66 finding)",
+    "lane": "sim",
+    "tier": "Opus",
+    "size_days": 1,
+    "depends_on": [],
+    "milestone": "M3",
+    "acceptance": "Reproduce the UX-66 finding first (dev_match: possess a Dart still docked on its pad, hold thrust: it never launches) and state the cause in the PR. Then: a possessed DOCKED ship given PilotInput thrust above the launch threshold leaves DOCKED through the existing undock/launch path (same events and state transitions as an autopilot launch, deterministic), and release while docked keeps it docked under autopilot; the rule lives in defs if it needs a number; tests in test/sim: possess-docked -> thrust -> UNDOCKED/launch event within N ticks and altitude gain, release-docked stays docked, autopilot launch unchanged (checksum); afterwards the dev_match 'nearest Dart' key may stop skipping docked ships (app one-liner allowed in this PR)",
+    "docs": [
+      "02 s5",
+      "godot/src/sim/MODULE.md",
+      "PR #284"
+    ],
     "status": "todo",
-    "acceptance_append": "; AI-21 remainder (PR #277, orchestrator 2026-12-11): a dev key runs ai_capture on the entity under the cursor: SituationCapture.capture + to_json written to user://captures/<tick>_<id>.json"
+    "acceptance_append": "; R0 A-186.4 (doc-only rider, no code): godot/src/sim/steer/MODULE.md Assist.auto_dock paragraph says the caller starts a fresh LandingState at possession and the assist cold-starts in L4 (no AiState hand-over; a non-fresh state is the caller's own landing tick to tick and after an S4 restore), same line count; 05:237 reads 'runs the same LandingController law from a fresh landing state (L4 falls through to the phase the pose is in; no autopilot state is handed over, R0 A-186)'; the header comment of test/sim/ai/test_sc16_handoff.gd says it proves the pure function's mid-phase entry, not a possession hand-over; SC-16 green unchanged"
+  },
+  {
+    "id": "UX-68",
+    "title": "ui: ChaseHud/FlightInstruments polish from the dev match — hide FUEL/flight-only readouts for ground units, landing-assist bars clear of the pitch ladder and the ship",
+    "lane": "ui",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [],
+    "milestone": "M3",
+    "acceptance": "ChaseHud shows FUEL (and other flight-only readouts) only for ships that have fuel; a Siege Crawler in GROUND mode shows no FUEL 0% line; the V-SPD/H-SPD/NOSE FROM VERT landing-assist bars no longer overlap the pitch ladder or the chase-view ship silhouette at 16:9 and 16:10 (1080p, 1280x800 Deck) — layout from content/ui data; screenshot via scenes/app/dev_match.tscn --possess=dart and --possess=crawler before/after in the PR; tests: crawler HUD has no fuel row, bar rects don't intersect the ladder rect",
+    "docs": [
+      "06 s6",
+      "godot/src/ui/MODULE.md",
+      "PR #284"
+    ],
+    "status": "todo"
   }
 ]

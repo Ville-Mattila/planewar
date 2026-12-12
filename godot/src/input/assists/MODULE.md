@@ -10,18 +10,24 @@ first, same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lin
 | Lane owner tier | Sonnet (Opus reviews) |
 | May depend on | `core`; `InputClass`, `PilotInput` |
 | Must never touch | `SimView`, the sim, `ui`, `camera`, `app`; no Nodes, no signals |
-| Status | implemented (UX-07); fairness numbers are consts of `AssistProfile` until UX-08 adds `defs/assists.json` |
+| Status | implemented (UX-07); assists.json numbers reach `AssistProfile` through `build_tuned` (UX-62) |
 
 ## Public API
 
 ```gdscript
-class_name AssistProfile extends RefCounted    # assists/ (UX-07): which assists run; numbers are 06 s3.6 until UX-08 adds defs/assists.json
+class_name AssistProfile extends RefCounted    # assists/ (UX-07): which assists run; numbers come from a `tuning` snapshot of defs/assists.json (UX-62)
 enum Tier { RAW, STANDARD, FULL }               # = InputClass.TIER_*
 enum Steer { DIRECT, ARCADE, MOUSE_AIM }
 var tier: Tier; var steer: Steer; var auto_level: bool; var auto_dock: bool; var auto_throttle: bool; var cruise: bool
 var bomb_release: bool; var aim_assist_deg: float; var aim_assist_k: float; var invert_pitch: bool
 var theta_trim_deg: float; var level_delay_s: float; var throttle_gain_mps: float; var throttle_brake_mps: float   # 4, 0.25, 15, 25
-static func build(match_class: int, active_class: int, ranked: bool, prefs: Dictionary) -> AssistProfile   # ranked: tier = ranked_tier(), prefs only switch off
+var aim_range_m: float; var aim_hold_s: float; var aim_oppose: float   # 800, 0.5, 0.5 (AimAssist)
+var cruise_heading_gain: float; var cruise_max_bank_deg: float; var cruise_alt_gain_deg_per_m: float   # 1.0, 30, 0.1
+var cruise_max_climb_deg: float; var cruise_yaw_span_deg: float; var cruise_yaw_coord: float   # 15, 10, 0.3
+static func build(match_class: int, active_class: int, ranked: bool, prefs: Dictionary) -> AssistProfile   # = build_tuned with default_tuning()
+static func build_tuned(match_class: int, active_class: int, ranked: bool, prefs: Dictionary, tuning: Dictionary) -> AssistProfile   # UX-62: tuning = AssistDef.raw snapshot made by app; absent keys fall back to the defaults
+static func default_tuning() -> Dictionary   # the 06 s3.6 values in assists.json shape: the only assist literals here
+static func theta_trim_for(tuning: Dictionary, ship_id: StringName) -> float   # theta_trim_overrides_deg[ship] else theta_trim_deg
 
 class_name AssistContext extends RefCounted    # filled by `app` from SimView each tick; valid = false passes the input through
 var valid: bool; var pos: Vector3; var vel: Vector3; var basis: Basis; var up: Vector3; var agl: float; var max_rates: Vector3
@@ -54,9 +60,11 @@ static func steer(a: Vector3, b: Basis, phi: float, roll_key: float, yaw_key: fl
 class_name AutoLevel extends RefCounted        # roll = -phi/30 deg, pitch law with theta_trim; writes roll and pitch only
 static func apply(phi: float, theta: float, v_n: float, trim_rad: float, out: PilotInput) -> void
 
-class_name AimAssist extends RefCounted        # hostiles <= 800 m, lead point, smallest error in the cone; FIRE1 held + 0.5 s; never thrust or buttons
-static func pick(ctx: AssistContext, cone_rad: float) -> Vector3                # (e_pitch, e_yaw, e); z < 0 = none
-static func apply(ctx: AssistContext, deg: float, k: float, fire_s: float, out: PilotInput) -> void
+class_name AimAssist extends RefCounted        # hostiles <= profile.aim_range_m, lead point, smallest error in the cone; FIRE1 held + aim_hold_s; never thrust or buttons
+static func pick(ctx: AssistContext, cone_rad: float) -> Vector3   # DEPRECATED wrapper (default range); use pick_within
+static func pick_within(ctx: AssistContext, cone_rad: float, range_m: float) -> Vector3                # (e_pitch, e_yaw, e); z < 0 = none
+static func apply(ctx: AssistContext, deg: float, k: float, fire_s: float, out: PilotInput) -> void   # DEPRECATED wrapper (default range, hold, oppose); use apply_profile
+static func apply_profile(ctx: AssistContext, profile: AssistProfile, fire_s: float, out: PilotInput) -> void   # deg, k, range, hold, oppose from the profile
 
 class_name AutoThrottle extends RefCounted     # one of two thrust writers: thrust = clamp((v* - v_fwd) / 15, 0, 1), BRAKE above 25 m/s over, held BRAKE wins
 static func apply(h: float, v_fwd: float, cruise_speed: float, gain_mps: float, brake_mps: float, out: PilotInput) -> void
@@ -64,7 +72,8 @@ static func track(v_star: float, v_fwd: float, gain_mps: float, brake_mps: float
 
 class_name CruiseAssist extends RefCounted     # captures heading, speed, altitude (AGL < 300 m else radius) after 0.25 s neutral; writes roll, pitch, yaw
 static func capture(st: AssistState, ctx: AssistContext) -> void
-static func apply(st: AssistState, ctx: AssistContext, trim_rad: float, out: PilotInput) -> void
+static func apply(st: AssistState, ctx: AssistContext, trim_rad: float, out: PilotInput) -> void   # DEPRECATED wrapper (default gains); use apply_profile
+static func apply_profile(st: AssistState, ctx: AssistContext, profile: AssistProfile, out: PilotInput) -> void   # gains and trim from the profile
 
 class_name BombRelease extends RefCounted      # FULL only (R0 C3-23): clears FIRE2 (only while `secondary_is_bomb`) unless the predicted impact is within 15 m of an enemy footprint or ground unit
 static func apply(hit_predicted: bool, out: PilotInput) -> void
@@ -89,5 +98,7 @@ static func apply(hit_predicted: bool, out: PilotInput) -> void
 
 ## Open items
 
-- UX-08 adds the fairness numbers to `defs/assists.json`; UX-62 makes `AssistProfile` take them as data from `app`.
+- UX-62 done: the `defs/assists.json` numbers reach `AssistProfile` as a plain snapshot from `app`. The old `AimAssist.pick/apply` and `CruiseAssist.apply` stay as deprecated wrappers (delete at a major version by ADR); `AssistStack` calls `pick_within`, `apply_profile`.
+- Consts that stay (not in assists.json): `ArcadeSteer` MAX_BANK 70 deg, ROLL_SPAN 35 deg, PULL_GAIN 0.6, PULL_BANK 45 deg, YAW_GAIN 0.3; `MouseAim` DEG_PER_PX 0.12, PITCH_LIMIT 85 deg, PITCH_SPAN 15 deg, YAW_SPAN 10 deg, ROLL_SPAN 40 deg, ROLL_TO_AIM_ALPHA 8 deg; `AutoLevel` SPAN 30 deg, SINK_GAIN 0.05, PITCH_LIMIT 0.6; `CruiseAssist` AGL_MODE_M 300, ROLL_SPAN 35 deg; `AssistStack` NEUTRAL_EPS 0.05. Moving them needs new assists.json keys (content lane).
+- `bomb_release_assist.radius_m` is in the content hash but `app`'s `BombPredictor.HIT_RADIUS_M` (15, also the sight ring) is still a const.
 - `app` (UX-39) fills `AssistContext` (incl. `bomb_hit_predicted` from the 06 s6.3 predictor) and calls `InputRouter.set_assist_profile` / `set_assist_context`.
