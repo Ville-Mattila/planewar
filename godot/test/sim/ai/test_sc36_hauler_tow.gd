@@ -3,16 +3,18 @@ extends GdUnitTestSuite
 ## the Hauler on AUTO and empty (no Extractor on the map). SC-36 (no enemies): the Hauler hooks the wreck by landing on it
 ## (the sim hooks only on a standing HAUL / TOW order, which the brain submits), tows it to the Refinery, the Ore is credited
 ## (SALVAGE_DELIVERED), the tow turns never exceed `tow_turn_rate_mult` x the def rates, the Hauler is not hurt, the wreck
-## keeps its Ore until delivered (no terrain damage). SC-37: the same with an enemy Dart 700 m from the wreck: no tow.
+## keeps its Ore until delivered (no terrain damage). Two Refinery positions: 650 m from the wreck, and the short hop of 360 m
+## (a wreck near a base: the loaded leg starts inside the lock ring), both delivered inside the shipped wreck lifetime (the
+## margin is printed). SC-37: the same with an enemy Dart 700 m from the wreck: no tow.
 
 const HZ: int = Ai15Kit.HZ
 const ORE: float = 150.0
 
 
-func _setup(hot: bool) -> Dictionary:
+func _setup(hot: bool, ref_east: float = 1650.0, ref_north: float = 500.0) -> Dictionary:
 	var w: SimWorld = Ai15Kit.world(36)   # the shipped data, wreck_lifetime_s 90
 	var d: AiDriver = Ai15Kit.driver(w)
-	var refinery: int = Ai15Kit.put(w, &"refinery", 0, 1650.0, 500.0)
+	var refinery: int = Ai15Kit.put(w, &"refinery", 0, ref_east, ref_north)
 	var wreck: int = Ai15Kit.wreck(w, &"dart", ORE, 1000.0, 500.0)
 	var p0: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(800.0), 150.0)
 	var h: int = Ai15Kit.hauler(w, d, 0, p0, Vector3(0, 40, 0), Vector3(0, 1, 0))
@@ -23,7 +25,15 @@ func _setup(hot: bool) -> Dictionary:
 
 
 func test_sc36_tows_the_wreck_to_the_refinery() -> void:
-	var c: Dictionary = _setup(false)
+	_tow("650 m", 1650.0, 500.0)
+
+
+func test_sc36_tows_the_wreck_over_the_short_hop() -> void:
+	_tow("360 m", 1300.0, 300.0)   # the round-3 geometry
+
+
+func _tow(label: String, ref_east: float, ref_north: float) -> void:
+	var c: Dictionary = _setup(false, ref_east, ref_north)
 	var w: SimWorld = c["w"]
 	var h: int = c["h"]
 	var s: int = EntityId.slot(h)
@@ -32,7 +42,8 @@ func test_sc36_tows_the_wreck_to_the_refinery() -> void:
 	var sd: ShipDef = Ai15Kit.ship(&"hauler")
 	var mult: float = Ai15Kit.content().flight_common.tow_turn_rate_mult
 	var cap: Vector3 = Vector3(sd.pitch_rate_dps, sd.yaw_rate_dps, sd.roll_rate_dps) * deg_to_rad(mult)   # rad/s per axis (x pitch, y yaw, z roll)
-	var acc: Dictionary = {"delivered": 0, "hooked_at": -1, "hook_h": -1.0, "hook_min_agl": 1.0e9, "delivered_at": -1, "worst": 0.0, "hp_min": 1.0, "ore_min": ORE}
+	var life_s: float = Ai15Kit.content().economy.wreck_lifetime_s
+	var acc: Dictionary = {"delivered": 0, "hooked_at": -1, "hook_h": -1.0, "hook_min_agl": 1.0e9, "delivered_at": -1, "worst": 0.0, "hp_min": 1.0, "ore_min": ORE, "around": 0}
 	var each: Callable = func(ev: Array[SimEvent]) -> bool:
 		var v: SimView = w.view()
 		for e: SimEvent in ev:
@@ -46,15 +57,16 @@ func test_sc36_tows_the_wreck_to_the_refinery() -> void:
 				acc["hooked_at"] = w.tick()
 				acc["hook_h"] = v.pos(h).distance_to(v.pos(c["wreck"]))
 		if tethered:
+			acc["around"] += 1 if (c["d"] as AiDriver).state.sub[s] == HaulerJobs.S_AROUND else 0
 			var r: Vector3 = w.store().rates[s].abs()
 			acc["worst"] = maxf(acc["worst"], maxf(r.x / cap.x, maxf(r.y / cap.y, r.z / cap.z)))
 		acc["hp_min"] = minf(acc["hp_min"], v.hp01(h))
 		return acc["delivered"] == 0
-	var _n: int = Ai15Kit.run(w, 90 * HZ, each)   # the shipped wreck lifetime: hooked, towed and delivered inside it
+	var _n: int = Ai15Kit.run(w, roundi(life_s) * HZ, each)   # the shipped wreck lifetime (90 s): hooked, towed and delivered inside it
 	var ore1: int = w.economy().economy.stockpile(0).x
 	var hook_m: float = Ai15Kit.content().economy.salvage_hook_m
-	print("SC-36 hooked at %.1f s at %.1f m from the wreck (hook_m %.0f, never below %.0f m AGL before it), delivered at %.1f s, worst rate/cap %.5f, hp_min %.2f, ore %d -> %d"
-		% [float(acc["hooked_at"]) / HZ, acc["hook_h"], hook_m, acc["hook_min_agl"], float(acc["delivered_at"]) / HZ, acc["worst"], acc["hp_min"], ore0, ore1])
+	print("SC-36 Refinery %s from the wreck: hooked at %.1f s at %.1f m from the wreck (hook_m %.0f, never below %.0f m AGL before it), delivered at %.1f s (%.1f s before the wreck expires), go-around ticks %d, worst rate/cap %.5f, hp_min %.2f, ore %d -> %d"
+		% [label, float(acc["hooked_at"]) / HZ, acc["hook_h"], hook_m, acc["hook_min_agl"], float(acc["delivered_at"]) / HZ, life_s - float(acc["delivered_at"]) / HZ, acc["around"], acc["worst"], acc["hp_min"], ore0, ore1])
 	assert_int(acc["delivered"]).is_equal(1)
 	assert_int(ore1).is_greater(ore0)
 	assert_int(acc["hooked_at"]).is_greater(0)

@@ -1,6 +1,7 @@
 extends GdUnitTestSuite
-## AI-15 HaulerLane (review round 3): the low-layer lock of a structure's approach is decided from AiState alone, so a lane
-## rebuilt from the state (first use, a load) decides as the one kept incrementally.
+## AI-15 HaulerLane (review rounds 3 and 4): the low-layer lock of a structure's approach is one AiState bit (`bflags`
+## B_LOCK), so a lane rebuilt from the state (first use, a load) decides as the one kept incrementally, and a ship in a
+## stage step without the bit (a TOW hook, a CAPTURE landing) blocks neither.
 
 const CLEAR: float = 200.0
 
@@ -15,17 +16,66 @@ func _rig() -> Dictionary:
 	return {"w": w, "d": d, "ids": ids}
 
 
-## Makes ship `id` a holder of structure `sid` with its point `g` in state `sub`.
+## Makes ship `id` a holder of structure `sid` with its point `g` in state `sub` (the state alone: no lane call).
 func _hold(st: AiState, id: int, sid: int, g: Vector3, sub: int = HaulerJobs.S_FLY) -> void:
 	var s: int = EntityId.slot(id)
 	st.sub[s] = sub
 	st.target[s] = sid
 	st.goal[s] = g
+	st.bflags[s] |= HaulerLane.B_LOCK
 
 
-func test_the_sub_range_is_the_jobs_range() -> void:
-	assert_int(HaulerLane.SUB_FIRST).is_equal(HaulerJobs.S_GO)
-	assert_int(HaulerLane.SUB_LAST).is_equal(HaulerJobs.S_AROUND)
+func test_the_lock_bit_is_free_of_the_haulers_other_bits() -> void:
+	var used: int = HaulerJobs.B_DROP | HaulerJobs.B_DELIVERED | DartBrain.B_RTB_SENT | DartBrain.B_RUN_DONE | DartBrain.B_RESUMED \
+			| AttackRun.F_BOOST | AttackRun.F_FLIP   # the two the Dart family's act reads
+	assert_int(HaulerLane.B_LOCK & used).is_equal(0)
+	assert_int(HaulerLane.B_LOCK).is_less(256)
+
+
+func test_take_sets_the_bit_and_drop_clears_it() -> void:
+	var r: Dictionary = _rig()
+	var w: SimWorld = r["w"]
+	var st: AiState = (r["d"] as AiDriver).state
+	var ids: PackedInt32Array = r["ids"]
+	var lane: HaulerLane = HaulerLane.new(CLEAR)
+	var g: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(3000.0, 0.0), 0.0)
+	var from: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(4000.0, 0.0), 150.0)
+	var s: int = EntityId.slot(ids[0])
+	st.target[s] = 777
+	st.goal[s] = g
+	st.bflags[s] = HaulerJobs.B_DROP
+	lane.sync(st, st.cls[s], 10)
+	assert_bool(HaulerLane.holds(st, s)).is_false()
+	lane.take(ids[0], st)
+	lane.take(ids[0], st)   # idempotent
+	assert_bool(HaulerLane.holds(st, s)).is_true()
+	assert_int(st.bflags[s]).is_equal(HaulerJobs.B_DROP | HaulerLane.B_LOCK)
+	assert_int(lane._low.size()).is_equal(1)
+	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_false()
+	HaulerLane.drop(st, s)
+	assert_int(st.bflags[s]).is_equal(HaulerJobs.B_DROP)
+	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_true()
+	assert_int(lane._low.size()).is_equal(0)   # the stale entry was dropped on the read
+
+
+func test_a_stage_step_without_the_bit_blocks_nothing_kept_or_rebuilt() -> void:
+	var r: Dictionary = _rig()
+	var w: SimWorld = r["w"]
+	var st: AiState = (r["d"] as AiDriver).state
+	var ids: PackedInt32Array = r["ids"]
+	var g: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(3000.0, 0.0), 0.0)
+	var from: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(4000.0, 0.0), 150.0)
+	var kept: HaulerLane = HaulerLane.new(CLEAR)
+	kept.sync(st, st.cls[EntityId.slot(ids[0])], 10)
+	for sub: int in [HaulerJobs.S_GO, HaulerJobs.S_FLY]:   # a TOW hook (target = the wreck, goal = the last stage's), a CAPTURE landing
+		var s: int = EntityId.slot(ids[0])
+		st.sub[s] = sub
+		st.target[s] = 777
+		st.goal[s] = g
+		var fresh: HaulerLane = HaulerLane.new(CLEAR)
+		fresh.sync(st, st.cls[s], 500)
+		assert_bool(kept.open(ids[1], 777, from, g, w.view(), st)).is_true()
+		assert_bool(fresh.open(ids[1], 777, from, g, w.view(), st)).is_true()
 
 
 func test_a_structure_with_a_holder_is_taken_a_far_one_is_free() -> void:
@@ -69,7 +119,7 @@ func test_a_rebuilt_lane_decides_as_the_kept_one() -> void:
 	_hold(st, ids[0], 777, g, HaulerJobs.S_UP)
 	var kept: HaulerLane = HaulerLane.new(CLEAR)
 	kept.sync(st, st.cls[EntityId.slot(ids[0])], 10)
-	kept.add(ids[0])
+	kept.take(ids[0], st)
 	var fresh: HaulerLane = HaulerLane.new(CLEAR)
 	fresh.sync(st, st.cls[EntityId.slot(ids[0])], 500)   # a restored driver: first use, later tick
 	assert_int(fresh.stats_scans).is_equal(1)
@@ -77,6 +127,12 @@ func test_a_rebuilt_lane_decides_as_the_kept_one() -> void:
 	assert_bool(fresh.open(ids[1], 777, from, g, w.view(), st)).is_false()
 	kept.sync(st, st.cls[EntityId.slot(ids[0])], 5)      # time went back (a load into this lane): it scans again
 	assert_int(kept.stats_scans).is_equal(2)
+	kept.sync(st, st.cls[EntityId.slot(ids[0])], 6)
+	assert_int(kept.stats_scans).is_equal(2)
+	kept.reset()                                          # a load at the same or a later tick (`bind_rng`): again
+	kept.sync(st, st.cls[EntityId.slot(ids[0])], 7)
+	assert_int(kept.stats_scans).is_equal(3)
+	assert_bool(kept.open(ids[1], 777, from, g, w.view(), st)).is_false()
 
 
 func test_a_ship_that_stopped_holding_frees_the_structure() -> void:
@@ -90,5 +146,9 @@ func test_a_ship_that_stopped_holding_frees_the_structure() -> void:
 	_hold(st, ids[0], 777, g)
 	lane.sync(st, st.cls[EntityId.slot(ids[0])], 10)
 	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_false()
-	st.sub[EntityId.slot(ids[0])] = 0   # released (or handed another order)
+	HaulerLane.drop(st, EntityId.slot(ids[0]))   # released
+	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_true()
+	lane.take(ids[0], st)
+	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_false()
+	st.bflags[EntityId.slot(ids[0])] = 0   # handed another order (the order edge zeroes the flags)
 	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_true()
