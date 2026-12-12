@@ -29,6 +29,16 @@ func _world() -> Array:
 	return [w, d, ids]
 
 
+func _think_us(b: HaulerBrain, v: SimView, st: AiState, sink: CommandSink, ids: PackedInt32Array, tick: int) -> float:
+	var best: float = INF
+	for _k: int in BATCHES:
+		var t0: int = Time.get_ticks_usec()
+		for id: int in ids:
+			b.think_one(id, v, st, sink, tick)
+		best = minf(best, float(Time.get_ticks_usec() - t0) / float(maxi(ids.size(), 1)))
+	return best
+
+
 func _act_us(b: HaulerBrain, v: SimView, st: AiState, sink: CommandSink, ids: PackedInt32Array) -> float:
 	var best: float = INF
 	for _k: int in 30:
@@ -73,9 +83,12 @@ func test_perf_hauler_think_and_act() -> void:
 	for id: int in ids:
 		if w.view().alive(id):
 			var _p: bool = (land if d.state.sub[EntityId.slot(id)] != 0 else fly).push_back(id)
-	print("AI-15 perf split: %d flying %.2f us, %d in a stage landing / down %.2f us" % [fly.size(), _act_us(b, v, d.state, sink, fly) if fly.size() > 0 else 0.0, land.size(), _act_us(b, v, d.state, sink, land) if land.size() > 0 else 0.0])
+	print("AI-15 perf split (act): %d flying %.2f us, %d in a stage landing / down %.2f us; (think) flying %.1f us, landing / down %.1f us"
+		% [fly.size(), _act_us(b, v, d.state, sink, fly) if fly.size() > 0 else 0.0, land.size(), _act_us(b, v, d.state, sink, land) if land.size() > 0 else 0.0,
+		_think_us(b, v, d.state, sink, fly, w.tick() + 1), _think_us(b, v, d.state, sink, land, w.tick() + 1)])
 	print("AI-15 perf (%d Haulers, %d alive, tags %s; best of %d batches): think %.1f us (row %.1f), act %.2f us (row %.1f); 10 s: %d stage choices"
 		% [UNITS, alive, str(tags), BATCHES, think_us, THINK_ROW_US, act_us, ACT_ROW_US, picks])
+	assert_int(alive).is_equal(UNITS)   # no collision death in the flying / landing mix (review round 1)
 	assert_int(picks).is_less_equal(UNITS * 10 * HZ / d.think_period() / 2)   # never one per think
 	var cite: String = "05 s10 think 25 us, act 6 us"
 	assert_bool(PerfGate.check("test_hauler_perf.think", think_us, THINK_ROW_US * CI_FACTOR, cite)).is_true()

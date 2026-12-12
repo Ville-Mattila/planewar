@@ -107,11 +107,12 @@ func begin_open(id: int, pad: int, st: AiState) -> void:
 
 ## AI-15: a landing on the ground point `at` (the Hauler's ferry load and unload, 05 s6.5): no pad, the stand-in pad is
 ## `at` with the local up as its normal and `point_radius_m`; the same L1-L6 law (tail-down, the R0 B.5 limits).
-func begin_point(id: int, at: Vector3, st: AiState) -> void:
+func begin_point(id: int, at: Vector3, st: AiState, at_phase: int = LandingController.Phase.TRANSIT) -> void:
 	begin(id, 0, st)
 	var s: int = EntityId.slot(id)
 	st.goal[s] = at
 	st.land_flags[s] = AiState.LAND_POINT
+	st.land_phase[s] = at_phase   # TRANSITION: the Hauler's flown leg hands over at L4
 
 
 ## AI-15: true when a point landing of `id` has touched down: within `point_radius_m` of the point and no higher than

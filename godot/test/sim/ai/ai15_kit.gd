@@ -99,9 +99,9 @@ static func put(w: SimWorld, def: StringName, owner: int, east: float, north: fl
 
 
 ## An Ice Extractor of team 0 on a Cold Trap (`rate` Ice/s) at `east`, its buffer starting at `buffer`.
-static func extractor(w: SimWorld, east: float, rate: float, buffer: float, owner: int = 0) -> int:
-	var _n: int = w.economy().ice.nodes.add(dir_at(east), 100000, rate, 100.0)
-	var id: int = put(w, &"ice_extractor", owner, east)
+static func extractor(w: SimWorld, east: float, rate: float, buffer: float, owner: int = 0, north: float = 0.0) -> int:
+	var _n: int = w.economy().ice.nodes.add(dir_at(east, north), 100000, rate, 100.0)
+	var id: int = put(w, &"ice_extractor", owner, east, north)
 	w.store().cargo[EntityId.slot(id)] = buffer
 	w.store().cargo_kind[EntityId.slot(id)] = 2
 	return id

@@ -10,11 +10,11 @@ const ORE: float = 150.0
 
 
 func _setup(hot: bool) -> Dictionary:
-	var w: SimWorld = Ai15Kit.world(36, 300.0)   # the shipped 90 s is shorter than the Hauler's landing circuit (gate 1200 m > scan 800 m)
+	var w: SimWorld = Ai15Kit.world(36)   # the shipped data, wreck_lifetime_s 90
 	var d: AiDriver = Ai15Kit.driver(w)
-	var refinery: int = Ai15Kit.put(w, &"refinery", 0, 2000.0)
+	var refinery: int = Ai15Kit.put(w, &"refinery", 0, 1300.0, 300.0)
 	var wreck: int = Ai15Kit.wreck(w, &"dart", ORE, 1000.0, 500.0)
-	var p0: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(700.0), 150.0)
+	var p0: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(800.0), 150.0)
 	var h: int = Ai15Kit.hauler(w, d, 0, p0, Vector3(0, 40, 0), Vector3(0, 1, 0))
 	var foe: int = 0
 	if hot:
@@ -26,31 +26,42 @@ func test_sc36_tows_the_wreck_to_the_refinery() -> void:
 	var c: Dictionary = _setup(false)
 	var w: SimWorld = c["w"]
 	var h: int = c["h"]
+	var s: int = EntityId.slot(h)
 	w._players.team_ore[0] = 0
 	var ore0: int = w.economy().economy.stockpile(0).x
 	var sd: ShipDef = Ai15Kit.ship(&"hauler")
-	var cap_rad: float = deg_to_rad(Ai15Kit.content().flight_common.tow_turn_rate_mult * sqrt(sd.pitch_rate_dps * sd.pitch_rate_dps + sd.yaw_rate_dps * sd.yaw_rate_dps)) / float(HZ)
-	var acc: Dictionary = {"delivered": 0, "towed": false, "worst": 0.0, "prev": -w.view().basis(h).z, "hp_min": 1.0, "wreck_ore_min": ORE}
+	var mult: float = Ai15Kit.content().flight_common.tow_turn_rate_mult
+	var cap: Vector3 = Vector3(sd.pitch_rate_dps, sd.yaw_rate_dps, sd.roll_rate_dps) * deg_to_rad(mult)   # rad/s per axis (x pitch, y yaw, z roll)
+	var acc: Dictionary = {"delivered": 0, "hooked_at": -1, "hook_h": -1.0, "hook_min_agl": 1.0e9, "delivered_at": -1, "worst": 0.0, "hp_min": 1.0, "ore_min": ORE}
 	var each: Callable = func(ev: Array[SimEvent]) -> bool:
 		var v: SimView = w.view()
 		for e: SimEvent in ev:
 			if e.kind == SimEvent.Kind.SALVAGE_DELIVERED and e.a == h:
 				acc["delivered"] += 1
-		var fw: Vector3 = -v.basis(h).z
-		if (v.flags(h) & EntityStore.F_TETHERED) != 0:
-			acc["towed"] = true
-			acc["worst"] = maxf(acc["worst"], fw.angle_to(acc["prev"]))
-		acc["prev"] = fw
+				acc["delivered_at"] = w.tick()
+		var tethered: bool = (v.flags(h) & EntityStore.F_TETHERED) != 0
+		if acc["hooked_at"] < 0:
+			acc["hook_min_agl"] = minf(acc["hook_min_agl"], DartKit.agl(w, h))
+			if tethered:
+				acc["hooked_at"] = w.tick()
+				acc["hook_h"] = v.pos(h).distance_to(v.pos(c["wreck"]))
+		if tethered:
+			var r: Vector3 = w.store().rates[s].abs()
+			acc["worst"] = maxf(acc["worst"], maxf(r.x / cap.x, maxf(r.y / cap.y, r.z / cap.z)))
 		acc["hp_min"] = minf(acc["hp_min"], v.hp01(h))
 		return acc["delivered"] == 0
-	var _n: int = Ai15Kit.run(w, 400 * HZ, each)
+	var _n: int = Ai15Kit.run(w, 90 * HZ, each)   # the shipped wreck lifetime: hooked, towed and delivered inside it
 	var ore1: int = w.economy().economy.stockpile(0).x
-	print("SC-36 delivered %d towed %s worst tow turn %.4f rad/tick (cap %.4f) hp_min %.2f ore %d -> %d tick %d"
-		% [acc["delivered"], acc["towed"], acc["worst"], cap_rad, acc["hp_min"], ore0, ore1, w.tick()])
+	var hook_m: float = Ai15Kit.content().economy.salvage_hook_m
+	print("SC-36 hooked at %.1f s at %.1f m from the wreck (hook_m %.0f, never below %.0f m AGL before it), delivered at %.1f s, worst rate/cap %.5f, hp_min %.2f, ore %d -> %d"
+		% [float(acc["hooked_at"]) / HZ, acc["hook_h"], hook_m, acc["hook_min_agl"], float(acc["delivered_at"]) / HZ, acc["worst"], acc["hp_min"], ore0, ore1])
 	assert_int(acc["delivered"]).is_equal(1)
-	assert_bool(acc["towed"]).is_true()
 	assert_int(ore1).is_greater(ore0)
-	assert_float(acc["worst"]).is_less_equal(cap_rad * 1.02 + 1e-5)
+	assert_int(acc["hooked_at"]).is_greater(0)
+	assert_float(acc["hook_h"]).is_less_equal(hook_m)               # the sim's W6 reach
+	assert_float(acc["hook_h"]).is_greater(hook_m * 0.5)            # a hover attach, not a touchdown on the wreck
+	assert_float(acc["hook_min_agl"]).is_greater(hook_m * 0.5)      # never touched down before the hook
+	assert_float(acc["worst"]).is_less_equal(1.0 + 1.0e-4)          # the sim's cap, per axis on store.rates, float epsilon only
 	assert_float(acc["hp_min"]).is_greater(0.99)
 
 

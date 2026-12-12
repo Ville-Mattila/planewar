@@ -1667,7 +1667,7 @@
     "hauler": {
       "type": "object",
       "additionalProperties": false,
-      "description": "AI-15: the ap_hauler block of the Hauler brain (05 s6.5), all 8 keys required on ap_hauler",
+      "description": "AI-15: the ap_hauler block of the Hauler brain (05 s6.5), all 9 keys required on ap_hauler",
       "required": [
         "ferry_min_buffer01",
         "ferry_pick_buffer01",
@@ -1676,7 +1676,8 @@
         "touch_tol_m",
         "reach_frac",
         "tow_climb_agl_m",
-        "capture_hp_drop"
+        "capture_hp_drop",
+        "hook_hover_frac"
       ],
       "properties": {
         "ferry_min_buffer01": {
@@ -1726,6 +1727,18 @@
           "exclusiveMinimum": 0,
           "maximum": 1,
           "description": "05 s6.5 CAPTURE: hull share lost on the pad that makes the Hauler take off and evade"
+        },
+        "hook_hover_frac": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "AI-15 / 05 s6.5 TOW: the hover height above the wreck is this share of economy.salvage_hook_m (centre distance, W6)"
+        },
+        "tow_life_margin_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "AI-15 / R0 A-186.2 (optional, default 10): a wreck whose remaining life (SimView.wreck_life_s) is shorter than the approach + the tow + this margin is skipped (05 s6.5 TOW_SCAN)"
         }
       }
     }

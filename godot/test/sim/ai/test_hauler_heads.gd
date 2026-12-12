@@ -95,4 +95,20 @@ func test_the_wreck_value_is_read_through_the_view() -> void:
 	var w: SimWorld = c["w"]
 	assert_float(w.view().wreck_ore(c["wreck"])).is_equal(120.0)
 	var hp: HaulerParams = Ai15Kit.brain_of(c["d"]).hp
-	assert_float(hp.hook_m).is_equal(Ai15Kit.content().economy.salvage_hook_m)   # the hover height is the def's, no brain constant
+	assert_float(hp.hook_m).is_equal(Ai15Kit.content().economy.salvage_hook_m)
+
+
+# The hover height follows the sim's hook reach (acceptance_append: `salvage_hook_m`), no brain constant: change the reach and
+# the brain's hover moves with it, strictly inside the reach.
+func test_the_hook_hover_height_follows_salvage_hook_m() -> void:
+	var c: ContentSet = Ai15Kit.content()
+	var ap: Dictionary = Ai15Kit.ap()
+	var def: ShipDef = Ai15Kit.ship(&"hauler")
+	var keep: float = c.economy.salvage_hook_m
+	var a: HaulerParams = HaulerParams.from_content(c, ap, def)
+	c.economy.salvage_hook_m = keep * 2.0
+	var b: HaulerParams = HaulerParams.from_content(c, ap, def)
+	c.economy.salvage_hook_m = keep
+	assert_float(a.hover_m).is_greater(0.0)
+	assert_float(a.hover_m).is_less(a.hook_m)
+	assert_float(b.hover_m).is_equal_approx(a.hover_m * 2.0, 1.0e-4)

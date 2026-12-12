@@ -6,7 +6,9 @@ class_name HaulerParams extends RefCounted
 ## `from_content`; null on a missing key or def.
 
 const KEYS: PackedStringArray = ["ferry_min_buffer01", "ferry_pick_buffer01", "eta_scale_s", "point_radius_m", "touch_tol_m",
-	"reach_frac", "tow_climb_agl_m", "capture_hp_drop"]
+	"reach_frac", "tow_climb_agl_m", "capture_hp_drop", "hook_hover_frac"]
+const KEY_LIFE_MARGIN: String = "tow_life_margin_s"   ## optional (R0 A-186.2), default LIFE_MARGIN_S
+const LIFE_MARGIN_S: float = 10.0
 
 var min_buffer01: float = 0.0     ## an Extractor below this share of the hold is not worth a trip
 var pick_buffer01: float = 0.0    ## 05 s6.5 FERRY_PICK: the share of the hold that makes an Extractor a candidate
@@ -19,6 +21,8 @@ var capture_hp_drop: float = 0.0
 var tow_scan: float = 0.0         ## 05 s4.4 tow_scan_m
 var tow_clear: float = 0.0        ## 05 s4.4 tow_enemy_clear_m
 var deliver_m: float = 0.0        ## economy.json salvage_deliver_m: the sim's load / unload / delivery reach beyond the structure radius
+var life_margin_s: float = LIFE_MARGIN_S   ## R0 A-186.2: a wreck is skipped when its remaining life is shorter than the approach + the tow + this
+var hover_m: float = 0.0          ## the TOW attach hover height above the wreck: `hook_hover_frac` x salvage_hook_m
 var hook_m: float = 0.0           ## economy.json salvage_hook_m
 var cargo_cap: float = 0.0        ## ShipDef.cargo_ice
 var v_loaded: float = 0.0         ## ShipDef.v_cruise_loaded
@@ -48,6 +52,8 @@ static func from_content(c: ContentSet, ap: Dictionary, def: ShipDef) -> HaulerP
 	p.tow_clear = TargetParams.num(ap, "tow_enemy_clear_m", 0.0)
 	p.deliver_m = c.economy.salvage_deliver_m
 	p.hook_m = c.economy.salvage_hook_m
+	p.hover_m = p.hook_m * TargetParams.num(b, KEYS[8], 0.0)
+	p.life_margin_s = TargetParams.num(b, KEY_LIFE_MARGIN, LIFE_MARGIN_S)
 	p.cargo_cap = float(def.cargo_ice)
 	p.v_loaded = def.v_cruise_loaded
 	if p.eta_scale_s <= 0.0 or p.point_radius <= 0.0 or p.tow_scan <= 0.0 or p.tow_clear <= 0.0 or p.deliver_m <= 0.0:

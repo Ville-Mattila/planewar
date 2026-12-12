@@ -54,7 +54,8 @@ func on_salvage(id: int, _ev: SimEvent, st: AiState) -> bool:
 
 func _dispatch(id: int, s: int, m: int, head: OrderSpec, kind: int, view: SimView, st: AiState, tick: int) -> int:
 	if st.sub[s] != HaulerJobs.S_GO and st.sub[s] != HaulerJobs.S_DOWN and m != AiTag.Tag.RETURN \
-			and _agl(id, s, view, st) < prm.launch_climb_agl and view.vel(id).length() < prm.launch_max_speed:
+			and _agl(id, s, view, st) < prm.launch_climb_agl and view.vel(id).length() < prm.launch_max_speed \
+			and not (_stage_mode(m) and view.vel(id).length() > 0.5 * prm.launch_max_speed):
 		st.home[s] = view.pos(id)   # on the ground (a landed stage, a delivery) or hovering out of one: takeoff first
 		return AiTag.Tag.LAUNCH
 	if kind == OrderSpec.Kind.RETURN:
@@ -75,7 +76,13 @@ func _dispatch(id: int, s: int, m: int, head: OrderSpec, kind: int, view: SimVie
 ## The landing law and the ground hold fly the stage modes while a landing or a stay is running (`sub`); LAUNCH is the pad
 ## climb. The loaded tow's cruise (sub 0) is the common flight with PULL_UP and the shaping.
 func _self_flown(m: int, s: int, st: AiState) -> bool:
-	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LAUNCH or (_stage_mode(m) and st.sub[s] != 0)
+	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LAUNCH or (_stage_mode(m) and (st.sub[s] == HaulerJobs.S_GO or st.sub[s] == HaulerJobs.S_DOWN))
+
+
+## The final approach leg (`S_FLY`) is shaped (Separation, the deck floor) but never pulled up: the landing is its aim and the
+## sink limit of the shaping keeps the pull-up budget (a Hauler cannot hold 40 m/s at 33 m AGL: PULL_UP would never let it land).
+func _no_pull_up(m: int, s: int, st: AiState) -> bool:
+	return _self_flown(m, s, st) or (_stage_mode(m) and st.sub[s] == HaulerJobs.S_FLY)
 
 
 static func _stage_mode(m: int) -> bool:
@@ -83,7 +90,7 @@ static func _stage_mode(m: int) -> bool:
 
 
 func _act(id: int, s: int, m: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
-	if _stage_mode(m) and st.sub[s] != 0:
+	if _stage_mode(m) and (st.sub[s] == HaulerJobs.S_GO or st.sub[s] == HaulerJobs.S_DOWN):
 		_inp.buttons = 0
 		_inp.thrust = 0.0
 		_inp.pitch = 0.0

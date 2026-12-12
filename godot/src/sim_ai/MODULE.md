@@ -18,7 +18,7 @@ writes only through `CommandSinkBase`.
 ```gdscript
 class_name CommandSink extends CommandSinkBase     # AI-03: the handle brains take; forwards to the sim's SimSink and counts
 func bind(inner: CommandSinkBase) -> void;  func is_bound() -> bool;  func reset_counters() -> void   # AiDriver binds it each on_tick; AI-15: `heads` counts
-func complete_head(id: int) -> bool;  func fail_head(id: int, reason: int) -> bool   # AI-15: forwards to the sim's ControlOrders C4 / C5 (R0 A-61)
+func complete_head(id: int) -> bool;  func fail_head(id: int, reason: int) -> bool;  func set_head_progress(id: int, value: int) -> bool   # AI-15: forwards to the sim's ControlOrders C4 / C5 (R0 A-61)
 func submit(cmd: Command) -> CommandResult         # via SimSink: validated, rate-limited, applied in step 1 of the next tick
 func drive(id: int, input: PilotInput) -> bool     # false if POSSESSED or dead (S11), slot untouched
 func end_overlay(id: int) -> void                  # TA-59: AiDriver calls it when an overlay ends; clears the replicated overlay byte
@@ -67,7 +67,7 @@ var pad_radius_by_def: PackedFloat32Array
 func _init(ship_def: ShipDef, common: FlightCommonDef, rules: RulesDef, flight_gains: FlightGains, landing: LandingParams, probe: ProbeParams, rtb: Dictionary, t: Terrain, pad_radius: PackedFloat32Array) -> void
 func needs_rtb(id: int, view: SimView) -> bool     # 05 s6 RTB rule: fuel floor with the distance term, hull
 func fuel_floor(id: int, view: SimView) -> float;  func hp_floor() -> float   # AI-13: needs_rtb's two terms (a brain caches the floor)
-func begin(id: int, pad: int, st: AiState) -> void;  func begin_open(id: int, pad: int, st: AiState) -> void;  func begin_point(id: int, at: Vector3, st: AiState) -> void;  func on_point(id: int, view: SimView, st: AiState, touch_m: float) -> bool # AI-15: open pad of another team (LAND_OPEN) / a ground point `st.goal` (LAND_POINT) / touched down; RETURN start or divert: L1 TRANSIT on `pad`
+func begin(id: int, pad: int, st: AiState) -> void;  func begin_open(id: int, pad: int, st: AiState) -> void;  func begin_point(id: int, at: Vector3, st: AiState, at_phase: int = LandingController.Phase.TRANSIT) -> void;  func on_point(id: int, view: SimView, st: AiState, touch_m: float) -> bool # AI-15: open pad of another team (LAND_OPEN) / a ground point `st.goal` (LAND_POINT) / touched down; RETURN start or divert: L1 TRANSIT on `pad`
 func phase(id: int, st: AiState) -> int;  func release(id: int, st: AiState) -> void   # AI-27: drop the pad claim, phase DONE (a replaced RETURN)
 func think(id: int, view: SimView, st: AiState) -> void      # pad validity / divert, one probe, busy / threat flags, bearing, claim
 func act(id: int, view: SimView, st: AiState, out: PilotInput) -> int   # LandingController.step into `out`; the brain drives it
