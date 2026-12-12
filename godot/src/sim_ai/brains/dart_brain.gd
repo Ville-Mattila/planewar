@@ -119,6 +119,7 @@ func think_one(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int
 
 
 func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+	modes.sink = sink
 	var s: int = EntityId.slot(id)
 	if view.dock_state(id) == DOCKED_STATE:
 		_think_docked(id, s, view, st, sink, tick)

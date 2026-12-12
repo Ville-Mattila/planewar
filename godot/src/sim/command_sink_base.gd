@@ -43,3 +43,10 @@ func complete_head(_id: int) -> bool:
 ## revalidated); `reason` is a `ControlMachine.OrderFail`. False when the entity is dead or has no standing head.
 func fail_head(_id: int, _reason: int) -> bool:
 	return false
+
+
+## AI-15 (R0 A-186.3): the brain records the PATROL leg index it is flying to on the standing head, so it survives
+## possession (05 s2.5). False when the entity is dead, has no standing head or is POSSESSED (the saved order stays
+## untouched). No event. The base refuses.
+func set_head_progress(_id: int, _value: int) -> bool:
+	return false

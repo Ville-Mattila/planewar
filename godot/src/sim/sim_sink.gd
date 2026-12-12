@@ -63,3 +63,10 @@ func complete_head(id: int) -> bool:
 
 func fail_head(id: int, reason: int) -> bool:
 	return orders != null and _store.alive(id) and orders.fail_head(EntityId.slot(id), reason)
+
+
+func set_head_progress(id: int, value: int) -> bool:
+	if orders == null or not _store.alive(id):
+		return false
+	var s: int = EntityId.slot(id)
+	return _store.control_state[s] != ControlMachine.State.POSSESSED and orders.queue.set_progress(s, OrderQueue.STANDING, 0, value)

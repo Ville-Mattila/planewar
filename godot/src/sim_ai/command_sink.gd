@@ -67,3 +67,7 @@ func complete_head(id: int) -> bool:
 func fail_head(id: int, reason: int) -> bool:
 	heads += 1
 	return _inner != null and _inner.fail_head(id, reason)
+
+
+func set_head_progress(id: int, value: int) -> bool:
+	return _inner != null and _inner.set_head_progress(id, value)
