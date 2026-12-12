@@ -75,11 +75,13 @@ static func pick_wreck(id: int, view: SimView, hp: HaulerParams, picture: TeamPi
 
 ## The ground point beside structure `sid` on the side `from` is on, `radius + reach_frac x salvage_deliver_m` out: inside
 ## the sim's load / unload / delivery reach (`radius + salvage_deliver_m`, I4 / I5 / W8) for a ship down to the ground
-## there, and outside the structure's own footprint (a ship does not land on a Refinery).
-static func beside(sid: int, from: Vector3, view: SimView, hp: HaulerParams, terrain: Terrain) -> Vector3:
+## there, and outside the structure's own footprint (a ship does not land on a Refinery). `who` (the ship's slot) picks one of
+## eight spots round the structure, starting on the side `from` is on, so Haulers at one structure do not land on each other.
+static func beside(sid: int, from: Vector3, view: SimView, hp: HaulerParams, terrain: Terrain, who: int = 0) -> Vector3:
 	var c: Vector3 = view.pos(sid)
 	var up: Vector3 = c.normalized()
 	var off: float = view.radius(sid) + hp.deliver_m * hp.reach_frac
 	var a: float = off / c.length()
-	var n: Vector3 = up * cos(a) + Guidance.toward(c, from, up) * sin(a)
+	var dir: Vector3 = Guidance.toward(c, from, up).rotated(up, TAU * float(who & 7) / 8.0)   # one of 8 spots: Haulers do not share one
+	var n: Vector3 = up * cos(a) + dir * sin(a)
 	return n * (Sphere.PLANET_RADIUS + terrain.height_at(n))

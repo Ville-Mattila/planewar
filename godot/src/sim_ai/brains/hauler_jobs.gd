@@ -120,7 +120,7 @@ func _stage(id: int, s: int, fixed: int, view: SimView, st: AiState) -> bool:
 func _go(id: int, s: int, view: SimView, st: AiState) -> int:
 	var drop: bool = (st.bflags[s] & B_DROP) != 0
 	if st.sub[s] != S_GO:
-		modes.landing.begin_point(id, HaulerPicker.beside(st.target[s], view.pos(id), view, hp, terrain), st)
+		modes.landing.begin_point(id, HaulerPicker.beside(st.target[s], view.pos(id), view, hp, terrain, s), st)
 		st.sub[s] = S_GO
 	modes.landing.think(id, view, st)
 	if modes.landing.on_point(id, view, st, hp.touch_tol):
@@ -211,7 +211,7 @@ func _haul(id: int, s: int, m: int, view: SimView, st: AiState, tick: int) -> in
 		return modes.think_patrol(id, s, m, null, -1, view, st, tick)
 	var p: Vector3 = view.pos(id)
 	if st.sub[s] != S_GO and Guidance.ground_dist(p, view.pos(ref)) < modes.landing.prm.gate_dist_m:
-		modes.landing.begin_point(id, HaulerPicker.beside(ref, p, view, hp, terrain), st)
+		modes.landing.begin_point(id, HaulerPicker.beside(ref, p, view, hp, terrain, s), st)
 		st.sub[s] = S_GO
 	if st.sub[s] == S_GO:
 		modes.landing.think(id, view, st)
