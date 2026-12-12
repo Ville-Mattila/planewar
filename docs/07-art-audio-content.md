@@ -665,11 +665,12 @@ Ids and characters follow 02 (R0 C3-11, Part B.2); display names Cradle / Anvil 
 | `base_noise` amp | 90 m | 160 m | 130 m |
 | Maria / highland / crater-floor share | 45 / 30 / 10 % | 25 / 45 / 15 % | 12 / 65 / 8 % |
 | Explicit craters per wedge (>= 800 m) | 3 | 6 | 4 |
-| Scatter per wedge | 60 | 110 | 90 |
+| Scatter per wedge (ceiling; lower it, and pick noise octaves, to pass M10) | 60 | 70 | 90 |
 | Rilles per wedge | 1 short | 1 long (6-10 km), slot to its mid-latitude trap | 1 short |
-| Home Ore Fields, home Cold Trap, contested field, mid traps, poles | s5.6 template | template; Ore fields in crater floors; contested field set in a crater bowl | 02 values: mid traps at lat -35 (8,000 Ice / 1.8), Midnight nodes 6,000 / 0.9, leaner Ore fields |
+| Home Ore Fields, home Cold Trap, contested field, mid traps, poles | s5.6 template | template; Ore fields in crater floors; two contested half-fields (02 s9.2), each in a crater bowl, the nearer one is the M6 midpoint field | 02 values: mid traps at lat -35 (8,000 Ice / 1.8), Midnight nodes 6,000 / 0.9, leaner Ore fields |
 | Boulder fields per wedge | 2 | 4 | 3 |
 | Intended deck-flyer cover | moderate | high | moderate-high |
+| Deck-cover score (9.5), measured | 0.246 | 0.279, >= 1.10 x Cradle | ART-30 fills; > Cradle |
 | Campaign use | M1, M2, M3 | M4a, M4b, M6 | M5, M8 (moving-sun rule via `rules_overrides` in M5) |
 
 `glassfield` (huge flat maria, long sight lines) is dropped from v1 and is a v1.x candidate (open question Q-ART8).
@@ -685,13 +686,15 @@ M1-M12 are the validate rules of the baker (R0 Part B.2); ART-37 supplies one de
 | M3 | ore field cells | slope <= 10 degrees |
 | M4 | Cold Traps | lat < -5 degrees, floor >= 80 m below rim |
 | M5 | symmetry | RMS height difference between rotated wedges <= 8 m |
-| M6 | s5.6 distances | home ore 1,000-1,500 m; home trap 1,500-2,000 m south; contested field within 5 % of the midpoint between neighbours |
+| M6 | s5.6 distances | home ore 1,000-1,500 m; home trap 1,500-2,000 m south; in each gap between neighbouring slots the ring Ore Field nearest the equatorial midpoint lies within 5 % of the slot spacing from it (236 m at 45 degrees); further ring Ore Fields in a gap are allowed only where 02 s9.2 lists them for the map (anvil's second field), under M7 (R0 A-187.1) |
 | M7 | node spacing | >= 150 m between any two resource nodes or from any slot centre except home ones |
 | M8 | ground connectivity | A* on the 6 x 256^2 path grid links every Core to its two home fields and home trap (reachable by Harvester), and every Core to the Core of each layout partner (Siege Crawler) |
 | M9 | biome coverage | within +-5 percentage points of the map's table row |
-| M10 | file size | baked faces <= 4 MB compressed per map (web map pack) |
+| M10 | file size | estimated web map pack <= 4 MB per map (01 s8.2). The estimate is zlib level 6 over height as row-delta byte planes + biome + features; it stands until S-WEB-1 (TA-28) measures the real pack. R0 A-187.2 measured Brotli-11 at 0.55-0.62 x the estimate on the same planes and 1.30-1.47 x on the files as baked, so the pack needs the delta filter to meet 4 MB |
 | M11 | cube edges | no start-slot flatten disc (`flatten_radius_m + flatten_edge_m`) intersects a cube edge; a structure cluster may still straddle an equatorial edge elsewhere, which S-WORLD-1 scene Z8 and TA-19 test |
 | M12 | texel step | largest height difference between two edge-adjacent texels of any face <= 200 m (the largest legitimate step is a crater rim on a 128 texel test map, about 90-170 m; real maps at 1,024 texels stay near 100 m). A step this size is already a pillar at chase height; the pre-fix baker produced 378 m single-texel cliffs (craters stamped inside maria were pulled to the pre-mare level), the fixed Cradle bake peaks at about 105 m |
+
+**Deck-cover score** (R0 A-187.3; `python -I tools/moonbake cover <recipe>`, `tools/moonbake/cover.py`). On a 1.5 degree grid over one wedge at |lat| <= 45 (the farthest mid-latitude trap, 02 s9.2), look along 8 bearings at 150, 300 and 450 m; a bearing is covered when the terrain there is at least 40 m above the sample (`lock_break_agl_m`, 02 s4: the deck a ship cannot be locked under). The score is the mean covered fraction. It is a comparison between maps, asserted in `tools/tests/test_<map>.py`, not an M-check: Anvil >= 1.10 x Cradle, Rimewater > Cradle. v1 does not simulate terrain line of sight (01 s7), so the score measures what a pilot can hide behind by eye.
 
 ---
 
@@ -789,7 +792,7 @@ IDs are stable. Dependencies name real task IDs of the other docs (TA = 03, UX =
 | ART-26 | Spike S-AUDIO-1: web Sample-mode positional audio, Stream-mode music, Ogg/QOA in Sample mode | presentation | Opus | ART-25, TA-28 | Written result for Chrome, Firefox, Safari, Android Chrome; decision on fallbacks; no crackle over a 10-minute web run; web decoded audio <= 15 MB confirmed |
 | ART-27 | Music: source and license (human task, Q-ART1 default) then integrate `AudioStreamInteractive` (phases from `match_arc()`) and stems, `music.pck` | audio | Sonnet | ART-25 | Phase transitions on bar boundaries; `music.pck` <= 4 MB; ledger entries complete |
 | ART-28 | Map `cradle` recipe and bake | content | Sonnet | TA-15, CONTRACT-0 | M1-M11 pass for 2-, 4- and 8-player layouts; previews reviewed; 02 `resources` block merged (GD-22) |
-| ART-29 | Map `anvil` recipe and bake | content | Sonnet | ART-28 | M1-M11 pass; deck-cover score higher than `cradle` by the preview metric |
+| ART-29 | Map `anvil` recipe and bake | content | Sonnet | ART-28 | M1-M11 pass; deck-cover score (9.5) >= 1.10 x `cradle` |
 | ART-30 | Map `rimewater` recipe and bake (was `glassfield`, replaced per R0 C3-11) | content | Sonnet | ART-28 | M1-M11 pass; highland share 65 % +-5; mid traps at lat -35 |
 | ART-31 | (removed: merged into TA-15, R0 C2-02; failing fixtures move to ART-37) | - | - | - | - |
 | ART-32 | Licence ledger and `check_licences.py` CI gate | tools | Haiku | - | CI fails on a missing ledger entry or forbidden licence |
@@ -830,3 +833,4 @@ Applied on 2026-10-10 against `reviews/R0-resolution-register.md`, owner decisio
 | O-4 (moving sun stays) | Header decision 5; 1.5 `sun_dir` uniform; `alert_dusk` (DUSK_WARN); 9.4 M5 map note |
 | R0 B.11 A-57, A-58 (CONTRACT-0 amendments 04, 2026-10-14; ART-01 REPORT s6) | 1.5 include path `godot/src/presentation/shaders/moon_light.gdshaderinc`, Compatibility sRGB note (`ml_to_linear` / `ml_encode`), earthshine gain 0.50, rim faded in by camera height 1.5-4.5 km (HUM-09 taste check); 4.3 instance-uniform fallback chosen: `UnitMaterialCache` 8 x 5 materials, `unit_lit_instanced` kept for v1.x; `presentation/MODULE.md` is the contract for views, pools, VFX and the material cache (planet keeps its own) |
 | R0 B.31 A-155 (CONTRACT-0 amendments 25, 2026-11-19) | 4.2 "Parts that move": the Siege Crawler's `Barrel` is a separate object (ART-08), pitched in code by ART-40 |
+| R0 A-187 (ART-29 PR #286, 2026-12-12) | 9.4: scatter row is a ceiling, anvil 110 -> 70, anvil contested pair, deck-cover score row; 9.5: M6 nearest-field rule, M10 estimate basis, deck-cover score defined; 14: ART-29 acceptance names the score |

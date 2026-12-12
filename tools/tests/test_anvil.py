@@ -94,9 +94,10 @@ class Anvil(unittest.TestCase):
         length = sum(float(sphere.angle_between(a, b)) for a, b in zip(pts[:-1], pts[1:])) * sphere.PLANET_RADIUS
         self.assertTrue(6000.0 <= length <= 10000.0, length)
 
-    def test_deck_cover_beats_cradle(self) -> None:
+    def test_deck_cover_is_at_least_1_10_times_cradle(self) -> None:
+        """07 s9.5 (R0 A-187.3): a comparison between maps, not an M-check."""
         cradle = bake(load_recipe(CRADLE / "recipe.json"))
-        self.assertGreater(deck_cover(self.baked), deck_cover(cradle))
+        self.assertGreaterEqual(deck_cover(self.baked), 1.10 * deck_cover(cradle))
 
 
 if __name__ == "__main__":

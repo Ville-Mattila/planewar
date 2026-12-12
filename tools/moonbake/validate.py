@@ -71,13 +71,14 @@ def m6_distances(plan: Plan) -> Result:
                 bad.append(f"slot feature {f['id']} bearing {f['bearing_deg']:g} is not south (180 +-{M6_SOUTH_HALF_ARC:g})")
     sl = rec["slots"]
     tol = M6_CONTEST_FRAC * math.radians(sl["spacing_deg"]) * R
-    for k in range(sl["count"]):
+    for k in range(sl["count"]):   # R0 A-187.1: per gap the ring Ore Field nearest the midpoint is the M6 field
         mid = sphere.from_lat_lon(0.0, sl["lon0_deg"] + sl["spacing_deg"] * (k + 0.5))
-        for n in plan.nodes:
-            if n.slot == -1 and n.id.endswith(f"_r{k}") and n.kind == "ore_field":
-                lat = float(sphere.lat_lon_deg(n.c)[0])
-                if abs(lat) < 5.0 and sphere.great_circle_m(n.c, mid) > tol:
-                    bad.append(f"contested field {n.id} is {float(sphere.great_circle_m(n.c, mid)):.0f} m from the midpoint (limit {tol:.0f})")
+        ring = [n for n in plan.nodes if n.slot == -1 and n.id.endswith(f"_r{k}") and n.kind == "ore_field"]
+        if ring:
+            best = min(ring, key=lambda n: float(sphere.great_circle_m(n.c, mid)))
+            d = float(sphere.great_circle_m(best.c, mid))
+            if d > tol:
+                bad.append(f"nearest contested field {best.id} is {d:.0f} m from the midpoint (limit {tol:.0f})")
     return _res("M6", bad, "template distances ok")
 
 
@@ -259,8 +260,9 @@ def _delta_planes(h: np.ndarray) -> bytes:
 
 
 def m10_size(b: Bake, files: dict[str, bytes]) -> Result:
-    """Estimate of the web map pack (height + biome + features) after a delta filter and deflate. The real pack
-    codec (Brotli/zstd) is stronger than zlib, so this is conservative; plain zlib on raw u16 is about 2.4x larger."""
+    """Estimate of the web map pack (height + biome + features) after a delta filter and deflate. Conservative
+    only if the pack stores these delta planes (R0 A-187.2: Brotli-11 is 0.55-0.62 x this on the planes, 1.30-1.47 x on raw u16);
+    TA-28 re-bases it. Plain zlib on raw u16 is about 2.4x larger."""
     total = len(zlib.compress(files["features.json"], 6))
     for f in range(6):
         total += len(zlib.compress(_delta_planes(b.height[f]) + files[f"face{f}.biome.u8"], 6))

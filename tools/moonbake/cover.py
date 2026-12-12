@@ -1,4 +1,4 @@
-"""Deck-flyer cover score of a bake (docs/07 s9.4 "Intended deck-flyer cover", ART-29 "preview metric").
+"""Deck-flyer cover score of a bake (docs/07 s9.5 "Deck-cover score", R0 A-187.3).
 
 Sample the equatorial band |lat| <= BAND_LAT_DEG of one 45 degree wedge on a COVER_STEP_DEG grid. At each sample
 look along 8 bearings (every 45 degrees) at 150, 300 and 450 m: the bearing is covered when the terrain there is at
@@ -14,9 +14,9 @@ from . import sphere
 from .bake import Bake
 from .preview import sample_all
 
-BAND_LAT_DEG = 60.0
+BAND_LAT_DEG = 45.0
 COVER_STEP_DEG = 1.5
-COVER_RISE_M = 25.0
+COVER_RISE_M = 40.0   # lock_break_agl_m (02 s4)
 COVER_BEARINGS = 8
 COVER_DISTANCES_M = (150.0, 300.0, 450.0)
 WEDGE_LON_DEG = (22.5, 67.5)
