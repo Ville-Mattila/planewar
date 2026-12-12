@@ -6,9 +6,8 @@ class_name HaulerParams extends RefCounted
 ## `from_content`; null on a missing key or def.
 
 const KEYS: PackedStringArray = ["ferry_min_buffer01", "ferry_pick_buffer01", "eta_scale_s", "point_radius_m", "touch_tol_m",
-	"reach_frac", "tow_climb_agl_m", "capture_hp_drop", "hook_hover_frac"]
-const KEY_LIFE_MARGIN: String = "tow_life_margin_s"   ## optional (R0 A-186.2), default LIFE_MARGIN_S
-const LIFE_MARGIN_S: float = 10.0
+	"reach_frac", "tow_climb_agl_m", "capture_hp_drop", "hook_hover_frac", "hand_over_frac", "fast_cap_mult", "ramp_gain", "level_off_frac", "stage_launch_frac"]
+const KEY_LIFE_MARGIN: String = "tow_life_margin_s"   ## optional (R0 A-186.2); absent: 0.0, no margin
 
 var min_buffer01: float = 0.0     ## an Extractor below this share of the hold is not worth a trip
 var pick_buffer01: float = 0.0    ## 05 s6.5 FERRY_PICK: the share of the hold that makes an Extractor a candidate
@@ -21,8 +20,13 @@ var capture_hp_drop: float = 0.0
 var tow_scan: float = 0.0         ## 05 s4.4 tow_scan_m
 var tow_clear: float = 0.0        ## 05 s4.4 tow_enemy_clear_m
 var deliver_m: float = 0.0        ## economy.json salvage_deliver_m: the sim's load / unload / delivery reach beyond the structure radius
-var life_margin_s: float = LIFE_MARGIN_S   ## R0 A-186.2: a wreck is skipped when its remaining life is shorter than the approach + the tow + this
+var life_margin_s: float = 0.0   ## R0 A-186.2: a wreck is skipped when its remaining life is shorter than the approach + the tow + this
 var hover_m: float = 0.0          ## the TOW attach hover height above the wreck: `hook_hover_frac` x salvage_hook_m
+var hand_over_frac: float = 0.0   ## the approach leg hands over to the landing law inside this share of `transition_dist_m`
+var fast_cap_mult: float = 0.0    ## a ship faster than this x `transition_speed_cap_mps` at the hand-over goes round again
+var ramp_gain: float = 0.0        ## the speed ramp to the approach speed: k = (d - transition_dist_m) x ramp_gain / gate_dist_m
+var level_off_frac: float = 0.0   ## the glide slope levels off at the floor height inside this share of `gate_dist_m`
+var stage_launch_frac: float = 0.0   ## a stage leg flying faster than this share of `launch_max_speed` is not a fresh takeoff
 var hook_m: float = 0.0           ## economy.json salvage_hook_m
 var cargo_cap: float = 0.0        ## ShipDef.cargo_ice
 var v_loaded: float = 0.0         ## ShipDef.v_cruise_loaded
@@ -53,7 +57,12 @@ static func from_content(c: ContentSet, ap: Dictionary, def: ShipDef) -> HaulerP
 	p.deliver_m = c.economy.salvage_deliver_m
 	p.hook_m = c.economy.salvage_hook_m
 	p.hover_m = p.hook_m * TargetParams.num(b, KEYS[8], 0.0)
-	p.life_margin_s = TargetParams.num(b, KEY_LIFE_MARGIN, LIFE_MARGIN_S)
+	p.life_margin_s = TargetParams.num(b, KEY_LIFE_MARGIN, 0.0)
+	p.hand_over_frac = TargetParams.num(b, KEYS[9], 0.0)
+	p.fast_cap_mult = TargetParams.num(b, KEYS[10], 0.0)
+	p.ramp_gain = TargetParams.num(b, KEYS[11], 0.0)
+	p.level_off_frac = TargetParams.num(b, KEYS[12], 0.0)
+	p.stage_launch_frac = TargetParams.num(b, KEYS[13], 0.0)
 	p.cargo_cap = float(def.cargo_ice)
 	p.v_loaded = def.v_cruise_loaded
 	if p.eta_scale_s <= 0.0 or p.point_radius <= 0.0 or p.tow_scan <= 0.0 or p.tow_clear <= 0.0 or p.deliver_m <= 0.0:

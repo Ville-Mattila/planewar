@@ -26,7 +26,6 @@ var stats_picks: int = 0         ## stage choices (Extractor / Refinery / wreck:
 var stats_orders: int = 0        ## TOW orders the AUTO scan submitted
 const _NEXT: PackedInt32Array = [0, 1, 7, 2, 6, 3, 5, 4]   ## spot offsets by preference
 var _ids: PackedInt32Array = PackedInt32Array([0])
-var _claims: PackedInt32Array = PackedInt32Array()   ## per structure slot x 8 ground spots: the Hauler that holds it (0: free)
 
 
 func _init(params: HaulerParams, dart: DartParams, m: DartModes, t: Terrain, cruise: float) -> void:
@@ -120,7 +119,7 @@ func _stage(id: int, s: int, fixed: int, view: SimView, st: AiState) -> bool:
 	st.set_target(s, t)
 	st.bflags[s] = (st.bflags[s] | B_DROP) if loaded else (st.bflags[s] & ~B_DROP)
 	st.sub[s] = 0   # a new stage: `_go` flies the leg to the spot
-	st.goal[s] = _beside(id, t, view, st)   # claimed once per stage (the spot, its terrain height)
+	st.goal[s] = _beside(id, t, view, st)   # the spot (its terrain height) is chosen once per stage
 	return true
 
 
@@ -133,25 +132,25 @@ func _go(id: int, s: int, view: SimView, st: AiState) -> int:
 	return m
 
 
-# The ground point beside structure `sid`: the first of its 8 spots (from this ship's slot on) that no other Hauler holds as
-# its stage's, so Haulers at one structure never share a point; the claim lives while the holder's stage target is `sid`.
+# The ground point beside structure `sid`: the first of its 8 spots (from this ship's side on) that no other Hauler holds. A
+# spot is held by a ship whose stage `target` is `sid` and whose `goal` lies on it (`spot_toward`): occupancy is derived from
+# `AiState` here, once per stage, so a restored driver (S4) picks the same spot. Gated by `target_count`, so a structure
+# nobody else targets costs no scan.
 func _beside(id: int, sid: int, view: SimView, st: AiState) -> Vector3:
-	if _claims.is_empty():
-		var _z: int = _claims.resize(InputSlots.ENTITY_SLOTS * 8)
-	var base: int = EntityId.slot(sid) * 8
 	var near: int = HaulerPicker.spot_toward(sid, view.pos(id), view)
-	var pick: int = -1
+	var held: int = 0
+	var me: int = EntityId.slot(id)
+	var n: int = EntityId.slot(sid)
+	if st.target_count[n] > (1 if st.target[me] == sid else 0):
+		for o: int in st.target.size():
+			if o != me and st.target[o] == sid and st.goal[o] != Vector3.ZERO and st.cls[o] == st.cls[me]:
+				held |= 1 << HaulerPicker.spot_toward(sid, st.goal[o], view)
+	var pick: int = near   # all eight held: share the nearest
 	for k: int in 8:
 		var j: int = (near + _NEXT[k]) & 7   # the side it comes from first, then outward
-		var c: int = _claims[base + j]
-		if c == id:
+		if (held & (1 << j)) == 0:
 			pick = j
 			break
-		if pick < 0 and (c == 0 or not view.alive(c) or st.target[EntityId.slot(c)] != sid):
-			pick = j
-	if pick < 0:
-		pick = near   # all eight held: share the nearest
-	_claims[base + pick] = id
 	return HaulerPicker.beside(sid, view, hp, terrain, pick)
 
 
@@ -166,12 +165,12 @@ func _leg(id: int, s: int, at: Vector3, band: float, speed: float, m: int, view:
 		var g: LandingParams = lp.prm
 		var floor_agl: float = g.hover_agl_m + lp.def.bounding_radius
 		var agl: float = p.length() - Sphere.PLANET_RADIUS - st.ground_h[s]
-		var hand: float = g.transition_dist_m * 0.5   # the hand-over: half the L4 distance, the flight is already at its approach speed and height
-		var fast: bool = view.vel(id).length() > g.transition_speed_cap * 2.0   # L4 brakes a ship this slow in its distance
+		var hand: float = g.transition_dist_m * hp.hand_over_frac   # the hand-over: half the L4 distance, the flight is already at its approach speed and height
+		var fast: bool = view.vel(id).length() > g.transition_speed_cap * hp.fast_cap_mult   # L4 brakes a ship this slow in its distance
 		if d > hand or agl > floor_agl + hand * g.tan_glide or fast:
 			st.sub[s] = S_FLY if d <= g.gate_dist_m else 0   # too high or too fast at the hand-over: on past the point, round again
-			var k: float = clampf((d - g.transition_dist_m) / g.gate_dist_m * 0.75, 0.0, 1.0)   # the speed loop is slow (kp_speed): the ramp to the approach speed starts early
-			var h: float = clampf(floor_agl + (d - g.gate_dist_m * 0.5) * g.tan_glide, floor_agl, band)   # the glide slope, level at the floor height inside half the gate distance (the band law lags it)
+			var k: float = clampf((d - g.transition_dist_m) / g.gate_dist_m * hp.ramp_gain, 0.0, 1.0)   # the speed loop is slow (kp_speed): the ramp to the approach speed starts early
+			var h: float = clampf(floor_agl + (d - g.gate_dist_m * hp.level_off_frac) * g.tan_glide, floor_agl, band)   # the glide slope, level at the floor height inside half the gate distance (the band law lags it)
 			var dir: Vector3 = Guidance.toward(p, at, p.normalized()) if d > hand else view.vel(id).normalized()
 			return modes.fly(id, s, dir, h, view, st, m, lerpf(g.transition_speed_cap + g.transition_exit_hspeed, speed, k))
 		lp.begin_point(id, at, st, LandingController.Phase.TRANSITION)

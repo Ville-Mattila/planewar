@@ -55,7 +55,7 @@ func on_salvage(id: int, _ev: SimEvent, st: AiState) -> bool:
 func _dispatch(id: int, s: int, m: int, head: OrderSpec, kind: int, view: SimView, st: AiState, tick: int) -> int:
 	if st.sub[s] != HaulerJobs.S_GO and st.sub[s] != HaulerJobs.S_DOWN and m != AiTag.Tag.RETURN \
 			and _agl(id, s, view, st) < prm.launch_climb_agl and view.vel(id).length() < prm.launch_max_speed \
-			and not (_stage_mode(m) and view.vel(id).length() > 0.5 * prm.launch_max_speed):
+			and not (_stage_mode(m) and view.vel(id).length() > hp.stage_launch_frac * prm.launch_max_speed):
 		st.home[s] = view.pos(id)   # on the ground (a landed stage, a delivery) or hovering out of one: takeoff first
 		return AiTag.Tag.LAUNCH
 	if kind == OrderSpec.Kind.RETURN:
