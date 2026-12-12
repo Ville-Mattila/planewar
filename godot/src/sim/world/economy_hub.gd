@@ -17,6 +17,7 @@ var score: ScoreKeeper                   ## GD-27: score events and the match re
 var harvest: Harvest                     ## GD-12: Ore Fields, mining and Refinery docks (02 s8.2)
 var ice: IceExtract                      ## GD-14: Cold Traps, Extractor buffers, the pipe and Hauler transfer (02 s8.3)
 var relay: RelayCapture                  ## GD-23: Relay Station capture and hold (02 s5.3)
+var start_refineries: StartRefineries = StartRefineries.new()   ## ART-29: the Refinery points the map baked (R0 A-79 (2))
 
 var _store: EntityStore
 var _players: PlayerTable
@@ -139,7 +140,7 @@ func on_death(s: int) -> void:
 
 
 ## C2-14 (02 s8.1): `economy.start_kit` for `slot` around `centre` (a direction from the planet centre): the Core there,
-## the Refinery `start_refinery_dist_m` toward `toward` (Home Field A), the Shipyard `start_adjacent_dist_m` beside the
+## the Refinery at the map's baked Start Refinery point (`StartRefineries`) or else `start_refinery_dist_m` toward `toward` (Home Field A), the Shipyard `start_adjacent_dist_m` beside the
 ## Core, the Vehicle Bay beside the Refinery, the Harvester already mining Field A (BUG-4, R0 B.6; `_spawn_unit`); every piece on the terrain (BUG-3). All finished, all pre-built (they count
 ## against `max_per_player`). False when a structure cannot be created (entity store full or a def without footprint); occupancy is not checked, the kit is laid out on a clear site.
 func spawn_start_kit(slot: int, centre: Vector3, toward: Vector3, tick: int) -> bool:
@@ -149,7 +150,9 @@ func spawn_start_kit(slot: int, centre: Vector3, toward: Vector3, tick: int) -> 
 	var n: Vector3 = centre.normalized()
 	var along: Vector3 = (toward - n * toward.dot(n)).normalized()
 	var side: Vector3 = n.cross(along)
-	var ref_dir: Vector3 = _step(n, along, eco.start_refinery_dist_m)
+	var ref_dir: Vector3 = start_refineries.dir_for(slot, n)   # the baked start_refinery_s<n> is canonical (R0 A-79 (2)) ...
+	if ref_dir == Vector3.ZERO:
+		ref_dir = _step(n, along, eco.start_refinery_dist_m)   # ... else the C2-14 rule toward Home Field A
 	var ok: bool = true
 	for id: String in eco.start_kit:
 		var def: int = _defs.content.entity_index.get(StringName(id), -1)
