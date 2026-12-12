@@ -4,7 +4,7 @@ class_name StartRefineries extends RefCounted
 ## put it. `EconomyHub.spawn_start_kit` stands the Refinery there when the Core it lays out is the baked start slot's;
 ## otherwise it keeps its `start_refinery_dist_m` rule toward Home Field A. Load-time only; no state, not on the tick path.
 
-const MATCH_M: float = 1.0   ## the passed Core centre must be within this of the baked start slot (metres)
+const MATCH_M: float = 8.0   ## the passed Core centre must be within this of the baked start slot (metres; under one build cell)
 
 var _slot: PackedInt32Array = PackedInt32Array()
 var _core: PackedVector3Array = PackedVector3Array()   ## the start slot's Core direction
@@ -46,7 +46,8 @@ func clear() -> void:
 ## The baked Refinery direction of start `slot` when `centre` is that slot's Core, else `Vector3.ZERO`.
 func dir_for(slot: int, centre: Vector3) -> Vector3:
 	var i: int = _slot.find(slot)
-	if i < 0 or centre.normalized().dot(_core[i].normalized()) < cos(MATCH_M / Sphere.PLANET_RADIUS):
+	var reach: float = MATCH_M / Sphere.PLANET_RADIUS
+	if i < 0 or centre.normalized().distance_squared_to(_core[i].normalized()) > reach * reach:
 		return Vector3.ZERO
 	return _dir[i]
 

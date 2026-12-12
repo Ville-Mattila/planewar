@@ -83,32 +83,32 @@
         "lon": 31.48,
         "diam_m": 820,
         "depth_m": 40,
-        "rim_m": 30,
-        "ejecta_m": 533
+        "rim_m": 10,
+        "ejecta_m": 410
       },
       {
         "lat": -4.54,
         "lon": 54.91,
         "diam_m": 1000,
         "depth_m": 60,
-        "rim_m": 40,
-        "ejecta_m": 650
+        "rim_m": 10,
+        "ejecta_m": 500
       },
       {
         "lat": 1.0,
         "lon": 43.5,
         "diam_m": 820,
         "depth_m": 40,
-        "rim_m": 30,
-        "ejecta_m": 533
+        "rim_m": 10,
+        "ejecta_m": 410
       },
       {
         "lat": 6.0,
         "lon": 49.0,
         "diam_m": 820,
         "depth_m": 40,
-        "rim_m": 30,
-        "ejecta_m": 533
+        "rim_m": 10,
+        "ejecta_m": 410
       },
       {
         "lat": 26,

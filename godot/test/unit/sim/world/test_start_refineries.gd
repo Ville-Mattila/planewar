@@ -19,6 +19,12 @@ func _world(map_id: StringName) -> SimWorld:
 	return w
 
 
+func sr_dir() -> Vector3:
+	var sr: StartRefineries = StartRefineries.new()
+	var _n: int = sr.load_map_dir(MAPS + "anvil")
+	return sr.dir_for(0, SLOT0)
+
+
 func _refinery_pos(w: SimWorld) -> Vector3:
 	return w.store().pos[EconomyTestKit.find(w, &"refinery")]
 
@@ -42,7 +48,10 @@ func test_load_map_dir_reads_one_refinery_per_start_slot() -> void:
 func test_dir_for_needs_the_baked_core() -> void:
 	var sr: StartRefineries = StartRefineries.new()
 	var _n: int = sr.load_map_dir(MAPS + "anvil")
-	assert_bool(sr.dir_for(0, SLOT0) != Vector3.ZERO).is_true()
+	for k: int in 8:
+		var core: Vector3 = Vector3(cos(deg_to_rad(22.5 + 45.0 * k)), sin(deg_to_rad(22.5 + 45.0 * k)), 0.0)
+		assert_bool(sr.dir_for(k, core) != Vector3.ZERO).is_true()
+	assert_vector(sr.dir_for(0, SLOT0 + Vector3(0.0, 0.0, 2.0 / R))).is_not_equal(Vector3.ZERO)   # a few metres off still the baked Core
 	assert_vector(sr.dir_for(0, Vector3.RIGHT)).is_equal(Vector3.ZERO)  # another Core position: the rule applies
 	assert_vector(sr.dir_for(9, SLOT0)).is_equal(Vector3.ZERO)          # no such start slot
 
@@ -71,4 +80,36 @@ func test_anvil_refinery_follows_the_recipe_bearing() -> void:
 	var core: Vector3 = w.store().pos[EconomyTestKit.find(w, &"core")]
 	var ref: Vector3 = _refinery_pos(w)
 	assert_float(_bearing_deg(core, ref)).is_equal_approx(70.0, 2.0)         # 02 s9.2: bearing 70 ...
-	assert_float(Sphere.great_circle(core, ref)).is_equal_approx(480.0, WorldDefs.build_cell_m())   # ... 480 m
+	assert_float(Sphere.great_circle(core, ref)).is_equal_approx(480.0, WorldDefs.build_cell_m())
+	assert_int(w.store().anchor_cell[EconomyTestKit.find(w, &"refinery")]).is_equal(Sphere.cell_of(sr_dir(), Sphere.GRID_BUILD))   # ... 480 m
+
+
+## The shipped match path (MatchWorldBuilder) lays out all 8 kits; every structure's worst footprint slope must be
+## buildable (Build._check_cells would reject above build_max_slope_deg). Returns the worst per slot.
+func _worst_slopes(map_id: StringName) -> PackedFloat32Array:
+	var setup: MatchSetup = MatchSetup.new()
+	setup.map_id = map_id
+	for k: int in 8:
+		var _a: MatchSetup = setup.add(MatchSlot.make(k, k % 2, &"vanguard", PlayerTable.KIND_BOT, &"easy"))
+	var w: SimWorld = MatchWorldBuilder.build_world(setup, WorldTestKit.content())
+	assert_object(w).is_not_null()
+	var out: PackedFloat32Array = PackedFloat32Array()
+	var _r: int = out.resize(8)
+	var b: Build = w.economy().build
+	var st: EntityStore = w.store()
+	for s: int in st.structures:
+		if st.owner[s] >= 8:
+			continue   # the neutral Relay Stations
+		var worst: float = 0.0
+		for c: int in b.footprint_cells(st.def_id[s], st.anchor_cell[s], b.rot[s]):
+			worst = maxf(worst, b.grid.slope_deg(c))
+		out[st.owner[s]] = maxf(out[st.owner[s]], worst)
+	return out
+
+
+func test_every_start_kit_footprint_is_buildable_on_every_slot() -> void:
+	var limit: float = WorldTestKit.content().economy.build_max_slope_deg
+	for map_id: StringName in [&"cradle", &"anvil"]:
+		var worst: PackedFloat32Array = _worst_slopes(map_id)
+		for k: int in 8:
+			assert_float(worst[k]).override_failure_message("%s slot %d worst slope %.1f" % [map_id, k, worst[k]]).is_less_equal(limit)
