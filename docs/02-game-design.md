@@ -722,7 +722,7 @@ The block is copied verbatim into 03's recipe schema (`resources {slot_features[
 | Home Field A | bearing 90, 1,100 m; 6,000 / 2.0 / r 150 / 4 | bearing 70, 1,000 m, crater floor; 6,000 / 2.0 / r 150 / 4 | bearing 80, 1,200 m, 8-12 degree slope; 6,000 / 2.0 / r 150 / 4 |
 | Home Field B | bearing 270, 1,300 m; same | bearing 250, 1,400 m, crater floor; same | bearing 280, 1,200 m, slope; same |
 | Home Cold Trap | bearing 180, 1,700 m; 2,000 Ice / 0.8 /s / r 100 | bearing 190, 1,600 m; 2,000 / 0.8 | bearing 180, 1,500 m; 3,000 / 1.0 |
-| Contested Ore | lat +3, lon +22.5 [~2,380 m from each Core]; 10,000 / 3.0 / r 200 / 6 | two fields 800 m apart: lat +2, lon +18.5 and lat +6, lon +26.5; 5,000 / 1.5 / r 150 / 4 each | lat +3, lon +22.5; 8,000 / 2.5 / r 200 / 6 |
+| Contested Ore | lat +2, lon +22.5 [~2,380 m from each Core]; 10,000 / 3.0 / r 200 / 6 | two fields 800 m apart: lat +1, lon +21.0 and lat +6, lon +26.5; 5,000 / 1.5 / r 150 / 4 each | lat +3, lon +22.5; 8,000 / 2.5 / r 200 / 6 |
 | Mid-latitude trap | lat -45, lon +22.5 [5,150 m]; 6,000 / 1.5 | lat -40, lon +22.5 [4,710 m]; 6,000 / 1.5 | lat -35, lon +22.5 [4,280 m]; 8,000 / 1.8 |
 | Midnight Pole | 4 nodes at 400 m, bearings 0/90/180/270; 5,000 / 0.75 each (20,000, 3.0 /s) | same as Cradle | 4 nodes; 6,000 / 0.9 each (24,000, 3.6 /s) |
 | Noon Pole | Relay Station at the pole; Solar Plateau r 1,000 m | same | same |

@@ -8,6 +8,7 @@ python -I tools/moonbake bake     <recipe.json> --out <dir> [--no-preview] [--ra
 python -I tools/moonbake validate <recipe.json>            # schema, M1-M13, bakes in memory; exit 1 on a failure
 python -I tools/moonbake preview  <recipe.json> --out <dir> # preview.png, faces_{height,slope,biome}.png, polar.png
 python -I tools/moonbake check    <recipe.json>            # re-bake and compare with the committed meta.json (CI)
+python -I tools/moonbake cover    <recipe.json>            # deck-flyer cover score 0..1 (cover.py, ART-29): higher = more terrain to hide behind
 python -I tools/moonbake ramp     [--out P] [--ramps biome_ramps.json]   # moon_ramp.png hook (ART-14 / ART-31)
 python -I tools/bake_check.py [MAP_DIR ...]   # CI bake-check (TA-17): every committed file == fresh bake, all maps
 python tools/check_lfs.py                     # CI LFS check (TA-17): no Git LFS pointer where a blob is tracked
