@@ -46,7 +46,7 @@ func overlay(id: int) -> int                                                 # (
 func ai_tag(id: int) -> int;  func field_remaining(node: int) -> int;  func path_grid_version(face: int) -> int
 func stockpile_cap(team: int) -> Vector2i;  func power_balance(team: int) -> Vector2;  func unit_count(player: int) -> int
 func supply01(id: int) -> float;  func shield01(id: int) -> float            # tower ammo / ammo_pool, 0 otherwise (GD-18); dome charge / cap, 0 none / down, -1 no data (GD-38, sim/combat SH11)
-func production_queue(factory: int) -> PackedInt32Array;  func production_progress01(factory: int) -> float;  func wreck_ore(id: int) -> float   # wreck_ore: a live wreck's remaining Ore (hp), 0 otherwise, -1 no data (GD-41, A-108)
+func production_queue(factory: int) -> PackedInt32Array;  func production_progress01(factory: int) -> float;  func wreck_ore(id: int) -> float;  func wreck_life_s(id: int) -> float   # wreck_ore: a live wreck's remaining Ore (hp), 0 otherwise, -1 no data (GD-41, A-108); wreck_life_s: remaining seconds of a live wreck (W4), 0 otherwise, -1 no data (R0 A-186.2; needs net: NetSimView inherits -1 until a codec carries the wreck age)
 func tech_available(team: int, def_id: int) -> bool;  func auto_replenish_target(player: int, def_id: int) -> int
 func player_score(slot: int) -> Vector2i                                     # pilot, commander (banked == total; no banking); GD-27 `ScoreKeeper` (sim/scoring/MODULE.md); match_result(): the 02 s17.1 result fields
 func landing_grade_last(id: int) -> int;  func barrel_elevation(id: int) -> float   # LandingGrade.Grade; GD-50: ground barrel radians above the horizontal (0.0 none / dead / not received; R0 B.31 A-152)

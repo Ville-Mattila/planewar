@@ -229,6 +229,12 @@ func wreck_ore(_id: int) -> float:
 	return -1.0
 
 
+## Seconds a live wreck has left before W4 frees it (`spawn_tick + wreck_lifetime_s x tick_hz - tick`, never below 0.0); 0.0
+## for any other entity or a dead id; -1.0 when the view has no data (NetSimView until a codec carries it; R0 A-186.2).
+func wreck_life_s(_id: int) -> float:
+	return -1.0
+
+
 func production_queue(_factory: int) -> PackedInt32Array:
 	return PackedInt32Array()
 

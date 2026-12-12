@@ -323,6 +323,14 @@ func wreck_ore(id: int) -> float:
 	return _store.hp[EntityId.slot(id)] if _store.alive(id) and _store.kind[EntityId.slot(id)] == EntityStore.K_WRECK else 0.0
 
 
+## Seconds left to a live wreck before W4 frees it (R0 A-186.2); 0.0 for any other entity or a dead id.
+func wreck_life_s(id: int) -> float:
+	var s: int = EntityId.slot(id)
+	if not _store.alive(id) or _store.kind[s] != EntityStore.K_WRECK or _rules.tick_hz <= 0:
+		return 0.0
+	return maxf(float(_store.spawn_tick[s] + roundi(_defs.economy.wreck_lifetime_s * float(_rules.tick_hz)) - _state.tick) / float(_rules.tick_hz), 0.0)
+
+
 func production_queue(factory: int) -> PackedInt32Array:
 	return production.queue_of(EntityId.slot(factory)) if production != null and _store.alive(factory) else PackedInt32Array()
 

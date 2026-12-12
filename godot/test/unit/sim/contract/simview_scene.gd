@@ -121,6 +121,12 @@ func _script_state() -> void:
 	world.vision.rebuild_lists()             # TA-63: the per-team lists carry the masks scripted above (V5)
 
 
+## R0 A-186.2: the scripted wreck's remaining life in seconds at the world's tick (W4: spawn_tick + wreck_lifetime_s x tick_hz - tick).
+func wreck_life_s() -> float:
+	var left: int = world.store().spawn_tick[EntityId.slot(wreck)] + roundi(WorldTestKit.content().economy.wreck_lifetime_s * float(WorldTestKit.rules().tick_hz)) - world.tick()
+	return float(left) / float(WorldTestKit.rules().tick_hz)
+
+
 ## A wreck written straight into the store (Combat's death path is GD-36): a spent Dart hull.
 func _make_wreck(p: Vector3) -> int:
 	var st: EntityStore = world.store()

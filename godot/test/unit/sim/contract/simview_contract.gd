@@ -111,6 +111,8 @@ func _vitals() -> void:
 			and _v.supply01(s.a) == 0.0 and _v.supply01(s.dead) == 0.0)
 	_t(&"wreck_ore", _near(_v.wreck_ore(s.wreck), SimViewScene.WRECK_ORE, &"wreck_ore") and _v.wreck_ore(s.a) == 0.0 and _v.wreck_ore(s.core) == 0.0
 			and _v.wreck_ore(s.dead) == 0.0 and _v.wreck_ore(0) == 0.0)
+	_t(&"wreck_life_s", _near(_v.wreck_life_s(s.wreck), s.wreck_life_s(), &"wreck_life_s") and _v.wreck_life_s(s.a) == 0.0
+			and _v.wreck_life_s(s.core) == 0.0 and _v.wreck_life_s(s.dead) == 0.0 and _v.wreck_life_s(0) == 0.0)
 	_t(&"shield01", _near(_v.shield01(s.core), SimViewScene.SHIELD01, &"shield01") and _v.shield01(s.tower) == 0.0
 			and _v.shield01(s.a) == 0.0 and _v.shield01(s.dead) == 0.0)
 	# GD-50 / NET-61: the slewed Crawler answers its elevation (a replicated view within one barrel quantum); units without a
