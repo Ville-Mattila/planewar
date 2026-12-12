@@ -170,3 +170,12 @@ static func haul(w: SimWorld, h: int, mode: OrderSpec.HaulMode, target: int) -> 
 	var spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.HAUL, target)
 	spec.haul_mode = mode
 	var _r: OrderQueue.Push = w._orders.push(EntityId.slot(h), OrderQueue.STANDING, spec)
+
+
+## The number of living relay stations `team` holds.
+static func relays_of(w: SimWorld, team: int) -> int:
+	var n: int = 0
+	var v: SimView = w.view()
+	for sid: int in v.structures():
+		n += 1 if v.def_id(sid) == def_id(&"relay_station") and v.team(sid) == team else 0
+	return n

@@ -68,6 +68,7 @@ func _tow(label: String, ref_east: float, ref_north: float) -> void:
 	print("SC-36 Refinery %s from the wreck: hooked at %.1f s at %.1f m from the wreck (hook_m %.0f, never below %.0f m AGL before it), delivered at %.1f s (%.1f s before the wreck expires), go-around ticks %d, worst rate/cap %.5f, hp_min %.2f, ore %d -> %d"
 		% [label, float(acc["hooked_at"]) / HZ, acc["hook_h"], hook_m, acc["hook_min_agl"], float(acc["delivered_at"]) / HZ, life_s - float(acc["delivered_at"]) / HZ, acc["around"], acc["worst"], acc["hp_min"], ore0, ore1])
 	assert_int(acc["delivered"]).is_equal(1)
+	assert_int(acc["around"]).is_equal(0)   # no go-around with the tow (the 360 m hop pins `hand_agl_mult`: 530 ticks at 1.6)
 	assert_int(ore1).is_greater(ore0)
 	assert_int(acc["hooked_at"]).is_greater(0)
 	assert_float(acc["hook_h"]).is_less_equal(hook_m)               # the sim's W6 reach
