@@ -41,6 +41,25 @@ func think_one(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int
 	super(id, view, st, sink, tick)
 
 
+func bind_rng(rng: Rng) -> void:
+	super(rng)
+	jobs.lane.reset()   # bound on set_brain and after deserialize: the lane's index is rebuilt from the loaded AiState
+
+
+# The first think of a Hauler with no order that is not docked: a load it can start where it is (`HaulerJobs.resume`, R0
+# A-186.1: landed on its point, or in a hover beside it) replaces the Dart family's first takeoff; the rest is the pipeline's.
+func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+	var s: int = EntityId.slot(id)
+	if st.mode[s] == AiTag.Tag.NONE and view.dock_state(id) != DOCKED_STATE and view.order_head(id) == null:
+		st.ground_h[s] = terrain.height_at(view.pos(id))
+		if jobs.resume(id, s, view, st, tick):
+			st.home[s] = view.pos(id)
+			st.hp_mark[s] = view.hp01(id)
+			st.mark_tick[s] = tick
+			_mode(id, s, AiTag.Tag.LOAD if st.sub[s] == HaulerJobs.S_DOWN else AiTag.Tag.FERRY_PICK, st, sink, tick)
+	super(id, view, st, sink, tick)
+
+
 func hears_salvage() -> bool:
 	return true
 
@@ -54,7 +73,7 @@ func on_salvage(id: int, _ev: SimEvent, st: AiState) -> bool:
 
 func _dispatch(id: int, s: int, m: int, head: OrderSpec, kind: int, view: SimView, st: AiState, tick: int) -> int:
 	if kind == -1:
-		jobs.resume(id, s, view, st)
+		var _started: bool = jobs.resume(id, s, view, st, tick)
 	if st.sub[s] != HaulerJobs.S_GO and st.sub[s] != HaulerJobs.S_DOWN and m != AiTag.Tag.RETURN \
 			and _agl(id, s, view, st) < prm.launch_climb_agl and view.vel(id).length() < prm.launch_max_speed \
 			and not (_stage_mode(m) and view.vel(id).length() > hp.stage_launch_frac * prm.launch_max_speed):
@@ -109,6 +128,7 @@ func _act(id: int, s: int, m: int, view: SimView, st: AiState, sink: CommandSink
 # service comes: it stays for a CAPTURE head and launches at once for anything else.
 func _think_docked(id: int, s: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
 	st.sub[s] = 0   # a docked ship is in no stage
+	HaulerLane.drop(st, s)
 	var pad: int = view.link(id)
 	if pad == 0 or view.team(pad) == view.team(id):
 		super(id, s, view, st, sink, tick)
