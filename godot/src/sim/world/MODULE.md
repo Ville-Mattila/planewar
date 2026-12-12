@@ -122,6 +122,9 @@ var docking: Docking                                                         # (
 static func handles(kind: Command.Kind) -> bool;  func apply(cmd: Command) -> void;  func begin_tick(t: int) -> void;  func step(t: int, dt: float) -> void;  func on_death(s: int) -> void
 func spawn_start_kit(slot: int, centre: Vector3, toward: Vector3, tick: int) -> bool;  func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
 func unlink() -> void                                                         # (BUG-5, S18) cuts validator -> Build / Production and AutoReplenish -> Production; SimWorld NOTIFICATION_PREDELETE
+var start_refineries: StartRefineries                                         # (ART-29, R0 A-79 (2)) the baked Start Refinery points; `spawn_start_kit` stands the Refinery there when `centre` is that start slot's Core, else the `start_refinery_dist_m` rule toward `toward`
+class_name StartRefineries extends RefCounted                                # (ART-29) loaded by SimWorld.load_map from features.json `start_refinery` nodes; load-time only
+func load_map_dir(map_dir: String) -> int;  func clear() -> void;  func dir_for(slot: int, centre: Vector3) -> Vector3   # count / -1 unreadable; ZERO when no baked point or `centre` is not the baked Core (within half a build cell)
 class_name StateIO                                                           # S4 bytes: named properties via put_var / get_var, type-checked
 static func put_props(buf: StreamPeerBuffer, o: Object, names: PackedStringArray) -> void;  static func get_props(buf: StreamPeerBuffer, o: Object, names: PackedStringArray) -> bool
 static func size_of(v: Variant) -> int;  static func sizes_ok(o: Object, names: PackedStringArray, n: int) -> bool;  static func ints_in(v: PackedInt32Array, count: int, lo: int, hi: int) -> bool   # (TA-21) range checks of restored state

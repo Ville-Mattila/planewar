@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from .bake import bake, render_files, write_outputs
+from .cover import deck_cover
 from .preview import write_preview
 from .ramp import build_ramp
 from .recipe import RecipeError, build_plan, load_recipe
@@ -64,6 +65,13 @@ def cmd_preview(a) -> int:
     return 0
 
 
+def cmd_cover(a) -> int:
+    """Print the deck-flyer cover score (tools/moonbake/cover.py, ART-29)."""
+    recipe = _load(a.recipe)
+    print(f"moonbake cover: {recipe['id']} deck-cover score {deck_cover(bake(recipe, _log(a.quiet))):.4f}")
+    return 0
+
+
 def cmd_check(a) -> int:
     """Re-bake and compare every output with the committed meta.json (the bake-check CI step, 03 s8.6)."""
     rpath = Path(a.recipe)
@@ -93,7 +101,7 @@ def cmd_ramp(a) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="moonbake", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("bake", cmd_bake), ("validate", cmd_validate), ("preview", cmd_preview), ("check", cmd_check)):
+    for name, fn in (("bake", cmd_bake), ("validate", cmd_validate), ("preview", cmd_preview), ("check", cmd_check), ("cover", cmd_cover)):
         p = sub.add_parser(name)
         p.add_argument("recipe")
         p.add_argument("--quiet", action="store_true")

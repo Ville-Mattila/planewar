@@ -206,6 +206,19 @@ class Validation(unittest.TestCase):
         res = self.static(self.mutated(lambda r: r["resources"]["slot_features"][1].update(bearing_deg=0)))
         self.assertFalse(res["M6"].ok)
 
+    def test_m6_nearest_contested_field_rule(self) -> None:
+        """R0 A-187.1: per gap the ring Ore Field nearest the midpoint must be within 5 %; a second one may sit anywhere."""
+        def ring(*fields: tuple) -> object:
+            def mut(r: dict) -> None:
+                r["resources"]["ring_features"] = [
+                    {"id": f"c{i}", "kind": "ore_field", "lat_deg": la, "lon_offset_deg": lo, "capacity": 5000,
+                     "regen_per_s": 1.5, "radius_m": 150, "max_miners": 4} for i, (la, lo) in enumerate(fields)]
+            return mut
+        self.assertFalse(self.static(self.mutated(ring((0.0, 25.5))))["M6"].ok)             # ~314 m off the midpoint
+        self.assertFalse(self.static(self.mutated(ring((0.0, 25.5), (6.0, 26.5))))["M6"].ok)  # a far second field does not help
+        self.assertTrue(self.static(self.mutated(ring((1.0, 21.0), (6.0, 26.5))))["M6"].ok)  # the anvil pair
+        self.assertFalse(self.static(self.mutated(ring((5.5, 22.5))))["M6"].ok)             # no |lat| < 5 exemption
+
     def test_m7_spacing(self) -> None:
         def crowd(r: dict) -> None:
             r["resources"]["slot_features"][1].update(bearing_deg=90, distance_m=1250)  # 50 m from the ore field

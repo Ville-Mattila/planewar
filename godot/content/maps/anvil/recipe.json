@@ -1,0 +1,342 @@
+{
+  "schema_version": 1,
+  "id": "anvil",
+  "display_key": "map.anvil.name",
+  "seed": 48211,
+  "radius_m": 6000,
+  "face_resolution": 1024,
+  "relief": {
+    "min_m": -500,
+    "max_m": 700
+  },
+  "symmetry": {
+    "rotational": 8,
+    "wedge_start_deg": 22.5
+  },
+  "base_noise": {
+    "octaves": 2,
+    "freq_per_circumference": 5,
+    "amp_m": 160
+  },
+  "regions": [
+    {
+      "kind": "mare",
+      "lat": 0,
+      "lon": 22.5,
+      "radius_m": 1500,
+      "floor_m": -240,
+      "edge_m": 400
+    },
+    {
+      "kind": "mare",
+      "lat": 82,
+      "lon": 45,
+      "radius_m": 2500,
+      "floor_m": -200,
+      "edge_m": 900
+    },
+    {
+      "kind": "mare",
+      "lat": -82,
+      "lon": 45,
+      "radius_m": 2500,
+      "floor_m": -200,
+      "edge_m": 900
+    },
+    {
+      "kind": "mare",
+      "lat": -4.54,
+      "lon": 54.91,
+      "radius_m": 650,
+      "floor_m": -240,
+      "edge_m": 500
+    },
+    {
+      "kind": "mare",
+      "lat": 3.5,
+      "lon": 46.2,
+      "radius_m": 900,
+      "floor_m": -180,
+      "edge_m": 500
+    },
+    {
+      "kind": "highland",
+      "lat": 45,
+      "lon": 45,
+      "radius_m": 1000,
+      "height_m": 200,
+      "edge_m": 800
+    },
+    {
+      "kind": "highland",
+      "lat": -52,
+      "lon": 45,
+      "radius_m": 900,
+      "height_m": 200,
+      "edge_m": 800
+    }
+  ],
+  "craters": {
+    "explicit": [
+      {
+        "lat": 3.25,
+        "lon": 31.48,
+        "diam_m": 820,
+        "depth_m": 40,
+        "rim_m": 10,
+        "ejecta_m": 410
+      },
+      {
+        "lat": -4.54,
+        "lon": 54.91,
+        "diam_m": 1000,
+        "depth_m": 60,
+        "rim_m": 10,
+        "ejecta_m": 500
+      },
+      {
+        "lat": 1.0,
+        "lon": 43.5,
+        "diam_m": 820,
+        "depth_m": 40,
+        "rim_m": 10,
+        "ejecta_m": 410
+      },
+      {
+        "lat": 6.0,
+        "lon": 49.0,
+        "diam_m": 820,
+        "depth_m": 40,
+        "rim_m": 10,
+        "ejecta_m": 410
+      },
+      {
+        "lat": 26,
+        "lon": 42,
+        "diam_m": 2300,
+        "depth_m": 260,
+        "rim_m": 190,
+        "ejecta_m": 1495
+      },
+      {
+        "lat": -24,
+        "lon": 58,
+        "diam_m": 1900,
+        "depth_m": 220,
+        "rim_m": 170,
+        "ejecta_m": 1235
+      }
+    ],
+    "scatter": {
+      "per_wedge": 70,
+      "diam_m": [
+        80.0,
+        300.0
+      ],
+      "power": 2.2,
+      "seed_offset": 8
+    }
+  },
+  "rilles": [
+    {
+      "path": [
+        [
+          -8,
+          24.5
+        ],
+        [
+          -12,
+          34
+        ],
+        [
+          -18,
+          26.5
+        ],
+        [
+          -22,
+          38
+        ],
+        [
+          -28,
+          31
+        ],
+        [
+          -31,
+          44
+        ],
+        [
+          -36,
+          38
+        ],
+        [
+          -40,
+          45
+        ]
+      ],
+      "width_m": 180,
+      "depth_m": 80
+    }
+  ],
+  "slots": {
+    "count": 8,
+    "lon0_deg": 22.5,
+    "spacing_deg": 45,
+    "flatten_radius_m": 300,
+    "flatten_edge_m": 150,
+    "flatten_slope_deg": 5,
+    "facing_deg": 0
+  },
+  "poles": {
+    "noon_plateau_radius_m": 1000,
+    "noon_plateau_height_m": 150,
+    "midnight_ice_ring": true
+  },
+  "boulder_fields": [
+    {
+      "lat": -5,
+      "lon": 40,
+      "radius_m": 800,
+      "density": 0.5
+    },
+    {
+      "lat": 12,
+      "lon": 55,
+      "radius_m": 700,
+      "density": 0.5
+    },
+    {
+      "lat": 18,
+      "lon": 32,
+      "radius_m": 600,
+      "density": 0.4
+    },
+    {
+      "lat": -14,
+      "lon": 50,
+      "radius_m": 600,
+      "density": 0.4
+    }
+  ],
+  "biome_rules": "default",
+  "resources": {
+    "slot_features": [
+      {
+        "id": "home_field_a",
+        "kind": "ore_field",
+        "bearing_deg": 70,
+        "distance_m": 1000,
+        "capacity": 6000,
+        "regen_per_s": 2.0,
+        "radius_m": 150,
+        "max_miners": 4
+      },
+      {
+        "id": "home_field_b",
+        "kind": "ore_field",
+        "bearing_deg": 250,
+        "distance_m": 1400,
+        "capacity": 6000,
+        "regen_per_s": 2.0,
+        "radius_m": 150,
+        "max_miners": 4
+      },
+      {
+        "id": "home_trap",
+        "kind": "cold_trap",
+        "bearing_deg": 190,
+        "distance_m": 1600,
+        "capacity": 2000,
+        "rate_per_s": 0.8,
+        "radius_m": 100
+      },
+      {
+        "id": "start_refinery",
+        "kind": "start_refinery",
+        "bearing_deg": 70,
+        "distance_m": 480
+      }
+    ],
+    "ring_features": [
+      {
+        "id": "contested_a",
+        "kind": "ore_field",
+        "lat_deg": 1,
+        "lon_offset_deg": 21.0,
+        "capacity": 5000,
+        "regen_per_s": 1.5,
+        "radius_m": 150,
+        "max_miners": 4
+      },
+      {
+        "id": "contested_b",
+        "kind": "ore_field",
+        "lat_deg": 6,
+        "lon_offset_deg": 26.5,
+        "capacity": 5000,
+        "regen_per_s": 1.5,
+        "radius_m": 150,
+        "max_miners": 4
+      },
+      {
+        "id": "mid_trap",
+        "kind": "cold_trap",
+        "lat_deg": -40,
+        "lon_offset_deg": 22.5,
+        "capacity": 6000,
+        "rate_per_s": 1.5,
+        "radius_m": 150
+      }
+    ],
+    "pole_features": [
+      {
+        "id": "midnight_n",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 0,
+        "distance_m": 400,
+        "capacity": 5000,
+        "rate_per_s": 0.75,
+        "radius_m": 100
+      },
+      {
+        "id": "midnight_e",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 90,
+        "distance_m": 400,
+        "capacity": 5000,
+        "rate_per_s": 0.75,
+        "radius_m": 100
+      },
+      {
+        "id": "midnight_s",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 180,
+        "distance_m": 400,
+        "capacity": 5000,
+        "rate_per_s": 0.75,
+        "radius_m": 100
+      },
+      {
+        "id": "midnight_w",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 270,
+        "distance_m": 400,
+        "capacity": 5000,
+        "rate_per_s": 0.75,
+        "radius_m": 100
+      },
+      {
+        "id": "noon_relay",
+        "kind": "relay_station",
+        "pole": "noon",
+        "bearing_deg": 0,
+        "distance_m": 0
+      }
+    ],
+    "unused_slot_yield": 0.5
+  },
+  "notes": "Anvil: dense cratering, Ore in crater floors, one long rille per slot (6.8 km) from the base toward its mid-latitude trap (deck corridor) (07 s9.4, 02 s9.2). Terrain blocks and resources block by ART-29. Contested Ore is two 5,000 / 1.5 half-fields about 780 m apart, each in its own crater bowl (02 s9.2 as ratified by R0 A-187.1): lat +1 lon +21.0 is the M6 midpoint field, lat +6 lon +26.5 the second. Scatter is 70 per wedge, a ceiling per 07 s9.4 (R0 A-187.2): M10 (4 MB estimate) fails above about 85 at base_noise amp 160; base noise uses 2 octaves, frequency 5. Maria patches around each slot, Field B and the contested bowls keep M2/M3 slopes; Ore Field bowls have rim 10 m and ejecta = radius so the start-kit sites stay buildable; scatter seed_offset 8 keeps scatter craters off the Ore Fields (M3)."
+}
