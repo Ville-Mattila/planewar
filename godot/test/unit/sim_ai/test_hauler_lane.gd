@@ -152,3 +152,47 @@ func test_a_ship_that_stopped_holding_frees_the_structure() -> void:
 	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_false()
 	st.bflags[EntityId.slot(ids[0])] = 0   # handed another order (the order edge zeroes the flags)
 	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_true()
+
+
+func test_gap2_is_the_squared_distance_between_two_segments() -> void:
+	var o: Vector3 = Vector3.ZERO
+	assert_float(HaulerLane.gap2(o, Vector3(10, 0, 0), Vector3(5, 3, 0), Vector3(5, 9, 0))).is_equal_approx(9.0, 1.0e-4)      # end over the middle
+	assert_float(HaulerLane.gap2(o, Vector3(10, 0, 0), Vector3(5, -4, 0), Vector3(5, 4, 0))).is_equal_approx(0.0, 1.0e-4)    # crossing
+	assert_float(HaulerLane.gap2(o, Vector3(10, 0, 0), Vector3(13, 4, 0), Vector3(20, 4, 0))).is_equal_approx(25.0, 1.0e-4)  # past the end
+	assert_float(HaulerLane.gap2(o, Vector3(10, 0, 0), Vector3(2, 2, 0), Vector3(8, 2, 0))).is_equal_approx(4.0, 1.0e-4)     # parallel
+	assert_float(HaulerLane.gap2(o, o, Vector3(3, 4, 0), Vector3(3, 4, 0))).is_equal_approx(25.0, 1.0e-4)                    # two points
+
+
+func test_a_holders_remaining_lane_blocks_a_lane_that_crosses_it() -> void:
+	var r: Dictionary = _rig()
+	var w: SimWorld = r["w"]
+	var st: AiState = (r["d"] as AiDriver).state
+	var ids: PackedInt32Array = r["ids"]
+	var lane: HaulerLane = HaulerLane.new(CLEAR)
+	# the holder (at 0 / 0) is bound for a point 2,000 m east; a wreck hover point 1,000 m east lies on its way, 1,000 m from its point
+	_hold(st, ids[0], 777, Ai15Kit.above(w, Ai15Kit.dir_at(2000.0, 0.0), 0.0))
+	lane.sync(st, st.cls[EntityId.slot(ids[0])], 10)
+	var hook: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(1000.0, 50.0), 25.0)
+	assert_bool(lane.open(ids[1], 888, Ai15Kit.above(w, Ai15Kit.dir_at(1000.0, 600.0), 150.0), hook, w.view(), st)).is_false()
+	var off: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(1000.0, 900.0), 25.0)   # 900 m off the holder's way
+	assert_bool(lane.open(ids[1], 888, Ai15Kit.above(w, Ai15Kit.dir_at(1000.0, 1500.0), 150.0), off, w.view(), st)).is_true()
+
+
+func test_a_holder_of_another_team_blocks_nothing() -> void:
+	var r: Dictionary = _rig()
+	var w: SimWorld = r["w"]
+	var d: AiDriver = r["d"]
+	var st: AiState = d.state
+	var ids: PackedInt32Array = r["ids"]
+	var foe: int = Ai15Kit.hauler(w, d, Ai15Kit.FOE, Ai15Kit.above(w, Ai15Kit.dir_at(500.0, 0.0), 150.0), Vector3(0, 40, 0), Vector3(0, 1, 0))
+	var lane: HaulerLane = HaulerLane.new(CLEAR)
+	var g: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(3000.0, 0.0), 0.0)
+	var from: Vector3 = Ai15Kit.above(w, Ai15Kit.dir_at(4000.0, 0.0), 150.0)
+	_hold(st, foe, 777, g)
+	lane.sync(st, st.cls[EntityId.slot(foe)], 10)
+	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_true()    # the foe's lock is not this team's knowledge
+	assert_bool(lane.open(foe, 777, from, g, w.view(), st)).is_true()
+	_hold(st, ids[0], 777, g)
+	lane.take(ids[0], st)
+	assert_bool(lane.open(foe, 777, from, g, w.view(), st)).is_true()       # nor ours the foe's
+	assert_bool(lane.open(ids[1], 777, from, g, w.view(), st)).is_false()
