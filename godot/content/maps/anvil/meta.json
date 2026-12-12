@@ -37,7 +37,7 @@
   "features.json": "11a98a9deb1ceef95b87511277490013cbd27d291f8be9f52798cbda77312388"
  },
  "radius_m": 6000.0,
- "recipe_sha256": "4c3f12dbbdbf4ead705f897a29c34d11879bb8f4ba3bd1b510b64a7ac761b41b",
+ "recipe_sha256": "9d49a1051da3686bae840e051d166e25cc714091f692fffb6a9a4d69e3961051",
  "relief": {
   "max_m": 700,
   "min_m": -500

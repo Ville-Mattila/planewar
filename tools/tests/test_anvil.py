@@ -1,6 +1,6 @@
 """ART-29: the `anvil` map passes M1-M13 (and X1) at face_resolution 1024, its committed outputs are fresh, its resource
 totals equal the cradle ones (02 s9.3), the Start Refinery is baked at bearing 70 / 480 m, and its deck-cover score
-(tools/moonbake/cover.py) beats cradle's."""
+(tools/moonbake/cover.py) is at least 1.10 x cradle's (R0 A-187.3)."""
 
 from __future__ import annotations
 
