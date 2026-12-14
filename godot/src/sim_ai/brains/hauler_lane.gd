@@ -1,13 +1,14 @@
 class_name HaulerLane extends RefCounted
-## The Hauler's low-layer lock (AI-15 review rounds 3 and 4): below the cruise band near an Extractor or a Refinery only one
-## Hauler at a time works each approach. Ownership is one bit of `AiState`: a ship holds a lock exactly while `bflags`
+## The Hauler's low-layer lock (AI-15 review rounds 3-5): below the cruise band only one Hauler at a time works each
+## approach lane. Ownership is one bit of `AiState`: a ship holds a lock exactly while `bflags`
 ## B_LOCK is set (S4: saved and restored with the ship); its stage `target` is the structure and `goal` its point. `take` is
 ## the only place that sets the bit (the final leg's start in `HaulerJobs._leg`, a landed start in `resume`) and `drop` the
-## only one that clears it besides the order edge and `clear_slot` (both zero `bflags`). A TOW hook and a CAPTURE landing
-## take no lock and block no lane (the wreck and the open pad are not ferry structures; the pad has its own claim): they
-## call `drop` before they start. Another Hauler takes a lock only when no holder has this structure as its `target` and
-## no holder's point lies within `lane_clear_m` of the new approach (the segment from the ship to the spot). A Hauler
-## that cannot take it holds on a ring of the lock distance at the cruise band and asks again.
+## only one that clears it besides the order edge and `clear_slot` (both zero `bflags`). Every descent takes it (review round
+## 5): a ferry leg (the spot beside the Extractor / Refinery), a TOW hook (`target` the wreck, the hover point over it) and
+## a CAPTURE landing (`target` the relay, its pad). Another Hauler takes a lock only when no holder of its team has the same `target`
+## and no holder's remaining lane (its position -> its point) lies within `lane_clear_m` of the new one (the ship -> its
+## point). A Hauler that cannot take it holds on a ring of the lock distance at the cruise band and asks again. A holder
+## flown by a player or an overlay gives its lock up (`HaulerJobs.interrupted`).
 ## `_low` is only an index of the holders (no decision reads anything but `AiState` through it): every `take` appends,
 ## every read drops the entries whose bit is clear, and it is rebuilt from `AiState` on the first use and after a load
 ## (`reset`, a new state object, time going back), so at every read it is exactly the ships with B_LOCK set, in the
@@ -61,25 +62,38 @@ func sync(st: AiState, cls: int, tick: int) -> void:
 	_tick = tick
 
 
-## True when no holder but `id` works structure `sid` or has its point within `clear_m` of the segment `from` -> `spot`
-## (both on the ground radius of the holder's point: the lane is a ground strip). Stale entries are dropped as met.
+## True when no holder of the team of `id` but `id` works `sid` or has what is left of its lane (its position -> its point) within `clear_m` of
+## the segment `from` -> `spot` (all on the ground radius of the holder's point: a lane is a ground strip). Stale entries
+## are dropped as met.
 func open(id: int, sid: int, from: Vector3, spot: Vector3, view: SimView, st: AiState) -> bool:
 	var k: int = _low.size() - 1
 	var ok: bool = true
+	var team: int = view.team(id)   # a lock is a team's own arrangement: another team's Haulers are not known through it (05 s6)
 	while k >= 0:
 		var o: int = _low[k]
 		var os: int = EntityId.slot(o)
 		if not view.alive(o) or st.eid[os] != o or not HaulerLane.holds(st, os):
 			_low[k] = _low[_low.size() - 1]
 			var _r: int = _low.resize(_low.size() - 1)
-		elif o != id:
+		elif o != id and view.team(o) == team:
 			var g: Vector3 = st.goal[os]
-			if st.target[os] == sid:
+			var r: float = g.length()
+			if st.target[os] == sid or HaulerLane.gap2(from.normalized() * r, spot.normalized() * r, view.pos(o).normalized() * r, g) < clear_m * clear_m:
 				ok = false
-			else:
-				var f: Vector3 = from.normalized() * g.length()
-				var near: Vector3 = Geometry3D.get_closest_point_to_segment(g, f, spot.normalized() * g.length())
-				if near.distance_squared_to(g) < clear_m * clear_m:
-					ok = false
 		k -= 1
 	return ok
+
+
+## The squared distance between the segments a -> b and c -> d (no allocation).
+static func gap2(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> float:
+	var u: Vector3 = b - a
+	var v: Vector3 = d - c
+	var w: Vector3 = a - c
+	var uu: float = u.length_squared()
+	var vv: float = v.length_squared()
+	var uv: float = u.dot(v)
+	var den: float = uu * vv - uv * uv
+	var sc: float = clampf((uv * v.dot(w) - vv * u.dot(w)) / den, 0.0, 1.0) if den > 0.0 else 0.0
+	var tc: float = clampf((v.dot(w) + uv * sc) / vv, 0.0, 1.0) if vv > 0.0 else 0.0
+	sc = clampf((uv * tc - u.dot(w)) / uu, 0.0, 1.0) if uu > 0.0 else 0.0
+	return (w + u * sc - v * tc).length_squared()

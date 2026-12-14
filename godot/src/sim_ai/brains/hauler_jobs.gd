@@ -191,34 +191,44 @@ func _beside(id: int, sid: int, view: SimView) -> Vector3:
 	return HaulerPicker.beside(sid, view, hp, terrain, HaulerPicker.spot_toward(sid, view.pos(id), view))
 
 
-## One approach to structure `sid`: cruise to the lock distance, take the structure's low-layer lock (`HaulerLane`) or hold on
-## the ring at the band, then the final leg to the spot (`_final`). `sub`: 0 outside / holding, S_FLY holding the lock.
-func _leg(id: int, s: int, sid: int, band: float, speed: float, m: int, view: SimView, st: AiState, tick: int) -> int:
-	var sub: int = st.sub[s]
-	if sub == S_GO or sub == S_FLY:
-		return _final(id, s, st.goal[s], band, speed, m, view, st, true)
+## One approach to `sid` (a structure; a wreck or an open pad with its point `at`): cruise to the lock distance, take the
+## low-layer lock (`HaulerLane`) or hold on the ring at the band (`_approach`), then the final leg to the point (`_final`).
+## `sub`: 0 outside / holding, S_FLY holding the lock. Every descent of the brain goes through here or `capture`.
+func _leg(id: int, s: int, sid: int, band: float, speed: float, m: int, view: SimView, st: AiState, tick: int, at: Vector3 = Vector3.ZERO) -> int:
+	if st.sub[s] != S_GO and st.sub[s] != S_FLY:
+		if not _approach(id, s, sid, at, band, speed, m, view, st, tick):
+			return m
+		st.sub[s] = S_FLY
+	return _final(id, s, st.goal[s], band, speed, m, view, st)
+
+
+# True when this think took the lock of `sid` (`goal` = the point: `at`, or for a structure the spot beside it); else the
+# flight command is set: toward the ring at the band, away after a go-around, or the hold on the ring.
+func _approach(id: int, s: int, sid: int, at: Vector3, band: float, speed: float, m: int, view: SimView, st: AiState, tick: int) -> bool:
 	var p: Vector3 = view.pos(id)
-	var c: Vector3 = view.pos(sid)
-	var d: float = Guidance.ground_dist(p, c)
+	var d: float = Guidance.ground_dist(p, view.pos(sid))
 	var ring: float = modes.landing.prm.gate_dist_m * hp.lock_frac
-	var out: Vector3 = -Guidance.toward(p, c, p.normalized())   # away from the structure
-	if sub == S_AROUND:
-		if d < modes.landing.prm.gate_dist_m * hp.around_frac:
-			return modes.fly(id, s, out, _glide_h(d, band, modes.landing), view, st, m, speed)   # away on the glide height: back low from here
-		_idle(s, st)   # far enough out: the lock is free, the leg asks again
-	if d > ring:
-		return modes.fly(id, s, -out, band, view, st, m, speed)
-	var agl: float = p.length() - Sphere.PLANET_RADIUS - st.ground_h[s]
-	if modes.choice_due(s, tick) or d < ring - hp.hold_band_m:   # a ship that started inside the ring (a hooked tow) asks at every think
-		lane.sync(st, st.cls[s], tick)
-		var spot: Vector3 = _beside(id, sid, view)
-		if lane.open(id, sid, p, spot, view, st):
-			st.sub[s] = S_FLY
-			st.goal[s] = spot
-			lane.take(id, st)
-			return _final(id, s, spot, band, speed, m, view, st, true)
-	var err: float = clampf((d - ring) / hp.hold_band_m, -1.0, 1.0)   # the ring: one way round, back onto it
-	return modes.fly(id, s, (p.normalized().cross(out) - out * err).normalized(), minf(band, agl), view, st, m, speed)
+	var out: Vector3 = -Guidance.toward(p, view.pos(sid), p.normalized())   # away from it
+	var dir: Vector3 = -out
+	var h: float = band
+	if st.sub[s] == S_AROUND and d < modes.landing.prm.gate_dist_m * hp.around_frac:
+		dir = out   # away on the glide height: back low from there
+		h = _glide_h(d, band, modes.landing)
+	elif d <= ring:
+		_idle(s, st)   # a go-around is far enough out: the lock is free, the leg asks again
+		if modes.choice_due(s, tick) or d < ring - hp.hold_band_m:   # a ship that started inside the ring (a hooked tow) asks at every think
+			lane.sync(st, st.cls[s], tick)
+			var spot: Vector3 = at if at != Vector3.ZERO else _beside(id, sid, view)
+			if lane.open(id, sid, p, spot, view, st):
+				st.goal[s] = spot
+				lane.take(id, st)
+				return true
+		dir = (p.normalized().cross(out) - out * clampf((d - ring) / hp.hold_band_m, -1.0, 1.0)).normalized()   # the ring: one way round, back onto it
+		h = minf(band, p.length() - Sphere.PLANET_RADIUS - st.ground_h[s])
+	else:
+		_idle(s, st)
+	var _m: int = modes.fly(id, s, dir, h, view, st, m, speed)
+	return false
 
 
 # The glide slope's height at ground distance `d` from the spot: level at the landing floor height inside the level-off distance
@@ -231,8 +241,8 @@ func _glide_h(d: float, band: float, lp: LandingPilot) -> float:
 ## The final leg to the ground point `at` (05 s6.5: "land using L4-L6"): level flight on the shaped pipeline (Separation, the
 ## deck floor, PULL_UP off) in the approach schedule of the landing block (the glide slope's height, the speed falling to
 ## `approach_min_speed_mps` at `transition_dist_m`), then the hand-over to the landing law at L4 TRANSITION. No gate circuit.
-## `locked`: the structure's low-layer lock is held; `_hot` at the hand-over it ends in S_AROUND (away at the band).
-func _final(id: int, s: int, at: Vector3, band: float, speed: float, m: int, view: SimView, st: AiState, locked: bool) -> int:
+## The lock is held; `_hot` at the hand-over it ends in S_AROUND (away on the glide height, the lock kept until it is out).
+func _final(id: int, s: int, at: Vector3, band: float, speed: float, m: int, view: SimView, st: AiState) -> int:
 	var lp: LandingPilot = modes.landing
 	if st.sub[s] != S_GO:
 		var p: Vector3 = view.pos(id)
@@ -240,10 +250,10 @@ func _final(id: int, s: int, at: Vector3, band: float, speed: float, m: int, vie
 		var g: LandingParams = lp.prm
 		var hand: float = g.transition_dist_m * hp.hand_over_frac   # the hand-over: the flight is already at its approach speed and height
 		if d > hand or _hot(p, view.vel(id), p.length() - Sphere.PLANET_RADIUS - st.ground_h[s]):
-			if locked and d <= hand:   # no hand-over from here: away from the structure at the band, then the lock again
+			if d <= hand:   # no hand-over from here: away from the structure, then the lock again
 				st.sub[s] = S_AROUND
 				return modes.fly(id, s, -Guidance.toward(p, view.pos(st.target[s]), p.normalized()), _glide_h(d, band, lp), view, st, m, speed)
-			st.sub[s] = S_FLY if (locked or d <= g.gate_dist_m) else 0
+			st.sub[s] = S_FLY
 			var k: float = clampf((d - g.transition_dist_m) / g.gate_dist_m * hp.ramp_gain, 0.0, 1.0)   # the speed loop is slow (kp_speed): the ramp to the approach speed starts early
 			var h: float = _glide_h(d, band, lp)
 			var dir: Vector3 = Guidance.toward(p, at, p.normalized()) if d > hand else view.vel(id).normalized()
@@ -283,12 +293,21 @@ func _idle(s: int, st: AiState) -> void:
 	HaulerLane.drop(st, s)
 
 
-## The climb-out is over (LAUNCH ended): the stage's structure and the low-layer lock are free.
-func release(s: int, st: AiState) -> void:
+## The climb-out is over (LAUNCH ended): the low-layer lock is free, and the stage's structure too unless `keep` (a tow's
+## climb-out from the wreck: `target` is already the Refinery).
+func release(s: int, st: AiState, keep: bool = false) -> void:
 	if st.sub[s] == S_UP:
 		_idle(s, st)
-		st.set_target(s, 0)
-		st.goal[s] = Vector3.ZERO
+		if not keep:
+			st.set_target(s, 0)
+			st.goal[s] = Vector3.ZERO
+
+
+## A lock holder flown by a player or an overlay (`DartBrain.B_RESUMED`, every act tick) leaves its stage step and its lock,
+## unless it still stands on its point; released, its leg asks for the lock again.
+func interrupted(id: int, s: int, view: SimView, st: AiState) -> void:
+	if st.sub[s] != S_DOWN or not modes.landing.on_point(id, view, st, hp.touch_tol):
+		_idle(s, st)
 
 
 ## HAUL / TOW head (05 s6.5 TOW): the landing on the wreck (the sim hooks it inside `salvage_hook_m`, W6), the takeoff,
@@ -297,6 +316,8 @@ func release(s: int, st: AiState) -> void:
 func tow(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiState, sink: CommandSink, tick: int) -> int:
 	var w: int = head.target
 	if (st.bflags[s] & B_DELIVERED) != 0:
+		if st.sub[s] == S_GO or st.sub[s] == S_FLY:
+			return _takeoff(id, s, view, st)   # delivered in the low layer: the climb-out under the lock first, then the head
 		var _c: bool = sink.complete_head(id)
 		return _after(id, s, m, view, st, tick)
 	var hooked: bool = w != 0 and view.alive(w) and (view.flags(w) & EntityStore.F_TETHERED) != 0
@@ -310,7 +331,7 @@ func tow(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiState, s
 		if (st.bflags[s] & B_DROP) != 0:   # the tow was lost: hook it again
 			st.bflags[s] &= ~B_DROP
 			_idle(s, st)
-		return _hook(id, s, w, view, st)
+		return _hook(id, s, w, view, st, tick)
 	if (st.bflags[s] & B_DROP) == 0:
 		return _hooked(id, s, m, view, st, tick)
 	return _haul(id, s, m, view, st, tick)
@@ -323,27 +344,25 @@ func _after(id: int, s: int, m: int, view: SimView, st: AiState, tick: int) -> i
 	return modes.think_patrol(id, s, m, null, -1, view, st, tick)
 
 
-# The attach (05 s6.5 TOW "descend to the wreck, hover"): the leg to the point `hover_m` (`hook_hover_frac` x salvage_hook_m, centre
-# distance W6) above the wreck less the ship's rest height, then L4 holds it over the wreck and L5 sinks until the sim hooks.
-func _hook(id: int, s: int, w: int, view: SimView, st: AiState) -> int:
+# The attach (05 s6.5 TOW "descend to the wreck, hover"): the leg, under the lock as any descent (HB1), to the point `hover_m`
+# (`hook_hover_frac` x salvage_hook_m, centre distance W6) above the wreck less the ship's rest height, then L4 holds it over
+# the wreck and L5 sinks until the sim hooks.
+func _hook(id: int, s: int, w: int, view: SimView, st: AiState, tick: int) -> int:
 	var wp: Vector3 = view.pos(w)
-	HaulerLane.drop(st, s)   # the hook takes no lock (HB1): the wreck is no ferry structure
-	var at: Vector3 = st.goal[s] if st.sub[s] == S_GO else wp + wp.normalized() * maxf(hp.hover_m - modes.landing.def.bounding_radius, 0.0)
-	return _final(id, s, at, prm.cruise_agl, prm.cruise_speed, AiTag.Tag.TOW, view, st, false)
+	return _leg(id, s, w, prm.cruise_agl, prm.cruise_speed, AiTag.Tag.TOW, view, st, tick, wp + wp.normalized() * maxf(hp.hover_m - modes.landing.def.bounding_radius, 0.0))
 
 
-# The first think after the hook: the Refinery to take it to, then the takeoff (LAUNCH, the thrust hover climbs out).
+# The first think after the hook: the Refinery to take it to, then the takeoff (LAUNCH, the thrust hover climbs out under
+# the lock it hooked with: S_UP, `release(keep)`).
 func _hooked(id: int, s: int, m: int, view: SimView, st: AiState, tick: int) -> int:
 	var ref: int = HaulerPicker.pick_refinery(id, view, hp, st, 0) if modes.choice_due(s, tick) or st.sub[s] == S_GO else 0
 	stats_picks += 1
 	if ref == 0:
+		_idle(s, st)
 		return modes.think_patrol(id, s, m, null, -1, view, st, tick)   # no Refinery known: hold the tow on the patrol
 	st.set_target(s, ref)
 	st.bflags[s] |= B_DROP
-	_idle(s, st)
-	st.goal[s] = view.pos(ref)
-	st.home[s] = view.pos(id)
-	return AiTag.Tag.LAUNCH
+	return _takeoff(id, s, view, st)
 
 
 # The loaded leg: cruise at `v_cruise_loaded` in the tow band toward the Refinery, the landing beside it from the gate.
@@ -369,8 +388,9 @@ func capture(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiStat
 		var _c: bool = sink.complete_head(id)
 		return _after(id, s, m, view, st, tick)
 	st.hp_mark[s] = view.hp01(id)   # the stay's hull baseline (the take-off-and-evade rule reads it)
-	HaulerLane.drop(st, s)   # the pad landing takes no lock (HB1): the open pad has its own claim
-	if m != AiTag.Tag.CAPTURE or st.sub[s] != S_GO:
+	if st.sub[s] != S_GO:   # the pad landing starts under the lock, as any descent (HB1)
+		if not _approach(id, s, r, view.pos(r), prm.cruise_agl, prm.cruise_speed, AiTag.Tag.CAPTURE, view, st, tick):
+			return AiTag.Tag.CAPTURE
 		modes.landing.begin_open(id, r, st)
 		st.sub[s] = S_GO
 	modes.landing.think(id, view, st)

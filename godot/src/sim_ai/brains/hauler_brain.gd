@@ -11,6 +11,8 @@ class_name HaulerBrain extends DartBrain
 ## it off and fails the order. A RETURN head is completed by Docking (A-167), never here; HAUL / TOW completes on
 ## SALVAGE_DELIVERED (`on_salvage` flags the ship) and fails when the wreck is gone or another ship's (A-108).
 
+const FLOWN_LOCK: int = DartBrain.B_RESUMED | HaulerLane.B_LOCK   ## bflags: a lock holder that is possessed or in an overlay
+
 var hp: HaulerParams
 var jobs: HaulerJobs
 var _csink: CommandSink = null   ## the think's sink (the Dart pipeline's `_dispatch` takes none)
@@ -34,6 +36,15 @@ static func create(c: ContentSet, ap: Dictionary, def: ShipDef, t: Terrain, ring
 func think_batch(ids: PackedInt32Array, n: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
 	_csink = sink
 	super(ids, n, view, st, sink, tick)
+
+
+# A lock holder that a player or an overlay flies (the pipeline's act marks it every tick) gives its lock up (`interrupted`).
+func act_batch(ids: PackedInt32Array, view: SimView, st: AiState, sink: CommandSink) -> void:
+	super(ids, view, st, sink)
+	for id: int in ids:
+		var s: int = EntityId.slot(id)
+		if (st.bflags[s] & FLOWN_LOCK) == FLOWN_LOCK:
+			jobs.interrupted(id, s, view, st)
 
 
 func think_one(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
@@ -79,7 +90,7 @@ func _dispatch(id: int, s: int, m: int, head: OrderSpec, kind: int, view: SimVie
 			and not (_stage_mode(m) and view.vel(id).length() > hp.stage_launch_frac * prm.launch_max_speed):
 		st.home[s] = view.pos(id)   # on the ground (a landed stage, a delivery) or hovering out of one: takeoff first
 		return AiTag.Tag.LAUNCH
-	jobs.release(s, st)   # the climb-out (LAUNCH) is over: the structure's low-layer lock is free
+	jobs.release(s, st, kind == OrderSpec.Kind.HAUL and head.haul_mode == OrderSpec.HaulMode.TOW)   # the climb-out (LAUNCH) is over: the low-layer lock is free
 	if kind == OrderSpec.Kind.RETURN:
 		return modes.think_return(id, s, m, head, view, st, tick)
 	if kind == OrderSpec.Kind.HAUL:
