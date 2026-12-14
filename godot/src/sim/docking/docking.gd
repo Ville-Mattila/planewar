@@ -4,7 +4,7 @@ class_name Docking extends RefCounted
 ## of step 9 (`Touchdown`: PAD contacts -> grade, LANDING, damage / crash, DOCKED), `step` in step 10 after Production
 ## (one pass over the ships: service of every ship DOCKED on a live finished service pad (`PadService`), a ship whose pad
 ## is gone is released from it, the launch hold of a ship whose thrust stays >= launch_thrust_min (A-119: `timer_b`, then
-## LAUNCHED), the queue wishes, then `PadQueue.update`). A standing RETURN head is completed through `orders` (C4
+## LAUNCHED; on a service pad or, GD-62, a launch pad), the queue wishes, then `PadQueue.update`). A standing RETURN head is completed through `orders` (C4
 ## ORDER_DONE) after the ship's SERVICED and after its LAUNCHED (R0 B.34 A-167, D15). State (S4, economy section, format
 ## 13): the queue, the per-ship service record, `LandingLog`, `PilotTrack`. No Nodes, signals or RNG; constants from defs only.
 
@@ -150,8 +150,8 @@ func read_state(buf: StreamPeerBuffer) -> bool:
 
 
 # The docked ships: one whose pad is gone is released from it (DOCKED / LANDED and `link` cleared, falls from the next
-# step 5); the rest on a live finished service pad are served in one pass, or leave it (A-119); a launch pad's ship is
-# LaunchBay's.
+# step 5); the rest on a live finished service pad are served in one pass, or leave it (A-119); one on a launch pad only
+# leaves it (GD-62).
 func _release_orphans() -> void:
 	for k: int in _n_docked:
 		var s: int = _docked_s[k]
@@ -171,6 +171,7 @@ func _serve_docked(dt: float) -> void:
 	var did: PackedInt32Array = _store.def_id
 	var flags: PackedByteArray = _store.flags
 	var pad_r: PackedFloat32Array = _defs.pad_radius_by_def
+	var yard: PackedByteArray = _defs.launch_pad_by_def
 	var hold_on: bool = _hold_ticks > 0 and _inputs != null
 	var thrust: PackedFloat64Array = _inputs.e_thrust if hold_on else PackedFloat64Array()
 	var hold: PackedFloat32Array = _store.timer_b if hold_on else PackedFloat32Array()   # one copy-on-write when a hold is written
@@ -183,39 +184,44 @@ func _serve_docked(dt: float) -> void:
 			continue
 		var p: int = links[s] & EntityId.SLOT_MASK
 		var d: int = did[p]
-		if d < pad_r.size() and pad_r[d] > 0.0 and (flags[p] & EntityStore.F_BUILDING) == 0:   # PadQueries.serves, finished
-			if hold_on:                                       # A-119: the launch hold, k ticks of thrust >= launch_thrust_min
-				if thrust[s] < _launch_min:
-					if hold[s] != 0.0:
-						hold[s] = 0.0
-						hold_dirty = true
-				else:
-					var ticks: int = roundi(hold[s] * hz) + 1
-					hold[s] = float(ticks) / hz
+		var serves: bool = d < pad_r.size() and pad_r[d] > 0.0                  # PadQueries.serves; else GD-62: a launch pad
+		if (not serves and (d >= yard.size() or yard[d] == 0)) or (flags[p] & EntityStore.F_BUILDING) != 0:
+			continue
+		if hold_on:                                           # A-119: the launch hold, k ticks of thrust >= launch_thrust_min
+			if thrust[s] < _launch_min:
+				if hold[s] != 0.0:
+					hold[s] = 0.0
 					hold_dirty = true
-					if ticks >= _hold_ticks:
-						_launching[n_launch] = s
-						n_launch += 1
-						continue                              # leaving: no service this tick
-			if _store.team[p] != _store.team[s]:
-				continue                                      # GD-23: a neutral or enemy-held Relay pad is landed on, never serves
-			_serve_one(s, p, dt)
-			if _cand_mark[p] != _pass:
-				_cand_mark[p] = _pass
-				_cand[_n_cand] = p
-				_n_cand += 1
+			else:
+				var ticks: int = roundi(hold[s] * hz) + 1
+				hold[s] = float(ticks) / hz
+				hold_dirty = true
+				if ticks >= _hold_ticks:
+					_launching[n_launch] = s
+					n_launch += 1
+					continue                                  # leaving: no service this tick
+		if not serves or _store.team[p] != _store.team[s]:
+			continue                                          # a launch pad never serves (D10); GD-23: nor a neutral / enemy Relay pad
+		_serve_one(s, p, dt)
 	service.close()
 	if hold_dirty:
 		_store.timer_b = hold
 	hold = PackedFloat32Array()
-	for i: int in _n_completing:                              # after `close`: ORDER_DONE after every SERVICED of the pass
+	_after_close(n_launch)
+
+
+# After `close`: the RETURN completions (ORDER_DONE after every SERVICED of the pass), then the launches, which write the
+# store's own arrays.
+func _after_close(n_launch: int) -> void:
+	for i: int in _n_completing:
 		_complete_return(_completing[i])
-	for i: int in n_launch:                                   # after `close`: the launches write the store's own arrays
+	for i: int in n_launch:
 		_launch(_launching[i])
 
 
-# One service tick of ship slot `s` on pad slot `p`; a RETURN head standing when this tick's SERVICED fires (the stay was
-# not done before the tick and is done after it) is noted for completion after the pass (A-167).
+# One service tick of ship slot `s` on pad slot `p` (the pad becomes a queue candidate: busy this tick); a RETURN head
+# standing when this tick's SERVICED fires (the stay was not done before the tick and is done after it) is noted for
+# completion after the pass (A-167).
 func _serve_one(s: int, p: int, dt: float) -> void:
 	var ret: bool = orders != null and _store.order_kind[s] == OrderSpec.Kind.RETURN \
 			and (service.svc_gen[s] != _store.generation[s] or (service.svc_bits[s] & PadService.BIT_DONE) == 0)
@@ -223,6 +229,10 @@ func _serve_one(s: int, p: int, dt: float) -> void:
 	if ret and (service.svc_bits[s] & PadService.BIT_DONE) != 0:
 		_completing[_n_completing] = s
 		_n_completing += 1
+	if _cand_mark[p] != _pass:
+		_cand_mark[p] = _pass
+		_cand[_n_cand] = p
+		_n_cand += 1
 
 
 # A-167 (05 s2.3 C4): the standing head of ship slot `s`, when it is a RETURN (whatever pad it names), is complete:
