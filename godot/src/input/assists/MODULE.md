@@ -90,6 +90,7 @@ static func apply(hit_predicted: bool, out: PilotInput) -> void
 
 - `godot/test/unit/input/assists/test_assist_math.gd`, `test_assist_profile.gd` (ranked `min()`, per-tier sets), `test_steering_assists.gd`
 - `godot/test/unit/input/assists/test_thrust_and_fire_assists.gd` (auto-level 60 deg, aim assist, throttle, cruise, bomb release)
+- `godot/test/unit/input/assists/test_cruise_flight.gd` (FEAT-36: scripted closed-loop flight holds heading, speed, altitude; recapture; ranked tier rule; touch default)
 - `godot/test/unit/input/assists/test_assist_stack.gd` (timing, thrust ownership, bomb release first-tick rule, DOCK gate), `test_router_assists.gd`
 
 ## How to add X
