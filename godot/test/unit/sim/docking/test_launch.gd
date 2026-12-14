@@ -1,7 +1,8 @@
 extends GdUnitTestSuite
 ## GD-43 launch from a service pad (R0 B.24 A-119; 05 s2.5, 02 s2.3, 03 s6.4): a DOCKED ship whose input-slot thrust
 ## stays >= flight_common.launch_thrust_min for ceil(launch_hold_s x hz) ticks leaves its service pad (hold in timer_b),
-## with the service stay closed at its fill; an ascending PAD contact never lands; a launch_pad ship never enters the rule.
+## with the service stay closed at its fill; an ascending PAD contact never lands; a ship on a launch_pad (the Shipyard)
+## holds and leaves the same way and is never served (GD-62).
 
 var _w: SimWorld
 var _pad: int
@@ -173,9 +174,33 @@ func test_a_pilot_and_a_brain_driving_the_same_thrust_launch_on_the_same_tick() 
 	assert_int(by_pilot).is_equal(by_drive)
 
 
-func test_a_ship_on_a_launch_pad_never_enters_the_rule() -> void:
+# GD-62 (D13): a ship DOCKED on a launch_pad structure (the Shipyard) enters the hold and leaves the same way, never served.
+func test_a_ship_on_a_launch_pad_launches_by_the_hold_and_is_never_served() -> void:
 	var yard: int = DockingTestKit.pad(_w, &"shipyard", 0, 0, 200.0)
 	var id: int = _docked(_w, yard, func(_t: int) -> float: return 1.0)
+	var s: int = EntityId.slot(id)
+	var fuel0: float = _w.store().fuel[s]
+	var events: Array[SimEvent] = []
+	assert_int(_run(_w, id, _hold_ticks() - 1, events)).is_equal(0)
+	assert_float(_w.store().timer_b[s]).is_greater(0.0)
+	assert_float(_w.store().fuel[s]).is_equal(fuel0)                             # no service on a launch pad
+	assert_int(_run(_w, id, 1, events)).is_equal(1)
+	assert_bool(_docked_flag(_w, id)).is_false()
+	assert_int(_w.store().link[s]).is_equal(0)
+	assert_float(_w.store().timer_b[s]).is_equal(0.0)
+	assert_float(_w.store().vel[s].dot(_w.store().up[EntityId.slot(yard)])).is_equal_approx(DockingTestKit.common().launch_speed_mps, 0.001)
+	var launched: Array[SimEvent] = DockingTestKit.of_kind(events, SimEvent.Kind.LAUNCHED)
+	assert_int(launched.size()).is_equal(1)
+	if not launched.is_empty():
+		assert_int(launched[0].b).is_equal(yard)
+	assert_int(DockingTestKit.of_kind(events, SimEvent.Kind.SERVICED).size()).is_equal(0)
+	assert_int(_w.view().pad_occupant(yard)).is_equal(0)                         # A-19: still launch only, never a pad
+
+
+func test_thrust_below_the_minimum_never_launches_from_a_launch_pad() -> void:
+	var yard: int = DockingTestKit.pad(_w, &"shipyard", 0, 0, 200.0)
+	var below: float = DockingTestKit.common().launch_thrust_min - 0.01
+	var id: int = _docked(_w, yard, func(_t: int) -> float: return below)
 	assert_int(_run(_w, id, 3 * _hold_ticks())).is_equal(0)
 	assert_float(_w.store().timer_b[EntityId.slot(id)]).is_equal(0.0)
 	assert_bool(_docked_flag(_w, id)).is_true()
