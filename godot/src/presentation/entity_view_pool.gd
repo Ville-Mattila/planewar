@@ -1,14 +1,12 @@
 class_name EntityViewPool
 extends Node3D
 ## Pooled entity views with tier caps and the far-pool hand-off (03 s10.1, R0 C1-07 / C1-17).
-##
 ## `sync(view, render_time)` draws every entity the viewer team sees: the nearest `view_cap` within their `_Far`
 ## switch distance get a pooled mesh node (nearest first, hysteresis-free: re-ranked per tick), the rest draw as
 ## `_Far` meshes through `FarPools`, and anything past the icon band as an `IconPool` glyph (~8 draws in total).
 ## SimView is read once per sim tick (ids, then `SimView.read_poses` bulk calls, R0 B.11 A-56, half on the tick frame and half on the next, TA-55); between ticks the pool interpolates the last two ticks
 ## with `render_time` (offline: LocalSimView; online: the same call over NetSimView, R0 C1-01). The possessed
 ## unit is driven by `set_local_override` every `_process` frame instead (R0 C1-07).
-##
 ## Set `cam_pos`, `px_per_m` (viewport height / (2 tan(fov / 2))) and `viewer_team` before `sync`.
 
 const MODE_VIEW: int = 0
@@ -27,6 +25,7 @@ var cam_pos: Vector3 = Vector3.ZERO
 var px_per_m: float = DEFAULT_PX_PER_M
 var viewer_team: int = 0
 var tick_hz: float = DEFAULT_TICK_HZ
+var wreck_ease: WreckEase = null   ## ART-17 (R0 A-179): eases a released wreck from its towed pose to rest
 var far: FarPools = null
 var icons: IconPool = null
 var last_views: int = 0
@@ -276,7 +275,7 @@ func _commit(view: SimView, ids: PackedInt32Array, pos: PackedVector3Array, rot:
 			_adopt(view, id, s)
 		elif (s + tick) % STATE_REFRESH_TICKS == 0:
 			_refresh_state(view, id, s)
-		var p: Vector3 = pos[i]
+		var p: Vector3 = pos[i] if wreck_ease == null or _s_wreck[s] == 0 else wreck_ease.position_for(id, pos[i])
 		var rv: Vector4 = rot[i]
 		var q: Quaternion = Quaternion(rv.x, rv.y, rv.z, rv.w)
 		_s_prev[s] = p if fresh else _s_cur[s]

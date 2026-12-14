@@ -38,6 +38,7 @@ func test_route_table_per_kind() -> void:
 		SimEvent.Kind.BUILD_DONE: &"vfx_spawn_in",
 		SimEvent.Kind.SHIELD_COLLAPSE: &"vfx_shield_hit",
 		SimEvent.Kind.POSSESSED: &"vfx_possess_pulse",
+		SimEvent.Kind.ALERT: &"vfx_alert_ring",
 	}
 	for k: int in SimEvent.Kind.values():
 		var want: StringName = expected.get(k, &"")
