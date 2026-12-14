@@ -31,7 +31,7 @@ func layout(canvas_du: Vector2) -> void:
 	status.position = ChaseLayout.status_pos(canvas_du, status.content_rect())
 	barrel.position = ChaseLayout.barrel_pos(canvas_du, status.content_rect(), barrel.size)
 	chip.position = ChaseLayout.chip_rect(canvas_du).position
-	guide.position = ChaseLayout.guide_rect(canvas_du).position
+	guide.position = ChaseLayout.guide_rect(canvas_du, profile).position
 	_sync_chip()
 	hook_prompt.position = WreckHookPrompt.rect(canvas_du).position
 	hook_prompt.size = WreckHookPrompt.rect(canvas_du).size
@@ -78,6 +78,8 @@ func feed(v: SimView, id: int, ground: GroundUnitDef, shield_until_s: float) -> 
 	status.visible = true
 	var ship: bool = ground == null and v.ships().has(id)
 	var data: LandingHudData = _landing_data(v, id)
+	data.flight = ship
+	data.has_fuel = ship and _ship_has_fuel(v, id)
 	status.set_data(data)
 	status.set_shield(v.team_state(v.team(id)).flags, shield_until_s, v.match_clock_s())
 	if _canvas_du != Vector2.ZERO and not is_equal_approx(status.content_rect().size.x, _content_w):
@@ -98,6 +100,12 @@ func _landing_data(v: SimView, id: int) -> LandingHudData:
 	var pad: int = v.nearest_friendly_pad(id)
 	var sd: StructureDef = ContentDB.structure(v.def_id(pad)) if pad > 0 and v.alive(pad) else null
 	return LandingHudData.from_view(v, id, agl, sd.pad_radius_m if sd != null else 0.0)
+
+
+## UX-68: a ship whose def has fuel_s > 0 (an unknown def counts as fuelled: show the row rather than hide it).
+func _ship_has_fuel(v: SimView, id: int) -> bool:
+	var sd: ShipDef = ContentDB.ship(v.def_id(id))
+	return sd == null or sd.fuel_s > 0.0
 
 
 ## UX-52: the "DOCK: hook wreck" prompt while the possessed ship has a free tow slot and a free wreck in reach.
