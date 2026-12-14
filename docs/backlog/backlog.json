@@ -3641,7 +3641,10 @@
       " R0 C3-12",
       " 08 FEAT-36"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-14",
+    "pr": 287,
+    "notes": "scripted-flight suite test_cruise_flight.gd; impl from UX-07/08/62"
   },
   {
     "id": "FEAT-01",
