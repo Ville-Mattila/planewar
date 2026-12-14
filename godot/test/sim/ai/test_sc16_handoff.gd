@@ -1,8 +1,9 @@
 extends GdUnitTestSuite
-## SC-16 possess_during_final_approach (05:1003, 05:237): the AI-09 autopilot flies RETURN to L5 HOVER, the player
-## possesses with DOCK held and the ship lands. The caller (here the test, in the game the sim at POSSESS) copies the
-## autopilot's LandingState into the assist, so the phase continues: no regression to L4, no altitude gain (the A-70
-## floor would climb a ship dropped back to L4), a safe tail-down touchdown, and the AUTO mark (`assist_near`) set.
+## SC-16 possess_during_final_approach (05:1003, 05:237): the AI-09 autopilot flies RETURN to L5 HOVER, then the test hands
+## its LandingState to `Assist.auto_dock` with DOCK held and the ship lands. This proves the pure function's mid-phase entry
+## (a non-fresh state continues its phase: no regression to L4, no altitude gain (the A-70 floor would climb a ship dropped
+## back to L4), a safe tail-down touchdown, the AUTO mark `assist_near` set), not a possession hand-over: at POSSESS the sim
+## starts a fresh LandingState and the assist cold-starts in L4 (R0 A-186).
 
 const PAD_LAT: float = 40.0
 const PAD_LON: float = 22.5

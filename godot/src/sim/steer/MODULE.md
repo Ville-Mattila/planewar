@@ -278,9 +278,9 @@ through `SimWorld` step 4).
 - A-70 (05 s5.5 erratum): implemented by AI-09 (`LandingController.thrust_vector`, floor = `landing.hover_agl_m`; LC2); `Assist.auto_dock()` (AI-10) inherits it.
 
 **Assist.auto_dock (AI-10).** `inp` is the possessed ship's input (human, or the net-predicted copy). The caller keeps one `LandingState`
-per possessed ship and at possession **passes the autopilot's own state** (copied from AiState: phase, attempts, bearing, integ) when
-the ship was landing: a ship possessed in L5/L6 continues in that phase (05:237, SC-16); with no landing in progress (any phase before
-L4, or a fresh state) the assist cold-starts in L4 TRANSITION. With DOCK held, a valid free pad, the ship above the pad plane and its
+per possessed ship and at possession **starts a fresh one**: the assist cold-starts in L4 TRANSITION, which falls through to the phase
+the pose is in (no AiState hand-over, R0 A-186; 05:237). A non-fresh state is the caller's own landing, tick to tick and after an S4
+restore (SC-16 tests that mid-phase entry, not a hand-over). With DOCK held, a valid free pad, the ship above the pad plane and its
 horizontal distance in the pad frame <= `radius_m` (`flight_common.auto_dock_radius_m`, A-33) it overwrites thrust / pitch / yaw / roll
 / BRAKE via `LandingController.step_assist` (BOOST and FLIP cleared, other buttons kept); once in L4-L6 it holds out to
 `radius_m * latch_mult` (A-34, x5); L4 is limited to `transition_max_tilt_deg` (75 degrees) while braking. DOCK released or out of
