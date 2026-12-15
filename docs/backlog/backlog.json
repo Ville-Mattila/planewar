@@ -3946,7 +3946,10 @@
       " 03 s13",
       " 07 ART-19"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 297,
+    "notes": "FrameBudget, ExplosionLights, puff cap"
   },
   {
     "id": "ART-20",
@@ -10437,6 +10440,6 @@
       "docs/06-platforms-input-ux.md s5"
     ],
     "status": "todo",
-    "acceptance_append": "; MatchView/dev_match calls EconomyManager.set_sun with the moving sun direction (AI-25 assumed a fixed sun)"
+    "acceptance_append": "; MatchView/dev_match calls EconomyManager.set_sun with the moving sun direction (AI-25 assumed a fixed sun); from ART-19 (#297): call FrameBudget.apply(tier.raw, vfx_pool, vfx_set_b.puffs, explosion_lights) at start and on every tier change and ExplosionLights.flash on large explosions; one puff-cap path only: add puff_cap 300 to the MEDIUM and HIGH rows of quality_tiers.json and drop QualityBudget.DEFAULT_PUFF_CAP (100) so neither default exists"
   }
 ]
