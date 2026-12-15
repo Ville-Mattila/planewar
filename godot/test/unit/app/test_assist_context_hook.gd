@@ -9,12 +9,14 @@ var _c: ContentSet
 
 
 func before_test() -> void:
+	if not ContentDB.is_loaded():
+		var _l: Result = ContentDB.load_all()
 	_c = WorldTestKit.content()
 
 
-func _scene(def: StringName, wreck_dz: float) -> Array:
+func _scene(def: StringName, wreck_dz: float, slot: int = 0) -> Array:
 	var w: SimWorld = K.world()
-	var h: int = K.put(w, def, 0, 0, 20.0, 3000.0)
+	var h: int = K.put(w, def, slot, 0, 20.0, 3000.0)
 	var wr: int = K.wreck_at(w, &"dart", 60.0, K.at(20.0, 3000.0 + wreck_dz))
 	var hid: int = w.store().id_of(h)
 	assert_int(w.apply_command(Command.possess(0, hid)).code).is_equal(CommandResult.Code.ACCEPTED)
@@ -56,3 +58,11 @@ func test_full_slot_has_no_hook_and_release_clears_it() -> void:
 	assert_bool(_fill(s)).is_true()
 	f.on_possess(0, w.view())
 	assert_bool(f.ctx.hook_available).is_false()
+
+
+func test_foundry_hauler_towing_one_wreck_still_has_the_hook() -> void:
+	var s: Array = _scene(&"hauler", 15.0, K.FOUNDRY_SLOT)
+	var w: SimWorld = s[0]
+	var _free: int = K.wreck_at(w, &"dart", 60.0, K.at(20.0, 3020.0))
+	assert_int(w.economy().salvage.try_attach(s[1] as int, s[2] as int)).is_equal(Salvage.Hook.OK)
+	assert_bool(_fill(s)).is_true()   # doctrine-resolved 2 slots, one free

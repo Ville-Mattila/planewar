@@ -69,7 +69,7 @@ func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void:
 	ctx.muzzle_speed = _muzzle_speed(_ship)
 	_fill_targets(view.team(id), p, view)
 	_fill_pad(id, view)
-	ctx.hook_available = WreckHookPrompt.from_view(view, id, maxi(_ship.tow_slots, WreckHookPrompt.tow_slots_of(view, id)), _content.economy.salvage_hook_m)
+	ctx.hook_available = WreckHookPrompt.from_view(view, id, WreckHookPrompt.tow_slots_of(view, id), _content.economy.salvage_hook_m)
 	_fill_bomb(id, view, terrain)
 
 

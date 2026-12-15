@@ -17,5 +17,5 @@ var pad_pos: Vector3 = Vector3.ZERO
 var pad_dist: float = 0.0
 var pad_free: bool = false
 var bomb_hit_predicted: bool = false       # predicted bomb impact within 15 m of an enemy footprint or ground unit (s6.3)
-var hook_available: bool = false           # the possessed ship has a free tow slot and a free wreck within salvage_hook_m; `app` fills it (R0 A-108, A-176): keeps the DOCK bit without auto_dock
 var secondary_is_bomb: bool = false         # the possessed ship's FIRE2 weapon is a bomb (not a rocket); `app` fills it from the def (R0 ruling PR #249)
+var hook_available: bool = false           # the possessed ship has a free tow slot and a free wreck within salvage_hook_m; `app` fills it (R0 A-108, A-176): keeps the DOCK bit without auto_dock
