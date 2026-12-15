@@ -147,4 +147,6 @@ func _user_activated() -> bool:
 	if not probe.is_web:
 		return true
 	var v: Variant = WebBridge.eval("navigator.userActivation ? navigator.userActivation.hasBeenActive : true")
-	return v is bool and v == true
+	Log.info(&"boot", "user activation answer: %s (type %d)" % [str(v), typeof(v)])
+	# JavaScriptBridge hands a JS boolean back as a bool or as a number depending on the build
+	return (v is bool and v == true) or ((v is float or v is int) and Def.num(v) != 0.0)

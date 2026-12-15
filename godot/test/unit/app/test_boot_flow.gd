@@ -156,3 +156,17 @@ func test_diagnose_content_names_the_def_files_that_do_not_parse() -> void:
 	for n: String in ["good.json", "bad.json", "note.txt"]:
 		var _r: Error = DirAccess.remove_absolute(dir.path_join(n))
 	var _d: Error = DirAccess.remove_absolute(dir)
+
+
+func test_the_browser_activation_answer_may_be_a_bool_or_a_number() -> void:
+	_flow.probe.is_web = true
+	var _s: Error = BootPrefs.new(PATH).complete_intro(&"18_plus")
+	for answer: Variant in [true, 1.0, 1]:
+		WebBridge.set_seams(1, func(_code: String) -> Variant: return answer)
+		await _flow.run(_window)
+		assert_that(_next).is_equal(ScreenId.MAIN_MENU)
+	for answer: Variant in [false, 0.0]:
+		WebBridge.set_seams(1, func(_code: String) -> Variant: return answer)
+		await _flow.run(_window)
+		assert_that(_next).is_equal(ScreenId.START_GATE)
+	WebBridge.reset_seams()
