@@ -3969,7 +3969,10 @@
       "07 s7",
       " 07 ART-20"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 302,
+    "notes": "UI icon set, atlas builder, icons.json schema"
   },
   {
     "id": "ART-21",
