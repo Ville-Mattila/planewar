@@ -6,7 +6,7 @@ extends Node
 
 var quality: QualityManager = null
 var prefs: BootPrefs = null
-var settings: SettingsModel = null
+var settings: SettingsStore = null   # a SettingsModel at run time; typed as its ui base so the autoload does not pull the sim graph (exit leak, UX-65)
 
 
 func _ready() -> void:
