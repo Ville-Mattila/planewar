@@ -44,7 +44,7 @@
       "tags": [
         "quality_tier"
       ],
-      "_doc": "03 s13 MEDIUM column (Steam Deck, web-desktop; iPhone 11 in v1.1): scaling 0.85, MSAA 2x, sun shadows off, LOD threshold 3.0 (web) with 1.0 on Deck (lod_threshold_pixels_deck), K 2.2 / MAX_DEPTH 6, mesher A until S-WORLD-1, chunk builds 4 / 3.0 ms, displacement 500 m, visible chunks 120, entity views 400, projectile pool 2,048, particles 1,000 (07 s6 MEDIUM), trails on 512 segments, local lights 8, explosion lights 2 (07 s6 MEDIUM), icon band 2,500 m, target 60 fps / cap 60, physics 30",
+      "_doc": "03 s13 MEDIUM column (Steam Deck, web-desktop; iPhone 11 in v1.1): scaling 0.85, MSAA 2x, sun shadows off, LOD threshold 3.0 (web) with 1.0 on Deck (lod_threshold_pixels_deck), K 2.2 / MAX_DEPTH 6, mesher A until S-WORLD-1, chunk builds 4 / 3.0 ms, displacement 500 m, visible chunks 120, entity views 400, projectile pool 2,048, particles 1,000 (07 s6 MEDIUM), trails on 512 segments, local lights 8, explosion lights 2 (07 s6 MEDIUM), icon band 2,500 m, target 60 fps / cap 60, physics 30; Deck renders scale 1.0 at its native 800p (03 s13 table, scaling_3d_scale_deck / deck_native_height_px)",
       "scaling_3d_scale": 0.85,
       "msaa_samples": 2,
       "sun_shadows": {
@@ -71,7 +71,9 @@
       "icon_band_start_m": 2500,
       "target_fps": 60,
       "max_fps": 60,
-      "physics_tick_hz": 30
+      "physics_tick_hz": 30,
+      "scaling_3d_scale_deck": 1.0,
+      "deck_native_height_px": 800
     },
     {
       "id": "high",
@@ -111,5 +113,23 @@
       "max_fps": 0,
       "physics_tick_hz": 30
     }
-  ]
+  ],
+  "benchmark": {
+    "_doc": "06 s9.3 p90 rule (R0 C2-29): the one benchmark is 03 s13's 2 s micro-benchmark (build 20 depth-5 chunks, render 400 icon instances) inside the pre-warm window; p90 < 12 ms HIGH, < 22 ms MEDIUM, else LOW, phones HIGH only below 10 ms; 03 s13 platform caps (fewer than 4 cores: at most MEDIUM); warm-up frames drop shader-compile hitches; builds_per_frame is the LOW tier rate. Downshift: 03 s13 (rolling 10 s average frame time over target by 25 percent for 20 s, one step down).",
+    "duration_s": 2.0,
+    "chunk_count": 20,
+    "chunk_depth": 5,
+    "icon_count": 400,
+    "builds_per_frame": 2,
+    "warmup_frames": 3,
+    "p90_high_ms": 12.0,
+    "p90_medium_ms": 22.0,
+    "p90_high_phone_ms": 10.0,
+    "min_cores_high": 4,
+    "downshift": {
+      "window_s": 10.0,
+      "over_factor": 1.25,
+      "sustain_s": 20.0
+    }
+  }
 }

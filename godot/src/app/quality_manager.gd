@@ -28,6 +28,7 @@ var auto_tier: StringName = &""
 var downshifts: int = 0
 var monitoring: bool = false
 var viewport: Viewport = null
+var bench: QualityBenchmarkDef = QualityBenchmarkDef.new()   ## ContentDB.quality_benchmark
 var monitor: QualityDownshift = QualityDownshift.new()
 
 var _targets: QualityTargets = null
@@ -36,12 +37,15 @@ var _idx: int = -1
 
 
 ## `p_tiers` is `ContentDB.quality_tiers` (low, medium, high). Picks the starting tier and applies it.
-func setup(p_tiers: Array[QualityTierDef], p_probe: QualityProbe, p_viewport: Viewport) -> Error:
+func setup(p_tiers: Array[QualityTierDef], p_probe: QualityProbe, p_viewport: Viewport, p_bench: QualityBenchmarkDef = null) -> Error:
 	if p_tiers.is_empty():
 		return ERR_INVALID_DATA
 	tiers = p_tiers
 	probe = p_probe if p_probe != null else QualityProbe.detect()
 	viewport = p_viewport
+	if p_bench != null:
+		bench = p_bench
+	monitor = QualityDownshift.new(60, bench)
 	_select(REASON_DEFAULT)
 	return OK
 
@@ -70,13 +74,13 @@ func start_benchmark(host: Node, terrain: Terrain = null) -> QualityBenchmark:
 	var b: QualityBenchmark = QualityBenchmark.new()
 	host.add_child(b)
 	var _c: int = b.finished.connect(_on_benchmark_finished.bind(b))
-	b.begin(terrain if terrain != null else Terrain.new())
+	b.begin(terrain if terrain != null else Terrain.new(), true, bench)
 	return b
 
 
 ## Records the benchmark verdict (06 s9.3 p90 rule + platform cap) as the auto tier.
 func on_benchmark(p90_ms: float) -> void:
-	auto_tier = QualitySelector.pick(p90_ms, probe, tier_ids())
+	auto_tier = QualitySelector.pick(p90_ms, probe, tier_ids(), bench)
 	_select(REASON_BENCHMARK)
 
 
@@ -157,7 +161,7 @@ func _resolve() -> int:
 		return index_of(preference)
 	if index_of(auto_tier) >= 0:
 		return index_of(auto_tier)
-	return maxi(0, index_of(QualitySelector.default_id(probe, tier_ids())))
+	return maxi(0, index_of(QualitySelector.default_id(probe, tier_ids(), bench)))
 
 
 func _apply_index(i: int, reason: StringName) -> void:

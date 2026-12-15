@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 func _bench() -> QualityBenchmark:
 	var b: QualityBenchmark = auto_free(QualityBenchmark.new()) as QualityBenchmark
+	b.cfg = Ai16Kit.content().quality_benchmark
 	add_child(b)
 	return b
 
@@ -21,7 +22,7 @@ func test_finishes_inside_two_seconds_at_60_fps() -> void:
 	b.begin(Terrain.new(), false)
 	var frames: int = _drive(b, 1.0 / 60.0)
 	assert_bool(b.is_running()).is_false()
-	assert_float(b.elapsed_s).is_less_equal(QualityBenchmark.WINDOW_S)
+	assert_float(b.elapsed_s).is_less_equal(b.cfg.duration_s)
 	assert_int(frames).is_greater(100)
 	assert_float(b.result_p90_ms).is_greater_equal(0.0)
 
@@ -50,7 +51,7 @@ func test_warmup_hitches_are_dropped() -> void:
 	var calls: Array[int] = [0]
 	b.work_override = func() -> float:
 		calls[0] += 1
-		return 500.0 if calls[0] <= QualityBenchmark.WARMUP_FRAMES else 4.0
+		return 500.0 if calls[0] <= b.cfg.warmup_frames else 4.0
 	b.begin(Terrain.new(), false)
 	_drive(b, 1.0 / 60.0)
 	assert_float(b.result_p90_ms).is_equal_approx(4.0, 0.001)

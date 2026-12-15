@@ -17,10 +17,14 @@
         "$ref": "#/$defs/quality_tier"
       },
       "$comment": "exactly LOW, MEDIUM, HIGH (R0 C2-29); cross-file rule in validate_content.py"
+    },
+    "benchmark": {
+      "$ref": "#/$defs/benchmark"
     }
   },
   "required": [
-    "quality_tiers"
+    "quality_tiers",
+    "benchmark"
   ],
   "$defs": {
     "id": {
@@ -280,6 +284,18 @@
         "physics_tick_hz": {
           "const": 30,
           "$comment": "03 s13 physics tick 30 on every tier (the sim tick is a protocol constant)"
+        },
+        "scaling_3d_scale_deck": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.0,
+          "$comment": "03 s13 MEDIUM on Steam Deck: 1.0 at 800p"
+        },
+        "deck_native_height_px": {
+          "type": "integer",
+          "minimum": 480,
+          "maximum": 2160,
+          "$comment": "03 s13: Deck native height 800; the deck scale applies at or below it"
         }
       },
       "required": [
@@ -341,6 +357,119 @@
       },
       "required": [
         "enabled"
+      ]
+    },
+    "benchmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "$comment": "TA-31: 06 s9.3 p90 rule and 03 s13 benchmark / downshift values (R0 C2-29)",
+      "properties": {
+        "_doc": {
+          "$ref": "#/$defs/doc"
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10,
+          "$comment": "03 s13: 2 s run inside 06's pre-warm window"
+        },
+        "chunk_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "$comment": "03 s13: 20 depth-5 chunks"
+        },
+        "chunk_depth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6,
+          "$comment": "03 s13: depth 5"
+        },
+        "icon_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "$comment": "03 s13: 400 icon instances"
+        },
+        "builds_per_frame": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "$comment": "LOW tier chunk build rate (03 s13)"
+        },
+        "warmup_frames": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30,
+          "$comment": "first frames dropped (shader compile hitches)"
+        },
+        "p90_high_ms": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "$comment": "06 s9.3: p90 below this is HIGH (12)"
+        },
+        "p90_medium_ms": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 200,
+          "$comment": "06 s9.3: p90 below this is MEDIUM (22)"
+        },
+        "p90_high_phone_ms": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "$comment": "06 s9.3: phones get HIGH only below this (10)"
+        },
+        "min_cores_high": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "$comment": "03 s13 selection input OS.get_processor_count(): below this at most MEDIUM"
+        },
+        "downshift": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "window_s": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 60,
+              "$comment": "03 s13: rolling 10 s average"
+            },
+            "over_factor": {
+              "type": "number",
+              "minimum": 1.0,
+              "maximum": 3.0,
+              "$comment": "03 s13: 25 percent over target (1.25)"
+            },
+            "sustain_s": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 300,
+              "$comment": "03 s13: for 20 s"
+            }
+          },
+          "required": [
+            "window_s",
+            "over_factor",
+            "sustain_s"
+          ]
+        }
+      },
+      "required": [
+        "_doc",
+        "duration_s",
+        "chunk_count",
+        "chunk_depth",
+        "icon_count",
+        "builds_per_frame",
+        "warmup_frames",
+        "p90_high_ms",
+        "p90_medium_ms",
+        "p90_high_phone_ms",
+        "min_cores_high",
+        "downshift"
       ]
     }
   }

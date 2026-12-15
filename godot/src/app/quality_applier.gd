@@ -4,8 +4,6 @@ class_name QualityApplier extends RefCounted
 ## builds, caps, pools, particles, trails) go through `QualityLive`. The physics tick never changes (it is the sim
 ## protocol constant), so nothing here touches `physics_ticks_per_second`. Every number is read from the tier def.
 
-const DECK_NATIVE_HEIGHT_PX: int = 800     ## 03 s13: MEDIUM on Deck renders 1.0 at its native 800p
-const DECK_SCALE: float = 1.0
 
 
 ## Applies `tier` to `viewport` and `sun` (either may be null) and the engine frame cap. Returns the 3D scale used.
@@ -13,8 +11,8 @@ static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Vi
 	var raw: Dictionary = tier.raw
 	var scale: float = Def.num(raw.get("scaling_3d_scale", 1.0))
 	if viewport != null:
-		if probe.is_deck and viewport.get_visible_rect().size.y <= float(DECK_NATIVE_HEIGHT_PX):
-			scale = maxf(scale, DECK_SCALE)
+		if probe.is_deck and viewport.get_visible_rect().size.y <= Def.num(raw.get("deck_native_height_px", 0)):
+			scale = maxf(scale, Def.num(raw.get("scaling_3d_scale_deck", scale)))   # 03 s13: MEDIUM on Deck renders 1.0 at its native 800p
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		viewport.scaling_3d_scale = scale
 		viewport.msaa_3d = msaa_of(roundi(Def.num(raw.get("msaa_samples", 0))))

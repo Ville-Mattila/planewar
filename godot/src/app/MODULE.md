@@ -83,25 +83,23 @@ var adapter_name: String; var processor_count: int; var is_deck: bool; var is_mo
 static func detect() -> QualityProbe;  func is_software() -> bool;  func is_phone() -> bool
 
 class_name QualitySelector extends RefCounted   # TA-31: pure p90 rule (06 s9.3) + platform ceiling; ids ordered low, medium, high
-const P90_HIGH_MS: float; const P90_MEDIUM_MS: float; const P90_HIGH_PHONE_MS: float; const MIN_CORES_HIGH: int; const P90_FRACTION: float   # 12, 22, 10, 4, 0.9
-static func p90(samples: PackedFloat32Array) -> float;  static func rule_index(p90_ms: float, phone: bool) -> int;  static func ceiling_index(probe: QualityProbe) -> int
-static func pick(p90_ms: float, probe: QualityProbe, ids: Array[StringName]) -> StringName;  static func default_id(probe: QualityProbe, ids: Array[StringName]) -> StringName
+const P90_FRACTION: float                  # 0.9; the 12 / 22 / 10 ms and 4-core values are QualityBenchmarkDef fields
+static func p90(samples: PackedFloat32Array) -> float;  static func rule_index(p90_ms: float, phone: bool, b: QualityBenchmarkDef) -> int;  static func ceiling_index(probe: QualityProbe, b: QualityBenchmarkDef) -> int
+static func pick(p90_ms: float, probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName;  static func default_id(probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName
 
 class_name QualityDownshift extends RefCounted  # TA-31: rolling 10 s average frame time > target x 1.25 for 20 s
-const WINDOW_S: float; const OVER_FACTOR: float; const SUSTAIN_S: float; const BUCKET_S: float; const MAX_SAMPLE_S: float
-var target_fps: int; var over_s: float
-func _init(p_target_fps: int = 60) -> void
+const BUCKET_S: float; const MAX_SAMPLE_S: float
+var target_fps: int; var window_s: float; var over_factor: float; var sustain_s: float; var over_s: float   # window / factor / sustain from QualityBenchmarkDef.downshift_*
+func _init(p_target_fps: int = 60, b: QualityBenchmarkDef = null) -> void
 func limit_s() -> float;  func average_s() -> float;  func feed(dt: float) -> bool;  func rearm(p_target_fps: int) -> void
 
 class_name QualityBenchmark extends Node        # TA-31: 03 s13's 2 s micro-benchmark (20 depth-5 chunks, 400 icons) inside the pre-warm window
 signal finished(p90_ms: float, samples: int)
-const WINDOW_S: float; const CHUNK_COUNT: int; const CHUNK_DEPTH: int; const ICON_COUNT: int; const BUILDS_PER_FRAME: int; const WARMUP_FRAMES: int
 const ICON_SIZE_M: float; const ICON_SPREAD_M: float; const VIEW_DIST_M: float; const MIN_SAMPLES: int; const MIN_VIEWPORT_PX: int
-var elapsed_s: float; var samples: PackedFloat32Array; var result_p90_ms: float; var work_override: Callable   # work_override: test seam, Callable() -> float ms
-func begin(terrain: Terrain, with_viewport: bool = true) -> void;  func is_running() -> bool;  func step(delta: float) -> void   # ends before a frame would pass WINDOW_S; INF p90 with no sample
+var cfg: QualityBenchmarkDef; var elapsed_s: float; var samples: PackedFloat32Array; var result_p90_ms: float; var work_override: Callable   # work_override: test seam, Callable() -> float ms
+func begin(terrain: Terrain, with_viewport: bool = true, p_cfg: QualityBenchmarkDef = null) -> void;  func is_running() -> bool;  func step(delta: float) -> void   # ends before a frame would pass cfg.duration_s; INF p90 with no sample
 
 class_name QualityApplier extends RefCounted    # TA-31: engine-level 03 s13 rows: scaling_3d, MSAA, sun shadows, mesh LOD threshold, max_fps (+ vsync when uncapped)
-const DECK_NATIVE_HEIGHT_PX: int; const DECK_SCALE: float
 static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Viewport, sun: DirectionalLight3D) -> float
 static func msaa_of(samples: int) -> Viewport.MSAA;  static func lod_threshold(raw: Dictionary, probe: QualityProbe) -> float;  static func apply_shadows(shadows: Variant, sun: DirectionalLight3D) -> void
 
@@ -120,8 +118,8 @@ class_name QualityManager extends Node         # TA-31: active tier, selection, 
 signal tier_changed(tier: QualityTierDef, reason: StringName)
 const PREF_AUTO: StringName; const KEY_PREF: String; const KEY_AUTO: String; const REASON_DEFAULT: StringName; const REASON_BENCHMARK: StringName; const REASON_SETTING: StringName; const REASON_DOWNSHIFT: StringName
 var tiers: Array[QualityTierDef]; var probe: QualityProbe; var current: QualityTierDef; var budget: QualityBudget; var preference: StringName; var auto_tier: StringName
-var downshifts: int; var monitoring: bool; var viewport: Viewport; var monitor: QualityDownshift
-func setup(p_tiers: Array[QualityTierDef], p_probe: QualityProbe, p_viewport: Viewport) -> Error
+var downshifts: int; var monitoring: bool; var viewport: Viewport; var bench: QualityBenchmarkDef; var monitor: QualityDownshift
+func setup(p_tiers: Array[QualityTierDef], p_probe: QualityProbe, p_viewport: Viewport, p_bench: QualityBenchmarkDef = null) -> Error   # p_bench = ContentDB.quality_benchmark
 func tier_ids() -> Array[StringName];  func index_of(id: StringName) -> int;  func needs_benchmark() -> bool
 func start_benchmark(host: Node, terrain: Terrain = null) -> QualityBenchmark;  func on_benchmark(p90_ms: float) -> void
 func apply_prefs(prefs: Dictionary) -> void;  func to_prefs() -> Dictionary;  func set_preference(id: StringName) -> void   # settings hook: keys quality_tier ("auto" | id), quality_auto_tier
@@ -259,7 +257,7 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 
 ## Open items
 
-- TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; `needs content`: the benchmark constants (2 s, 20 chunks, 400 icons, 12 / 22 / 10 ms, 4 cores) and `DECK_SCALE` are consts here until a `quality_tiers.json` block exists; `QualityBudget` (local / explosion lights, puff cap) has no node consumer until ART-19.
+- TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row; `QualityBudget` (local / explosion lights, puff cap) has no node consumer until ART-19.
 
 - Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
