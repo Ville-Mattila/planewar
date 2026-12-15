@@ -481,10 +481,18 @@ func test_a_capture_stay_on_another_teams_open_pad_never_takes_the_paused_fuel_e
 	assert_int(_w.view().ai_tag(id)).is_equal(AiTag.Tag.DOCKED)
 
 
-# R0 A-189 (AI-32): `on_launch_pad` frees an order-less ship (a Dart) at once, never a Bomber waiting for its order.
-func test_a1_89_on_launch_pad_leaves_at_once_except_a_bomber_without_an_order() -> void:
+# R0 A-189 (AI-32): `leaves_launch_pad` frees an order-less ship (a Dart) docked on a launch_pad structure at once, never a
+# Bomber waiting for its order; `leaves` itself is unchanged; `PadTables.launch` marks exactly the Shipyard.
+func test_a189_leaves_launch_pad_leaves_at_once_except_a_bomber_without_an_order() -> void:
 	var id: int = _docked(&"bomber", 0.5)
 	var s: int = EntityId.slot(id)
-	assert_bool(DockedMode.leaves(id, s, _w.view(), _d.state, false, -1.0)).is_false()          # unserviced on a service pad: stays
-	assert_bool(DockedMode.leaves(id, s, _w.view(), _d.state, false, -1.0, true)).is_true()     # on a launch pad: leaves
-	assert_bool(DockedMode.leaves(id, s, _w.view(), _d.state, true, -1.0, true)).is_false()     # the Bomber's order rule is unchanged
+	var yard: PackedByteArray = PadTables.launch(DartKit.content())
+	var pad_def: int = _w.view().def_id(_w.view().link(id))
+	assert_int(yard[pad_def]).is_equal(0)                                                              # the Core: a service pad
+	assert_int(yard[DartKit.def_id(&"shipyard")]).is_equal(1)
+	assert_bool(DockedMode.leaves(id, s, _w.view(), _d.state, false, -1.0)).is_false()                 # unserviced on a service pad: stays
+	assert_bool(DockedMode.leaves_launch_pad(id, s, _w.view(), _d.state, false, -1.0, yard)).is_false()   # not a launch pad: as `leaves`
+	var all_launch: PackedByteArray = yard.duplicate()
+	all_launch[pad_def] = 1
+	assert_bool(DockedMode.leaves_launch_pad(id, s, _w.view(), _d.state, false, -1.0, all_launch)).is_true()
+	assert_bool(DockedMode.leaves_launch_pad(id, s, _w.view(), _d.state, true, -1.0, all_launch)).is_false()   # Bomber order rule unchanged

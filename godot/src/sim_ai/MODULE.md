@@ -149,9 +149,11 @@ static func for_ship(ap: Dictionary, def: ShipDef, rules: RulesDef, tick_hz: int
 static func for_ground(ap: Dictionary, rules: RulesDef, tick_hz: int) -> OverlayParams              # safety_min_hold_s only
 class_name DockedMode extends RefCounted           # AI-45: DOCKED mode against the real Docking (R0 B.24 A-119), static
 static func note_alert(st: AiState, ev: SimEvent, brains: Array[AiBrain]) -> void   # ALERT WAITING_FOR_ICE / ORE (a = kind, b = ship of a class whose brain `hears_service_pause`) -> OV_SVC_PAUSED, kept across Overlays.enter / clear; AiDriver.on_event feeds it
-static func leaves(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float, launch_pad: bool = false) -> bool   # service_progress full, or paused and fuel01 >= auto_launch01, or launch_pad (R0 A-189: docked on a `launch_pad` structure, e.g. a released Dart on the Shipyard; DartBrain: `on_launch_pad`); the Bomber: an order head exists; a RETURN head only once the service is full (A-167)
+static func leaves(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float) -> bool   # service_progress full, or paused and fuel01 >= auto_launch01; the Bomber: an order head exists; a RETURN head only once the service is full (A-167)
 static func clear(st: AiState, s: int) -> void             # ends the pause memory (the ship flew)
-static func launch_pad_defs(c: ContentSet) -> PackedByteArray;  static func on_launch_pad(id: int, view: SimView, by_def: PackedByteArray) -> bool   # R0 A-189
+static func leaves_launch_pad(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float, launch_by_def: PackedByteArray) -> bool   # R0 A-189 (appended; `leaves` unchanged): true at once when the ship is docked on a `launch_pad` structure (Shipyard, `PadTables.launch`) unless needs_order (Bomber: `leaves`), else `leaves`
+class_name PadTables extends RefCounted             # AI-32: per-def pad tables of the Dart family, static, built once at fill
+static func radius(c: ContentSet) -> PackedFloat32Array;  static func launch(c: ContentSet) -> PackedByteArray   # StructureDef.pad_radius_m (pads > 0) / `launch_pad` (R0 A-189), by def id
 class_name AiDebug extends RefCounted              # AI-32: inspector data, read-only, allocates (never on a think path)
 static func tag_name(tag: int) -> StringName;  static func unit_state(st: AiState, id: int) -> Dictionary   # `AiTag.Tag` ordinal -> HUD name (&"?" unknown); {registered, id, class, mode, tag, mode_since, prev_mode, target, aux_id, overlay, ov_flags, sub, wp, order_tick}; Commander: `CommanderBrain.debug_state(slot)` (commander/MODULE.md)
 class_name Overlays extends RefCounted             # AI-08: 05 s2.4 overlays executed in step 3, static

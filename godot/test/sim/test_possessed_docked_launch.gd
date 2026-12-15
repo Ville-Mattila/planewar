@@ -196,6 +196,7 @@ func test_release_while_docked_on_the_shipyard_relaunches_under_the_dart_brain()
 	_possess(w, id)
 	var all: Array[SimEvent] = []
 	assert_int(_thrust_until_launch(w, id, 0.0, 5, all)).is_equal(0)
+	var agl0: float = _agl(w, id)
 	assert_int(K.code(w, Command.release(0))).is_equal(C.ACCEPTED)
 	var ev: Array[SimEvent] = K.run(w, 1)
 	assert_int(K.count_kind(ev, SimEvent.Kind.RELEASED)).is_equal(1)
@@ -204,7 +205,8 @@ func test_release_while_docked_on_the_shipyard_relaunches_under_the_dart_brain()
 	ev.append_array(K.run(w, budget))
 	assert_int(K.count_kind(ev, SimEvent.Kind.LAUNCHED)).override_failure_message("not relaunched within the hold plus one think").is_equal(1)
 	assert_bool(_docked(w, id)).is_false()
-	assert_int(w.view().pad_occupant(yard)).is_equal(0)   # the socket is free for the next ship
+	assert_int(w.view().link(id)).is_equal(0)             # the socket is free for the next ship
+	assert_float(_agl(w, id)).is_greater(agl0)            # and it is climbing
 	assert_int(w.store().control_state[EntityId.slot(id)]).is_equal(ControlMachine.State.AUTO)
 	assert_object(w.view().order_head(id)).is_null()      # no rally MOVE
 
