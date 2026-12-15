@@ -45,7 +45,7 @@ func _top(file: String) -> Dictionary:
 	if not _texts.has(file):
 		return {}
 	var j: JSON = JSON.new()
-	if j.parse(str(_texts[file]).trim_prefix("﻿")) != OK:
+	if j.parse(str(_texts[file]).trim_prefix("\ufeff")) != OK:
 		_s.errors.append("%s: line %d: %s" % [file, j.get_error_line(), j.get_error_message()])
 		return {}
 	if typeof(j.data) != TYPE_DICTIONARY:

@@ -15,7 +15,7 @@ static func hash_texts(files: Dictionary) -> PackedByteArray:
 	var parts: Array[String] = []
 	for n: String in names:
 		var text: String = str(files[n])
-		if text.begins_with("﻿"):
+		if text.begins_with("\ufeff"):
 			text = text.substr(1)
 		var parsed: Variant = JSON.parse_string(text)
 		if parsed == null:

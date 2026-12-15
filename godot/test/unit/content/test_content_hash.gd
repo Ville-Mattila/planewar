@@ -96,3 +96,15 @@ func test_first_bad_names_the_failing_file() -> void:
 	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}"})).is_empty()
 	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}", "b.json": "{\"x\": 1} trailing"})).starts_with("b.json: does not parse")
 	assert_str(ContentHash.first_bad({"c.json": "{\"x\": 9007199254740993}"})).is_equal("c.json: holds an unsupported number")
+
+
+func test_bom_is_stripped_only_when_present_and_a_leading_brace_is_never_dropped() -> void:
+	# web release exports collapsed the BOM source literal to "", so begins_with was always true and substr(1) ate the
+	# opening brace of every file (APP-01 web smoke). The escape form keeps the literal a real U+FEFF.
+	var plain: String = "{\"x\": 1}"
+	var with_bom: String = "﻿" + plain
+	var files: Dictionary = {"a.json": plain}
+	var files_bom: Dictionary = {"a.json": with_bom}
+	assert_array(ContentHash.hash_texts(files)).is_equal(ContentHash.hash_texts(files_bom))
+	assert_int(ContentHash.hash_texts(files).size()).is_equal(32)
+	assert_str(ContentHash.first_bad({"a.json": "\n  {\"x\": 1}"})).is_empty()
