@@ -10412,5 +10412,27 @@
       "godot/src/sim/MODULE.md SimView"
     ],
     "status": "todo"
+  },
+  {
+    "id": "UX-69",
+    "title": "app: wire VFX set B, the priority alert feed, ghosts, re-embodiment chooser, Quick Fly and the quality tiers into MatchView and dev_match",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "ART-17",
+      "UX-23",
+      "TA-31",
+      "UX-67"
+    ],
+    "milestone": "M3",
+    "acceptance": "MatchView/dev_match host VfxSetB (ART-17, PR #290: setup, update per frame, dome_radius_by_def, router.reactor_def, entity_pool.wreck_ease, the reduced-motion setting); AlertFeed and AlertJump get every ALERT SimEvent, GhostTracker gets ROSTER_REMOVE (OUT_OF_VISION enemies), ReembodimentChooser opens after the UX-67 death-cam hand-back and QuickFly is an input action (UX-23, PR #294); MatchView.quality is bound to a QualityManager with the shipped tier (TA-31, PR #292; the boot benchmark stays APP-01's); dev_match shows shield domes, smoke puffs, the alert feed and ghosts in a bot match; tests: a dev_match smoke test per hooked system (one event in, one visible effect out) and a frame-time note (p50/p95) with everything on; screenshots in the PR (feed + dome + ghost)",
+    "docs": [
+      "godot/src/app/MODULE.md",
+      "godot/src/presentation/vfx (VfxSetB section of presentation/MODULE.md)",
+      "godot/src/ui/rts/MODULE.md",
+      "docs/06-platforms-input-ux.md s5"
+    ],
+    "status": "todo"
   }
 ]
