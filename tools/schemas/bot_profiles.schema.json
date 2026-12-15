@@ -513,6 +513,256 @@
         "siege_hold_s"
       ],
       "$comment": "05 s7.6 military manager numbers (AI-27)"
+    },
+    "economy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "_doc": {
+          "$ref": "#/$defs/doc"
+        },
+        "harvesters_per_field": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "harvesters_extra": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "harvesters_max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "field_served_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ice_low": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ice_burn_per_docked_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "trap_reach_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pylon_gap_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "power_low": {
+          "type": "number",
+          "minimum": 0
+        },
+        "power_stop": {
+          "type": "number",
+          "minimum": 0
+        },
+        "solar_min_factor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "reactor_core_min_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reactor_anchor_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "storage_full_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "storage_full_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "expand_field_frac": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "expand_units": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "minItems": 1
+        },
+        "expand_timeout_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ships_per_pad": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "roster_reserve_ore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_sites": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_rejects": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "reject_cool_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tower_pressure": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tower_cooldown_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tower_fan": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tower_r_min_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tower_r_max_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tower_rings": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attack_memory_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "attack_radius_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "w_attack": {
+          "type": "number",
+          "minimum": 0
+        },
+        "w_base": {
+          "type": "number",
+          "minimum": 0
+        },
+        "value_w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "value_per_ore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "supply_bonus": {
+          "type": "number"
+        },
+        "supply_malus": {
+          "type": "number"
+        },
+        "overlap_w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "low_agl_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "high_agl_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tower_low": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "tower_high": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "tower_missile": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "missile_seen": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "minItems": 0
+        },
+        "hangar_seen": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "harvesters_per_field",
+        "harvesters_extra",
+        "harvesters_max",
+        "field_served_m",
+        "ice_low",
+        "ice_burn_per_docked_s",
+        "trap_reach_m",
+        "pylon_gap_m",
+        "power_low",
+        "power_stop",
+        "solar_min_factor",
+        "reactor_core_min_m",
+        "reactor_anchor_m",
+        "storage_full_frac",
+        "storage_full_s",
+        "expand_field_frac",
+        "expand_units",
+        "expand_timeout_s",
+        "ships_per_pad",
+        "max_sites",
+        "roster_reserve_ore",
+        "max_rejects",
+        "reject_cool_s",
+        "tower_pressure",
+        "tower_cooldown_s",
+        "tower_fan",
+        "tower_r_min_m",
+        "tower_r_max_m",
+        "tower_rings",
+        "attack_memory_s",
+        "attack_radius_m",
+        "w_attack",
+        "w_base",
+        "value_w",
+        "value_per_ore",
+        "supply_bonus",
+        "supply_malus",
+        "overlap_w",
+        "low_agl_m",
+        "high_agl_m",
+        "tower_low",
+        "tower_high",
+        "tower_missile",
+        "missile_seen",
+        "hangar_seen"
+      ],
+      "$comment": "05 s7.5 / s7.5.1: EconomyParams keys (sim_ai/commander/economy_params.gd), AI-25"
     }
   },
   "required": [

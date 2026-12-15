@@ -10,6 +10,9 @@ var _field_dir: PackedVector3Array = PackedVector3Array()
 var _field_slot: PackedInt32Array = PackedInt32Array()
 var _trap_dir: PackedVector3Array = PackedVector3Array()
 var _trap_slot: PackedInt32Array = PackedInt32Array()
+var _field_cap: PackedInt32Array = PackedInt32Array()     ## AI-25: `capacity` of each Ore Field (file order = OreFields index)
+var _trap_rate: PackedFloat32Array = PackedFloat32Array()  ## AI-25: `rate_per_s` of each Cold Trap
+var _trap_r: PackedFloat32Array = PackedFloat32Array()     ## AI-25: `radius_m` of each Cold Trap
 
 
 ## Null without a `start_slots` array.
@@ -43,9 +46,12 @@ static func from_features(d: Dictionary) -> MapSites:
 		if kind == "ore_field":
 			var _c: bool = m._field_dir.push_back(dir)
 			var _e: bool = m._field_slot.push_back(slot)
+			var _h: bool = m._field_cap.push_back(roundi(Def.num(nd.get("capacity", 0))))
 		elif kind == "cold_trap":
 			var _f: bool = m._trap_dir.push_back(dir)
 			var _g: bool = m._trap_slot.push_back(slot)
+			var _i: bool = m._trap_rate.push_back(Def.num(nd.get("rate_per_s", 0.0)))
+			var _j: bool = m._trap_r.push_back(Def.num(nd.get("radius_m", 0.0)))
 	return m
 
 
@@ -93,6 +99,43 @@ func contested(from: Vector3) -> Vector3:
 			best_d = a
 			best = _field_dir[i]
 	return best
+
+
+## AI-25: the Ore Fields in file order (the index `SimView.field_remaining` takes) and the Cold Traps in file order.
+func field_count() -> int:
+	return _field_dir.size()
+
+
+func field_dir(i: int) -> Vector3:
+	return _field_dir[i]
+
+
+func field_slot(i: int) -> int:
+	return _field_slot[i]
+
+
+func field_capacity(i: int) -> int:
+	return _field_cap[i]
+
+
+func trap_count() -> int:
+	return _trap_dir.size()
+
+
+func trap_dir(i: int) -> Vector3:
+	return _trap_dir[i]
+
+
+func trap_slot(i: int) -> int:
+	return _trap_slot[i]
+
+
+func trap_rate(i: int) -> float:
+	return _trap_rate[i]
+
+
+func trap_radius(i: int) -> float:
+	return _trap_r[i]
 
 
 static func _vec(a: Variant) -> Vector3:

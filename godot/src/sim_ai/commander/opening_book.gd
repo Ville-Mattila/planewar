@@ -98,8 +98,8 @@ func think(run: BookRun, ctx: BookContext, host: BookHost, tick: int, hz: int, p
 	var sent: int = 0
 	while run.cursor < n_steps and sent < budget:
 		var i: int = run.cursor
-		if _skip[i] != null and _skip[i].eval(ctx):
-			run.finish(BookRun.SKIPPED_HAVE)
+		if (_skip[i] != null and _skip[i].eval(ctx)) or (_do[i] == Do.BUILD and run.issued == 0 and host.power_full(_def[i])):
+			run.finish(BookRun.SKIPPED_HAVE)   # AI-25: a power build that would only add surplus has its result too
 			continue
 		if not _due(i, run, ctx, host):
 			run.due_tick = -1   # a wait for the clock or for funds is never a stall (A-162)

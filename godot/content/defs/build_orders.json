@@ -32,12 +32,11 @@
       "id": "vanguard_rush",
       "status": "core",
       "tags": [],
-      "_doc": "vanguard_rush: AI-24 variant (05 s7.3 names *_rush): 2 Darts first, early home-trap Outpost (t>=60), then a Dart raid at 4:00; costs 1,250 Ore, completes with no stall.",
+      "_doc": "vanguard_rush: AI-24 variant (05 s7.3 names *_rush): 2 Darts first, early home-trap Outpost (t>=60), then a Dart raid at 4:00; costs 1,150 Ore, completes with no stall. No Solar Array (AI-25): the Core's 20 supply covers the rush base (power 1.0, 1.25 with the Outpost, 1.14 with the Pad) and keeps it in the 05 s7.5 power band until the reactive Power rule takes over.",
       "doctrine": "vanguard",
       "weight": 1,
       "steps": [
         {"do": "produce", "def": "dart", "n": 2},
-        {"do": "build", "def": "solar_array", "near": "core", "skip_if_have": "solar_array>=1"},
         {"do": "order", "kind": "move", "unit": "dart|scout", "to": "outpost_site:home_trap", "when": "t>=60"},
         {"do": "build", "def": "outpost", "near": "outpost_site:home_trap", "when": "presence"},
         {"do": "produce", "def": "harvester", "n": 1},
