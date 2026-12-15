@@ -2072,7 +2072,7 @@
       " 03 TA-34"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-186.6: nightly.yml gains job soak-gdunit on the nightly cron and workflow_dispatch running every godot/test/soak/test_*.gd through .github/scripts/gdunit_shard.sh soak all soak (usage comment updated, TA-67 zero-case guard kept, timeout 30 min, reports uploaded); soak suites never join the PR gdunit matrix (03 s14.5 PR budget 15 min); wall time report-only (A-97); this clause does not depend on TA-22 and may land as the task's first commit"
+    "acceptance_append": "; R0 A-186.6: nightly.yml gains job soak-gdunit on the nightly cron and workflow_dispatch running every godot/test/soak/test_*.gd through .github/scripts/gdunit_shard.sh soak all soak (usage comment updated, TA-67 zero-case guard kept, timeout 30 min, reports uploaded); soak suites never join the PR gdunit matrix (03 s14.5 PR budget 15 min); wall time report-only (A-97); this clause does not depend on TA-22 and may land as the task's first commit; from AI-26 (#306): the nightly soak job runs test/soak/test_ai26_pole_vanguard.gd and adds a bulwark_standard pole-Outpost case (CI's sim-ai-b shard runs only foundry_standard)"
   },
   {
     "id": "TA-35",
@@ -2758,8 +2758,11 @@
       "05 s7.6",
       " 05 AI-26"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd (raids and sieges per bot) after the muster change; from AI-25 (#296): 05's second Outpost toward a pole, as an ExpansionJob rule after the first Outpost, in 05 s7.5 spending order; test: a solo bot past 10:00 places it"
+    "status": "done",
+    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd (raids and sieges per bot) after the muster change; from AI-25 (#296): 05's second Outpost toward a pole, as an ExpansionJob rule after the first Outpost, in 05 s7.5 spending order; test: a solo bot past 10:00 places it",
+    "merged": "2026-12-15",
+    "pr": 306,
+    "notes": "production manager, rosters, pole Outpost, tower fallback"
   },
   {
     "id": "AI-27",

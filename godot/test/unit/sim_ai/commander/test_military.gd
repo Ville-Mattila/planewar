@@ -265,6 +265,23 @@ func test_an_empty_muster_builds_params_and_produces_nothing() -> void:
 	assert_int(_count(some, Command.Kind.PRODUCE)).is_greater(0)
 
 
+# R0 A-184 / AI-26: the shipped file's `muster` is {} (the production manager's rosters drive production): the manager
+# built on the shipped block, unchanged, issues no PRODUCE (the control above shows a non-empty muster does on this state).
+func test_the_shipped_muster_issues_no_produce() -> void:
+	var b: Dictionary = _block()
+	assert_dict(b["muster"] as Dictionary).is_empty()
+	var p: MilitaryParams = MilitaryParams.from_dict(b, Ai16Kit.content(), HZ)
+	assert_object(p).is_not_null()
+	assert_int(p.muster_defs.size()).is_equal(0)
+	var w: SimWorld = Ai27Kit.world(27, SLOTS, [&"vanguard", &"bulwark"])
+	var d: AiDriver = Ai27Kit.driver(w, SLOTS, 2)
+	var _h: int = Ai27Kit.run(w, 3 * HZ)
+	var m: MilitaryManager = MilitaryManager.new(p, Ai23Kit.sites(), 60.0, HZ, Ai16Kit.content().entity_index)
+	var rec: RecSink = _think_twice(w, d, m)
+	assert_int(_count(rec, Command.Kind.PRODUCE)).is_equal(0)
+	assert_int(m.st_musters[0]).is_equal(0)
+
+
 func test_the_defence_response_guards_the_hottest_structure() -> void:
 	var w: SimWorld = Ai27Kit.world(27, SLOTS, [&"vanguard", &"bulwark"], &"skirmish", PackedInt32Array(), true)
 	var d: AiDriver = Ai27Kit.driver(w, SLOTS, 2)

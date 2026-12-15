@@ -13,6 +13,7 @@ var _trap_slot: PackedInt32Array = PackedInt32Array()
 var _field_cap: PackedInt32Array = PackedInt32Array()     ## AI-25: `capacity` of each Ore Field (file order = OreFields index)
 var _trap_rate: PackedFloat32Array = PackedFloat32Array()  ## AI-25: `rate_per_s` of each Cold Trap
 var _trap_r: PackedFloat32Array = PackedFloat32Array()     ## AI-25: `radius_m` of each Cold Trap
+var _pole_dir: PackedVector3Array = PackedVector3Array()   ## AI-26: the map's pole objectives (`relay_station` nodes)
 
 
 ## Null without a `start_slots` array.
@@ -47,6 +48,8 @@ static func from_features(d: Dictionary) -> MapSites:
 			var _c: bool = m._field_dir.push_back(dir)
 			var _e: bool = m._field_slot.push_back(slot)
 			var _h: bool = m._field_cap.push_back(roundi(Def.num(nd.get("capacity", 0))))
+		elif kind == "relay_station":
+			var _p: bool = m._pole_dir.push_back(dir)
 		elif kind == "cold_trap":
 			var _f: bool = m._trap_dir.push_back(dir)
 			var _g: bool = m._trap_slot.push_back(slot)
@@ -116,6 +119,18 @@ func field_slot(i: int) -> int:
 
 func field_capacity(i: int) -> int:
 	return _field_cap[i]
+
+
+## AI-26: the pole objective (a `relay_station` node) nearest to `from`; ZERO when the map has none.
+func pole(from: Vector3) -> Vector3:
+	var best: Vector3 = Vector3.ZERO
+	var best_a: float = INF
+	for p: Vector3 in _pole_dir:
+		var a: float = from.angle_to(p)
+		if a < best_a:
+			best_a = a
+			best = p
+	return best
 
 
 func trap_count() -> int:

@@ -16,6 +16,7 @@ var solar_power: float = 0.0                      ## one Solar Array's power in 
 var ice_income: float = 0.0                       ## Ice / s of the Cold Traps the team's finished Extractors sit on
 var served_fields: int = 0                        ## Ore Fields with a finished team Refinery within field_served_m
 var core: Vector3 = Vector3.ZERO                  ## the slot's Core (unit direction; ZERO without one)
+var first: PackedInt32Array = PackedInt32Array()  ## AI-26: [def] the first finished own structure of the def (0: none)
 
 var harvester: int = -1
 var solar: int = -1
@@ -35,6 +36,7 @@ var _planner: BuildPlanner = null
 var _sites: MapSites = null
 var _served_m: float = 0.0
 var _served_c2: float = 0.0
+var _hold_c2: float = 0.0
 var _trap_c2: PackedFloat32Array = PackedFloat32Array()   ## per trap: squared chord of its radius + one build cell
 var _mark: PackedByteArray = PackedByteArray()            ## scratch: a trap / field counted once
 
@@ -52,7 +54,7 @@ func _init(content: ContentSet) -> void:
 	outpost = BookParams.def_of(ix, &"outpost")
 	core_def = BookParams.def_of(ix, &"core")
 	var n: int = DefRanges.END
-	var _r: Array[int] = [have.resize(n), done.resize(n), _power.resize(n), _is_solar.resize(n), _value.resize(n)]
+	var _r: Array[int] = [first.resize(n), have.resize(n), done.resize(n), _power.resize(n), _is_solar.resize(n), _value.resize(n)]
 	_power.fill(0.0)
 	_is_solar.fill(0)
 	_value.fill(0.0)
@@ -69,6 +71,11 @@ func set_served_m(m: float) -> void:
 	_served_c2 = _chord2(m)
 
 
+## AI-26: the radius (m) within which a finished own Refinery or Outpost holds an Ore Field (EconomyParams.pole_hold_m).
+func set_hold_m(m: float) -> void:
+	_hold_c2 = _chord2(m)
+
+
 ## Fills the think's facts for `slot` (`sun`: the sun's direction now, `band_deg`: economy.json solar_band_deg).
 func load(slot: int, v: SimView, perc: Perception, planner: BuildPlanner, map: MapSites, sun: Vector3, band_deg: float) -> void:
 	_planner = planner
@@ -79,6 +86,7 @@ func load(slot: int, v: SimView, perc: Perception, planner: BuildPlanner, map: M
 			_trap_c2[t] = _chord2(map.trap_radius(t) + BookParams.cell_m())
 	have.fill(0)
 	done.fill(0)
+	first.fill(0)
 	ships = 0
 	docked = 0
 	structs_done = 0
@@ -91,7 +99,10 @@ func load(slot: int, v: SimView, perc: Perception, planner: BuildPlanner, map: M
 		if v.owner(id) != slot:
 			continue
 		var d: int = perc.own_def[i]
-		_one(d, v.flags(id) if DefRanges.kind_of(d) != DefRanges.K_GROUND else 0, perc.own_pos[i], sun, band_deg)
+		var fl: int = v.flags(id) if DefRanges.kind_of(d) != DefRanges.K_GROUND else 0
+		_one(d, fl, perc.own_pos[i], sun, band_deg)
+		if first[d] == 0 and DefRanges.kind_of(d) == DefRanges.K_STRUCTURE and (fl & EntityStore.F_BUILDING) == 0:
+			first[d] = id
 	ice_income = _ice_income()
 	served_fields = _served()
 
@@ -177,6 +188,34 @@ func free_trap(_slot: int, reach_m: float) -> int:
 			best_d = d
 			best = t
 	return best
+
+
+## AI-26 (05 s7.5 pole rule): the share of `slot`'s half of the Ore Fields (its home fields and the `contested` one) held by
+## the team: a finished own Refinery or Outpost within the hold radius (`set_hold_m`) of the field's centre; 0 when none.
+func held01(slot: int, contested: Vector3) -> float:
+	var total: int = 0
+	var held: int = 0
+	for f: int in _sites.field_count():
+		if _sites.field_slot(f) == slot or _sites.field_dir(f) == contested:
+			total += 1
+			held += 1 if _holds(_sites.field_dir(f)) else 0
+	return float(held) / float(total) if total > 0 else 0.0
+
+
+## AI-26 (05 s7.5 pole): a second Outpost toward the map's pole is due once an own Outpost stands, from `pole_after_s` on,
+## while the team holds `pole_hold_frac` of its half's Ore Fields (`held01`) and the map has a pole.
+func pole_due(slot: int, tick: int, p: EconomyParams) -> bool:
+	if tick < p.pole_after_ticks or done[outpost] == 0 or core == Vector3.ZERO or _sites.pole(core) == Vector3.ZERO:
+		return false
+	return held01(slot, _sites.contested(core)) >= p.pole_hold_frac
+
+
+func _holds(at: Vector3) -> bool:
+	for i: int in _planner.own_n:
+		var d: int = _planner.own_def[i]
+		if (d == refinery or d == outpost) and _planner.own_done[i] != 0 and _planner.own_dir[i].distance_squared_to(at) <= _hold_c2:
+			return true
+	return false
 
 
 ## The first home Ore Field of `slot` (file order) with no team Refinery, finished or not, within field_served_m; ZERO.

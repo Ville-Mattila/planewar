@@ -13,6 +13,8 @@ var next_k: int = 0   ## after a REJECT from `build`: the candidate index the ne
 var site_def: int = -1
 var site_k: int = 0
 var site_issued: int = 0
+## AI-26: the fuel share (0..1) an undocked unit needs for `order` to pick it (a pole trip); 0: any. Per-call input, not S4.
+var pick_fuel01: float = 0.0
 
 
 ## A friendly unit stands inside the presence radius of the site `tok` resolves to for `def_id` at `site_k` (02 AR-1).

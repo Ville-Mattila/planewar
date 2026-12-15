@@ -17,9 +17,9 @@ class TimedEconomy extends EconomyManager:
 	var us: PackedInt32Array = PackedInt32Array()
 
 	func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost,
-			run: BookRun, ctx: BookContext) -> void:
+			run: BookRun, ctx: BookContext, tier: int = 1) -> void:
 		var t0: int = Time.get_ticks_usec()
-		super.think(slot, team, tick, v, perc, tmap, host, run, ctx)
+		super.think(slot, team, tick, v, perc, tmap, host, run, ctx, tier)
 		var _a: bool = us.push_back(Time.get_ticks_usec() - t0)
 
 
@@ -51,6 +51,7 @@ func test_economy_and_commander_think_within_the_commander_row() -> void:
 	tc.set_military(MilitaryManager.new(mp, sites, bp.lock_s, HZ, c.entity_index))
 	var ep: EconomyParams = EconomyParams.from_dict(c.bot_blocks["economy"], c, HZ)
 	var te: TimedEconomy = TimedEconomy.new(ep, c, sites, tc.planner(), bp, HZ)
+	te.set_production(ProductionManager.new(ProductionParams.from_content(c), ep.roster_queue_max, ep.reject_cool_ticks))   # AI-26: the roster rule is in the slice
 	tc.set_economy(te)
 	d.set_brain(AiSession.BOT_CLASS, tc, true)
 	var _h: int = Ai27Kit.run(w, 600 * HZ)
