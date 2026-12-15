@@ -363,6 +363,8 @@ func _pick_unit(classes: PackedInt32Array, site: Vector3) -> int:
 		if h != null and h.issuer != -1 and h.issuer != _slot and float(_tick - h.issue_tick) < _p.lock_s * float(_hz):
 			continue
 		var d: float = _perc.own_pos[i].distance_squared_to(site)
+		if (_v.flags(id) & EntityStore.F_DOCKED) == 0 and _v.fuel01(id) < pick_fuel01:
+			continue
 		if (_v.flags(id) & EntityStore.F_DOCKED) != 0:
 			if d < dock_d:
 				dock_d = d

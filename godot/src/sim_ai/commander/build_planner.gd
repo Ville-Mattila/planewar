@@ -142,7 +142,7 @@ func anchor(tok: SiteToken, slot: int, issued: int) -> Vector3:
 		SiteToken.Kind.TOWARD:
 			var t: Vector3 = _target_of(tok.inner, slot, core)
 			a = _toward(core, t, _p.toward_first_m + _p.toward_step_m * float(issued)) if t != Vector3.ZERO else Vector3.ZERO
-		SiteToken.Kind.COLD_TRAP, SiteToken.Kind.ORE_FIELD, SiteToken.Kind.CONTESTED:
+		SiteToken.Kind.COLD_TRAP, SiteToken.Kind.ORE_FIELD, SiteToken.Kind.CONTESTED, SiteToken.Kind.POLE:
 			a = _target_of(tok, slot, core)
 		SiteToken.Kind.OUTPOST_SITE:
 			a = _outpost_site(slot, core)
@@ -235,6 +235,8 @@ func _target_of(tok: SiteToken, slot: int, core: Vector3) -> Vector3:
 			return _sites.home_field(slot, tok.nth)
 		SiteToken.Kind.CONTESTED:
 			return _sites.contested(core)
+		SiteToken.Kind.POLE:
+			return _sites.pole(core)
 	return Vector3.ZERO
 
 
