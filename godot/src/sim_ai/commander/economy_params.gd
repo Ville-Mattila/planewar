@@ -6,7 +6,7 @@ class_name EconomyParams extends RefCounted
 const KEYS: PackedStringArray = ["harvesters_per_field", "harvesters_extra", "harvesters_max", "field_served_m",
 		"ice_low", "ice_burn_per_docked_s", "trap_reach_m", "pylon_gap_m", "power_low", "power_high", "power_stop",
 		"solar_min_factor", "reactor_core_min_m", "reactor_anchor_m", "storage_full_frac", "storage_full_s",
-		"expand_field_frac", "expand_units", "expand_timeout_s", "ships_per_pad", "max_sites", "max_rejects",
+		"expand_field_frac", "expand_units", "expand_timeout_s", "ships_per_pad", "max_sites", "roster_reserve_ore", "max_rejects",
 		"reject_cool_s", "tower_pressure", "tower_cooldown_s", "tower_fan", "tower_r_min_m", "tower_r_max_m",
 		"tower_rings", "attack_memory_s", "attack_radius_m", "w_attack", "w_base", "value_w", "value_per_ore",
 		"supply_bonus", "supply_malus", "overlap_w", "low_agl_m", "high_agl_m", "tower_low", "tower_high",
@@ -33,6 +33,7 @@ var expand_units: PackedInt32Array = PackedInt32Array()   ## the classes an Expa
 var expand_ticks: int = 0            ## an Expansion job that has not placed its Outpost by then is dropped
 var ships_per_pad: int = 0           ## one Pad per this many ships (4)
 var max_sites: int = 0               ## reactive builds wait while this many own sites are assembling
+var roster_reserve_ore: float = 0.0  ## Expansion / Tech leave this much free Ore after their cost (the roster's share)
 var max_rejects: int = 0             ## REJECTED_PLACEMENT answers that rest a rule
 var reject_cool_ticks: int = 0       ## ... for this long
 var tower_pressure: float = 0.0      ## TowerPlacer trigger: hottest own cell pressure / defence above this (0.6)
@@ -85,6 +86,7 @@ static func from_dict(d: Dictionary, c: ContentSet, tick_hz: int) -> EconomyPara
 	p.expand_ticks = roundi(Def.num(d["expand_timeout_s"]) * hz)
 	p.ships_per_pad = roundi(Def.num(d["ships_per_pad"]))
 	p.max_sites = roundi(Def.num(d["max_sites"]))
+	p.roster_reserve_ore = Def.num(d["roster_reserve_ore"])
 	p.max_rejects = roundi(Def.num(d["max_rejects"]))
 	p.reject_cool_ticks = roundi(Def.num(d["reject_cool_s"]) * hz)
 	if not (p._towers(d, hz) and p._defs(d, c)):
@@ -125,7 +127,7 @@ func _defs(d: Dictionary, c: ContentSet) -> bool:
 
 
 func _valid() -> bool:
-	var ok: bool = harvesters_max >= 1 and harvesters_per_field >= 0 and ships_per_pad >= 1 and max_sites >= 1
+	var ok: bool = harvesters_max >= 1 and harvesters_per_field >= 0 and ships_per_pad >= 1 and max_sites >= 1 and roster_reserve_ore >= 0.0
 	ok = ok and max_rejects >= 1 and power_low > 0.0 and power_high >= power_low and power_stop >= power_high
 	return ok and storage_full_frac > 0.0 and expand_ticks > 0 and not missile_seen.has(-1) and not hangar_seen.has(-1) \
 			and not expand_units.has(-1)

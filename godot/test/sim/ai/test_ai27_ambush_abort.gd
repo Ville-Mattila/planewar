@@ -12,6 +12,8 @@ const SLOTS: PackedInt32Array = [0, 2]
 const FIND_S: int = 720
 const REACT_S: int = 8
 const AHEAD_M: float = 900.0
+const AMBUSH: Array[StringName] = [&"flak_battery", &"autocannon_turret", &"flak_battery", &"autocannon_turret",
+		&"flak_battery", &"autocannon_turret", &"flak_battery", &"autocannon_turret"]
 
 
 func test_an_ambush_on_the_route_aborts_the_raid() -> void:
@@ -60,8 +62,9 @@ func _first_ingress(w: SimWorld, mm: MilitaryManager) -> Squad:
 	return null
 
 
-# Two flak batteries and two autocannon turrets of the other bot, `AHEAD_M` ahead of the leader on its line to the
-# target, spread 150 m across it.
+# Four flak batteries and four autocannon turrets of the other bot, `AHEAD_M` ahead of the leader on its line to the
+# target, spread 100 m apart across it. (AI-25: with the reactive economy the first raid can plan against a defended
+# base, route risk ~410 DPS; four towers added ~180 DPS, under 1.5 x the plan + the floor. Eight keep the ambush decisive.)
 func _ambush(w: SimWorld, q: Squad) -> void:
 	var enemy: int = SLOTS[1] if q.slot == SLOTS[0] else SLOTS[0]
 	var team: int = w.view().player_state(enemy).team
@@ -71,8 +74,8 @@ func _ambush(w: SimWorld, q: Squad) -> void:
 	var side: Vector3 = ahead.cross(tp - lp).normalized()
 	var c: ContentSet = Ai27Kit.content()
 	var k: int = 0
-	for def: StringName in [&"flak_battery", &"flak_battery", &"autocannon_turret", &"autocannon_turret"]:
-		var dir: Vector3 = (ahead + side * ((float(k) - 1.5) * 150.0 / Sphere.PLANET_RADIUS)).normalized()
+	for def: StringName in AMBUSH:
+		var dir: Vector3 = (ahead + side * ((float(k) - 3.5) * 100.0 / Sphere.PLANET_RADIUS)).normalized()
 		var p: Vector3 = dir * (Sphere.PLANET_RADIUS + w.terrain().height_at(dir))
 		var cmd: Command = CommandPayload.debug_spawn(enemy, int(c.entity_index[def]), enemy, team, p, Vector3.ZERO,
 				Sphere.tangent_frame(dir).y)

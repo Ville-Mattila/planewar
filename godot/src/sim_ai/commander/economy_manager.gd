@@ -1,10 +1,10 @@
 class_name EconomyManager extends RefCounted
 ## The Commander's reactive economy (05 s7.5, AI-25): one instance serves every bot slot of a session. After the opening
 ## book hands over (`BookRun.done`), each think of a slot runs, on the book's command cap, in the 05 s7.5 spending
-## order: Defence (`TowerPlacer`) > the economy deficits Power, Ice, Storage > Expansion (`ExpansionJob`) > Pads > Tech
-## (idle power above `power_stop` buys a tower);
+## order: Defence (`TowerPlacer`) > the economy deficits Power, Tech (idle power above `power_stop` buys a tower), Ice,
+## Storage > Expansion (`ExpansionJob`, after the production roster's `roster_reserve_ore`) > Pads;
 ## the Harvester roster (`set_replenish`) is kept apart, it costs no funds. A rule that needs funds it lacks holds them
-## (the rules behind it wait: FUNDS); one structure BUILD per think; reactive builds other than Defence wait while
+## (the rules behind it wait: FUNDS); one structure BUILD per think; reactive builds other than Defence and Tech wait while
 ## `max_sites` own sites assemble. It reads the team's Perception and ThreatMap, the planner's loaded lists, SimView
 ## reads of own entities and team totals, and public map data (MapSites, the sun). `set_rules` masks rules per slot (the
 ## Adjutant profiles, AI-29). S4: the per-slot clocks, the planner candidate, the job and the tower memory (`serialize`).
@@ -56,6 +56,9 @@ var _rejects: PackedInt32Array = PackedInt32Array()
 var _cnt: EconomyCount
 var _pb: Vector2 = Vector2.ZERO     ## this think's SimView.power_balance(team) (one read: it walks the structures)
 var _sp: Vector3 = Vector3.ZERO     ## this think's SimView.stockpile(team)
+var _free: Vector2 = Vector2.ZERO   ## this think's free Ore / Ice (stockpile - team_owed)
+var _cost_ore: PackedInt32Array = PackedInt32Array()
+var _cost_ice: PackedInt32Array = PackedInt32Array()
 
 
 func _init(params: EconomyParams, content: ContentSet, sites: MapSites, planner: BuildPlanner, book: BookParams, tick_hz: int) -> void:
@@ -73,6 +76,12 @@ func _init(params: EconomyParams, content: ContentSet, sites: MapSites, planner:
 	var _r: Array[int] = [_rules.resize(n), _cool.resize(n * N_COOL), _full_since.resize(n), _k.resize(n), _k_def.resize(n),
 			_rejects.resize(n), st_builds.resize(n * 8), st_replenish.resize(n)]
 	_rules.fill(RULES_ALL)
+	var _c2: Array[int] = [_cost_ore.resize(DefRanges.END), _cost_ice.resize(DefRanges.END)]
+	_cost_ore.fill(0)
+	_cost_ice.fill(0)
+	for sd: StructureDef in content.structures:
+		_cost_ore[sd.def_id] = sd.cost_ore
+		_cost_ice[sd.def_id] = sd.cost_ice
 	st_builds.fill(0)
 	st_replenish.fill(0)
 	_reset()
@@ -108,12 +117,16 @@ func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: 
 	var m: int = _rules[slot]
 	_pb = v.power_balance(team)
 	_sp = v.stockpile(team)
+	var owed: Vector2 = v.team_owed(team)
+	_free = Vector2(_sp.x - owed.x, _sp.y - owed.y)
 	var due: bool = towers.due(slot, tick, _cnt.hot_ratio(perc, tmap) if (m & RULE_DEFENCE) != 0 else 0.0, _cnt.structs_done)
 	if (m & RULE_HARVESTERS) != 0:
 		_harvesters(slot, tick, v, host)
 	var r: int = _defence(slot, tick, perc, tmap, host) if due and (m & RULE_DEFENCE) != 0 else NONE
 	if r == NONE and (m & RULE_POWER) != 0:
 		r = _power(slot, tick, host)
+	if r == NONE and (m & RULE_TECH) != 0:
+		r = _tech(slot, tick, host)
 	if r == NONE and (m & RULE_ICE) != 0:
 		r = _ice(slot, tick, run, host)
 	if r == NONE and (m & RULE_STORAGE) != 0:
@@ -122,8 +135,6 @@ func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: 
 		r = _expansion(slot, tick, v, run, ctx, host)
 	if r == NONE and (m & RULE_PADS) != 0:
 		r = _pads(slot, tick, host)
-	if r == NONE and (m & RULE_TECH) != 0:
-		r = _tech(slot, tick, host)
 
 
 # 05 s7.5 Harvesters: 2 per Ore Field a finished own Refinery serves, + 1, at most `harvesters_max`; set_replenish.
@@ -231,14 +242,21 @@ func _storage(slot: int, team: int, tick: int, v: SimView, host: CommanderHost) 
 # only when its Outpost is affordable.
 func _expansion(slot: int, tick: int, v: SimView, run: BookRun, ctx: BookContext, host: CommanderHost) -> int:
 	if expansion.phase_of(slot) != ExpansionJob.Phase.IDLE:
-		return expansion.step(slot, tick, run, host)
+		return _job(slot, tick, run, host)
 	var src: int = expansion.wanted(slot, run, ctx, _cnt.home_left01(slot, v) < prm.expand_field_frac)
 	if src == 0:
 		return NONE
-	if not host.affordable(OpeningBook.Do.BUILD, _cnt.outpost, 1):
+	if not _spare(_cnt.outpost):
 		return FUNDS
 	expansion.start(slot, src, tick)
-	return expansion.step(slot, tick, run, host)
+	return _job(slot, tick, run, host)
+
+
+# One step of the running Outpost job; while it still moves or waits for presence its Outpost's Ore is held (FUNDS: the
+# rules behind it wait), so the Pads rule does not spend what the job started on.
+func _job(slot: int, tick: int, run: BookRun, host: CommanderHost) -> int:
+	var r: int = expansion.step(slot, tick, run, host)
+	return FUNDS if r == NONE and expansion.phase_of(slot) != ExpansionJob.Phase.IDLE else r
 
 
 # 05 s7.5 Pads: one Pad per `ships_per_pad` ships (Pads and Hangars, sites included); a Hangar instead when an enemy
@@ -257,14 +275,14 @@ func _pads(slot: int, tick: int, host: CommanderHost) -> int:
 # Tech, last in the spending order (AI-25): projected supply / demand above `power_stop` is idle power: one
 # consumer that adds value, the TowerPlacer's tower around the Core on the bearing to the enemy base (the type rule).
 func _tech(slot: int, tick: int, host: CommanderHost) -> int:
-	if tick < _cool[slot * N_COOL + COOL_TECH] or _cnt.sites >= prm.max_sites or _cnt.core == Vector3.ZERO:
+	if tick < _cool[slot * N_COOL + COOL_TECH] or _cnt.core == Vector3.ZERO:   # like Defence, not held by max_sites
 		return NONE
 	var dem: float = _pb.y + _cnt.site_demand
 	if dem > 0.0 and (_pb.x + _cnt.site_supply) / dem <= prm.power_stop:
 		return NONE
 	var def: int = towers.tower_type(slot, tick, _cnt.have)
 	if not host.affordable(OpeningBook.Do.BUILD, def, 1):
-		return NONE
+		return FUNDS
 	var dir: Vector3 = towers.site(slot, def, _cnt.core, _cnt.core, tick)
 	return _verdict(slot, tick, def, host.build_dir(def, dir), host, COOL_TECH, 7) if dir != Vector3.ZERO else _rest(slot, COOL_TECH, tick)
 
@@ -289,6 +307,12 @@ func _verdict(slot: int, tick: int, def: int, o: int, host: CommanderHost, cool:
 		_cool[slot * N_COOL + cool] = tick + prm.reject_cool_ticks
 		return NONE
 	return FUNDS if not host.affordable(OpeningBook.Do.BUILD, def, 1) else NONE
+
+
+# Production roster before expansion (05 s7.5 spending order): the team's free Ore (stockpile - owed) after
+# `def`'s base cost stays >= `roster_reserve_ore`, and its Ice covers the Ice cost (the sim stays the judge of the price).
+func _spare(def: int) -> bool:
+	return _free.x - float(_cost_ore[def]) >= prm.roster_reserve_ore and _free.y >= float(_cost_ice[def])
 
 
 # A rule that found no site rests `reject_cool_s` (05 s10: no full candidate scan on every think); NONE.
