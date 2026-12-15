@@ -240,6 +240,10 @@ func wreck_ore(_id: int) -> float:
 	return _f(&"wreck_ore", _inner.wreck_ore(_id))
 
 
+func wreck_life_s(_id: int) -> float:
+	return _f(&"wreck_life_s", _inner.wreck_life_s(_id))
+
+
 func barrel_elevation(_id: int) -> float:
 	return _f(&"barrel_elevation", _inner.barrel_elevation(_id))
 

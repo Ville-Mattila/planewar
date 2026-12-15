@@ -61,3 +61,14 @@ func serialize() -> PackedByteArray:
 ## Restores `serialize` bytes; false refuses them (the driver then refuses the whole blob).
 func deserialize(_bytes: PackedByteArray) -> bool:
 	return true
+
+
+## AI-15: true when the driver should hand this class's entities the SALVAGE_DELIVERED events (`on_salvage`).
+func hears_salvage() -> bool:
+	return false
+
+
+## AI-15: one drained SALVAGE_DELIVERED (`ev.a` = the hauler `id`, a registered entity of this class), before the tick's
+## thinks; true = wake `id`. Per-entity effects go to AiState only (the order completes at the next think).
+func on_salvage(_id: int, _ev: SimEvent, _st: AiState) -> bool:
+	return false
