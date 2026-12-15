@@ -24,6 +24,7 @@ var _up: PackedVector3Array = PackedVector3Array()
 var _age: PackedFloat32Array = PackedFloat32Array()
 var _step: PackedByteArray = PackedByteArray()
 var _next: int = 0
+var _cap: int = 0
 var _live: int = 0
 var _since: float = 0.0
 
@@ -36,6 +37,7 @@ func setup_puffs(p_capacity: int = CAPACITY) -> void:
 	var _r2: int = _up.resize(p_capacity)
 	var _r3: int = _age.resize(p_capacity)
 	var _r4: int = _step.resize(p_capacity)
+	_cap = p_capacity
 	_age.fill(LIFE_S)
 
 
@@ -43,10 +45,20 @@ func live_count() -> int:
 	return _live
 
 
+## Live ring size (tier `puff_cap`, ART-19): at most the allocated capacity; puffs past the new size age out.
+func set_live_cap(n: int) -> void:
+	_cap = clampi(n, 1, capacity)
+	_next = _next % _cap
+
+
+func live_cap() -> int:
+	return _cap
+
+
 ## One puff at `pos` for damage `step` (1..3).
 func emit(pos: Vector3, step: int) -> void:
 	var i: int = _next
-	_next = (_next + 1) % capacity
+	_next = (_next + 1) % _cap
 	_pos[i] = pos
 	_up[i] = pos.normalized()
 	_age[i] = 0.0
