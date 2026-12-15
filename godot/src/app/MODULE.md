@@ -181,6 +181,7 @@ static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  sta
 class_name DevMatchProduction extends RefCounted   # UX-66: content/ui/dev_match.json PRODUCE list through MatchController.submit
 var accepted: int; var spawned: int; var rejected: PackedStringArray
 func queue_all(mc: MatchController, content: ContentSet, file: String = FILE) -> int   # REJECTED_PREREQ + spawn_if_prereq_missing falls back to a debug spawn beside the factory
+static func clear_of_structures(v: SimView, content: ContentSet, p: Vector3, margin: float) -> bool   # UX-67: p + margin outside every structure's footprint circle (half the footprint diagonal); the debug-spawned unit and its Chase camera are placed by it
 class_name DevFlightHud extends Node            # UX-66: FlightInstruments under the HudRoot, FlightHudData.from_state from the possessed render pose each frame; visible only for a possessed ship
 var instruments: FlightInstruments; var controller: MatchController; var home_dir: Vector3
 func attach(root: HudRoot, mc: MatchController) -> void;  func refresh() -> void
