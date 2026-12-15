@@ -103,8 +103,12 @@ class_name BotPromiseDef extends Def  # poles_by_s null = -1.0
 static func from_dict(d: Dictionary) -> BotPromiseDef
 class_name ScoringDef extends Def
 static func from_dict(d: Dictionary) -> ScoringDef
-class_name BotProfileDef extends Def  # thin: id / tags / raw until sim_ai names fields
-static func from_dict(d: Dictionary) -> BotProfileDef
+class_name BotProfileDef extends Def  # AI-26 (R0 A-183): typed rows; the tier rows easy..brutal ship in bot_profiles.json
+var promise: StringName; var think_period_ticks: int; var reaction_delay_s: float; var max_commands_per_min: int; var max_commands_per_think: int; var concurrent_squads: int; var vision: StringName
+var ghost_memory_s: float; var rescout_s: float; var raid_period_s: float; var siege_period_s: float; var human_order_lock_s: float; var ore_reserve: int; var ice_reserve: int
+var rosters: Dictionary; var books: PackedStringArray; var adjutant: Dictionary           # rosters {phase: {class: n}}, phase = MatchArc lowercased
+const PHASES: PackedStringArray;  const SPEC: Dictionary
+static func from_dict(d: Dictionary) -> BotProfileDef;  func roster_of(arc: int) -> Dictionary   # {} for a phase the row leaves out
 class_name AutopilotDef extends Def
 static func from_dict(d: Dictionary) -> AutopilotDef
 class_name BuildOrderDef extends Def
