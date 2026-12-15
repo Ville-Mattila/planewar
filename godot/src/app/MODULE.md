@@ -12,7 +12,7 @@ must pass; <= 300 lines.
 | May depend on | everything below it (`tools/deps.json`) |
 | Must never touch | sim internals; only `offline_host.gd` may use `Thread` (non-web branch) |
 | Autoloads used | `App` (stub) |
-| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers implemented; everything else planned |
+| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers and UX-69 match wiring implemented; everything else planned |
 
 ## Public API
 
@@ -111,7 +111,6 @@ class_name QualityLive extends RefCounted       # TA-31: per-match rows applied 
 static func apply(tier: QualityTierDef, t: QualityTargets) -> void
 
 class_name QualityBudget extends RefCounted     # TA-31: light and puff caps published for ART-19 (no node consumer yet)
-const DEFAULT_PUFF_CAP: int
 var local_lights: int; var explosion_lights: int; var puff_cap: int
 static func from_dict(d: Dictionary) -> QualityBudget
 
@@ -188,6 +187,7 @@ func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, 
 func step(dt: float) -> void                 # death check, orbit ground_h, driver.step, then the move / death cam / tier pose, then camera transform + fov + near + far
 func on_possess_requested(id: int) -> void;  func on_possess_rejected(id: int, result: CommandResult) -> void
 func is_moving() -> bool;  func in_death_cam() -> bool
+func jump_to(dir: Vector3, altitude_m: float = -1.0) -> void   # UX-69: JUMP move of the orbit focus (alert row, chooser); ignored in Chase / death cam
 
 class_name CameraOverlay extends Control     # UX-67: the reduced-motion black fade (rig.fade) and the reason toast (hud.json toast_s); mount under a CanvasLayer; never takes input
 func bind(r: CameraRig) -> void;  func show_reason(text: String) -> void;  func tick(dt: float) -> void
@@ -220,10 +220,13 @@ var vfx_pool: VfxPool; var debris: DebrisPool; var weapon_driver: WeaponVfxDrive
 var trace: PackedStringArray; var trace_on: bool   # test seam: step names of the last frame (start, override, camera_hook, planet, entity_sync, projectile_sync, pool_updates, audio)
 var camera_hook: Callable                    # UX-66: Callable(delta) run after the local override, before the planet plan
 var rebuilds: int                            # world swaps seen (save / load)
+var vfx_b: VfxSetB; var explosion_lights: ExplosionLights; var reduced_motion: bool   # UX-69: set B (ART-17) built with the effects, hooked into vfx_router; reduced motion reaches every part; STRUCTURE_LOST flashes a light
+func apply_budget(t: QualityTierDef) -> void   # UX-69: FrameBudget.apply(t.raw, ...) at bind, on world rebuild and on QualityManager.tier_changed
+static func dome_radii(c: ContentSet) -> Dictionary   # def id -> dome radius (Core integrated shield, Shield Projector)
 func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera3D) -> Error   # once, inside the tree; ERR_UNCONFIGURED without a running controller / content / camera
 class_name DevMatchOptions extends RefCounted   # UX-66: command line of scenes/app/dev_match.tscn (dev only, excluded from every export preset)
 const BOT_SLOTS: Array[int]; const LOCAL_SLOT: int; const DOCTRINE: StringName
-var map_id: StringName; var bots: int; var difficulty: StringName; var seed_value: int; var hud: bool; var warp_ticks: int; var possess: StringName; var altitude_m: float; var frames: int; var seconds: float; var shot_path: String
+var map_id: StringName; var bots: int; var difficulty: StringName; var seed_value: int; var hud: bool; var warp_ticks: int; var possess: StringName; var altitude_m: float; var frames: int; var seconds: float; var shot_path: String; var reduced: bool
 static func parse(args: PackedStringArray) -> DevMatchOptions;  func to_setup() -> MatchSetup   # --map --bots --difficulty --seed --hud=0 --warp --possess=dart|crawler --alt --frames --seconds --shot
 class_name DevMatchPick extends RefCounted      # UX-66: static SimView lookups for the dev keys
 static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) -> int;  static func own_structure(view: SimView, slot: int, def_id: int) -> int
@@ -234,9 +237,19 @@ static func clear_of_structures(v: SimView, content: ContentSet, p: Vector3, mar
 class_name DevFlightHud extends Node            # UX-66: FlightInstruments under the HudRoot, FlightHudData.from_state from the possessed render pose each frame; visible only for a possessed ship
 var instruments: FlightInstruments; var controller: MatchController; var home_dir: Vector3
 func attach(root: HudRoot, mc: MatchController) -> void;  func refresh() -> void
-class_name DevMatch extends Node                # UX-66: the dev match; MatchController + MatchView (camera_hook = ChaseCameraDriver.step) + ChaseHud + DevFlightHud; keys P possess under cursor, F1 Dart, F2 Siege Crawler, F3 release, F9 ai_capture (user://captures/<tick>_<id>.json), F10 HUD switch
-var auto_start: bool; var controller: MatchController; var match_view: MatchView; var rig: CameraRig; var chase: ChaseCameraDriver; var overlay: CameraOverlay; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
+class_name DevMatch extends Node                # UX-66: the dev match; MatchController + MatchView (camera_hook = ChaseCameraDriver.step) + ChaseHud + DevFlightHud; keys P possess under cursor, F1 Dart, F2 Siege Crawler, F3 release, F4 Quick Fly, F9 ai_capture (user://captures/<tick>_<id>.json), F10 HUD switch
+var auto_start: bool; var quality: QualityManager; var ui_host: MatchUiHost; var controller: MatchController; var match_view: MatchView; var rig: CameraRig; var chase: ChaseCameraDriver; var overlay: CameraOverlay; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
 func start(o: DevMatchOptions, content: ContentSet = null) -> Result;  func on_key(code: Key) -> void;  func possess_nearest(def: StringName) -> int;  func nearest_own_of(def: StringName) -> int;  func entity_under_cursor() -> int;  func ai_capture(id: int) -> String
+class_name MatchSun extends RefCounted          # UX-69: the moving sun (MatchRules.sun_period_s / sun_phase_deg)
+static func dir_at(rules: MatchRules, tick: int) -> Vector3;  static func economy_of(driver: AiDriver) -> EconomyManager;  static func tell_bots(driver: AiDriver, rules: MatchRules) -> bool   # EconomyManager.set_sun
+class_name GhostWatcher extends RefCounted      # UX-69: offline ROSTER_REMOVE: visible enemies that leave the viewer's set alive = OUT_OF_VISION (ghost), dead = DEATH
+var tracker: GhostTracker; var team: int;  func observe(view: SimView, now_s: float) -> void
+class_name GhostMarkers extends Node3D          # UX-69: a pool of 32 hollow rings at the ghosts' last positions, alpha GhostTracker.alpha
+const POOL: int; var tracker: GhostTracker; var shown: int;  func update(now_s: float) -> void
+class_name MatchUiHost extends Node             # UX-69: AlertFeedView (4 Hz) + AlertJump -> rig.jump_to, GhostWatcher + GhostMarkers, ReembodimentChooserView after death_cam_done, Quick Fly (Intents.QUICK_FLY)
+signal pip_requested(pos: Vector3, seconds: float); signal toast(text: String)
+var feed_view: AlertFeedView; var chooser_view: ReembodimentChooserView; var watcher: GhostWatcher; var markers: GhostMarkers; var now_s: float; var last_jump: AlertJump
+func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3D, p_content: ContentSet) -> void;  func on_jump(item: AlertItem) -> void;  func quick_fly() -> int
 class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_match.tscn; loads dev_match.gd at run time (no sim graph in the scene script)
 ```
 
@@ -263,7 +276,6 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - Every shown screen ends with a focus owner inside it (`initial_focus()` or the first focusable descendant).
 
 ## Test entry points
-
 - `godot/test/unit/app/test_screen_flow.gd`
 - `godot/test/unit/ui/hud/test_chase_hud.gd` (UX-51: ChaseHudHost + ChaseHud with a LocalSimView)
 - `godot/test/unit/app/test_chase_hud_host_input.gd` (UX-58: class switch and remap change the wreck-prompt label)
@@ -273,22 +285,17 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - `godot/test/unit/app/test_camera_rig.gd` (UX-67: possess -> release durations, continuity, near / far, rejected possess reverse + one toast, kind check, snap, death cam + hand-back, reduced motion, Crawler framing, world swap)
 - `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `test/perf/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
-
 - `godot/test/unit/app/test_quality_selector.gd`, `test_quality_downshift.gd`, `test_quality_benchmark.gd`, `test_quality_applier.gd`, `test_quality_manager.gd`, `test_match_view_quality.gd` (TA-31: p90 rule and ceilings, downshift timing, 2 s window and warm-up, every engine row per tier, selection / settings hook / downshift / live rows)
-
 - `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
-
 - `godot/test/unit/app/test_dev_match.gd` (UX-66: PRODUCE list, 300 ticks + possess a Dart by Intents.POSSESS, injected input moves it, F3 release -> AUTO, Siege Crawler GROUND, HUD switch, ai_capture)
+- `godot/test/unit/app/test_dev_match_wiring.gd` (UX-69: one event in, one effect out per hooked system; quality bound; tier budget; sun told to the bots)
 
 ## Open items
 
-- TA-31: the Deck 60 -> 30 fps drop (06 s9.4, p95 > 25 ms) and the planet mesher variant per tier (only A until S-WORLD-1) are not implemented; local lights are published, not applied (ART-19).
-
-- TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row; `QualityBudget` (local / explosion lights, puff cap) has no node consumer until ART-19.
-
+- TA-31: the Deck 60 -> 30 fps drop (06 s9.4, p95 > 25 ms) and the planet mesher variant per tier (only A until S-WORLD-1) are not implemented; local lights are published, not applied.
+- TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row.
 - Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
-- UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
-- UX-65: the possessed pose reaches the pool through `set_local_override(possessed_id, render_pose(alpha))` every frame (without it the possessed ship draws wrong). `MatchView.camera_hook` is where UX-66 binds the chase / orbit camera driver (UX-60 `ChaseCameraDriver`); until then the camera is placed by the caller (`match_view_demo.gd`).
-- UX-39: The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
+- UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61. The frame fill with no peer or replay is measured by TA-41. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - C1 (UX-60, UX-67 hosts it in `CameraRig`): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess; the rig plays the moves). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.
 - D1 (UX-66): `dev_match.tscn`, `dev_match*.gd` and `content/ui/dev_match.json` are excluded from every export preset (`exclude_filter`); the scene is a plain Node with the launcher script only. A Siege Crawler needs an Outpost (`requires`), which the start kit lacks, so its PRODUCE is REJECTED_PREREQ and the dev list falls back to a debug spawn (`needs content` if a PRODUCE-able list is wanted).
+- UX-69: `needs input`: no mapper emits `Intents.QUICK_FLY` yet (dev_match F4 emits it). `needs sim_ai`: `AiDriver.bot_brain()` accessor (`MatchSun.economy_of` reads `_bot_brain` by name). `needs presentation`: the router has no explosion-light hook (MatchView flashes on STRUCTURE_LOST), the PiP for alert rows in Chase (`pip_requested` is raised, nothing draws it) and the Roster screen (the chooser's Roster falls back to Tactical over the Core).

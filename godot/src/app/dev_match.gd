@@ -67,7 +67,29 @@ func start(o: DevMatchOptions, content: ContentSet = null) -> Result:
 	_build_view()
 	_build_hud()
 	_pending_possess = o.possess
+	if o.stage:
+		stage_demo()
 	return Result.success()
+
+
+## `--stage=1` (screenshots): a damaged Dart beside the Core (smoke), an ALERT event (feed row) and a fog ghost.
+func stage_demo() -> void:
+	var core: Vector3 = _core_dir()
+	var d: int = _content.entity_index[&"dart"]
+	var fwd: Vector3 = _tangent(core)
+	var at: Vector3 = (core + fwd * 0.012).normalized() * (Sphere.PLANET_RADIUS + 160.0)
+	var _r: CommandResult = controller.world().apply_command(CommandPayload.debug_spawn(0, d, 0, 0, at, Vector3.ZERO, fwd))
+	controller.tick_once()
+	for id: int in controller.view().ships():
+		if controller.view().team(id) == 0:
+			var _h: CommandResult = controller.world().apply_command(CommandPayload.debug_set(0, id, CommandPayload.SET_HP, 20.0))
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.ALERT
+	ev.a = AlertKind.Kind.BASE_UNDER_ATTACK
+	ev.pos = core * Sphere.PLANET_RADIUS
+	controller.session().last_events = [ev]
+	controller.ticked.emit(controller.tick())
+	ui_host.watcher.tracker.on_removed(EntityId.make(900, 1), Protocol.RosterRemoveReason.OUT_OF_VISION, d, 1, (core - fwd * 0.02).normalized() * (Sphere.PLANET_RADIUS + 30.0), ui_host.now_s)
 
 
 func _load_content() -> ContentSet:

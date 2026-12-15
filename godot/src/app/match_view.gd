@@ -17,6 +17,7 @@ const VFX_SLOTS: int = 256
 const PROJECTILE_RANGE_M: float = 3000.0   ## projectiles drawn around the camera
 const ALL_TEAMS_MASK: int = 0xFF
 const DEFAULT_FOV_DEG: float = 75.0
+const EXPLOSION_COLOR: Color = Color(1.0, 0.7, 0.4)
 
 var controller: MatchController = null
 var content: ContentSet = null
@@ -35,6 +36,7 @@ var vfx_pool: VfxPool = null
 var debris: DebrisPool = null
 var weapon_driver: WeaponVfxDriver = null
 var vfx_router: VfxRouter = null
+var explosion_lights: ExplosionLights = null   ## ART-19: OmniLight3D flashes of large explosions (tier `explosion_lights`)
 var vfx_b: VfxSetB = null                   ## UX-69: ART-17 set B, rebuilt with the effects on a world swap
 var reduced_motion: bool = false:           ## 06 s10: static pulses / rings, no hex scroll, sway or wreck ease
 	set(on):
@@ -77,6 +79,8 @@ func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera
 	_build_audio()
 	_adopt_world()
 	_publish_quality()
+	if quality != null:
+		var _t: int = quality.tier_changed.connect(_on_tier_changed)
 	var _a: int = controller.ticked.connect(_on_ticked)
 	var _b: int = controller.router.pilot_input.connect(_on_pilot_input)
 	return OK
@@ -134,7 +138,6 @@ func _build_effects() -> void:
 	vfx_pool = VfxPool.new()
 	add_child(vfx_pool)
 	vfx_pool.setup(VFX_SLOTS)
-	vfx_pool.quad_cap = roundi(Def.num(tier.raw.get("particle_quads_cap", vfx_pool.quad_cap)))
 	debris = DebrisPool.new()
 	add_child(debris)
 	debris.setup()
@@ -151,11 +154,26 @@ func _build_effects() -> void:
 func _build_set_b() -> void:
 	vfx_b = VfxSetB.new()
 	add_child(vfx_b)
-	vfx_b.setup(vfx_pool, vfx_router, roundi(Def.num(tier.raw.get("puff_cap", SmokePuffPool.CAPACITY))))
+	vfx_b.setup(vfx_pool, vfx_router, FrameBudget.puff_cap(tier.raw))
 	vfx_b.dome_radius_by_def = dome_radii(content)
 	vfx_router.reactor_def = content.entity_index.get(&"core", -1)
 	entity_pool.wreck_ease = vfx_b.ease
 	vfx_b.set_reduced_motion(reduced_motion, vfx_router)
+	explosion_lights = ExplosionLights.new()
+	add_child(explosion_lights)
+	explosion_lights.setup()
+	apply_budget(tier)
+
+
+## ART-19: the art-side tier knobs (quad cap, puff ring, explosion lights) of `t` onto the live nodes; at start and on every tier change.
+func apply_budget(t: QualityTierDef) -> void:
+	FrameBudget.apply(t.raw, vfx_pool, vfx_b.puffs if vfx_b != null else null, explosion_lights)
+
+
+func _on_tier_changed(t: QualityTierDef, _reason: StringName) -> void:
+	tier = t
+	if vfx_pool != null:
+		apply_budget(t)
 
 
 ## Def id -> dome radius of every structure with a shield (the Core's integrated one, the Shield Projector).
@@ -189,6 +207,9 @@ func _on_ticked(_tick: int) -> void:
 	var v: SimView = controller.view()
 	var _a: int = vfx_router.drain(evs, v)
 	var _b: int = sfx_router.drain(evs)
+	for e: SimEvent in evs:
+		if e.kind == SimEvent.Kind.STRUCTURE_LOST:   # a large explosion: the pooled light (the router has no light hook)
+			var _l: bool = explosion_lights.flash(e.pos if e.pos != Vector3.ZERO else v.pos(e.a), EXPLOSION_COLOR)
 
 
 func _on_pilot_input(input: PilotInput) -> void:
@@ -302,7 +323,7 @@ func _rebuild() -> void:
 		_build_planet()
 	entity_pool.invalidate()
 	entity_pool.clear_local_override()
-	for n: Node in [trails, decals, vfx_pool, debris, vfx_b]:
+	for n: Node in [trails, decals, vfx_pool, debris, vfx_b, explosion_lights]:
 		n.queue_free()
 	_build_effects()
 	_adopt_world()
@@ -326,6 +347,8 @@ func _publish_quality() -> void:
 
 func _exit_tree() -> void:
 	if quality != null:
+		if quality.tier_changed.is_connected(_on_tier_changed):
+			quality.tier_changed.disconnect(_on_tier_changed)
 		quality.unbind_live()
 
 

@@ -9,6 +9,8 @@ var _c: ContentSet
 
 func before_test() -> void:
 	_c = Ai16Kit.content()
+	if ContentDB.content_set() == null:   # QuickFly / RtsParams read the autoload
+		assert_bool(ContentDB.load_all().ok).is_true()
 	_dev = auto_free(DevMatch.new()) as DevMatch
 	_dev.auto_start = false
 	add_child(_dev)
@@ -57,6 +59,7 @@ func test_core_shield_dome_shows() -> void:
 
 
 func test_damaged_ship_puffs_smoke() -> void:
+	_frames(5)
 	var cam: Vector3 = _dev.camera.global_position
 	var id: int = _spawn_dart(0, 0, cam.normalized(), cam.length() - Sphere.PLANET_RADIUS - 300.0)   # 300 m in front of the lens
 	assert_int(id).is_not_equal(0)
@@ -198,3 +201,25 @@ class GhostMockView extends SimView:
 
 	func def_id(_id: int) -> int:
 		return 0
+
+
+func test_tier_budget_is_applied_at_start_and_on_a_tier_change() -> void:
+	var mv: MatchView = _dev.match_view
+	assert_int(mv.vfx_b.puffs.live_cap()).is_equal(FrameBudget.puff_cap(mv.tier.raw))
+	assert_int(mv.explosion_lights.cap).is_equal(roundi(Def.num(mv.tier.raw.get("explosion_lights", 0))))
+	var low: QualityTierDef = _c.quality_tiers[0]
+	_dev.quality.tier_changed.emit(low, &"downshift")
+	assert_int(mv.vfx_b.puffs.live_cap()).is_equal(100)
+	assert_int(mv.explosion_lights.cap).is_equal(0)
+	assert_int(mv.vfx_pool.quad_cap).is_equal(roundi(Def.num(low.raw.get("particle_quads_cap", 0))))
+
+
+func test_structure_lost_flashes_an_explosion_light() -> void:
+	var mv: MatchView = _dev.match_view
+	mv.explosion_lights.set_cap(2)
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.STRUCTURE_LOST
+	ev.a = _dev.controller.view().structures()[0]
+	ev.pos = _core_dir() * Sphere.PLANET_RADIUS
+	_inject(ev)
+	assert_int(mv.explosion_lights.active_count()).is_equal(1)

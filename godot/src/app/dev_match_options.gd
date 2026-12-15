@@ -3,7 +3,7 @@ class_name DevMatchOptions extends RefCounted
 ## --bots=3 --difficulty=normal --seed=7`). Flags: `--map`, `--bots` (0..7, slots spread over the map's start slots),
 ## `--difficulty` (bot_profiles tier id), `--seed`, `--hud=0` (clean footage: HudRoot hidden), `--warp=<ticks>` (sim ticks
 ## run before the first frame), `--possess=dart|crawler` (possess the first own one as soon as it exists), `--alt=<m>`
-## (orbit altitude), `--reduced=1` (06 s10 reduced motion: view effects and camera), `--frames=<n>` / `--seconds=<s>` (print the frame p50 / p95 and quit), `--shot=<png>` (saved at the end).
+## (orbit altitude), `--stage=1` (screenshot staging), `--reduced=1` (06 s10 reduced motion: view effects and camera), `--frames=<n>` / `--seconds=<s>` (print the frame p50 / p95 and quit), `--shot=<png>` (saved at the end).
 
 const BOT_SLOTS: Array[int] = [4, 2, 6, 1, 5, 3, 7]   ## spread around the cradle ring, opposite of slot 0 first
 const LOCAL_SLOT: int = 0
@@ -15,6 +15,7 @@ var difficulty: StringName = &"normal"
 var seed_value: int = 1
 var hud: bool = true
 var reduced: bool = false
+var stage: bool = false   ## `--stage=1`: stage a damaged Dart, an alert and a ghost for a screenshot
 var warp_ticks: int = 0
 var possess: StringName = &""
 var altitude_m: float = OrbitController.HOME_ALTITUDE
@@ -39,6 +40,8 @@ static func parse(args: PackedStringArray) -> DevMatchOptions:
 				o.seed_value = int(v)
 			"hud":
 				o.hud = v != "0"
+			"stage":
+				o.stage = v != "0"
 			"reduced":
 				o.reduced = v != "0"
 			"warp":
