@@ -7,7 +7,10 @@ extends GdUnitTestSuite
 func _host(ore_left: int) -> CommanderHost:
 	var w: SimWorld = Ai23Kit.world(26, &"cradle", false)
 	var st: Vector3 = w.view().stockpile(0)
-	assert_bool(w.economy().economy.try_spend(0, int(st.x) - ore_left, 0)).is_true()
+	if int(st.x) > ore_left:
+		assert_bool(w.economy().economy.try_spend(0, int(st.x) - ore_left, 0)).is_true()
+	else:
+		w.economy().economy.credit(0, ore_left - int(st.x), 0)
 	var h: CommanderHost = Ai23Kit.commander().host
 	h.bind_think(w.view(), null, null, 0, 0, 3, PackedInt32Array())
 	return h
