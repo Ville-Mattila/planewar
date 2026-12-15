@@ -608,6 +608,10 @@
           "type": "integer",
           "minimum": 1
         },
+        "roster_reserve_ore": {
+          "type": "number",
+          "minimum": 0
+        },
         "max_sites": {
           "type": "integer",
           "minimum": 1
@@ -737,6 +741,7 @@
         "expand_timeout_s",
         "ships_per_pad",
         "max_sites",
+        "roster_reserve_ore",
         "max_rejects",
         "reject_cool_s",
         "tower_pressure",

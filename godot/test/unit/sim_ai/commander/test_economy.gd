@@ -44,6 +44,7 @@ func test_params_from_the_shipped_block() -> void:
 	assert_float(p.power_stop).is_equal_approx(1.6, 1e-6)
 	assert_int(p.tower_low).is_equal(_def(&"autocannon_turret"))
 	assert_int(p.storage_full_ticks).is_equal(30 * HZ)
+	assert_float(p.roster_reserve_ore).is_equal_approx(300.0, 1e-6)
 	for k: String in EconomyParams.KEYS:
 		var b: Dictionary = _block()
 		b.erase(k)
