@@ -10,7 +10,7 @@ class_name NetSimViewFactory extends SimViewFactory
 
 const U8_QUANTUM: float = 1.0 / 255.0
 const BOOST_QUANTUM: float = 1.0 / 63.0   # GD-46: pilot block boost byte, bits 2-7
-const U8_FIELDS: PackedStringArray = ["hp01", "flip_cooldown01", "supply01", "production_progress01"]
+const U8_FIELDS: PackedStringArray = ["hp01", "flip_cooldown01", "supply01", "production_progress01", "shield01"]
 var _barrel_quantum: float = SimViewContract.EPS   # NET-61: (max - min) / 255 of the widest barrel def in the scene's content
 const _EXEMPT: PackedStringArray = [
 	# The scene's wreck is not visible to team 0 (visible_to(0, wreck) is false in the clause itself), so a team-0
@@ -23,8 +23,9 @@ const _EXEMPT: PackedStringArray = [
 	"overlay", "cargo", "cargo_kind", "link",
 	# TEAM_DETAIL sources (04 s3.7 rows supply01, pads, orders, factories): NET-39.
 	"supply01", "pad_occupant", "order_head", "order_issuer", "auto_replenish_target",
-	# GD-38 / GD-41: inherit -1.0 until a codec carries dome charge / wreck ore (04 s5.6 "return the def default").
-	"shield01", "wreck_ore", "wreck_life_s",
+	# NET-66: wreck_ore is received for a visible wreck only (the scene's is not; parity in test/net/test_wreck_shield_parity.gd);
+	# shield01 is replicated (a dome byte, within one 1 / 255 quantum) and no longer exempt. wreck_life_s: still -1.0 (R0 A-186.2, no wire source).
+	"wreck_ore", "wreck_life_s",
 	# Other teams' vision and TEAM_STATE are not sent to this client (04 s3.7 "Unknown when: other teams").
 	"visible_enemy_ships", "stockpile", "unit_count",
 	# NET-39 (R0 B.22 A-111: net may name the types now; the TEAM_DETAIL / TEAM_STATE player rows are NET-39's).

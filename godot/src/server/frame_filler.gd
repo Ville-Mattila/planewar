@@ -99,13 +99,13 @@ func _fill_entity(st: EntityStore, view: SimView, s: int, r: int) -> void:
 	var sim_flags: int = st.flags[s]
 	var bits: int = Codec.FLAG_DOCKED if (sim_flags & EntityStore.F_DOCKED) != 0 else 0
 	if _cls_c[s] != 0:
-		bits |= ClassFlags.bit(defs, d, s, st.cargo[s], sim_flags)
+		bits |= ClassFlags.bit(defs, d, s, st.cargo[s], sim_flags, defs.dome[d] != 0 and view.shield01(EntityId.make(s, g)) > 0.0)
 	var c: Vector4 = _rot_c[s]
 	frame.set_entity(r, s, st.pos[s], st.vel[s], Quaternion(c.x, c.y, c.z, c.w), _hp01_c[s],
 			Codec.make_flags(st.control_state[s], bits), team, st.ai_tag[s], false, _vis_c[s] | st.visible_mask[s])
 	frame.gen[r] = g
 	# N11 / A-156 on every row; a def without a barrel has elevation 0.0 in the view and barrel_byte -1 (no byte).
-	var e: float = view.barrel_elevation(EntityId.make(s, g)) if _bar_c[s] != 0 else 0.0
+	var e: float = (view.shield01(EntityId.make(s, g)) if defs.dome[d] != 0 else view.barrel_elevation(EntityId.make(s, g))) if _bar_c[s] != 0 else 0.0
 	frame.set_barrel(r, defs.barrel_byte(d, e))
 	_row_of[s] = r
 
@@ -121,8 +121,8 @@ func _new_entry(st: EntityStore, s: int, g: int, d: int, team: int) -> void:
 	_hp_c[s] = _HP_NONE
 	_vis_c[s] = (1 << team) if team < SnapshotCodec.TEAM_MAX else 0
 	var valid: bool = defs.valid(d)
-	_cls_c[s] = 1 if valid and (defs.hauler[d] != 0 or defs.kind_of(d, s) == NetSimView.K_WRECK) else 0
-	_bar_c[s] = 1 if valid and defs.barrel_def[d] != 0 else 0
+	_cls_c[s] = 1 if valid and (defs.hauler[d] != 0 or defs.dome[d] != 0 or defs.kind_of(d, s) == NetSimView.K_WRECK) else 0
+	_bar_c[s] = 1 if valid and defs.held_def[d] != 0 else 0
 
 
 func _fill_projectile(ps: ProjectileStore, i: int, r: int) -> void:

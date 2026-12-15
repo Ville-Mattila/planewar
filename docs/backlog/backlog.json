@@ -4814,7 +4814,8 @@
       "R0 C2-25",
       " 04 NET-42"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-66 (#298) review: tools/replay_inspect.py and net/replay/MODULE.md (l.55) take the dome def ids as well as barrel defs (NetDefs.held_def) so real v5 replays parse; rename test_protocol_version_is_4 to match PROTOCOL_VERSION 5"
   },
   {
     "id": "NET-43",
@@ -10428,7 +10429,10 @@
       "godot/src/net/MODULE.md",
       "godot/src/sim/MODULE.md SimView"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 298,
+    "notes": "NetSimView wreck_ore + shield01 fraction, PROTOCOL_VERSION 5"
   },
   {
     "id": "UX-69",
