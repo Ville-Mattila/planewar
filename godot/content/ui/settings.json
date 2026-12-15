@@ -1,0 +1,499 @@
+{
+ "_doc": "docs/06 s8 Settings tabs, A11Y-06/12/15, R0 C2-36 (UX-28). One entry per persisted setting: kind bool | choice | range | layout | action (no value). ranked_lock = shown disabled with a reason while the match is ranked (06 s3.6 Tiers, s7.9). sync=false keeps a device-local setting out of the settings.client blob (default true); blob names the 04 s10.3 top-level field. choice options are ids (locale key ui.settings.opt.<key>.<id>); 'auto' on an assist means the input class default. max_blob_bytes is the 04 s10.3 cap for settings.client. tab_col_du, settings_name_col_du, settings_value_col_du and settings_pct_col_du are the Settings screen column widths in du.",
+ "path": "user://settings/settings.cfg",
+ "file_version": 1,
+ "max_blob_bytes": 8192,
+ "step_nudge_du": 8,
+ "tabs": [
+  "gameplay",
+  "controls",
+  "touch",
+  "camera",
+  "graphics",
+  "audio",
+  "accessibility",
+  "language",
+  "account",
+  "about"
+ ],
+ "tab_col_du": 150,
+ "settings_name_col_du": 150,
+ "settings_value_col_du": 150,
+ "settings_pct_col_du": 44,
+ "entries": [
+  {
+   "key": "assist_tier",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "raw",
+    "standard",
+    "full"
+   ],
+   "ranked_lock": true,
+   "blob": "assist_tier_override"
+  },
+  {
+   "key": "steer",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "direct",
+    "arcade",
+    "mouse_aim"
+   ]
+  },
+  {
+   "key": "auto_level",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "on",
+    "off"
+   ],
+   "ranked_lock": true
+  },
+  {
+   "key": "auto_dock",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "on",
+    "off"
+   ],
+   "ranked_lock": true
+  },
+  {
+   "key": "auto_throttle",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "on",
+    "off"
+   ],
+   "ranked_lock": true
+  },
+  {
+   "key": "cruise",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "on",
+    "off"
+   ],
+   "ranked_lock": true
+  },
+  {
+   "key": "bomb_release",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "on",
+    "off"
+   ],
+   "ranked_lock": true
+  },
+  {
+   "key": "aim_assist_strength",
+   "tab": "gameplay",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05,
+   "ranked_lock": true
+  },
+  {
+   "key": "invert_pitch",
+   "tab": "gameplay",
+   "kind": "bool",
+   "default": false
+  },
+  {
+   "key": "adjutant",
+   "tab": "gameplay",
+   "kind": "choice",
+   "default": "off",
+   "options": [
+    "off",
+    "economy",
+    "full"
+   ],
+   "ranked_lock": true
+  },
+  {
+   "key": "input_class_override",
+   "tab": "controls",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "pointer",
+    "gamepad",
+    "touch"
+   ],
+   "blob": "input_class_override"
+  },
+  {
+   "key": "sens_kbm",
+   "tab": "controls",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.25,
+   "max": 2.0,
+   "step": 0.05
+  },
+  {
+   "key": "sens_pad",
+   "tab": "controls",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.25,
+   "max": 2.0,
+   "step": 0.05
+  },
+  {
+   "key": "dead_zone_pad",
+   "tab": "controls",
+   "kind": "range",
+   "default": 0.1,
+   "min": 0.0,
+   "max": 0.4,
+   "step": 0.01
+  },
+  {
+   "key": "hold_fire",
+   "tab": "controls",
+   "kind": "choice",
+   "default": "hold",
+   "options": [
+    "hold",
+    "toggle"
+   ]
+  },
+  {
+   "key": "hold_brake",
+   "tab": "controls",
+   "kind": "choice",
+   "default": "hold",
+   "options": [
+    "hold",
+    "toggle"
+   ]
+  },
+  {
+   "key": "hold_free_look",
+   "tab": "controls",
+   "kind": "choice",
+   "default": "hold",
+   "options": [
+    "hold",
+    "toggle"
+   ]
+  },
+  {
+   "key": "hold_paint_select",
+   "tab": "controls",
+   "kind": "choice",
+   "default": "hold",
+   "options": [
+    "hold",
+    "toggle"
+   ]
+  },
+  {
+   "key": "hold_map_peek",
+   "tab": "controls",
+   "kind": "choice",
+   "default": "hold",
+   "options": [
+    "hold",
+    "toggle"
+   ]
+  },
+  {
+   "key": "vibration",
+   "tab": "controls",
+   "kind": "bool",
+   "default": true
+  },
+  {
+   "key": "vibration_intensity",
+   "tab": "controls",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "remap",
+   "tab": "controls",
+   "kind": "action",
+   "default": null
+  },
+  {
+   "key": "touch_layout",
+   "tab": "touch",
+   "kind": "layout",
+   "default": {
+    "mirror": false,
+    "controls": {}
+   },
+   "sync": false
+  },
+  {
+   "key": "fov",
+   "tab": "camera",
+   "kind": "range",
+   "default": 70.0,
+   "min": 60.0,
+   "max": 90.0,
+   "step": 1.0
+  },
+  {
+   "key": "chase_distance",
+   "tab": "camera",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.8,
+   "max": 1.3,
+   "step": 0.05
+  },
+  {
+   "key": "roll_follow",
+   "tab": "camera",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "free_roll",
+   "tab": "camera",
+   "kind": "bool",
+   "default": false
+  },
+  {
+   "key": "heading_mode",
+   "tab": "camera",
+   "kind": "choice",
+   "default": "free",
+   "options": [
+    "free",
+    "north_up"
+   ]
+  },
+  {
+   "key": "edge_pan",
+   "tab": "camera",
+   "kind": "bool",
+   "default": true
+  },
+  {
+   "key": "quality_tier",
+   "tab": "graphics",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "low",
+    "medium",
+    "high"
+   ],
+   "blob": "video_tier"
+  },
+  {
+   "key": "render_scale",
+   "tab": "graphics",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.5,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "fps_cap",
+   "tab": "graphics",
+   "kind": "choice",
+   "default": "60",
+   "options": [
+    "30",
+    "60",
+    "120",
+    "none"
+   ]
+  },
+  {
+   "key": "battery_saver",
+   "tab": "graphics",
+   "kind": "bool",
+   "default": false
+  },
+  {
+   "key": "pip_2d",
+   "tab": "graphics",
+   "kind": "bool",
+   "default": false
+  },
+  {
+   "key": "fullscreen",
+   "tab": "graphics",
+   "kind": "bool",
+   "default": false,
+   "sync": false,
+   "platform": "desktop"
+  },
+  {
+   "key": "vol_master",
+   "tab": "audio",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "vol_music",
+   "tab": "audio",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "vol_sfx",
+   "tab": "audio",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "vol_voice",
+   "tab": "audio",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "vol_alerts",
+   "tab": "audio",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "mono",
+   "tab": "audio",
+   "kind": "bool",
+   "default": false
+  },
+  {
+   "key": "text_scale",
+   "tab": "accessibility",
+   "kind": "range",
+   "default": 1.0,
+   "min": 0.8,
+   "max": 1.5,
+   "step": 0.05
+  },
+  {
+   "key": "colour_preset",
+   "tab": "accessibility",
+   "kind": "choice",
+   "default": "default",
+   "options": [
+    "default",
+    "deuteranopia",
+    "protanopia",
+    "tritanopia",
+    "high_contrast",
+    "relation"
+   ],
+   "blob": "colour_blind_mode"
+  },
+  {
+   "key": "subtitles",
+   "tab": "accessibility",
+   "kind": "bool",
+   "default": true
+  },
+  {
+   "key": "subtitle_size",
+   "tab": "accessibility",
+   "kind": "choice",
+   "default": "m",
+   "options": [
+    "s",
+    "m",
+    "l"
+   ]
+  },
+  {
+   "key": "subtitle_backing",
+   "tab": "accessibility",
+   "kind": "range",
+   "default": 0.6,
+   "min": 0.0,
+   "max": 1.0,
+   "step": 0.05
+  },
+  {
+   "key": "captions",
+   "tab": "accessibility",
+   "kind": "bool",
+   "default": false
+  },
+  {
+   "key": "reduced_motion",
+   "tab": "accessibility",
+   "kind": "bool",
+   "default": false,
+   "blob": "reduced_motion"
+  },
+  {
+   "key": "game_speed",
+   "tab": "accessibility",
+   "kind": "choice",
+   "default": "100",
+   "options": [
+    "100",
+    "75"
+   ]
+  },
+  {
+   "key": "locale",
+   "tab": "language",
+   "kind": "choice",
+   "default": "auto",
+   "options": [
+    "auto",
+    "en",
+    "fi"
+   ],
+   "blob": "locale"
+  }
+ ]
+}

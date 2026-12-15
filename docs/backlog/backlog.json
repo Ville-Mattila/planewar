@@ -2863,8 +2863,11 @@
       "05 s1.3",
       " 05 AI-32"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-189: `DockedMode.leaves` is true at once for a ship DOCKED on a pad that is not a service pad (a `launch_pad` structure), so a released Dart relaunches through the D13 hold and patrols (05 s2.5, SC-18) and the Shipyard socket is free for the next ship; the Bomber's order rule is unchanged; test: release on the Shipyard pad -> LAUNCHED within `launch_hold_s` plus one think, no rally `MOVE`; update GD-62's test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_brain (it pins the old behaviour)"
+    "status": "done",
+    "acceptance_append": "; R0 A-189: `DockedMode.leaves` is true at once for a ship DOCKED on a pad that is not a service pad (a `launch_pad` structure), so a released Dart relaunches through the D13 hold and patrols (05 s2.5, SC-18) and the Shipyard socket is free for the next ship; the Bomber's order rule is unchanged; test: release on the Shipyard pad -> LAUNCHED within `launch_hold_s` plus one think, no rally `MOVE`; update GD-62's test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_brain (it pins the old behaviour)",
+    "merged": "2026-12-15",
+    "pr": 299,
+    "notes": "debug overlay data; A-189 by appended DockedMode.leaves_launch_pad"
   },
   {
     "id": "AI-33",
@@ -3120,7 +3123,7 @@
       " 06 s8"
     ],
     "status": "todo",
-    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked; UX-25 remainder (PR #280, orchestrator 2026-12-12): ScreenFlow routes the six UX-25 static screens (main_menu, setup_skirmish, campaign, briefing, replays, about) with their enter args; ScreenId gains ABOUT appended at the end (append-only); TA-31 (PR #292): host QualityManager.start_benchmark in the pre-warm window and feed apply_prefs from the settings store - call apply_prefs only when the quality setting itself changes (it clears the session downshift cap, so calling it on every settings save would undo a downshift)"
+    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked; UX-25 remainder (PR #280, orchestrator 2026-12-12): ScreenFlow routes the six UX-25 static screens (main_menu, setup_skirmish, campaign, briefing, replays, about) with their enter args; ScreenId gains ABOUT appended at the end (append-only); TA-31 (PR #292): host QualityManager.start_benchmark in the pre-warm window and feed apply_prefs from the settings store - call apply_prefs only when the quality setting itself changes (it clears the session downshift cap, so calling it on every settings save would undo a downshift); from UX-28 (#300): ScreenFlow registers settings.tscn under ScreenId.SETTINGS and routes its five signals; boot calls SettingsModel.load_file(), bind(quality, match), snapshot() and applies text_scale, audio, game_speed and fps (quality_tier through QualityManager.apply_prefs)"
   },
   {
     "id": "UX-03",
@@ -3205,7 +3208,7 @@
       " 06 UX-06"
     ],
     "status": "todo",
-    "acceptance_append": "; registers the ux_* InputMap actions in project.godot and sets gestures.stick_zone / fire_zone so UX-04 touch flight is live (test: a synthetic touch drag moves PilotInput)"
+    "acceptance_append": "; registers the ux_* InputMap actions in project.godot and sets gestures.stick_zone / fire_zone so UX-04 touch flight is live (test: a synthetic touch drag moves PilotInput); from UX-28 (#300): the touch HUD places its controls through TouchLayout.rect_of over content/ui/touch_layout.json; in-PR input lane grant: the input mappers read sensitivity, dead-zone, hold/toggle, vibration, aim-assist strength and input_class_override from the SettingsModel snapshot, one test per setting"
   },
   {
     "id": "UX-07",
@@ -3638,7 +3641,10 @@
       " R0 C2-36",
       " 06 UX-28"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 300,
+    "notes": "settings screens, SettingsModel, touch layout editor"
   },
   {
     "id": "FEAT-36",
@@ -3946,7 +3952,10 @@
       " 03 s13",
       " 07 ART-19"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 297,
+    "notes": "FrameBudget, ExplosionLights, puff cap"
   },
   {
     "id": "ART-20",
@@ -3963,7 +3972,10 @@
       "07 s7",
       " 07 ART-20"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 302,
+    "notes": "UI icon set, atlas builder, icons.json schema"
   },
   {
     "id": "ART-21",
@@ -4708,7 +4720,8 @@
       " R0 C3-15",
       " 04 NET-36"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from UX-28 (#300): wire settings_put to SettingsModel.push_requested and feed the stored settings.client blob to SettingsModel.pull (last-write-wins by updated_at, guests never sync, 8 KB cap already enforced)"
   },
   {
     "id": "NET-37",
@@ -10437,6 +10450,6 @@
       "docs/06-platforms-input-ux.md s5"
     ],
     "status": "todo",
-    "acceptance_append": "; MatchView/dev_match calls EconomyManager.set_sun with the moving sun direction (AI-25 assumed a fixed sun)"
+    "acceptance_append": "; MatchView/dev_match calls EconomyManager.set_sun with the moving sun direction (AI-25 assumed a fixed sun); from ART-19 (#297): call FrameBudget.apply(tier.raw, vfx_pool, vfx_set_b.puffs, explosion_lights) at start and on every tier change and ExplosionLights.flash on large explosions; one puff-cap path only: add puff_cap 300 to the MEDIUM and HIGH rows of quality_tiers.json and drop QualityBudget.DEFAULT_PUFF_CAP (100) so neither default exists"
   }
 ]

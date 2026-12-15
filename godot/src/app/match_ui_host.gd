@@ -1,0 +1,175 @@
+class_name MatchUiHost extends Node
+## UX-69 (06 s7.4 / s7.6, R0 C3-21): hosts the UX-23 parts of a running match. Every ALERT `SimEvent` of every sim tick goes
+## to the `AlertFeed` (its `AlertFeedView` is refreshed at 4 Hz; a row tap runs `AlertJump.plan` and moves the camera through
+## `CameraRig.jump_to`; in Chase the plan is a PiP request, `pip_requested`). A `GhostWatcher` turns the viewer's visibility
+## losses into ROSTER_REMOVE(OUT_OF_VISION) for the `GhostTracker`, drawn by `GhostMarkers`. After the UX-67 death cam hands
+## back (`CameraRig.death_cam_done`) the `ReembodimentChooserView` opens for the dead unit's class; its choice possesses the
+## nearest unit of that class or puts the camera over the Core (Commander for CORE, Tactical for the default / Roster, which has
+## no screen yet). Quick Fly is the `Intents.QUICK_FLY` input action: the best own ship is possessed through the controller
+## (so the possess move plays), or `toast` says there is none. Clock: `now_s` runs with the match (not while paused).
+
+signal pip_requested(pos: Vector3, seconds: float)
+signal toast(text: String)
+
+const FEED_PERIOD_S: float = 0.25      ## 4 Hz
+const GHOST_EVERY_TICKS: int = 3
+const FEED_POS: Vector2 = Vector2(0.0, 72.0)   ## du, under the status row of the Chase HUD
+const CHOOSER_POS: Vector2 = Vector2(320.0, 80.0)
+const FEED_SCENE: String = "res://scenes/ui/alert_feed.tscn"
+const CHOOSER_SCENE: String = "res://scenes/ui/reembodiment_chooser.tscn"
+
+var controller: MatchController = null
+var content: ContentSet = null
+var rig: CameraRig = null
+var feed_view: AlertFeedView = null
+var chooser_view: ReembodimentChooserView = null
+var watcher: GhostWatcher = null
+var markers: GhostMarkers = null
+var now_s: float = 0.0
+var last_jump: AlertJump = null
+var jumps: int = 0
+
+var _since_feed: float = 0.0
+var _last_def: int = -1
+
+
+## `hud_root` hosts the two widgets, `world` the ghost rings (any Node3D of the match).
+func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3D, p_content: ContentSet) -> void:
+	controller = mc
+	content = p_content
+	rig = p_rig
+	feed_view = (load(FEED_SCENE) as PackedScene).instantiate() as AlertFeedView
+	feed_view.position = FEED_POS
+	hud_root.add_child(feed_view)
+	chooser_view = (load(CHOOSER_SCENE) as PackedScene).instantiate() as ReembodimentChooserView
+	chooser_view.position = CHOOSER_POS
+	hud_root.add_child(chooser_view)
+	watcher = GhostWatcher.new(mc.setup.slot_of(mc.local_slot()).team)
+	markers = GhostMarkers.new()
+	markers.tracker = watcher.tracker
+	world.add_child(markers)
+	var _a: int = mc.ticked.connect(_on_ticked)
+	var _b: int = mc.possession_changed.connect(_on_possession)
+	var _c: int = mc.router.intent.connect(_on_intent)
+	var _d: int = feed_view.jump_requested.connect(on_jump)
+	var _e: int = rig.death_cam_done.connect(_on_death_cam_done)
+	var _f: int = chooser_view.chooser.chosen.connect(_on_chosen)
+	if hud_root is HudRoot:
+		var _g: int = (hud_root as HudRoot).profile_changed.connect(feed_view.set_profile)
+		feed_view.set_profile((hud_root as HudRoot).profile)
+
+
+func _process(delta: float) -> void:
+	if controller == null or controller.is_paused():
+		return
+	now_s += delta
+	_since_feed += delta
+	if _since_feed >= FEED_PERIOD_S:
+		_since_feed = 0.0
+		feed_view.refresh(now_s)
+	markers.update(now_s)
+
+
+func _on_ticked(tick: int) -> void:
+	for e: SimEvent in controller.events():
+		var item: AlertItem = feed_view.feed.on_event(e, now_s)
+		if item != null and feed_view.is_node_ready():
+			feed_view.refresh(now_s)
+	if tick % GHOST_EVERY_TICKS == 0:
+		watcher.observe(controller.view(), now_s)
+
+
+# --- alert jump ------------------------------------------------------------------------------------------------------
+
+## A row was tapped (06 s7.4): Tactical / Commander jump, the Chase PiP, or the peek safety release and then the jump.
+func on_jump(item: AlertItem) -> void:
+	var core: int = _own_core()
+	var core_pos: Vector3 = controller.view().pos(core) if core != 0 else Vector3.ZERO
+	var ctx: AlertJump.Context = AlertJump.Context.CHASE
+	match rig.tier:
+		CameraRig.Tier.TACTICAL:
+			ctx = AlertJump.Context.TACTICAL
+		CameraRig.Tier.COMMANDER:
+			ctx = AlertJump.Context.COMMANDER
+	last_jump = AlertJump.plan(item, ctx, core_pos, core)
+	jumps += 1
+	match last_jump.action:
+		AlertJump.Action.PIP:
+			pip_requested.emit(last_jump.pos, last_jump.pip_s)
+		AlertJump.Action.RELEASE_THEN_JUMP:
+			var _r: CommandResult = controller.release()
+			_jump(last_jump.pos)
+		_:
+			_jump(last_jump.pos)
+
+
+func _jump(pos: Vector3) -> void:
+	if pos != Vector3.ZERO:
+		rig.jump_to(pos.normalized())
+
+
+func _own_core() -> int:
+	var def: int = _core_def()
+	return DevMatchPick.own_structure(controller.view(), controller.local_slot(), def)
+
+
+# --- re-embodiment chooser -------------------------------------------------------------------------------------------
+
+func _on_possession(id: int) -> void:
+	if id != 0:
+		_last_def = controller.view().def_id(id)
+
+
+func _on_death_cam_done(wreck: Vector3) -> void:
+	if _last_def < 0:
+		return
+	var team: int = controller.setup.slot_of(controller.local_slot()).team
+	chooser_view.unit_name = _def_name(_last_def)
+	chooser_view.open(controller.view(), controller.local_slot(), team, _last_def, wreck)
+
+
+func _on_chosen(choice: ReembodimentChooser.Choice, _cmd: Command) -> void:
+	var chooser: ReembodimentChooser = chooser_view.chooser
+	if choice == ReembodimentChooser.Choice.SAME_CLASS and chooser.same_class_id >= 0:
+		var _r: CommandResult = controller.possess(chooser.same_class_id)
+		return
+	var core: int = _own_core()
+	if core == 0:
+		return
+	var alt: float = CameraIntentDriver.COMMANDER_SNAP_ALTITUDE if choice == ReembodimentChooser.Choice.CORE else OrbitController.HOME_ALTITUDE
+	rig.jump_to(controller.view().pos(core).normalized(), alt)
+
+
+func _core_def() -> int:
+	var d: int = content.entity_index.get(&"core", -1)
+	return d
+
+
+func _def_name(def: int) -> String:
+	for k: StringName in content.entity_index:
+		if content.entity_index[k] == def:
+			return String(k).replace("_", " ").capitalize()
+	return ""
+
+
+# --- Quick Fly -------------------------------------------------------------------------------------------------------
+
+func _on_intent(kind: StringName, _payload: Dictionary) -> void:
+	if kind == Intents.QUICK_FLY:
+		var _id: int = quick_fly()
+
+
+## 06 s7.6: possesses the best own ship no human flies; 0 and a toast when there is none.
+func quick_fly() -> int:
+	var v: SimView = controller.view()
+	var team: int = controller.setup.slot_of(controller.local_slot()).team
+	var core: int = _own_core()
+	var focus: Vector3 = rig.orbit.controller.d_f * Sphere.PLANET_RADIUS if rig.tier != CameraRig.Tier.CHASE else v.pos(controller.possessed_id)
+	if core != 0 and focus == Vector3.ZERO:
+		focus = v.pos(core)
+	var id: int = QuickFly.pick(v, team, focus)
+	if id < 0:
+		toast.emit(tr(&"ui.quickfly.none"))
+		return 0
+	var _r: CommandResult = controller.possess(id)
+	return id

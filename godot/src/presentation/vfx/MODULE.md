@@ -120,6 +120,8 @@ const FIRE_COLOR: Color = Color(1.0, 0.55, 0.2)
 var emitted: int = 0
 func setup_puffs(p_capacity: int = CAPACITY) -> void
 func live_count() -> int
+func set_live_cap(n: int) -> void
+func live_cap() -> int
 func emit(pos: Vector3, step: int) -> void
 func observe(view: SimView, ids: PackedInt32Array, cam_pos: Vector3, delta: float, thresholds: PackedFloat32Array) -> int
 func update(delta: float) -> void
@@ -147,6 +149,36 @@ func hide_dome(key: int) -> void
 func ripple(key: int, hit: Vector3) -> bool
 func update(delta: float, cam_pos: Vector3) -> int
 func sync(view: SimView, ids: PackedInt32Array, radius_by_def: Dictionary) -> int
+
+class_name ExplosionLights extends Node3D   # ART-19: pooled OmniLight3D, tier explosion_lights 0 / 2 / 4
+const MAX_NODES: int = 4
+const ENERGY: float = 3.0
+const LIFE_S: float = 0.3
+const RANGE_M: float = 120.0
+var cap: int = 0
+func setup(max_nodes: int = MAX_NODES) -> void
+func set_cap(n: int) -> void
+func capacity() -> int
+func active_count() -> int
+func flash(pos: Vector3, color: Color = Color.WHITE) -> bool
+func update(delta: float) -> void
+
+class_name FrameBudget extends RefCounted   # ART-19: 07 s5.3 triangle sum per tier row; applies the art-side tier knobs
+const TERRAIN_CHUNK_TRIS: int = 2048
+const LOD0_UNITS: int = 20
+const LOD0_TRIS: int = 700
+const LOD1_UNITS: int = 60
+const LOD1_TRIS: int = 320
+const FAR_UNITS: int = 70
+const FAR_TRIS: int = 48
+const STRUCTURE_TRIS: int = 36000
+const PROP_TRIS: int = 40000
+const PROJECTILE_DEBRIS_TRIS: int = 5000
+const TRIS_PER_QUAD: int = 2
+const MOBILE_TRI_LIMIT: int = 305000
+static func triangle_sum(raw: Dictionary) -> int
+static func puff_cap(raw: Dictionary) -> int
+static func apply(raw: Dictionary, pool: VfxPool, puffs: SmokePuffPool, lights: ExplosionLights) -> void
 
 class_name SpanBeamPool extends Node3D
 enum Tone { FUEL, AMMO, REPAIR, TETHER }
@@ -245,10 +277,11 @@ func update(view: SimView, ships: PackedInt32Array, structures: PackedInt32Array
 - V11 (ART-16): `VfxPool` never holds more than `VfxBudget.cap(id)` live effects of one id (the oldest of that id is recycled) and never more than `quad_cap` live particle quads (`VfxBudget.quads` per effect; tier cap 500 / 1,000 / 2,000, 07 s6); a spawn the budget cannot take returns false and counts in `dropped`. `DebrisPool` holds <= 200 chunks (3 MultiMeshes), analytic gravity, no physics engine, fixed RNG seed.
 
 - V12 (ART-17): the shield dome shows front faces from outside and back faces only while the camera is inside it (`ShieldDomePool.is_inside`, 1 m hysteresis); alpha <= 0.25; <= 8 domes, 4 ripples each. The puff ring holds <= `puff_cap` puffs; spans <= 8; scaffold cages <= 60. Reduced motion (`reduced_motion` on router, domes, spans, sway, ease): static possess pulse / alert ring (0.3 s), no hex scroll, frozen ripples and beam scroll, no tether sway, no wreck ease. A wreck released from a tow is drawn from its last towed pose and eased to the sim rest pose over `WreckEase.EASE_S` (R0 A-179). Hover dust below `HoverDust.HOVER_ALT_M` (15 m).
+- V13 (ART-19): `FrameBudget.apply(tier.raw, pool, puffs, lights)` is the one place the art-side tier rows land: `quad_cap` 500 / 1,000 / 2,000, puff ring 100 (LOW) / 300 (every row carries `puff_cap`; a row without it is an error and leaves the ring size alone), `ExplosionLights.cap` 0 / 2 / 4 (never above the nodes allocated at match start; shadows off). The 07 s5.3 LOW scene sums <= 305 k triangles (`FrameBudget.triangle_sum`).
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_weapon_vfx_driver.gd` (ART-42). Demo/screenshot: `godot/scenes/presentation/vfx/weapon_vfx_demo.tscn` (`-- --frames=N --shot=<png>`). Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (indicative, dev box; pinned-runner row is ART-41): saturated 2,000-quad stress (`peak_quads == quad_cap`, 200 debris chunks, 700 slots) adds p50 3.36 / 3.74 / 3.80 ms over the empty scene in three A/B runs, i.e. over the 2 ms gate on this box (Ryzen AI 9 HX 370, RTX 5070 Laptop); not tuned to pass.
+`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_weapon_vfx_driver.gd` (ART-42), `godot/test/unit/presentation/test_frame_budget.gd` (ART-19). Demo/screenshot: `godot/scenes/presentation/vfx/weapon_vfx_demo.tscn` (`-- --frames=N --shot=<png>`). Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (indicative, dev box; pinned-runner row is ART-41): saturated 2,000-quad stress (`peak_quads == quad_cap`, 200 debris chunks, 700 slots) adds p50 3.36 / 3.74 / 3.80 ms over the empty scene in three A/B runs, i.e. over the 2 ms gate on this box (Ryzen AI 9 HX 370, RTX 5070 Laptop); not tuned to pass.
 
 ## How to add X
 

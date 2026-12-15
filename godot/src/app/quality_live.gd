@@ -4,7 +4,7 @@ class_name QualityLive extends RefCounted
 ## scheduler reconfigured, moon material parameter), entity view cap and icon band (`EntityViewConfig` shared
 ## with the pool), projectile pool, trails, particle quad cap. Pools and chunk slots are allocated for the tier the
 ## match started at and are never grown, so this only ever lowers (or restores up to) that allocation.
-## Local lights, explosion lights and the puff cap have no consumer yet: they are published as `QualityBudget`.
+## Local lights are published as `QualityBudget`; the quad cap, puff ring and explosion lights land in `FrameBudget.apply` (`MatchView.apply_budget`, ART-19).
 
 
 ## Writes `tier` into the live configs. Any argument may be null (skipped).
