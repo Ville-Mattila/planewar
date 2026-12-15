@@ -28,3 +28,28 @@ func test_from_dict_reads_overrides_and_the_deck_row_is_in_medium() -> void:
 		if t.id == &"medium":
 			assert_float(Def.num(t.raw.get("scaling_3d_scale_deck"))).is_equal(1.0)
 			assert_int(roundi(Def.num(t.raw.get("deck_native_height_px")))).is_equal(800)
+
+
+func _fields(b: QualityBenchmarkDef) -> Array:
+	return [b.duration_s, b.chunk_count, b.chunk_depth, b.icon_count, b.builds_per_frame, b.warmup_frames, b.p90_high_ms,
+		b.p90_medium_ms, b.p90_high_phone_ms, b.min_cores_high, b.downshift_window_s, b.downshift_over_factor, b.downshift_sustain_s]
+
+
+## R0 A-190: the block is optional; the code defaults are pinned to the shipped file so the two cannot drift.
+func test_absent_block_keeps_defaults_equal_to_the_shipped_file() -> void:
+	var shipped: Array = _fields(Ai16Kit.content().quality_benchmark)
+	assert_array(_fields(QualityBenchmarkDef.new())).is_equal(shipped)
+	assert_array(_fields(QualityBenchmarkDef.from_dict({}))).is_equal(shipped)
+	var texts: Dictionary = {}
+	for f: String in DirAccess.get_files_at(FlightTestKit.REAL_DEFS_DIR):
+		if f.ends_with(".json"):
+			texts[f] = FileAccess.get_file_as_string(FlightTestKit.REAL_DEFS_DIR + f)
+	var parsed: Variant = JSON.parse_string(str(texts["quality_tiers.json"]))
+	var top: Dictionary = parsed
+	assert_bool(top.erase("benchmark")).is_true()
+	texts["quality_tiers.json"] = JSON.stringify(top)
+	var set: ContentSet = ContentLoader.build(texts, {})
+	assert_array(set.errors).is_empty()
+	assert_bool(set.ok()).is_true()
+	assert_array(_fields(set.quality_benchmark)).is_equal(shipped)
+	assert_int(set.quality_tiers.size()).is_equal(3)
