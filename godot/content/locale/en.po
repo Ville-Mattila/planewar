@@ -1615,10 +1615,9 @@ msgstr "Start"
 msgid "ui.setup.title"
 msgstr "Skirmish setup"
 
-<<<<<<< HEAD
 msgid "ui.start.tap"
 msgstr "Tap to start"
-=======
+
 msgid "ui.touch.ctl.bomb"
 msgstr "Bomb"
 
@@ -1672,4 +1671,3 @@ msgstr "Some controls are closer than {gap} du."
 
 msgid "ui.touch.too_many_right"
 msgstr "At most 7 controls fit on the right half."
->>>>>>> origin/main

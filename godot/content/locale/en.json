@@ -303,7 +303,6 @@
   "ui.choose.roster": "Roster",
   "ui.choose.timer": "{s} s",
   "ui.quickfly.none": "No ship available to fly",
-<<<<<<< HEAD
   "ui.boot.title": "PLANEWAR",
   "ui.boot.state.loading_core": "Loading game data",
   "ui.boot.state.loading_map_pack": "Loading maps",
@@ -316,8 +315,7 @@
   "ui.age.year_hint": "Year, for example 1990",
   "ui.age.confirm": "Continue",
   "ui.age.lang.en": "English",
-  "ui.age.lang.fi": "Suomi"
-=======
+  "ui.age.lang.fi": "Suomi",
   "ui.settings.title": "Settings",
   "ui.settings.back": "Back",
   "ui.settings.reset_tab": "Reset tab",
@@ -478,5 +476,4 @@
   "ui.touch.opacity": "Opacity",
   "ui.touch.too_many_right": "At most 7 controls fit on the right half.",
   "ui.touch.too_close": "Some controls are closer than {gap} du."
->>>>>>> origin/main
 }
