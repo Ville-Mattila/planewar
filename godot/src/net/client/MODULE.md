@@ -59,16 +59,16 @@ func index_of(id: int) -> int;  func entry_of(id: int) -> int;  func live(i: int
 func alive(id: int) -> bool;  func pos(id: int) -> Vector3;  func vel(id: int) -> Vector3;  func basis(id: int) -> Basis;  func def_id(id: int) -> int;  func owner(id: int) -> int;  func team(id: int) -> int
 func hp01(id: int) -> float;  func fuel01(id: int) -> float;  func ammo(id: int) -> int;  func bombs(id: int) -> int;  func rockets(id: int) -> int;  func control_state(id: int) -> int;  func possessor(id: int) -> int
 func ai_tag(id: int) -> int;  func flags(id: int) -> int;  func radius(id: int) -> float;  func def_kind(id: int) -> int;  func boost_state(id: int) -> int;  func boost_cooldown01(id: int) -> float;  func flip_cooldown01(id: int) -> float;  func dock_state(id: int) -> int
-func service_progress(id: int) -> Vector3;  func service_state(id: int) -> int;  func barrel_elevation(id: int) -> float;  func incoming_rockets(id: int) -> int;  func tick() -> int;  func match_clock_s() -> float;  func terrain_height(dir: Vector3) -> float
+func service_progress(id: int) -> Vector3;  func service_state(id: int) -> int;  func barrel_elevation(id: int) -> float;  func shield01(id: int) -> float;  func wreck_ore(id: int) -> float;  func incoming_rockets(id: int) -> int;  func tick() -> int;  func match_clock_s() -> float;  func terrain_height(dir: Vector3) -> float
 func ships() -> PackedInt32Array;  func structures() -> PackedInt32Array;  func wrecks() -> PackedInt32Array;  func visible_ids(t: int) -> PackedInt32Array;  func visible_to(t: int, id: int) -> bool
 func visible_enemy_ships(t: int, out: PackedInt32Array) -> int;  func ids_in_cell(cell: int) -> PackedInt32Array;  func ids_near(p: Vector3, r: float, mask: int) -> PackedInt32Array;  func projectiles_near(p: Vector3, r: float, team_mask: int) -> PackedInt32Array
 func nearest_friendly_pad(id: int) -> int;  func tech_available(t: int, d: int) -> bool;  func stockpile(t: int) -> Vector3;  func stockpile_cap(t: int) -> Vector2i;  func power_balance(t: int) -> Vector2;  func unit_count(player: int) -> int
 func read_poses(ids: PackedInt32Array, out_pos: PackedVector3Array, out_rot: PackedVector4Array) -> int   # R0 B.11 A-56 over the sampled mirror
 # inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, pad_queue, pad_occupant, order_head, order_issuer,
-#   pending_order, field_remaining, path_grid_version, supply01, shield01 (-1.0, GD-38), wreck_ore (-1.0, GD-41), production_queue,
+#   pending_order, field_remaining, path_grid_version, supply01, production_queue,
 #   production_progress01, auto_replenish_target, player_score, landing_grade_last, team_owed (GD-57, A-169), team_state, player_state, match_arc, match_phase
 
-class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int) -> int   # net/client/class_flags.gd (NET-63): flags bit 6 per def class
+class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int, dome_up: bool = false) -> int   # net/client/class_flags.gd (NET-63): flags bit 6 per def class; NET-66: a dome def = shield up
 
 class_name NetTow extends RefCounted                  # net/client/net_tow.gd (NET-63): wreck <-> ship pairs from the tow events, stamped and applied at the render tick
 const NONE: int; const UNSEEN: int; const QUEUE_MAX: int
@@ -107,6 +107,8 @@ class_name NetDefs extends RefCounted                 # net/client/net_defs.gd: 
 var tick_hz: int; var gravity: float; var hp: PackedFloat32Array; var fuel_s: PackedFloat32Array; var radius: PackedFloat32Array; var possessable: PackedByteArray; var pad: PackedByteArray; var gravity_def: PackedByteArray; var kind: PackedInt32Array
 var barrel_def: PackedByteArray; var barrel_lo: PackedFloat64Array; var barrel_hi: PackedFloat64Array   # NET-61: BarrelSlew's def rule, radians
 var hauler: PackedByteArray                           # NET-63: 1 = ship def with cargo_ice or tow_slots (ClassFlags)
+var dome: PackedByteArray                             # NET-66: 1 = structure def with a `shield` / `integrated_shield` block (ClassFlags)
+var held_def: PackedByteArray                         # NET-66: 1 = barrel def or dome def (the def-gated tier-A byte; SnapshotDecoder.barrel_def, FrameFiller)
 func barrel_byte(def_id: int, e: float) -> int;  func barrel_rad(def_id: int, held: int) -> float   # -1 no barrel (SnapshotFrame.set_barrel); 0.0 when not held
 func _init(content: ContentSet = null) -> void;  func valid(def_id: int) -> bool;  func kind_of(def_id: int, slot: int) -> int;  func requires_of(def_id: int) -> PackedInt32Array
 
@@ -223,7 +225,12 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   `EntityId` and are not listed (04 s3.7 "approximate by design", A-112).
 - `read_poses` over the canonical 940 entities costs 3.4 ms dev box / 5.1 ms CI, over the 03 s10.2 "entity sync 2.4 ms"
   row it is charged to; owner TA-52 (EntityViewPool.sync switch and re-measure, R0 B.11 A-56) with net support.
-- GD-41 `wreck_ore` and GD-38 `shield01` inherit -1.0 (no codec carries wreck ore or dome charge yet; 04 s5.6 default);
-  a future codec task replicates them and removes the two exemptions.
+- NET-66 closed GD-41 / GD-38, `PROTOCOL_VERSION` 5. `shield01` = charge / cap of a dome def: the NET-61 def-gated tier-A byte
+  (`NetDefs.held_def` = barrel or dome, byte = round(shield01 x 255), `FrameFiller`), gated by flags bit 6 "shield up" (clear = 0.0);
+  within 1 / 255 of the sim, no longer exempt in the TEST-02 factory. A dome not in tier A (B / C, after a KEYFRAME) reads the last
+  charge this view saw (1.0 when none) with `field_unknown` true, like `barrel_elevation`. `wreck_ore` = the wreck's hp byte x the from-def hp (the wreck's hp
+  is its Ore, `hp01` = Ore / that hp clamped): within hp / 255, saturating at the from-def hp, 0.0 for non-wrecks; exempt in the
+  factory only because the scene's wreck is not visible to team 0. `test/net/test_wreck_shield_parity.gd` pins both against
+  `LocalSimView` (hook prompt included; partial-charge dome through ServerRig + FrameFiller).
 - TEAM_DETAIL-sourced accessors (`supply01`, `pad_occupant`, `order_head`, `order_issuer`, `auto_replenish_target`) land
   with NET-39; other teams' `stockpile` / `unit_count` / `visible_enemy_ships` are not received by design (04 s3.7).
