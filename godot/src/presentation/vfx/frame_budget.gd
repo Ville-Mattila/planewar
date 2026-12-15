@@ -16,7 +16,6 @@ const PROP_TRIS: int = 40000
 const PROJECTILE_DEBRIS_TRIS: int = 5000
 const TRIS_PER_QUAD: int = 2
 const MOBILE_TRI_LIMIT: int = 305000
-const DEFAULT_PUFF_CAP: int = 300
 
 
 ## Triangles of the 07 s5.3 scene under a `quality_tiers.json` row: terrain at `visible_chunks_cap`, units, structures,
@@ -29,9 +28,13 @@ static func triangle_sum(raw: Dictionary) -> int:
 	return chunks * TERRAIN_CHUNK_TRIS + units + STRUCTURE_TRIS + PROP_TRIS + PROJECTILE_DEBRIS_TRIS + quads * TRIS_PER_QUAD
 
 
-## The tier's puff cap; MEDIUM and HIGH omit it in the JSON (07 states LOW only) and use the ring size of 300.
+## The tier's `puff_cap` from quality_tiers.json (the only source); a row without it is a content error: 0 and an error
+## (`apply` then leaves the pool's ring size alone).
 static func puff_cap(raw: Dictionary) -> int:
-	return roundi(Def.num(raw.get("puff_cap", DEFAULT_PUFF_CAP)))
+	if not raw.has("puff_cap"):
+		push_error("FrameBudget: quality tier row has no puff_cap")
+		return 0
+	return roundi(Def.num(raw["puff_cap"]))
 
 
 ## Writes the art-side knobs of `raw` into the live nodes; any argument may be null.
@@ -39,6 +42,8 @@ static func apply(raw: Dictionary, pool: VfxPool, puffs: SmokePuffPool, lights: 
 	if pool != null:
 		pool.quad_cap = roundi(Def.num(raw.get("particle_quads_cap", pool.quad_cap)))
 	if puffs != null and puffs.capacity > 0:
-		puffs.set_live_cap(puff_cap(raw))
+		var cap: int = puff_cap(raw)
+		if cap > 0:
+			puffs.set_live_cap(cap)
 	if lights != null:
 		lights.set_cap(roundi(Def.num(raw.get("explosion_lights", 0))))
