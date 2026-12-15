@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## NET-63 (04 s3.3 flags bit 6, "per def class"; R0 B.34 A-165): ClassFlags.bit is the one rule the snapshot frame filler
 ## uses. A Hauler class ship (cargo_ice or tow_slots in its def) sets it while it carries cargo or tows at least one wreck;
-## a wreck sets it while it is towed; every other def class leaves it clear (shield up is a later row of the same bit).
+## a wreck sets it while it is towed; every other def class leaves it clear (the dome row of the same bit is NET-66, below).
 
 var _defs: NetDefs
 var _hauler: int
@@ -48,3 +48,16 @@ func test_the_bit_is_the_codec_class_bit_and_survives_the_wire() -> void:
 	var f: int = Codec.make_flags(Protocol.ControlState.AUTO, ClassFlags.bit(_defs, _hauler, 5, 1.0, 0))
 	assert_int(f & Codec.FLAG_CLASS_BIT).is_equal(Codec.FLAG_CLASS_BIT)
 	assert_int(Codec.spare_to_flags(Codec.flags_to_spare(f)) & Codec.FLAG_CLASS_BIT).is_equal(Codec.FLAG_CLASS_BIT)   # tier B keeps it (A-24)
+
+
+## NET-66: a def with a dome (Core, Shield Projector) sets the bit while its dome is up; nothing else reads it.
+func test_a_dome_def_sets_the_bit_while_its_dome_is_up() -> void:
+	var core: int = WorldTestKit.def_id(&"core")
+	var proj: int = WorldTestKit.def_id(&"shield_projector")
+	assert_int(_defs.dome[core]).is_equal(1)
+	assert_int(_defs.dome[proj]).is_equal(1)
+	assert_int(_defs.dome[_dart]).is_equal(0)
+	for d: int in [core, proj]:
+		assert_int(ClassFlags.bit(_defs, d, 5, 0.0, EntityStore.F_ALIVE, true)).is_equal(Codec.FLAG_CLASS_BIT)
+		assert_int(ClassFlags.bit(_defs, d, 5, 0.0, EntityStore.F_ALIVE, false)).is_equal(0)
+	assert_int(ClassFlags.bit(_defs, _dart, 5, 0.0, EntityStore.F_ALIVE, true)).is_equal(0)   # no dome def: the flag is ignored

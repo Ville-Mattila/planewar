@@ -14,6 +14,7 @@ var pad: PackedByteArray = PackedByteArray()              ## 1 = structure with 
 var gravity_def: PackedByteArray = PackedByteArray()      ## 1 = projectile def with gravity (SnapshotDecoder.gravity_def)
 var kind: PackedInt32Array = PackedInt32Array()           ## NetSimView.K_* or -1
 var hauler: PackedByteArray = PackedByteArray()           ## 1 = ship def of the Hauler class (`cargo_ice` or `tow_slots` > 0; ClassFlags, NET-63)
+var dome: PackedByteArray = PackedByteArray()             ## 1 = structure def with a dome (`shield` or `integrated_shield` block; ClassFlags, NET-66)
 ## Ground barrel (NET-61, R0 B.31 A-151 / A-152), BarrelSlew's rule from the raw `barrel_*` keys: 1 = the def has a barrel
 ## (slew > 0 or a non-zero limit; SnapshotDecoder.barrel_def), limits in radians with min <= max.
 var barrel_def: PackedByteArray = PackedByteArray()
@@ -31,9 +32,10 @@ func _init(content: ContentSet = null) -> void:
 	var _e: int = pad.resize(n)
 	var _f: int = gravity_def.resize(n)
 	var _g: int = kind.resize(n)
-	var e: int = barrel_def.resize(n) | barrel_lo.resize(n) | barrel_hi.resize(n) | hauler.resize(n)
+	var e: int = barrel_def.resize(n) | barrel_lo.resize(n) | barrel_hi.resize(n) | hauler.resize(n) | dome.resize(n)
 	assert(e == OK)
 	kind.fill(-1)
+	dome.fill(0)
 	var _h: int = _requires.resize(n)
 	for i: int in n:
 		_requires[i] = PackedInt32Array()
@@ -82,6 +84,7 @@ func _structure(content: ContentSet, d: int, sd: StructureDef) -> void:
 	_unit(content, d, NetSimView.K_STRUCTURE, float(sd.hp), maxf(Vector2(float(w), float(h)).length() * cell_m * 0.5, pad_r),
 			sd.possessable, sd.requires)
 	pad[d] = 1 if pad_r > 0.0 else 0
+	dome[d] = 1 if not sd.shield.is_empty() or not sd.integrated_shield.is_empty() else 0
 
 
 static func _resolve(content: ContentSet, req: PackedStringArray) -> PackedInt32Array:

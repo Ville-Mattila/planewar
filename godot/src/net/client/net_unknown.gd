@@ -5,14 +5,15 @@ class_name NetUnknown
 
 ## Never received for any entity: no 04 s3.7 row (overlay, cargo, cargo_kind: R0 B.23 A-116; `link` left in NET-63: the wreck's
 ## tow end is received, see `field`), a TEAM_DETAIL row NET-39
-## has not landed, no codec yet (shield01 GD-38, wreck_ore GD-41), the LANDING event not routed (landing_grade_last).
+## has not landed, the LANDING event not routed (landing_grade_last). `shield01` (flags bit 6 of a dome def) and `wreck_ore`
+## (the wreck's hp byte x the from-def hp) left NEVER in NET-66.
 ## barrel_elevation left NEVER in NET-61: unknown for a def with a barrel while no tier-A value is held (R0 B.31 A-152).
 ## While this list is non-empty every entity is `unknown` as a whole.
 const NEVER: PackedStringArray = [
 	"overlay", "cargo", "cargo_kind",
 	"pad_queue", "pad_occupant", "order_head", "order_issuer", "pending_order", "supply01", "production_queue",
 	"production_progress01", "auto_replenish_target", "field_remaining", "player_score",
-	"shield01", "wreck_ore", "landing_grade_last", "team_owed",
+	"landing_grade_last", "team_owed",
 ]
 ## Pilot block fields (own possessed unit only, 04 s3.7); dock_state falls back to flags bit 2 elsewhere but is unknown.
 const PILOT: PackedStringArray = [

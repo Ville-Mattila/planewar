@@ -290,6 +290,22 @@ func barrel_elevation(id: int) -> float:
 	return defs.barrel_rad(roster.def_of(i), f.barrel[i]) if i >= 0 and f != null else 0.0
 
 
+## NET-66: a dome def's flags bit 6 ("shield up", ClassFlags): 1.0 while the dome is up, 0.0 collapsed / removed and for any
+## entity without a dome. The charge fraction itself is not replicated (the sim's value is 0..1 while up).
+func shield01(id: int) -> float:
+	var i: int = index_of(id)
+	var d: int = roster.def_of(i) if i >= 0 else -1
+	return 1.0 if i >= 0 and defs.valid(d) and defs.dome[d] != 0 and (flags_byte(i) & Codec.FLAG_CLASS_BIT) != 0 else 0.0
+
+
+## NET-66: the Ore of a live wreck from its hp byte (the sim's wreck hp is the Ore, `hp01` = Ore / the from-def hp, clamped) x the
+## from-def hp: within one hp quantum, saturating at the from-def hp; 0.0 for any other entity or a dead id.
+func wreck_ore(id: int) -> float:
+	var i: int = index_of(id)
+	var d: int = roster.def_of(i) if i >= 0 else -1
+	return hp01(id) * defs.hp[d] if i >= 0 and defs.valid(d) and defs.kind_of(d, i) == K_WRECK else 0.0
+
+
 func incoming_rockets(id: int) -> int: return NetOwnReads.incoming_rockets(self, id)
 
 func tick() -> int: return maxi(floori(render_tick), 0)

@@ -227,8 +227,8 @@ func test_replicable_part_of_exempt_clauses() -> void:
 	assert_int(v.control_state(s.a)).is_equal(SimViewScene.CONTROL & Codec.FLAG_CONTROL_MASK)
 	assert_float(v.flip_cooldown01(s.a)).is_equal_approx(SimViewScene.FLIP_CD01, 0.5 / 255.0)
 	assert_float(v.boost_cooldown01(s.a)).is_equal_approx(SimViewScene.BOOST_CD01, 0.5 / 63.0)
-	assert_float(v.shield01(s.core)).is_equal(-1.0)
-	assert_float(v.wreck_ore(s.wreck)).is_equal(-1.0)
+	assert_float(v.shield01(s.core)).is_equal(1.0)                                  # NET-66: the dome bit: 1.0 up (the sim's 0.375 charge is not on the wire)
+	assert_float(v.wreck_ore(s.wreck)).is_equal(0.0)                                # not received: a dead id reads the default
 	var out: PackedInt32Array = PackedInt32Array([-7, -7])
 	assert_int(v.visible_enemy_ships(0, out)).is_equal(1)
 	assert_int(out[0]).is_equal(s.b)
@@ -245,7 +245,7 @@ func test_replicable_part_of_exempt_clauses() -> void:
 	assert_bool(v.unknown(s.a)).is_true()
 	for f: StringName in [&"fuel01", &"ammo", &"boost_state", &"boost_cooldown01", &"basis", &"vel", &"ai_tag", &"radius", &"hp01", &"possessor"]:
 		assert_bool(v.field_unknown(s.a, f)).override_failure_message("a %s" % f).is_false()   # own possessed unit
-	for f: StringName in [&"overlay", &"cargo", &"cargo_kind", &"link", &"order_issuer", &"supply01", &"shield01", &"wreck_ore", &"team_owed"]:
+	for f: StringName in [&"overlay", &"cargo", &"cargo_kind", &"link", &"order_issuer", &"supply01", &"team_owed"]:
 		assert_bool(v.field_unknown(s.a, f)).override_failure_message("a %s" % f).is_true()    # exempt as not received
 	assert_bool(NetUnknown.NEVER.has("team_owed")).is_true()                 # GD-57 / A-169: not replicated, a Commander runs where the sim is (04 s3.7)
 	assert_vector(v.team_owed(0)).is_equal(Vector2.ZERO)

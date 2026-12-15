@@ -23,7 +23,9 @@ const _EXEMPT: PackedStringArray = [
 	"overlay", "cargo", "cargo_kind", "link",
 	# TEAM_DETAIL sources (04 s3.7 rows supply01, pads, orders, factories): NET-39.
 	"supply01", "pad_occupant", "order_head", "order_issuer", "auto_replenish_target",
-	# GD-38 / GD-41: inherit -1.0 until a codec carries dome charge / wreck ore (04 s5.6 "return the def default").
+	# NET-66: shield01 is the dome bit (1.0 up / 0.0 down; the scene's Core holds 0.375 of its cap, a fraction the wire does not
+	# carry), wreck_ore is received for a visible wreck only (the scene's is not); both parities are asserted in
+	# test/net/test_wreck_shield_parity.gd. wreck_life_s: still -1.0 (R0 A-186.2, no wire source).
 	"shield01", "wreck_ore", "wreck_life_s",
 	# Other teams' vision and TEAM_STATE are not sent to this client (04 s3.7 "Unknown when: other teams").
 	"visible_enemy_ships", "stockpile", "unit_count",

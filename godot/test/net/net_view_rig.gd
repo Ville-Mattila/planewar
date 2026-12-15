@@ -175,7 +175,7 @@ func fill_frame() -> void:
 		if not roster.has(s) or roster.generation_of(s) != EntityId.gen(id):
 			var _a: bool = roster.add(s, EntityId.gen(id), local.def_id(id), local.owner(id) & 0xFF, local.team(id) & 0xFF)
 		var bits: int = Codec.FLAG_DOCKED if (local.flags(id) & EntityStore.F_DOCKED) != 0 else 0
-		bits |= ClassFlags.bit(defs, local.def_id(id), s, local.cargo(id), local.flags(id))     # NET-63: bit 6 per def class
+		bits |= ClassFlags.bit(defs, local.def_id(id), s, local.cargo(id), local.flags(id), local.shield01(id) > 0.0)   # bit 6 per def class (NET-63, NET-66)
 		var vis: int = 0
 		for t: int in 8:
 			vis |= (1 << t) if local.visible_to(t, id) else 0
