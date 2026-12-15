@@ -7,6 +7,102 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "alert.adjutant"
+msgstr "Adjutant"
+
+msgid "alert.base_under_attack"
+msgstr "Base under attack"
+
+msgid "alert.bombers_detected"
+msgstr "Bombers detected"
+
+msgid "alert.build_done"
+msgstr "Build complete"
+
+msgid "alert.core_exposure"
+msgstr "Core exposed"
+
+msgid "alert.core_exposure_warning"
+msgstr "Core exposure imminent"
+
+msgid "alert.core_shield_down"
+msgstr "Core shield down"
+
+msgid "alert.core_under_attack"
+msgstr "Core under attack"
+
+msgid "alert.dusk_warn"
+msgstr "Dusk approaching"
+
+msgid "alert.factory_idle"
+msgstr "Factory idle"
+
+msgid "alert.handover_request"
+msgstr "Hand-over requested"
+
+msgid "alert.harvester_attacked"
+msgstr "Harvester under attack"
+
+msgid "alert.ice_low"
+msgstr "Ice running low"
+
+msgid "alert.link_weak"
+msgstr "Uplink weak"
+
+msgid "alert.low_power"
+msgstr "Low power"
+
+msgid "alert.meteor_warn"
+msgstr "Meteor warning"
+
+msgid "alert.order_overridden"
+msgstr "Order overridden"
+
+msgid "alert.pending_order"
+msgstr "Order pending"
+
+msgid "alert.pole_contested"
+msgstr "Pole contested"
+
+msgid "alert.production_blocked_cap"
+msgstr "Production blocked by cap"
+
+msgid "alert.relay_captured"
+msgstr "Relay captured"
+
+msgid "alert.relay_contested"
+msgstr "Relay contested"
+
+msgid "alert.spend_locked"
+msgstr "Spend locked"
+
+msgid "alert.storage_full"
+msgstr "Storage full"
+
+msgid "alert.structure_lost"
+msgstr "Structure lost"
+
+msgid "alert.supply_away"
+msgstr "Supply canister away"
+
+msgid "alert.teammate_ping"
+msgstr "Teammate ping"
+
+msgid "alert.tower_offline"
+msgstr "Tower offline"
+
+msgid "alert.unit_lost"
+msgstr "Unit lost"
+
+msgid "alert.waiting_for_ice"
+msgstr "Waiting for Ice"
+
+msgid "alert.waiting_for_ore"
+msgstr "Waiting for Ore"
+
+msgid "alert.wing_state"
+msgstr "Wing update"
+
 msgid "barks.almanac_warn.1"
 msgstr "Meteor fall in sixty seconds, east seam."
 
@@ -454,6 +550,24 @@ msgstr "Locked"
 msgid "ui.campaign.title"
 msgstr "Campaign"
 
+msgid "ui.choose.core"
+msgstr "Core (Commander view)"
+
+msgid "ui.choose.roster"
+msgstr "Roster"
+
+msgid "ui.choose.same_class"
+msgstr "Nearest {unit} ({dist})"
+
+msgid "ui.choose.same_class_none"
+msgstr "No unit of that class"
+
+msgid "ui.choose.timer"
+msgstr "{s} s"
+
+msgid "ui.choose.title"
+msgstr "Choose where to go"
+
 msgid "ui.common.leave"
 msgstr "Leave"
 
@@ -465,6 +579,21 @@ msgstr "You are eliminated. Teammates order your units."
 
 msgid "ui.eliminated.title"
 msgstr "CORE LOST"
+
+msgid "ui.feed.count"
+msgstr "x{n}"
+
+msgid "ui.feed.filter"
+msgstr "FILTER"
+
+msgid "ui.feed.lane.adjutant"
+msgstr "ADJ"
+
+msgid "ui.feed.lane.alerts"
+msgstr "ALERTS"
+
+msgid "ui.feed.lane.chatter"
+msgstr "CHAT"
 
 msgid "ui.loading.downloading"
 msgstr "Downloading map..."
@@ -786,6 +915,9 @@ msgstr "CAP"
 
 msgid "ui.prod.tile.lock"
 msgstr "LOCK"
+
+msgid "ui.quickfly.none"
+msgstr "No ship available to fly"
 
 msgid "ui.reconnect.offer"
 msgstr "Connection lost. Your Adjutant holds your slot."
