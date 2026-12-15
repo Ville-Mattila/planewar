@@ -1,7 +1,7 @@
 # app - MODULE.md
 
 Contract for `godot/src/app/**` (01 s9.3, 06 s8). UX-24 lands the screen state machine; boot flow,
-`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`. A change to "Public API" or
+`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`. A change to "Public API" or
 "Invariants" is a contract change: update the contract tests first, in the same PR; `tools/gen_module_api.py --check`
 must pass; <= 300 lines.
 
@@ -12,30 +12,29 @@ must pass; <= 300 lines.
 | May depend on | everything below it (`tools/deps.json`) |
 | Must never touch | sim internals; only `offline_host.gd` may use `Thread` (non-web branch) |
 | Autoloads used | `App` (stub) |
-| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers and UX-69 match wiring implemented; everything else planned |
+| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers and UX-69 match wiring implemented; APP-01 boot (BootFlow, BootRoot, screen routes, start / age gates) implemented; everything else planned |
 
 ## Public API
 
 ```gdscript
-# autoload: godot/src/app/app.gd (stub: no public members yet)
+# autoload: godot/src/app/app.gd (no class_name)
+var quality: QualityManager; var prefs: BootPrefs; var offline_match: bool; var settings: SettingsStore   # set by BootFlow at the pre-warm window; null before and in tools
 class_name ScreenId extends RefCounted     # 06 s8 flowchart ids and edges
 const BOOT: StringName; const START_GATE: StringName; const AGE_GATE: StringName; const MAIN_MENU: StringName
 const ONLINE: StringName; const ACCOUNT: StringName; const QUEUE: StringName; const SETUP_CUSTOM: StringName
 const SETUP_SKIRMISH: StringName; const SETUP_COOP: StringName; const CAMPAIGN: StringName; const BRIEFING: StringName
 const REPLAYS: StringName; const REPLAY_VIEWER: StringName; const SETTINGS: StringName; const PROFILE: StringName
 const LOBBY: StringName; const LOADING: StringName; const MATCH: StringName; const PAUSE: StringName
-const SAVE_LOAD: StringName; const RECONNECTING: StringName; const RESULTS: StringName
+const SAVE_LOAD: StringName; const RECONNECTING: StringName; const RESULTS: StringName; const ABOUT: StringName   # ABOUT appended (APP-01)
 static func all_ids() -> Array[StringName]
 static func targets(from: StringName) -> Array[StringName]
 static func clears_stack(id: StringName) -> bool
 static func is_transient(id: StringName) -> bool
-
 class_name FlowScreen extends Control      # base of every hosted screen
 func enter(_args: Dictionary) -> void
 func exit() -> void
 func handle_back() -> bool
 func initial_focus() -> Control
-
 class_name ScreenFlow extends Node
 signal screen_changed(id: StringName, args: Dictionary)
 signal quit_requested
@@ -50,7 +49,6 @@ func start(id: StringName, args: Dictionary = {}) -> bool
 func go(id: StringName, args: Dictionary = {}) -> bool
 func back() -> bool
 func on_intent(kind: StringName, _payload: Dictionary) -> void
-
 class_name ChaseHudHost extends Node   # UX-51: feeds ChaseHud each frame from the active SimView for the possessed entity; looks up the GroundUnitDef
 var hud: ChaseHud; var view: SimView; var local_player: int; var possessed_id: int; var shield_until_s: float   # match controller sets view / possessed_id
 func active_id() -> int                      # possessed_id while alive and view.possessor == local_player, else 0
@@ -58,7 +56,6 @@ func refresh() -> void                       # _process calls it; pushes the inp
 var router: InputRouter; var bindings: BindingStore   # UX-58: input context sources
 func bind_input(r: InputRouter, store: BindingStore) -> void   # connects input_class_changed / glyph_set_changed, pushes ChaseHud.set_input_context now
 func set_bindings(store: BindingStore) -> void; func push_context() -> void   # a remap edit shows on the next refresh
-
 class_name LoadingJob extends RefCounted   # TA-69: map output SHA-256 via ChunkedHasher, one budgeted step per frame
 const META_FILE: String
 var expected: Dictionary                     # file name -> hex digest from meta.json outputs
@@ -67,7 +64,6 @@ func step(budget_usec: int = ChunkedHasher.DEFAULT_BUDGET_USEC) -> bool   # true
 func is_done() -> bool
 func error() -> Error                        # OK, ERR_FILE_CORRUPT on a digest mismatch
 func progress() -> float
-
 class_name CameraIntentDriver extends Node   # UX-44: router CAM_* intents -> OrbitController, RTS mode only
 const TILT_DEG_PER_DU: float; const COMMANDER_SNAP_ALTITUDE: float; const MIN_GRAB_DT: float   # 0.15, 5000, 0.001
 var controller: OrbitController; var router: InputRouter; var camera: Camera3D
@@ -82,38 +78,30 @@ class_name QualityProbe extends RefCounted      # TA-31: platform facts for the 
 const DECK_ENV: String; const SOFTWARE_ADAPTERS: PackedStringArray
 var adapter_name: String; var processor_count: int; var is_deck: bool; var is_mobile: bool; var is_web: bool; var is_web_mobile: bool
 static func detect() -> QualityProbe;  func is_software() -> bool;  func is_phone() -> bool
-
 class_name QualitySelector extends RefCounted   # TA-31: pure p90 rule (06 s9.3) + platform ceiling; ids ordered low, medium, high
 const P90_FRACTION: float                  # 0.9; the 12 / 22 / 10 ms and 4-core values are QualityBenchmarkDef fields
 static func p90(samples: PackedFloat32Array) -> float;  static func rule_index(p90_ms: float, phone: bool, b: QualityBenchmarkDef) -> int;  static func ceiling_index(probe: QualityProbe, b: QualityBenchmarkDef) -> int
 static func pick(p90_ms: float, probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName;  static func default_id(probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName
-
 class_name QualityDownshift extends RefCounted  # TA-31: rolling 10 s average frame time > target x 1.25 for 20 s
 const BUCKET_S: float; const MAX_SAMPLE_S: float
 var target_fps: int; var window_s: float; var over_factor: float; var sustain_s: float; var over_s: float   # window / factor / sustain from QualityBenchmarkDef.downshift_*
 func _init(p_target_fps: int = 60, b: QualityBenchmarkDef = null) -> void
 func limit_s() -> float;  func average_s() -> float;  func feed(dt: float) -> bool;  func rearm(p_target_fps: int) -> void
-
 class_name QualityBenchmark extends Node        # TA-31: 03 s13's 2 s micro-benchmark (20 depth-5 chunks, 400 icons) inside the pre-warm window
 signal finished(p90_ms: float, samples: int)
 const ICON_SIZE_M: float; const ICON_SPREAD_M: float; const VIEW_DIST_M: float; const MIN_SAMPLES: int; const MIN_VIEWPORT_PX: int
 var cfg: QualityBenchmarkDef; var elapsed_s: float; var samples: PackedFloat32Array; var result_p90_ms: float; var work_override: Callable   # work_override: test seam, Callable() -> float ms
 func begin(terrain: Terrain, with_viewport: bool = true, p_cfg: QualityBenchmarkDef = null) -> void;  func is_running() -> bool;  func step(delta: float) -> void   # ends before a frame would pass cfg.duration_s; INF p90 with no sample
-
 class_name QualityApplier extends RefCounted    # TA-31: engine-level 03 s13 rows: scaling_3d, MSAA, sun shadows, mesh LOD threshold (per platform: 1.0 PC / 3.0 mobile + web), max_fps (30 on a phone; vsync when uncapped)
 static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Viewport, sun: DirectionalLight3D, tiers: Array[QualityTierDef] = []) -> float
 static func msaa_of(samples: int) -> Viewport.MSAA;  static func lod_threshold(raw: Dictionary, probe: QualityProbe, tiers: Array[QualityTierDef] = []) -> float;  static func max_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int;  static func target_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int;  static func apply_shadows(shadows: Variant, sun: DirectionalLight3D) -> void
-
 class_name QualityTargets extends RefCounted    # TA-31: the live per-match objects a tier is written into
 var planet_cfg: PlanetTierConfig; var view_cfg: EntityViewConfig; var renderer: PlanetRenderer; var projectiles: ProjectilePools; var trails: TrailPool; var vfx_pool: VfxPool; var sun: DirectionalLight3D
-
 class_name QualityLive extends RefCounted       # TA-31: per-match rows applied in place (planet K / depth / builds / chunk cap / detail, entity cap, icon band, projectile pool, trails, particle quads)
 static func apply(tier: QualityTierDef, t: QualityTargets) -> void
-
 class_name QualityBudget extends RefCounted     # TA-31: light and puff caps published for ART-19 (no node consumer yet)
 var local_lights: int; var explosion_lights: int; var puff_cap: int
 static func from_dict(d: Dictionary) -> QualityBudget
-
 class_name QualityManager extends Node         # TA-31: active tier, selection, benchmark verdict, settings hook, downshift; MatchView.quality binds a match to it
 signal tier_changed(tier: QualityTierDef, reason: StringName)
 const PREF_AUTO: StringName; const KEY_PREF: String; const KEY_AUTO: String; const REASON_DEFAULT: StringName; const REASON_BENCHMARK: StringName; const REASON_SETTING: StringName; const REASON_DOWNSHIFT: StringName
@@ -129,35 +117,29 @@ class_name MatchSlot extends RefCounted      # UX-39: one slot of a MatchSetup
 var slot: int; var team: int; var doctrine: StringName; var kind: int; var difficulty: StringName   # kind = PlayerTable.KIND_HUMAN / KIND_BOT; difficulty = bot_profiles tier id
 static func make(p_slot: int, p_team: int, p_doctrine: StringName, p_kind: int, p_difficulty: StringName = &"normal") -> MatchSlot
 func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSlot
-
 class_name MatchSetup extends RefCounted     # UX-39: map id, seed, mode, caps override, local slot, slots; JSON round trip
 var map_id: StringName; var seed_value: int; var mode: StringName; var caps_profile: StringName; var sun_period_s: float; var sun_phase_deg: float; var local_slot: int; var slots: Array[MatchSlot]   # sun_*: UX-69, MatchRules
 func add(s: MatchSlot) -> MatchSetup;  func slot_of(slot: int) -> MatchSlot;  func teams() -> PackedInt32Array
 func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSetup
-
 class_name MatchWorldBuilder extends RefCounted   # UX-39: SimWorld from a setup; static
 const MAPS_ROOT: String; const FEATURES_FILE: String;  static var last_error: String
 static func map_dir(setup: MatchSetup) -> String;  static func rules_for(setup: MatchSetup, content: ContentSet) -> MatchRules
 static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false) -> SimWorld   # load_map, add_player, spawn_start_kit at start_slots, Cold Trap cells; null + last_error
 static func make_driver(setup: MatchSetup, content: ContentSet, w: SimWorld) -> AiDriver                      # AiSession.make
 static func register_kit_units(w: SimWorld, d: AiDriver) -> void                                              # drains the kit SPAWN events into d.on_event
-
 class_name MatchSave extends RefCounted      # UX-39: magic "PWMS", FORMAT 1, JSON header (setup, tick), SimWorld.serialize bytes
 const MAGIC: PackedByteArray; const FORMAT: int; const HEAD_BYTES: int
 var setup: MatchSetup; var tick: int; var world_bytes: PackedByteArray
 static func pack(p_setup: MatchSetup, p_tick: int, p_world: PackedByteArray) -> PackedByteArray;  static func unpack(bytes: PackedByteArray) -> MatchSave   # null on a short / foreign / other-FORMAT file
-
 class_name LocalRenderPose extends RefCounted   # UX-39: two-tick interpolation of the possessed pose until Prediction.render_state (NET-18)
 var has_pose: bool
 func reset() -> void;  func push(pos: Vector3, basis: Basis) -> void;  func sample(alpha: float) -> Transform3D
-
 class_name BombPredictor extends RefCounted     # UX-39: 06 s6.3 predictor, 15 Hz, 8 s, Ballistics.predict_impact; structures measured as the bomb measures them (CB4 rectangle, not a disc)
 const HZ: int; const HORIZON_S: float; const HIT_RADIUS_M: float   # 15, 8.0, 15.0
 func _init(content: ContentSet) -> void
 func impact(p: Vector3, v: Vector3, terrain: Terrain) -> Vector4               # xyz, w time; Ballistics.NO_IMPACT
 func hit_at(point: Vector3, team: int, view: SimView) -> bool                  # enemy structure footprint (the CB4 rectangle: Blast.rect_distance on SimView.basis, footprint[0] cells along fwd x up, [1] along fwd) or enemy ground unit centre within 15 m
 func hit_predicted(id: int, view: SimView, terrain: Terrain) -> bool
-
 class_name AssistContextFiller extends RefCounted   # UX-39: fills the possessed ship's AssistContext each tick
 const TARGET_RANGE_M: float                     # 1000
 var ctx: AssistContext; var predictor: BombPredictor
@@ -165,7 +147,6 @@ func _init(content: ContentSet) -> void
 func on_possess(id: int, view: SimView) -> void  # reads the ship def: secondary_is_bomb; 0 = released
 func ship_id() -> StringName                      # UX-62: def id of the possessed ship, &"" while none
 func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void   # valid only for a live ship possessed by `slot`
-
 class_name ChaseCameraDriver extends Node   # UX-60: Chase tier while the local slot possesses, OrbitController otherwise; hard cut both ways (UX-14 adds the transition)
 var chase: ChaseController; var camera: Camera3D; var orbit: CameraIntentDriver; var match_ctl: MatchController
 func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, content: ContentSet) -> void   # turns orbit_driver's own _process off; this node steps it
@@ -175,7 +156,6 @@ const GROUND_FRAME_K: float                  # UX-67: 35 / 6 (06:456): a ground 
 var hold_released: bool; var write_camera: bool   # UX-67: keep following a released entity until drop(); false = a CameraRig places the camera from chase.xform
 func follow_now(dt: float) -> bool           # UX-67: feeds ChaseController the followed entity (possessed = render_pose, else the view); false while none
 func followed_id() -> int;  func prepare(id: int) -> bool;  func drop() -> void   # prepare = Chase tier set up before the sim confirmed the possess; drop = end the Chase tier
-
 class_name CameraRig extends Node            # UX-67: the match's camera (06 s5.1, s5.4, s5.5); MatchView.camera_hook = step; owns the ChaseCameraDriver, TransitionPlayer, NearFarPolicy, DeathCam
 signal tier_changed(tier: int); signal transition_finished(kind: int); signal reason_toast(text: String); signal death_cam_done(wreck: Vector3)
 enum Tier { CHASE, TACTICAL, COMMANDER };  enum Src { CHASE, ORBIT, FROZEN }
@@ -188,10 +168,8 @@ func step(dt: float) -> void                 # death check, orbit ground_h, driv
 func on_possess_requested(id: int) -> void;  func on_possess_rejected(id: int, result: CommandResult) -> void
 func is_moving() -> bool;  func in_death_cam() -> bool
 func jump_to(dir: Vector3, altitude_m: float = -1.0) -> void   # UX-69: JUMP move of the orbit focus (alert row, chooser); ignored in Chase / death cam
-
 class_name CameraOverlay extends Control     # UX-67: the reduced-motion black fade (rig.fade) and the reason toast (hud.json toast_s); mount under a CanvasLayer; never takes input
 func bind(r: CameraRig) -> void;  func show_reason(text: String) -> void;  func tick(dt: float) -> void
-
 class_name MatchController extends Node      # UX-39: the offline match; 30 Hz on the main thread, no Thread (TA-41 offline_host)
 signal ticked(tick: int); signal possession_changed(id: int); signal paused_changed(on: bool)
 signal possess_requested(id: int); signal possess_rejected(id: int, result: CommandResult)   # UX-67: possess() emits the first, then the second when the sim refuses
@@ -291,10 +269,8 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - `godot/test/unit/app/test_dev_match_wiring.gd` (UX-69: one event in, one effect out per hooked system; quality bound; tier budget; sun told to the bots)
 
 ## Open items
-
 - TA-31: the Deck 60 -> 30 fps drop (06 s9.4, p95 > 25 ms) and the planet mesher variant per tier (only A until S-WORLD-1) are not implemented; local lights are published, not applied.
 - TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row.
-- Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61. The frame fill with no peer or replay is measured by TA-41. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - C1 (UX-60, UX-67 hosts it in `CameraRig`): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess; the rig plays the moves). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.
 - D1 (UX-66): `dev_match.tscn`, `dev_match*.gd` and `content/ui/dev_match.json` are excluded from every export preset (`exclude_filter`); the scene is a plain Node with the launcher script only. A Siege Crawler needs an Outpost (`requires`), which the start kit lacks, so its PRODUCE is REJECTED_PREREQ and the dev list falls back to a debug spawn (`needs content` if a PRODUCE-able list is wanted).

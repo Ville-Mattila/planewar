@@ -484,6 +484,42 @@ msgstr "About"
 msgid "ui.about.version"
 msgstr "Version {version}"
 
+msgid "ui.age.confirm"
+msgstr "Continue"
+
+msgid "ui.age.lang.en"
+msgstr "English"
+
+msgid "ui.age.lang.fi"
+msgstr "Suomi"
+
+msgid "ui.age.prompt"
+msgstr "What year were you born?"
+
+msgid "ui.age.title"
+msgstr "Welcome, pilot"
+
+msgid "ui.age.year_hint"
+msgstr "Year, for example 1990"
+
+msgid "ui.boot.state.error_no_webgl2"
+msgstr "This browser does not support WebGL 2. Please try a current browser."
+
+msgid "ui.boot.state.loading_core"
+msgstr "Loading game data"
+
+msgid "ui.boot.state.loading_map_pack"
+msgstr "Loading maps"
+
+msgid "ui.boot.state.prewarm"
+msgstr "Preparing effects"
+
+msgid "ui.boot.state.warn_storage"
+msgstr "Progress will not be saved in this browser mode."
+
+msgid "ui.boot.title"
+msgstr "PLANEWAR"
+
 msgid "ui.briefing.back"
 msgstr "Back"
 
@@ -1578,6 +1614,9 @@ msgstr "Start"
 
 msgid "ui.setup.title"
 msgstr "Skirmish setup"
+
+msgid "ui.start.tap"
+msgstr "Tap to start"
 
 msgid "ui.touch.ctl.bomb"
 msgstr "Bomb"

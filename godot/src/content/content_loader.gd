@@ -37,7 +37,7 @@ func _run(texts: Dictionary, map_texts: Dictionary) -> ContentSet:
 	if _s.ok():
 		_s.content_hash = ContentHash.hash_texts(texts)
 		if _s.content_hash.is_empty():
-			_s.errors.append("content hash failed: a def file holds an unsupported number")
+			_s.errors.append("content hash failed: %s" % ContentHash.first_bad(texts))
 	return _s
 
 
@@ -45,7 +45,7 @@ func _top(file: String) -> Dictionary:
 	if not _texts.has(file):
 		return {}
 	var j: JSON = JSON.new()
-	if j.parse(str(_texts[file]).trim_prefix("﻿")) != OK:
+	if j.parse(ContentHash.strip_bom(str(_texts[file]))) != OK:
 		_s.errors.append("%s: line %d: %s" % [file, j.get_error_line(), j.get_error_message()])
 		return {}
 	if typeof(j.data) != TYPE_DICTIONARY:

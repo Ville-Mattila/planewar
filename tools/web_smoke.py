@@ -10,8 +10,8 @@ network beyond 127.0.0.1) and asserts the engine boots and no uncaught error is 
 
 Exit 0 = pass, 1 = assertion failed, 2 = usage/environment error. Failures print `web_smoke: FAIL <reason>`.
   python tools/web_smoke.py build/web [--ready-marker TEXT] [--timeout 90] [--settle 5] [--chrome PATH]
---ready-marker: a console line that proves the main menu is up (default: only the engine banner, because the
-app lane does not log a menu marker yet; see the PR for `needs app:`).
+--ready-marker: a console line that proves the main menu is up (default: only the engine banner; CI passes
+"planewar: main_menu ready", which the app lane logs on entering the main menu).
 """
 from __future__ import annotations
 
@@ -56,6 +56,9 @@ PROBE_JS = r"""
     cmp: blocked('IndexedDB')
   };
   Object.defineProperty(window, 'indexedDB', {value: fakeIdb, configurable: true});
+  // A headless browser has had no gesture; the app would stop at its web "Tap to start" gate (06 s9.1). The smoke test
+  // asserts the boot reaches the main menu, so it reports a prior user activation.
+  try { Object.defineProperty(navigator, 'userActivation', {value: {hasBeenActive: true, isActive: true}, configurable: true}); } catch (e) {}
   ['localStorage', 'sessionStorage', 'caches'].forEach(function (n) {
     try { Object.defineProperty(window, n, {get: blocked(n), configurable: true}); } catch (e) {}
   });
