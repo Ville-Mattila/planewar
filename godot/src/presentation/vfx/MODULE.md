@@ -176,7 +176,6 @@ const PROP_TRIS: int = 40000
 const PROJECTILE_DEBRIS_TRIS: int = 5000
 const TRIS_PER_QUAD: int = 2
 const MOBILE_TRI_LIMIT: int = 305000
-const DEFAULT_PUFF_CAP: int = 300
 static func triangle_sum(raw: Dictionary) -> int
 static func puff_cap(raw: Dictionary) -> int
 static func apply(raw: Dictionary, pool: VfxPool, puffs: SmokePuffPool, lights: ExplosionLights) -> void
@@ -278,7 +277,7 @@ func update(view: SimView, ships: PackedInt32Array, structures: PackedInt32Array
 - V11 (ART-16): `VfxPool` never holds more than `VfxBudget.cap(id)` live effects of one id (the oldest of that id is recycled) and never more than `quad_cap` live particle quads (`VfxBudget.quads` per effect; tier cap 500 / 1,000 / 2,000, 07 s6); a spawn the budget cannot take returns false and counts in `dropped`. `DebrisPool` holds <= 200 chunks (3 MultiMeshes), analytic gravity, no physics engine, fixed RNG seed.
 
 - V12 (ART-17): the shield dome shows front faces from outside and back faces only while the camera is inside it (`ShieldDomePool.is_inside`, 1 m hysteresis); alpha <= 0.25; <= 8 domes, 4 ripples each. The puff ring holds <= `puff_cap` puffs; spans <= 8; scaffold cages <= 60. Reduced motion (`reduced_motion` on router, domes, spans, sway, ease): static possess pulse / alert ring (0.3 s), no hex scroll, frozen ripples and beam scroll, no tether sway, no wreck ease. A wreck released from a tow is drawn from its last towed pose and eased to the sim rest pose over `WreckEase.EASE_S` (R0 A-179). Hover dust below `HoverDust.HOVER_ALT_M` (15 m).
-- V13 (ART-19): `FrameBudget.apply(tier.raw, pool, puffs, lights)` is the one place the art-side tier rows land: `quad_cap` 500 / 1,000 / 2,000, puff ring 100 (LOW) / 300, `ExplosionLights.cap` 0 / 2 / 4 (never above the nodes allocated at match start; shadows off). The 07 s5.3 LOW scene sums <= 305 k triangles (`FrameBudget.triangle_sum`).
+- V13 (ART-19): `FrameBudget.apply(tier.raw, pool, puffs, lights)` is the one place the art-side tier rows land: `quad_cap` 500 / 1,000 / 2,000, puff ring 100 (LOW) / 300 (every row carries `puff_cap`; a row without it is an error and leaves the ring size alone), `ExplosionLights.cap` 0 / 2 / 4 (never above the nodes allocated at match start; shadows off). The 07 s5.3 LOW scene sums <= 305 k triangles (`FrameBudget.triangle_sum`).
 
 ## Test entry points
 

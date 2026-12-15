@@ -303,6 +303,18 @@ func _on_tier_toggle(altitude: float) -> void:
 	_begin(TransitionPlayer.Kind.SNAP, Src.FROZEN, Src.ORBIT)
 
 
+## UX-69 (06 s7.4): an alert-row or chooser jump: the orbit focus goes to `dir` (altitude kept when `altitude_m` <= 0) over a
+## JUMP move. Ignored in the Chase tier and during the death cam.
+func jump_to(dir: Vector3, altitude_m: float = -1.0) -> void:
+	if tier == Tier.CHASE or _death_on:
+		return
+	_freeze()
+	var c: OrbitController = orbit.controller
+	c.set_focus(dir, c.h, altitude_m if altitude_m > 0.0 else c.altitude())
+	_set_tier(_orbit_tier())
+	_begin(TransitionPlayer.Kind.JUMP, Src.FROZEN, Src.ORBIT)
+
+
 # --- moves -----------------------------------------------------------------------------------------------------------
 
 func _begin(k: TransitionPlayer.Kind, from: Src, to: Src) -> void:

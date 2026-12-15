@@ -29,8 +29,14 @@ func test_triangle_sum_grows_with_tier() -> void:
 
 func test_puff_cap_low_100_others_ring_size() -> void:
 	assert_int(FrameBudget.puff_cap(_row("low"))).is_equal(100)
-	assert_int(FrameBudget.puff_cap(_row("medium"))).is_equal(FrameBudget.DEFAULT_PUFF_CAP)
-	assert_int(FrameBudget.puff_cap(_row("high"))).is_equal(FrameBudget.DEFAULT_PUFF_CAP)
+	assert_int(FrameBudget.puff_cap(_row("medium"))).is_equal(300)
+	assert_int(FrameBudget.puff_cap(_row("high"))).is_equal(300)
+
+
+func test_row_without_puff_cap_is_an_error_not_a_default() -> void:
+	var raw: Dictionary = _row("medium").duplicate()
+	var _e: bool = raw.erase("puff_cap")
+	assert_int(FrameBudget.puff_cap(raw)).is_equal(0)   # logs an error, no silent 300
 
 
 func test_apply_sets_quads_puffs_and_lights_per_tier() -> void:
