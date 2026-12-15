@@ -3891,9 +3891,12 @@
       " R0 C3-17",
       " 07 ART-17"
     ],
-    "status": "todo",
+    "status": "done",
     "note": "vfx_tether needs the wreck -> Hauler pair on the client; R0 B.23 A-116 names the path (appended SimEvent.Kind TETHERED / UNTETHERED, wreck u16 + ship u16, roster scope, PROTOCOL_VERSION bump; sim task in GD-19's lane plus the EventRouter row and NetSimView.link). File it as a net + sim task when ART-17 starts; until then NetSimView.link(wreck) is 0 with field_unknown true. R0 B.34 A-165: NET-63 (M4) builds this path, so ART-17 does not file it; until NET-63 lands ART-17 draws vfx_tether only where NetSimView.link(wreck) is known (offline and host play).",
-    "acceptance_append": "; R0 A-179: a wreck released from a tow is at its surface rest position in the sim on the UNTETHERED tick; the wreck view eases from its last towed pose to the rest pose (presentation only, no sim change)"
+    "acceptance_append": "; R0 A-179: a wreck released from a tow is at its surface rest position in the sim on the UNTETHERED tick; the wreck view eases from its last towed pose to the rest pose (presentation only, no sim change)",
+    "merged": "2026-12-15",
+    "pr": 290,
+    "notes": "round 2 pass; app wiring pending"
   },
   {
     "id": "ART-18",
