@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## prompt hand-off.
 
 const PATH: String = "user://test_screen_routes.cfg"
+const SETTINGS: String = "user://test_screen_routes_settings.cfg"
 
 var _host: Control
 var _flow: ScreenFlow
@@ -19,12 +20,14 @@ func before_test() -> void:
 	add_child(_boot)
 	_boot.prefs = BootPrefs.new(PATH)
 	_boot.probe = QualityProbe.new()
+	_boot.settings = SettingsModel.new(SETTINGS)
 	assert_int(ContentDB.load_all().ok as int).is_equal(1)
 	ScreenRoutes.register_all(_flow, _boot)
 
 
 func after_test() -> void:
 	var _e: Error = DirAccess.remove_absolute(PATH)
+	var _s: Error = DirAccess.remove_absolute(SETTINGS)
 
 
 func _inner() -> Control:
@@ -105,3 +108,25 @@ func test_start_gate_tap_continues_to_the_age_prompt_on_a_first_run() -> void:
 	var _s: bool = _flow.start(ScreenId.START_GATE, {})
 	(_flow.current as StartGateScreen).started.emit()
 	assert_that(_flow.current_id).is_equal(ScreenId.AGE_GATE)
+
+
+func test_settings_screen_is_hosted_with_the_store_and_its_five_signals_route() -> void:
+	var _s: bool = _flow.start(ScreenId.MAIN_MENU, _boot.menu_args())
+	assert_bool(ScreenRoutes.on_menu_item(_flow, _boot, MenuModel.SETTINGS)).is_true()
+	assert_that(_flow.current_id).is_equal(ScreenId.SETTINGS)
+	var screen: SettingsScreen = _inner() as SettingsScreen
+	assert_object(screen).is_not_null()
+	assert_object(screen.store).is_same(_boot.settings)
+	var remaps: Array[int] = [0]
+	var _c: int = _boot.remap_requested.connect(func() -> void: remaps[0] += 1)
+	screen.remap_requested.emit()
+	assert_int(remaps[0]).is_equal(1)
+	_boot.settings.set_signed_in(true)
+	screen.sign_out_requested.emit()
+	assert_bool(_boot.settings.signed_in).is_false()
+	for pair: Array in [[&"sign_in_requested", ScreenId.ACCOUNT], [&"delete_account_requested", ScreenId.PROFILE]]:
+		screen.emit_signal(pair[0])   # no scene for these yet: the flow refuses and stays on Settings
+		assert_that(_flow.current_id).is_equal(ScreenId.SETTINGS)
+		assert_bool(ScreenId.targets(ScreenId.SETTINGS).has(pair[1])).is_true()
+	screen.back_requested.emit()
+	assert_that(_flow.current_id).is_equal(ScreenId.MAIN_MENU)

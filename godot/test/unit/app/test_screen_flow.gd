@@ -155,7 +155,7 @@ func test_edge_table_pinned_to_06_s8() -> void:
 		"account": ["online"],
 		"queue": ["lobby"], "setup_custom": ["lobby"], "setup_skirmish": ["lobby"], "setup_coop": ["lobby"],
 		"campaign": ["briefing"], "briefing": ["loading"], "replays": ["replay_viewer"],
-		"replay_viewer": [], "settings": [], "profile": [],
+		"replay_viewer": [], "settings": ["account", "profile"], "profile": [],
 		"lobby": ["loading"], "loading": ["match"],
 		"match": ["pause", "reconnecting", "results"],
 		"pause": ["match", "save_load", "settings", "main_menu"],

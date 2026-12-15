@@ -27,6 +27,14 @@ func pull(remote: Dictionary) -> bool
 func bind(quality: QualityManager, match_ctl: MatchController) -> void
 func apply_all() -> void
 func apply_locale() -> void
+
+# owns: godot/src/app/settings_applier.gd
+class_name SettingsApplier extends RefCounted
+const MIN_DB: float; const FPS_NONE: String; const SPEED_PERCENT: float; const VOLUME_BUSES: Dictionary[String, Array]
+static func apply(prefs: Dictionary, win: Window) -> void
+static func apply_text_scale(prefs: Dictionary, win: Window) -> float; static func apply_audio(prefs: Dictionary) -> void
+static func apply_fps(prefs: Dictionary) -> void; static func apply_game_speed(prefs: Dictionary) -> void
+static func volume_db(bus: StringName, linear: float) -> float; static func game_speed(prefs: Dictionary) -> float
 ```
 
 ## Invariants
@@ -35,8 +43,8 @@ func apply_locale() -> void
 - S2: `pull(remote)` is last-write-wins by `updated_at`: a strictly newer remote replaces the synced values (validated through `SettingsDefs.coerce`; bad values fall back to defaults) and the stamp, saves, and does not echo a push; an equal or older remote changes nothing and, when the local copy is newer, answers with `push_requested`.
 - S3: the blob is `{updated_at, input_class_override, assist_tier_override, video_tier, locale, reduced_motion, colour_blind_mode}` plus one sub-dictionary per tab for the other synced settings (04 s10.3), at most `max_blob_bytes` (8192, test-enforced); device-local settings (`sync` false: touch layout, fullscreen) never leave the device.
 - S5: over `max_blob_bytes` `to_blob()` returns an empty Dictionary and nothing is pushed (local file kept); `pull` ignores a remote whose JSON exceeds the cap (local kept, returns false). A remote with `updated_at` equal to the local stamp is a tie: local wins, nothing changes and nothing is pushed.
-- S4: `bind(quality, match)` applies `snapshot()` to `QualityManager.apply_prefs` and `MatchController.apply_settings` at once and on every change; a `locale` change also calls `LocaleSelect` (saved override and active locale).
+- S4: `bind(quality, match)` applies `snapshot()` to `QualityManager.apply_prefs` and `MatchController.apply_settings` at once; afterwards `MatchController.apply_settings` runs on every change but `QualityManager.apply_prefs` only when `quality_tier` changed (it clears the session downshift cap, TA-31; APP-01); a `locale` change also calls `LocaleSelect` (saved override and active locale).
 
 ## Test entry points
 
-`godot/test/unit/app/test_settings_model.gd` (S1-S4).
+`godot/test/unit/app/test_settings_model.gd` (S1-S4), `test_settings_applier.gd` (APP-01).

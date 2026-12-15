@@ -158,6 +158,7 @@ static func base_of(kind: int) -> int
 static func size_of(kind: int) -> int
 class_name ContentHash extends RefCounted       # TA-09: N1 canonicaliser, identical to tools/content_hash.py
 static func hash_texts(files: Dictionary) -> PackedByteArray
+static func first_bad(files: Dictionary) -> String                   # first hashed file that does not parse / holds an unsupported number ("name: reason"), else ""; the loader puts it in the hash error
 static func included_names(names: Array) -> PackedStringArray
 static func canonical(v: Variant) -> String
 static func number_text(x: float) -> String

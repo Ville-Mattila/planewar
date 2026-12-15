@@ -37,7 +37,7 @@ func _run(texts: Dictionary, map_texts: Dictionary) -> ContentSet:
 	if _s.ok():
 		_s.content_hash = ContentHash.hash_texts(texts)
 		if _s.content_hash.is_empty():
-			_s.errors.append("content hash failed: a def file holds an unsupported number")
+			_s.errors.append("content hash failed: %s" % ContentHash.first_bad(texts))
 	return _s
 
 

@@ -89,3 +89,10 @@ func test_content_db_hash_is_stable_32_bytes_and_equals_python_on_real_defs() ->
 	if code != 0:
 		return  # no python on this machine; CI has it
 	assert_str(str(out[0]).strip_edges()).is_equal(first)
+
+
+func test_first_bad_names_the_failing_file() -> void:
+	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}", "sfx.json": "garbage"})).is_empty()   # excluded files are not hashed
+	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}"})).is_empty()
+	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}", "b.json": "{\"x\": 1} trailing"})).starts_with("b.json: does not parse")
+	assert_str(ContentHash.first_bad({"c.json": "{\"x\": 9007199254740993}"})).is_equal("c.json: holds an unsupported number")

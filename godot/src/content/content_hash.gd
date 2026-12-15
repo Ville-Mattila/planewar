@@ -30,6 +30,20 @@ static func hash_texts(files: Dictionary) -> PackedByteArray:
 	return ctx.finish()
 
 
+## Name and a short reason of the first hashed file that does not parse or holds an unsupported number, else "".
+static func first_bad(files: Dictionary) -> String:
+	for n: String in included_names(files.keys()):
+		var text: String = str(files[n])
+		if text.begins_with("\ufeff"):
+			text = text.substr(1)
+		var parsed: Variant = JSON.parse_string(text)
+		if parsed == null:
+			return "%s: does not parse (%d chars, starts %s)" % [n, text.length(), text.left(24).c_escape()]
+		if canonical(parsed).is_empty():
+			return "%s: holds an unsupported number" % n
+	return ""
+
+
 static func included_names(names: Array) -> PackedStringArray:
 	var out: Array[String] = []
 	for n: Variant in names:

@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## acceptance: apply_prefs only when the quality setting changes), web start gate and WebGL2 error.
 
 const PATH: String = "user://test_boot_flow.cfg"
+const SETTINGS: String = "user://test_boot_flow_settings.cfg"
 
 var _window: Node
 var _flow: BootFlow
@@ -19,6 +20,7 @@ func before_test() -> void:
 	add_child(_flow)
 	_flow.prefs = BootPrefs.new(PATH)
 	_flow.benchmark_enabled = false
+	_flow.settings_path = SETTINGS
 	_flow.probe = QualityProbe.new()
 	_flow.probe.adapter_name = "test adapter"
 	_seen = []
@@ -34,7 +36,9 @@ func before_test() -> void:
 
 func after_test() -> void:
 	Saves.simulate_unavailable = false
+	Engine.time_scale = 1.0
 	var _e: Error = DirAccess.remove_absolute(PATH)
+	var _s: Error = DirAccess.remove_absolute(SETTINGS)
 
 
 func test_first_run_runs_every_state_then_hands_off_to_the_age_prompt() -> void:
@@ -63,7 +67,8 @@ func test_prewarm_spawns_every_vfx_prewarm_entry() -> void:
 
 
 func test_quality_manager_is_built_applied_and_published_on_app() -> void:
-	var _s: Error = BootPrefs.new(PATH).set_quality_prefs({"quality_tier": "low"})
+	var pre: SettingsModel = SettingsModel.new(SETTINGS)
+	var _w: bool = pre.set_value(&"quality_tier", "low")
 	await _flow.run(_window)
 	assert_object(_flow.quality).is_not_null()
 	assert_that(_flow.quality.current.id).is_equal(&"low")
@@ -83,24 +88,29 @@ func test_benchmark_runs_in_the_prewarm_window_only_while_no_verdict_is_stored()
 	assert_bool(again.quality.needs_benchmark()).is_false()   # the stored verdict is reused, no second run
 
 
-func test_settings_hook_applies_prefs_only_when_the_quality_setting_changes() -> void:
+func test_boot_loads_binds_and_applies_the_settings() -> void:
+	var pre: SettingsModel = SettingsModel.new(SETTINGS)
+	var _a: bool = pre.set_value(&"game_speed", "75")
+	var _b: bool = pre.set_value(&"text_scale", 1.25)
+	await _flow.run(_window)
+	assert_object(_flow.settings).is_not_null()
+	assert_object(App.settings).is_same(_flow.settings)
+	assert_float(Engine.time_scale).is_equal_approx(0.75, 0.001)
+	assert_float(_window.get_window().content_scale_factor).is_greater_equal(1.0)
+	var _c: bool = _flow.settings.set_value(&"game_speed", "100")   # a later write re-applies
+	assert_float(Engine.time_scale).is_equal_approx(1.0, 0.001)
+
+
+func test_only_a_quality_tier_write_calls_apply_prefs_so_a_downshift_survives_other_saves() -> void:
 	await _flow.run(_window)
 	var q: QualityManager = _flow.quality
-	q.monitoring = true
-	q.set_preference(&"auto")
-	var tier_before: StringName = q.current.id
-	# a downshift (session ceiling) must survive saves that do not touch the quality setting
-	q._cap = maxi(q.index_of(tier_before) - 1, 0)   # white-box: what a downshift sets
-	var cap: int = q._cap
-	assert_bool(_flow.on_settings_changed({"quality_tier": "auto", "audio_volume": 0.3})).is_false()
-	assert_int(q._cap).is_equal(cap)
-	assert_bool(_flow.on_settings_changed({"audio_volume": 0.5})).is_false()
-	assert_int(q._cap).is_equal(cap)
-	assert_bool(_flow.on_settings_changed({"quality_tier": "high"})).is_true()
-	assert_int(q._cap).is_equal(-1)   # apply_prefs cleared it: an explicit choice
+	q._cap = 1   # white-box: the session ceiling a downshift sets
+	var _a: bool = _flow.settings.set_value(&"vol_master", 0.5)
+	var _b: bool = _flow.settings.set_value(&"text_scale", 1.1)
+	assert_int(q._cap).is_equal(1)
+	var _c: bool = _flow.settings.set_value(&"quality_tier", "high")
+	assert_int(q._cap).is_equal(-1)
 	assert_that(q.current.id).is_equal(&"high")
-	assert_that(_flow.prefs.quality_prefs().get("quality_tier", "")).is_equal("high")
-	assert_bool(_flow.on_settings_changed({"quality_tier": "high"})).is_false()
 
 
 func test_web_without_activation_routes_through_the_start_gate() -> void:

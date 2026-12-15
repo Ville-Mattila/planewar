@@ -8,7 +8,7 @@ const SCENE_DIR: String = "res://scenes/ui/screens/"
 const STATIC_SCENES: Dictionary[StringName, String] = {
 	ScreenId.MAIN_MENU: "main_menu.tscn", ScreenId.SETUP_SKIRMISH: "setup_skirmish.tscn",
 	ScreenId.CAMPAIGN: "campaign.tscn", ScreenId.BRIEFING: "briefing.tscn",
-	ScreenId.REPLAYS: "replays.tscn", ScreenId.ABOUT: "about.tscn",
+	ScreenId.REPLAYS: "replays.tscn", ScreenId.ABOUT: "about.tscn", ScreenId.SETTINGS: "settings.tscn",
 }
 ## Main menu item id (MenuModel) -> screen it opens; items with no screen yet (online, quit...) are not listed.
 const MENU_TARGETS: Dictionary[StringName, StringName] = {
@@ -49,6 +49,9 @@ static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
 			return {"entries": [], "protocol_version": Protocol.PROTOCOL_VERSION, "content_hash": ContentDB.content_hash_hex()}
 		ScreenId.ABOUT:
 			return {"version": str(boot.menu_args().get("version", ""))}
+		ScreenId.SETTINGS:
+			return {"store": boot.settings, "signed_in": boot.settings != null and boot.settings.signed_in,
+				"version": str(boot.menu_args().get("version", ""))}
 	return {}
 
 
@@ -71,10 +74,21 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 			ScreenKit.on(Signal(inner, &"confirmed"), func(band: StringName, _code: String) -> void: var _a: bool = on_age_confirmed(flow, boot, band))
 		ScreenId.MAIN_MENU:
 			ScreenKit.on(Signal(inner, &"item_chosen"), func(item: StringName) -> void: var _m: bool = on_menu_item(flow, boot, item))
+		ScreenId.SETTINGS:
+			wire_settings(flow, boot, inner)
 		ScreenId.CAMPAIGN:
 			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, {"mission": String(m)}))
 		ScreenId.BRIEFING:
 			ScreenKit.on(Signal(inner, &"launch_requested"), func(m: StringName) -> void: var _l: bool = flow.go(ScreenId.LOADING, {"mission": String(m), "mode": "campaign"}))
+
+
+## The five signals of the settings screen: remap (the host owns the BindingStore: `BootFlow.remap_requested`), sign-in
+## and delete-account (the Account / Profile screens), sign-out (the model drops its sync).
+static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void:
+	ScreenKit.on(Signal(inner, &"remap_requested"), func() -> void: boot.remap_requested.emit())
+	ScreenKit.on(Signal(inner, &"sign_in_requested"), func() -> void: var _a: bool = flow.go(ScreenId.ACCOUNT))
+	ScreenKit.on(Signal(inner, &"delete_account_requested"), func() -> void: var _p: bool = flow.go(ScreenId.PROFILE))
+	ScreenKit.on(Signal(inner, &"sign_out_requested"), func() -> void: boot.settings.set_signed_in(false))
 
 
 static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool:

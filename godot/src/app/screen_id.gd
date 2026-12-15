@@ -40,7 +40,7 @@ static func all_ids() -> Array[StringName]:
 ## AGE_GATE->LOADING (06:748, Age -> M1, a match, so it loads); PAUSE->SETTINGS, PAUSE->MAIN_MENU (Leave),
 ## PAUSE->SAVE_LOAD and SAVE_LOAD->PAUSE / SAVE_LOAD->LOADING (Load restarts via Loading), all from the
 ## Pause items list (06:796); AGE_GATE->MAIN_MENU (the first-run age prompt still shows when no Mission 1 exists) and
-## MAIN_MENU->ABOUT (the menu's About item, UX-25) are APP-01 additions.
+## MAIN_MENU->ABOUT (the menu's About item, UX-25), SETTINGS->ACCOUNT and SETTINGS->PROFILE (the settings Account tab) are APP-01 additions.
 static func targets(from: StringName) -> Array[StringName]:
 	match from:
 		BOOT:
@@ -53,6 +53,8 @@ static func targets(from: StringName) -> Array[StringName]:
 			return [ONLINE, SETUP_SKIRMISH, SETUP_COOP, CAMPAIGN, REPLAYS, SETTINGS, PROFILE, ABOUT]
 		ONLINE:
 			return [ACCOUNT, QUEUE, SETUP_CUSTOM]
+		SETTINGS:
+			return [ACCOUNT, PROFILE]   # Settings -> Account tab sign-in, delete account (APP-01)
 		ACCOUNT:
 			return [ONLINE]
 		QUEUE, SETUP_CUSTOM, SETUP_SKIRMISH, SETUP_COOP:

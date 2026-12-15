@@ -18,7 +18,7 @@ must pass; <= 300 lines.
 
 ```gdscript
 # autoload: godot/src/app/app.gd (no class_name)
-var quality: QualityManager; var prefs: BootPrefs   # set by BootFlow at the pre-warm window; null before and in tools
+var quality: QualityManager; var prefs: BootPrefs; var settings: SettingsModel   # set by BootFlow at the pre-warm window; null before and in tools
 class_name ScreenId extends RefCounted     # 06 s8 flowchart ids and edges
 const BOOT: StringName; const START_GATE: StringName; const AGE_GATE: StringName; const MAIN_MENU: StringName
 const ONLINE: StringName; const ACCOUNT: StringName; const QUEUE: StringName; const SETUP_CUSTOM: StringName
@@ -50,13 +50,13 @@ func go(id: StringName, args: Dictionary = {}) -> bool
 func back() -> bool
 func on_intent(kind: StringName, _payload: Dictionary) -> void
 class_name BootFlow extends Node           # APP-01: the boot coroutine (01 s8.2, 06 s8 Boot states)
-signal progress(state: StringName, fraction: float); signal finished(next: StringName, args: Dictionary); signal failed(state: StringName)
+signal progress(state: StringName, fraction: float); signal finished(next: StringName, args: Dictionary); signal failed(state: StringName); signal remap_requested
 const LOADING_CORE: StringName; const LOADING_MAP_PACK: StringName; const PREWARM: StringName; const ERROR_NO_WEBGL2: StringName; const WARN_STORAGE: StringName
 const MENU_MARKER: String                  # "planewar: main_menu ready": the web smoke --ready-marker line
 var prefs: BootPrefs; var probe: QualityProbe; var quality: QualityManager; var benchmark_enabled: bool; var prewarmed: int; var prewarm_ids: PackedStringArray
 var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
 func run(window: Node) -> void              # prefs -> defs (ContentDB.load_all_async) -> quality manager -> pre-warm + benchmark -> `finished(next, args)`
-func on_settings_changed(settings: Dictionary) -> bool   # apply_prefs only when `quality_tier` changed (keeps the session downshift cap)
+var settings: SettingsModel; var settings_path: String   # loaded + bound to `quality` at boot, `SettingsApplier.apply` on every write; signal remap_requested
 func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary; func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray
 class_name BootLauncher extends Node       # the only script on boot.tscn; loads BootRoot at run time (autoloads do not compile under validate_scenes -s); var root: Node
 class_name BootRoot extends Node           # ScreenFlow + BootFlow on a CanvasLayer; logs MENU_MARKER (web) on MAIN_MENU
@@ -82,7 +82,7 @@ class_name ScreenHost extends FlowScreen      # hosts a ui ScreenBase (ui cannot
 static func make(scene: PackedScene) -> ScreenHost;  func pop_via(flow: ScreenFlow) -> bool
 class_name ScreenRoutes extends RefCounted    # UX-25's six static screens + boot / gates registered on a ScreenFlow
 static func register_all(flow: ScreenFlow, boot: BootFlow) -> void; static func args_for(id: StringName, boot: BootFlow) -> Dictionary; static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void
-static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
+static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
 class_name ChaseHudHost extends Node   # UX-51: feeds ChaseHud each frame from the active SimView for the possessed entity; looks up the GroundUnitDef
 var hud: ChaseHud; var view: SimView; var local_player: int; var possessed_id: int; var shield_until_s: float   # match controller sets view / possessed_id
 func active_id() -> int                      # possessed_id while alive and view.possessor == local_player, else 0
@@ -272,7 +272,7 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - Q2: the runtime downshift (rolling 10 s average > 1.25 x the tier's target frame time for 20 s, only while `monitoring`) steps exactly one tier down for the rest of the session (a session ceiling; `quality_auto_tier` is not written, the next session selects afresh) and re-arms its window for the new tier's target. A phone measures against 30 fps (06 s9.3). Nothing but an explicit `set_preference` / `apply_prefs` ever raises the tier.
 - Q3: a bound match (`bind_live`) is applied in place and bounded by the tier it was allocated for (chunk pool, entity views, projectile and trail multimeshes are never grown): live changes only lower; `unbind_live` re-evaluates the full choice for the next match. The physics tick is never touched (sim protocol constant).
 - B1 (APP-01): boot order is prefs -> WebGL2 check (web with no adapter = ERROR_NO_WEBGL2) -> `ContentDB.load_all_async` -> `QualityManager` (selected from the stored prefs, published on `App`) -> pre-warm window (every `VfxPrewarm.load_list()` effect spawned once, then the 2 s benchmark only while `needs_benchmark()`, verdict persisted) -> hand-off by `BootRoute`: web without `navigator.userActivation.hasBeenActive` -> START_GATE; first run -> AGE_GATE; else MAIN_MENU. After the age prompt: LOADING with Mission 1 (`content/campaign/m01_*.json`) when one exists, else MAIN_MENU (`AGE_GATE -> MAIN_MENU` is an APP-01 edge). Storage blocked = WARN_STORAGE banner and a first run each launch. Entering MAIN_MENU on web logs `BootFlow.MENU_MARKER` once.
-- B2: `BootFlow.on_settings_changed` calls `apply_prefs` only when `quality_tier` differs from the applied one (it clears the downshift cap, so a save of any other key must not undo a downshift).  B3: `ScreenHost.handle_back` is false while the host pops (`pop_via`), so a ui screen's own `handle_back -> back_requested` pops exactly once.
+- B2: boot builds `SettingsModel` (load_file, bind(quality, null), `SettingsApplier.apply(snapshot())`); `apply_prefs` runs at bind and only when `quality_tier` changes (S4), so a downshift survives other saves.   B3: `ScreenHost.handle_back` is false while the host pops (`pop_via`), so a ui screen's own `handle_back -> back_requested` pops exactly once.
 - Every shown screen ends with a focus owner inside it (`initial_focus()` or the first focusable descendant).
 
 ## Test entry points
@@ -293,7 +293,7 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 ## Open items
 - TA-31: the Deck 60 -> 30 fps drop (06 s9.4, p95 > 25 ms) and the planet mesher variant per tier (only A until S-WORLD-1) are not implemented; local lights are published, not applied (ART-19).
 - TA-31: UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row; `QualityBudget` (local / explosion lights, puff cap) has no node consumer until ART-19.
-- APP-01: settings / lobby / loading / match screens register in `ScreenRoutes` from their tasks (UX-28, UX-69); UX-28's `SettingsModel` calls `BootFlow.on_settings_changed`. Boot progress inside LOADING_CORE is coarse (0 / 1): per-file progress needs a `ContentDB` signal (needs content). UX-35 owns the month question and under-13 locks of the age prompt.
+- APP-01: settings / lobby / loading / match screens register in `ScreenRoutes` from their tasks (UX-28, UX-69); Boot progress inside LOADING_CORE is coarse (0 / 1): per-file progress needs a `ContentDB` signal (needs content). UX-35 owns the month question and under-13 locks of the age prompt.
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - UX-65: the possessed pose reaches the pool through `set_local_override(possessed_id, render_pose(alpha))` every frame (without it the possessed ship draws wrong). `MatchView.camera_hook` is where UX-66 binds the chase / orbit camera driver (UX-60 `ChaseCameraDriver`); until then the camera is placed by the caller (`match_view_demo.gd`).
 - C1 (UX-60, UX-67 hosts it in `CameraRig`): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess; the rig plays the moves). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.

@@ -4,11 +4,13 @@ extends GdUnitTestSuite
 ## and the cold boot to the menu stays inside the 10 s PC-mid budget (01 s8.2).
 
 const PATH: String = "user://test_boot_root.cfg"
+const SETTINGS: String = "user://test_boot_root_settings.cfg"
 const BUDGET_MS: int = 10000
 
 
 func after_test() -> void:
 	var _e: Error = DirAccess.remove_absolute(PATH)
+	var _s: Error = DirAccess.remove_absolute(SETTINGS)
 
 
 func _root(first_run: bool) -> BootRoot:
@@ -19,6 +21,7 @@ func _root(first_run: bool) -> BootRoot:
 	add_child(root)
 	root.boot.prefs = BootPrefs.new(PATH)
 	root.boot.benchmark_enabled = false
+	root.boot.settings_path = SETTINGS
 	return root
 
 

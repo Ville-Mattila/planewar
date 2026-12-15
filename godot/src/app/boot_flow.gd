@@ -6,6 +6,7 @@ class_name BootFlow extends Node
 
 signal progress(state: StringName, fraction: float)   ## fraction 0..1 within the state
 signal finished(next: StringName, args: Dictionary)   ## the screen to show after Boot, with its enter args
+signal remap_requested                                 ## the settings screen's Remap button; the BindingStore owner opens the remap screen
 signal failed(state: StringName)                       ## ERROR_NO_WEBGL2, or LOADING_CORE when the defs did not load
 
 const LOADING_CORE: StringName = &"loading_core"
@@ -20,13 +21,13 @@ const PREWARM_AT: Vector3 = Vector3(0.0, 0.0, -5.0)         ## in front of the p
 var prefs: BootPrefs = BootPrefs.new()
 var probe: QualityProbe = null
 var quality: QualityManager = null
+var settings: SettingsModel = null      ## UX-28 source of truth: loaded, bound to `quality` and applied at boot
+var settings_path: String = ""         ## test seam; empty = the SettingsStore default
 var benchmark_enabled: bool = true
 var prewarmed: int = 0                  ## effects spawned in the pre-warm window
 var prewarm_ids: PackedStringArray = PackedStringArray()
 var storage_warning: bool = false
 var user_activated_override: int = -1   ## test seam: -1 detect, 0 / 1 force the web start-gate fact
-
-var _applied_tier: String = String(QualityManager.PREF_AUTO)
 
 
 func run(window: Node) -> void:
@@ -55,18 +56,6 @@ func run(window: Node) -> void:
 	progress.emit(PREWARM, 1.0)
 	var next: StringName = BootRoute.after_boot(probe.is_web, _user_activated(), prefs.is_first_run())
 	finished.emit(next, args_for(next))
-
-
-## Settings hook (06 s8: SettingsModel calls it on every save). `apply_prefs` clears the session downshift cap, so it
-## runs only when the quality setting itself changed (TA-31 acceptance); the other keys are the settings screen's.
-func on_settings_changed(settings: Dictionary) -> bool:
-	var tier: String = str(settings.get(QualityManager.KEY_PREF, _applied_tier))
-	if quality == null or tier == _applied_tier:
-		return false
-	_applied_tier = tier
-	quality.apply_prefs(settings)
-	var _e: Error = prefs.set_quality_prefs(quality.to_prefs())
-	return true
 
 
 ## Enter args of the screens boot hands off to (what the host reads, 06 s8 / ui screens).
@@ -106,10 +95,15 @@ func _make_quality(window: Node) -> void:
 	quality = QualityManager.new()
 	add_child(quality)
 	var _e: Error = quality.setup(ContentDB.quality_tiers, probe, window.get_viewport(), ContentDB.quality_benchmark)
-	quality.apply_prefs(prefs.quality_prefs())
-	_applied_tier = String(quality.preference)
+	quality.apply_prefs(prefs.quality_prefs())   # the stored benchmark verdict (`quality_auto_tier`)
+	settings = SettingsModel.new(settings_path)
+	var _l: Error = settings.load_file()
+	settings.bind(quality, null)   # quality_tier -> apply_prefs now and only when that setting changes (TA-31)
+	SettingsApplier.apply(settings.snapshot(), window.get_window())
+	var _c: int = settings.changed.connect(_on_setting_changed.bind(window))
 	App.quality = quality
 	App.prefs = prefs
+	App.settings = settings
 
 
 ## The pre-warm window (06 s9.1): one of every `vfx_prewarm.json` effect drawn in front of a camera for a few frames,
@@ -134,6 +128,11 @@ func _prewarm(window: Node) -> void:
 		var _e: Error = prefs.set_quality_prefs(quality.to_prefs())
 		bench.queue_free()
 	root.queue_free()
+
+
+## Text scale, audio, fps cap and game speed follow every settings write; the tier is the model's own hook.
+func _on_setting_changed(_key: StringName, window: Node) -> void:
+	SettingsApplier.apply(settings.snapshot(), window.get_window())
 
 
 func _user_activated() -> bool:
