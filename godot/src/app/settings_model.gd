@@ -112,7 +112,7 @@ func apply_locale() -> void:
 
 
 func _on_changed(key: StringName) -> void:
-	if _quality != null:
+	if _quality != null and key == &"quality_tier":   # apply_prefs clears the session downshift cap (TA-31)
 		_quality.apply_prefs(snapshot())
 	if _match != null:
 		_match.apply_settings(snapshot())

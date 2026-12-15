@@ -117,6 +117,9 @@ func _adopt(p_setup: MatchSetup, content: ContentSet, w: SimWorld, d: AiDriver) 
 	if ps != null and ps.possessed != 0 and p_setup.local_slot >= 0 and p_setup.local_slot < ServerSession.SLOTS:
 		_session.possessed[p_setup.local_slot] = ps.possessed
 		_follow_possession()
+	App.offline_match = true
+	if App.settings != null:
+		SettingsApplier.apply_game_speed(App.settings.snapshot(), true)   # A11Y-15: offline matches only
 
 
 func is_running() -> bool:

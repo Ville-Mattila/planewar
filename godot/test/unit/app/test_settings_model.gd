@@ -109,6 +109,24 @@ func test_bind_hands_the_snapshot_to_quality_and_the_match() -> void:
 	assert_str(String(q.preference)).is_equal("auto")
 
 
+func test_only_a_quality_tier_change_reaches_apply_prefs_so_a_downshift_survives_other_saves() -> void:
+	var vp: SubViewport = auto_free(SubViewport.new()) as SubViewport
+	add_child(vp)
+	var q: QualityManager = auto_free(QualityManager.new()) as QualityManager
+	add_child(q)
+	var probe: QualityProbe = QualityProbe.new()
+	probe.processor_count = 12
+	assert_int(q.setup(Ai16Kit.content().quality_tiers, probe, vp)).is_equal(OK)
+	var m: SettingsModel = _model()
+	m.bind(q, null)
+	q._cap = 1   # white-box: the session ceiling a downshift sets
+	var _a: bool = m.set_value(&"text_scale", 1.2)
+	var _b: bool = m.set_value(&"vol_master", 0.5)
+	assert_int(q._cap).is_equal(1)
+	var _c: bool = m.set_value(&"quality_tier", "low")
+	assert_int(q._cap).is_equal(-1)   # an explicit quality choice lifts it
+
+
 func test_worst_case_blob_fits_and_an_over_cap_blob_is_never_pushed() -> void:
 	var m: SettingsModel = _model()
 	m.set_signed_in(true)

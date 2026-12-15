@@ -484,6 +484,42 @@ msgstr ""
 msgid "ui.about.version"
 msgstr ""
 
+msgid "ui.age.confirm"
+msgstr ""
+
+msgid "ui.age.lang.en"
+msgstr ""
+
+msgid "ui.age.lang.fi"
+msgstr ""
+
+msgid "ui.age.prompt"
+msgstr ""
+
+msgid "ui.age.title"
+msgstr ""
+
+msgid "ui.age.year_hint"
+msgstr ""
+
+msgid "ui.boot.state.error_no_webgl2"
+msgstr ""
+
+msgid "ui.boot.state.loading_core"
+msgstr ""
+
+msgid "ui.boot.state.loading_map_pack"
+msgstr ""
+
+msgid "ui.boot.state.prewarm"
+msgstr ""
+
+msgid "ui.boot.state.warn_storage"
+msgstr ""
+
+msgid "ui.boot.title"
+msgstr ""
+
 msgid "ui.briefing.back"
 msgstr ""
 
@@ -1577,6 +1613,9 @@ msgid "ui.setup.start"
 msgstr ""
 
 msgid "ui.setup.title"
+msgstr ""
+
+msgid "ui.start.tap"
 msgstr ""
 
 msgid "ui.touch.ctl.bomb"

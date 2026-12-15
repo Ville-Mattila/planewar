@@ -149,21 +149,22 @@ func test_edge_table_pinned_to_06_s8() -> void:
 	var want: Dictionary = {
 		"boot": ["start_gate", "age_gate", "main_menu"],
 		"start_gate": ["age_gate", "main_menu"],
-		"age_gate": ["loading"],
-		"main_menu": ["online", "setup_skirmish", "setup_coop", "campaign", "replays", "settings", "profile"],
+		"age_gate": ["loading", "main_menu"],
+		"main_menu": ["online", "setup_skirmish", "setup_coop", "campaign", "replays", "settings", "profile", "about"],
 		"online": ["account", "queue", "setup_custom"],
 		"account": ["online"],
 		"queue": ["lobby"], "setup_custom": ["lobby"], "setup_skirmish": ["lobby"], "setup_coop": ["lobby"],
 		"campaign": ["briefing"], "briefing": ["loading"], "replays": ["replay_viewer"],
-		"replay_viewer": [], "settings": [], "profile": [],
+		"replay_viewer": [], "settings": ["account", "profile"], "profile": [],
 		"lobby": ["loading"], "loading": ["match"],
 		"match": ["pause", "reconnecting", "results"],
 		"pause": ["match", "save_load", "settings", "main_menu"],
 		"save_load": ["pause", "loading"],
 		"reconnecting": ["match"],
 		"results": ["lobby", "main_menu"],
+		"about": [],
 	}
-	assert_int(ScreenId.all_ids().size()).is_equal(23)
+	assert_int(ScreenId.all_ids().size()).is_equal(24)
 	for id: StringName in ScreenId.all_ids():
 		var got: Array = []
 		for t: StringName in ScreenId.targets(id):

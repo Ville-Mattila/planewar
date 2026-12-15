@@ -89,3 +89,30 @@ func test_content_db_hash_is_stable_32_bytes_and_equals_python_on_real_defs() ->
 	if code != 0:
 		return  # no python on this machine; CI has it
 	assert_str(str(out[0]).strip_edges()).is_equal(first)
+
+
+func test_first_bad_names_the_failing_file() -> void:
+	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}", "sfx.json": "garbage"})).is_empty()   # excluded files are not hashed
+	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}"})).is_empty()
+	assert_str(ContentHash.first_bad({"a.json": "{\"x\": 1}", "b.json": "{\"x\": 1} trailing"})).starts_with("b.json: does not parse")
+	assert_str(ContentHash.first_bad({"c.json": "{\"x\": 9007199254740993}"})).is_equal("c.json: holds an unsupported number")
+
+
+func test_bom_is_stripped_only_when_present_and_a_leading_brace_is_never_dropped() -> void:
+	# web release exports collapsed the BOM source literal to "", so begins_with was always true and substr(1) ate the
+	# opening brace of every file (APP-01 web smoke). The check compares the code unit, so no literal is involved.
+	var plain: String = "{\"x\": 1}"
+	var with_bom: String = "﻿" + plain
+	var files: Dictionary = {"a.json": plain}
+	var files_bom: Dictionary = {"a.json": with_bom}
+	assert_array(ContentHash.hash_texts(files)).is_equal(ContentHash.hash_texts(files_bom))
+	assert_int(ContentHash.hash_texts(files).size()).is_equal(32)
+	assert_str(ContentHash.first_bad({"a.json": "\n  {\"x\": 1}"})).is_empty()
+
+
+func test_strip_bom_by_code_unit() -> void:
+	assert_bool(ContentHash.starts_with_bom("\ufeff{}")).is_true()
+	assert_bool(ContentHash.starts_with_bom("{}")).is_false()
+	assert_bool(ContentHash.starts_with_bom("")).is_false()
+	assert_str(ContentHash.strip_bom("\ufeff{}")).is_equal("{}")
+	assert_str(ContentHash.strip_bom("{}")).is_equal("{}")

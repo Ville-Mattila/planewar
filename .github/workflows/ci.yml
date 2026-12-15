@@ -242,9 +242,9 @@ jobs:
       - name: Web smoke with IndexedDB/storage blocked (TA-70; runner's preinstalled headless Chrome, stdlib driver)
         if: matrix.preset == 'web'
         run: |
-          # APP-01 adds --ready-marker here once boot reaches ScreenId.MAIN_MENU and logs a marker line.
-          # WEB_SMOKE_MENU_MARKER: set to the console line the app logs on entering main_menu once the app lane emits one.
-          python tools/web_smoke.py build/web --timeout 120
+          # APP-01: the app logs BootFlow.MENU_MARKER on entering ScreenId.MAIN_MENU (web), so the smoke test asserts the
+          # build boots to the main menu with IndexedDB blocked.
+          python tools/web_smoke.py build/web --timeout 120 --ready-marker "planewar: main_menu ready"
       - name: Upload build
         if: matrix.preset != 'web_spike_flight' && matrix.preset != 'web_review'
         uses: actions/upload-artifact@v4
