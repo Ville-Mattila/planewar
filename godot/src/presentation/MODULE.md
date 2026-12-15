@@ -238,7 +238,7 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 - A-56: done in TA-52 (`sync` reads `SimView.read_poses`).
 - A-58 / HUM-06: `instance uniform` on Adreno / WebGL2 unmeasured; `UnitMaterialCache` is the chosen fallback (07 s4.3), `unit_lit_instanced.gdshader` kept for a v1.x switch. `ml_encode` cost on Android-mid: `planet/MODULE.md` Open items.
-- `vfx_prewarm.json` is not created yet (07); `VfxPrewarm.load_list` falls back to `VfxCatalog`. Real meshes: ART-04 / ART-05; effect looks: ART-13.
+- `content/vfx_prewarm.json` (ART-18, schema `vfx_prewarm.schema.json`) lists every `VfxCatalog` id; `VfxPrewarm.load_list` falls back to `VfxCatalog` only if the file is absent or empty. `test_vfx_prewarm_ids.gd` guards coverage. Real meshes: ART-04 / ART-05; effect looks: ART-13.
 
 ## Test entry points
 

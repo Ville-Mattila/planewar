@@ -51,7 +51,7 @@ class RealFiles(unittest.TestCase):
         self.assertEqual(len(vc.PING_KIND_NAMES), 12)
 
     def test_glyphs_and_camera_match_their_shape_schemas(self) -> None:
-        for rel, stem in ((vc.GLYPHS_JSON, "glyphs"), (vc.CAMERA_JSON, "camera")):
+        for rel, stem in ((vc.GLYPHS_JSON, "glyphs"), (vc.CAMERA_JSON, "camera"), (vc.VFX_PREWARM_JSON, "vfx_prewarm")):
             rep = vc.Report()
             val = Validator(SchemaStore(TOOLS / "schemas"))
             vc.check_ui_schema(val, rep, REPO, stems(), rel, stem)

@@ -1,0 +1,32 @@
+{
+  "_doc": "07 s6 pre-warm list (ART-18). Hash-excluded (03 s9.2, R0 C2-34). Every VfxCatalog id, spawned once on the loading screen by VfxPrewarm.run: ids share one VfxBatch MultiMesh per Shape and one shared material (ART-43), so the spawns compile every batch pipeline and keep the 07 s6 'every id' rule at 27 cheap spawns. Add the id here when an effect is added to VfxCatalog; test_vfx_prewarm_ids.gd fails otherwise.",
+  "effects": [
+    "vfx_exhaust_cone",
+    "vfx_exhaust_burst",
+    "vfx_muzzle_flash",
+    "vfx_tracer",
+    "vfx_hit_spark",
+    "vfx_smoke_trail",
+    "vfx_rocket_flame",
+    "vfx_flak_burst",
+    "vfx_rail_beam",
+    "vfx_bomb_impact_s",
+    "vfx_bomb_impact_l",
+    "vfx_debris",
+    "vfx_explosion_ship",
+    "vfx_explosion_structure",
+    "vfx_explosion_reactor",
+    "vfx_shield_dome",
+    "vfx_shield_hit",
+    "vfx_dock_beam",
+    "vfx_pad_lights",
+    "vfx_build_scaffold",
+    "vfx_possess_pulse",
+    "vfx_alert_ring",
+    "vfx_dust_plume",
+    "vfx_ice_steam",
+    "vfx_tether",
+    "vfx_wreck_smoke",
+    "vfx_spawn_in"
+  ]
+}
