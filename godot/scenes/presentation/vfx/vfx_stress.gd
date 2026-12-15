@@ -4,7 +4,7 @@ extends Node3D
 ## the particle-quad budget is the binding limit (`peak_quads == quad_cap`, `dropped > 0`; 700 slots, 200 debris
 ## chunks, 256 scorch quads). Args after `--`:
 ## `--frames=N` (print timing and quit; default 240), `--fx=0|1|2` (0 = same scene, no effects: the baseline; 2 = A/B in one run: first half off, second half on),
-## `--tier=low|medium|high` (quad cap 500 / 1,000 / 2,000), `--shot=<png>`. Not shipped; measurement only.
+## `--tier=low|medium|high` (quad cap 500 / 1,000 / 2,000), `--shot=<png>`, `--tints` (ART-43: dark ground, a row of eight differently tinted static effects, no stress waves). Not shipped; measurement only.
 
 const WARMUP_FRAMES: int = 60
 const SPAWNS_PER_FRAME: int = 40
@@ -17,6 +17,7 @@ var frames_target: int = 240
 var fx_on: bool = true
 var tier: String = "high"
 var shot_path: String = ""
+var tints: bool = false
 
 var _pool: VfxPool
 var _debris: DebrisPool
@@ -44,6 +45,8 @@ func _ready() -> void:
 			tier = arg.substr(7)
 		elif arg.begins_with("--shot="):
 			shot_path = arg.substr(7)
+		elif arg == "--tints":
+			tints = true
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_rng.seed = 16
 	_build_world()
@@ -58,6 +61,8 @@ func _ready() -> void:
 	add_child(_decals)
 	_decals.setup_decals()
 	_weapons = WeaponVfx.new(_pool)
+	if tints:
+		_spawn_tints()
 
 
 func _build_world() -> void:
@@ -73,7 +78,7 @@ func _build_world() -> void:
 	plane.size = Vector2(GROUND_M, GROUND_M)
 	ground.mesh = plane
 	var gm: StandardMaterial3D = StandardMaterial3D.new()
-	gm.albedo_color = Color(0.42, 0.4, 0.38)
+	gm.albedo_color = Color(0.02, 0.02, 0.025) if tints else Color(0.42, 0.4, 0.38)
 	ground.material_override = gm
 	ground.basis = Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)   # plane normal +Z, the surface up
 	ground.position = Vector3(0.0, 0.0, Sphere.PLANET_RADIUS)
@@ -84,6 +89,23 @@ func _build_world() -> void:
 	cam.global_position = Vector3(0.0, -PATCH_M * 1.3, Sphere.PLANET_RADIUS + PATCH_M * 0.5)
 	cam.look_at(Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 10.0), Vector3.BACK)
 	cam.make_current()
+
+
+const TINT_IDS: PackedStringArray = ["vfx_bomb_impact_s", "vfx_alert_ring", "vfx_build_scaffold", "vfx_dock_beam",
+		"vfx_shield_dome", "vfx_possess_pulse", "vfx_dust_plume", "vfx_ice_steam"]
+const TINT_SPACING_M: float = 14.0
+const TINT_SIZE_M: float = 9.0
+const TINT_ALPHA_SCALE: float = 0.25   ## stacked additive placeholder layers saturate to white at full opacity
+
+
+## Eight effects of different shapes and tints side by side, held static so a screenshot can tell the tints apart.
+func _spawn_tints() -> void:
+	_pool.material_for(&"vfx_hit_spark").set_shader_parameter(&"alpha_scale", TINT_ALPHA_SCALE)
+	for k: int in TINT_IDS.size():
+		var id: StringName = StringName(TINT_IDS[k])
+		var x: float = (float(k) - float(TINT_IDS.size() - 1) * 0.5) * TINT_SPACING_M
+		var at: Vector3 = Vector3(x, 0.0, Sphere.PLANET_RADIUS + TINT_SIZE_M * 0.5)
+		var _s: bool = _pool.spawn_static(id, at, 1000.0, TINT_SIZE_M / VfxCatalog.size_m(id), Vector3.BACK)
 
 
 func _spot() -> Vector3:
@@ -119,7 +141,8 @@ func _process(delta: float) -> void:
 		if _frame == ((frames_target + WARMUP_FRAMES) >> 1) + 1:
 			_pool.clear()
 	if fx_on:
-		_spawn_wave()
+		if not tints:
+			_spawn_wave()
 		_pool.update(delta)
 		_debris.update(delta)
 		_decals.update(delta)

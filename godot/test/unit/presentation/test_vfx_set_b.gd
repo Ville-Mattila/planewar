@@ -394,11 +394,13 @@ func test_spawn_static_holds_size_then_fades() -> void:
 	add_child(pool)
 	pool.setup(8)
 	assert_bool(pool.spawn_static(&"vfx_possess_pulse", Vector3(0.0, 0.0, R), 0.3)).is_true()
+	var batch: VfxBatch = pool.get_child(VfxCatalog.shape(&"vfx_possess_pulse")) as VfxBatch
+	var s1: float = batch.transform_of(0).basis.x.length()
 	pool.update(0.05)
-	var n: MeshInstance3D = pool.get_child(0) as MeshInstance3D
-	var s1: float = n.scale.x
 	pool.update(0.05)
-	assert_float(n.scale.x).is_equal_approx(s1, 0.0001)
+	assert_float(batch.transform_of(0).basis.x.length()).is_equal_approx(s1, 0.0001)   # size is never rewritten
+	assert_float(batch.custom_of(0).b).is_equal(VfxPool.MODE_STATIC)   # no swell in the shader
+	assert_float(batch.custom_of(0).g).is_equal_approx(0.3, 0.0001)
 	pool.update(0.3)
 	assert_int(pool.active_count()).is_equal(0)
 
