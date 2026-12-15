@@ -121,7 +121,6 @@ func think(id: int, view: SimView, st: AiState, tick: int, threat: int = 0, util
 func act(id: int, view: SimView, st: AiState, out: PilotInput) -> bool    # track_velocity on guidance_vel; false while ENGAGE or without an escortee
 func release(id: int, st: AiState) -> void;  func slot_error(id: int, view: SimView, st: AiState) -> float
 ```
-
 ```gdscript
 class_name AiTag                                   # AI-13 (R0 B.17 A-94): enum holder, `enum Tag` (Enumerations below)
 class_name Guidance extends RefCounted             # AI-13: shaping shared by brains and overlays (05 s5.3; A-69, A-89), static
@@ -139,7 +138,6 @@ func epoch(team: int, tick: int) -> int;  func reset() -> void
 func enemies(view: SimView, team: int, tick: int) -> PackedInt32Array;  func near(view: SimView, team: int, tick: int, origin: Vector3, radius: float) -> int;  func near_ids() -> PackedInt32Array
 func near_built(view: SimView, team: int, tick: int, origin: Vector3, radius: float) -> int   # AI-17: near on the positions of the build (no SimView read per ship; the caller adds the one-epoch drift to `radius` and re-checks live)
 ```
-
 ```gdscript
 class_name OverlayParams extends RefCounted        # AI-08: per-class overlay numbers from the autopilot def (05 s2.4, s4.4), read-only
 const KEYS: PackedStringArray                      # safety_clear/min_hold/max_hold/force_rtb_fuel01, recover_ceiling_gamma_deg / _exit_alt_m
