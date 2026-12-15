@@ -28,6 +28,7 @@ func on_possess(id: int, view: SimView) -> void:
 	_ship = null
 	ctx.secondary_is_bomb = false
 	ctx.bomb_hit_predicted = false
+	ctx.hook_available = false
 	_next_predict = 0
 	if id == 0 or not view.alive(id):
 		ctx.valid = false
@@ -54,6 +55,7 @@ func _secondary_is_bomb(sd: ShipDef) -> bool:
 func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void:
 	if _ship == null or id == 0 or not view.alive(id) or view.possessor(id) != slot:
 		ctx.valid = false
+		ctx.hook_available = false
 		return
 	var p: Vector3 = view.pos(id)
 	ctx.valid = true
@@ -67,6 +69,7 @@ func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void:
 	ctx.muzzle_speed = _muzzle_speed(_ship)
 	_fill_targets(view.team(id), p, view)
 	_fill_pad(id, view)
+	ctx.hook_available = WreckHookPrompt.from_view(view, id, WreckHookPrompt.tow_slots_of(view, id), _content.economy.salvage_hook_m)
 	_fill_bomb(id, view, terrain)
 
 
