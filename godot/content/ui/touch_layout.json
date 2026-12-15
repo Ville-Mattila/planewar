@@ -1,0 +1,99 @@
+{
+ "_doc": "docs/06 s4.3 Chase touch layout table (UX-28 editor, A11Y-05/06): anchor bl/br = bottom-left/right corner of the reference safe rect, (cx, cy) the control centre offset from that corner in du (negative cy is up), w x h the drawn size. The thumb slider and stick are the left-hand controls. Editor limits: scale 75-150 %, opacity 30-100 %, effective size never below min_target_du (A11Y-05: 44 du) or min_primary_du (64) for primary controls, spacing at least min_gap_du (8), at most max_right_half controls with their centre right of the middle (s4.3 hard lint). nudge_du is the keyboard / pad step, slider_step the size and opacity slider step, preview_zoom the editor preview scale, edge_margin_du the inset of the safe rect a control may reach.",
+ "ref_w_du": 720,
+ "ref_h_du": 340,
+ "scale_min": 0.75,
+ "scale_max": 1.5,
+ "opacity_min": 0.3,
+ "opacity_max": 1.0,
+ "min_target_du": 44,
+ "min_primary_du": 64,
+ "min_gap_du": 8,
+ "max_right_half": 7,
+ "nudge_du": 8,
+ "preview_zoom": 0.75,
+ "edge_margin_du": 0,
+ "controls": [
+  {
+   "id": "throttle",
+   "anchor": "bl",
+   "cx": 36,
+   "cy": -138,
+   "w": 56,
+   "h": 244,
+   "primary": false,
+   "action": "ux_throttle"
+  },
+  {
+   "id": "stick",
+   "anchor": "bl",
+   "cx": 172,
+   "cy": -120,
+   "w": 112,
+   "h": 112,
+   "primary": true,
+   "action": "ux_stick"
+  },
+  {
+   "id": "fire",
+   "anchor": "br",
+   "cx": -76,
+   "cy": -76,
+   "w": 96,
+   "h": 96,
+   "primary": true,
+   "action": "ux_fire1"
+  },
+  {
+   "id": "bomb",
+   "anchor": "br",
+   "cx": -184,
+   "cy": -44,
+   "w": 64,
+   "h": 64,
+   "primary": true,
+   "action": "ux_fire2"
+  },
+  {
+   "id": "boost",
+   "anchor": "br",
+   "cx": -184,
+   "cy": -112,
+   "w": 56,
+   "h": 56,
+   "primary": false,
+   "action": "ux_boost"
+  },
+  {
+   "id": "brake",
+   "anchor": "br",
+   "cx": -176,
+   "cy": -184,
+   "w": 56,
+   "h": 56,
+   "primary": false,
+   "action": "ux_brake"
+  },
+  {
+   "id": "dock",
+   "anchor": "br",
+   "cx": -76,
+   "cy": -168,
+   "w": 56,
+   "h": 56,
+   "primary": false,
+   "action": "ux_dock"
+  },
+  {
+   "id": "release",
+   "anchor": "br",
+   "cx": -76,
+   "cy": -236,
+   "w": 56,
+   "h": 56,
+   "primary": false,
+   "action": "ux_release"
+  }
+ ],
+ "slider_step": 0.05
+}
