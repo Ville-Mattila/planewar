@@ -2033,7 +2033,10 @@
       " R0 C2-29",
       " 03 TA-31"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 292,
+    "notes": "A-190 benchmark block optional; per-platform LOD, phone 30 fps, session-only downshift"
   },
   {
     "id": "TA-32",
@@ -3113,7 +3116,7 @@
       " 06 s8"
     ],
     "status": "todo",
-    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked; UX-25 remainder (PR #280, orchestrator 2026-12-12): ScreenFlow routes the six UX-25 static screens (main_menu, setup_skirmish, campaign, briefing, replays, about) with their enter args; ScreenId gains ABOUT appended at the end (append-only)"
+    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked; UX-25 remainder (PR #280, orchestrator 2026-12-12): ScreenFlow routes the six UX-25 static screens (main_menu, setup_skirmish, campaign, briefing, replays, about) with their enter args; ScreenId gains ABOUT appended at the end (append-only); TA-31 (PR #292): host QualityManager.start_benchmark in the pre-warm window and feed apply_prefs from the settings store - call apply_prefs only when the quality setting itself changes (it clears the session downshift cap, so calling it on every settings save would undo a downshift)"
   },
   {
     "id": "UX-03",
@@ -5310,7 +5313,8 @@
       "06 s9.3",
       " 06 UX-33"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-190 Q3 (PR #292): UX-33 inherits QualityDownshift unchanged (one step, never raises in a match) and adds the 06 s9.3 mobile thermal proxy (p90 > 1.3 x budget for 20 s) as a second trigger feeding the same step-down (whichever fires first steps once); its two numbers go in quality_tiers.json as an optional sub-block of benchmark with defaults; UX-33 does not edit 03's three downshift values; TA-31's QualitySelector.MOBILE_FPS (30) moves to quality_tiers.json with it"
   },
   {
     "id": "UX-34",
@@ -5329,7 +5333,8 @@
       " R3 s3",
       " 06 UX-34"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; TA-31 (PR #292) open item: the Steam Deck 60 -> 30 fps drop of 06 s9.4 (p95 monitoring) is not in TA-31; add it on the same QualityDownshift/QualityApplier"
   },
   {
     "id": "UX-37",
