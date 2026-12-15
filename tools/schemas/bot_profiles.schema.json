@@ -557,10 +557,6 @@
           "type": "number",
           "minimum": 0
         },
-        "power_high": {
-          "type": "number",
-          "minimum": 0
-        },
         "power_stop": {
           "type": "number",
           "minimum": 0
@@ -729,7 +725,6 @@
         "trap_reach_m",
         "pylon_gap_m",
         "power_low",
-        "power_high",
         "power_stop",
         "solar_min_factor",
         "reactor_core_min_m",
