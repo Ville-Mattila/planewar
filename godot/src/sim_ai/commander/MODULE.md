@@ -3,7 +3,7 @@
 Contract for `godot/src/sim_ai/commander/**`: the Commander bot's opening book (05 s7.3), site resolution
 (`BuildPlanner.resolve_site`, ADR-05 radius, 02 AR-1 Outpost presence and spacing) and the bot think that runs them;
 AI-23; the military manager (squads, raids, sieges, 05 s7.6) AI-27; the reactive economy and TowerPlacer (05 s7.5) AI-25. Sub-module of `sim_ai` (R0 B.9 A-21 split pattern):
-`sim_ai/MODULE.md` keeps `AiBrain` / `AiDriver`. The production manager (AI-26), the
+`sim_ai/MODULE.md` keeps `AiBrain` / `AiDriver`. The production manager (05 s7.7) is AI-26; the
 `CommandGovernor` (AI-28) and the Adjutant (AI-29) land here later. A change to "Public API" or "Invariants" is a contract change: contract tests first, same PR (ADR-11);
 `tools/gen_module_api.py --check` must pass; <= 300 lines (ADR-14).
 
@@ -42,8 +42,8 @@ var src: String; var uses_presence: bool; var uses_affordable: bool
 static func compile(text: String, def_index: Dictionary, count_sites: bool = false) -> BookCondition   # null when not in the grammar
 func eval(c: BookContext) -> bool;  func waits_on_clock(c: BookContext) -> bool
 
-class_name SiteToken extends RefCounted              # core, approach:nearest_enemy, toward:<t>, cold_trap:home, ore_field:home_N, outpost_site:home_trap, contested_field, refinery, outpost
-enum Kind { CORE, APPROACH, TOWARD, COLD_TRAP, ORE_FIELD, OUTPOST_SITE, CONTESTED, REFINERY, OUTPOST }
+class_name SiteToken extends RefCounted              # core, approach:nearest_enemy, toward:<t>, cold_trap:home, ore_field:home_N, outpost_site:home_trap, contested_field, pole (AI-26), refinery, outpost
+enum Kind { CORE, APPROACH, TOWARD, COLD_TRAP, ORE_FIELD, OUTPOST_SITE, CONTESTED, REFINERY, OUTPOST, POLE }
 var src: String; var kind: Kind; var arg: String; var nth: int; var inner: SiteToken
 static func parse(text: String) -> SiteToken                                   # null outside the grammar
 
@@ -51,6 +51,7 @@ class_name MapSites extends RefCounted               # features.json: start slot
 static func from_features(d: Dictionary) -> MapSites                           # null without start_slots
 func slot_count() -> int;  func has_slot(slot: int) -> bool;  func slot_dir(slot: int) -> Vector3
 func home_field(slot: int, nth: int) -> Vector3;  func home_trap(slot: int) -> Vector3;  func contested(from: Vector3) -> Vector3   # ZERO = none
+func pole(from: Vector3) -> Vector3                                            # AI-26: the nearest `relay_station` node; ZERO = none
 func field_count() -> int;  func field_dir(i: int) -> Vector3;  func field_slot(i: int) -> int;  func field_capacity(i: int) -> int   # AI-25: file order (= OreFields index)
 func trap_count() -> int;  func trap_dir(i: int) -> Vector3;  func trap_slot(i: int) -> int;  func trap_rate(i: int) -> float;  func trap_radius(i: int) -> float
 
@@ -191,9 +192,11 @@ const KEYS: PackedStringArray
 static func from_dict(d: Dictionary, c: ContentSet, tick_hz: int) -> EconomyParams   # null: a missing key, bad value or unknown def
 
 class_name EconomyCount extends RefCounted          # AI-25: one think's facts for one slot (preallocated)
-var have: PackedInt32Array; var done: PackedInt32Array; var ships: int; var docked: int; var structs_done: int; var sites: int
+var have: PackedInt32Array; var done: PackedInt32Array; var first: PackedInt32Array; var ships: int; var docked: int; var structs_done: int; var sites: int
 var site_supply: float; var site_demand: float; var solar_power: float; var ice_income: float; var served_fields: int; var core: Vector3
-func _init(content: ContentSet) -> void;  func set_served_m(m: float) -> void
+func _init(content: ContentSet) -> void;  func set_served_m(m: float) -> void;  func set_hold_m(m: float) -> void   # AI-26: first = [def] first finished own structure
+func held01(slot: int, contested: Vector3) -> float                            # AI-26: share of the slot's half of the fields held (Refinery / Outpost within the hold radius)
+func pole_due(slot: int, tick: int, p: EconomyParams) -> bool                       # AI-26: first Outpost, `pole_after_s`, held share >= `pole_hold_frac`, a pole exists
 func load(slot: int, v: SimView, perc: Perception, planner: BuildPlanner, map: MapSites, sun: Vector3, band_deg: float) -> void
 func site_of(def: int) -> int;  func free_trap(_slot: int, reach_m: float) -> int;  func unserved_home_field(slot: int) -> Vector3
 func home_left01(slot: int, v: SimView) -> float;  func protected(_slot: int, perc: Perception, tmap: ThreatMap) -> Vector3;  func hot_ratio(perc: Perception, tmap: ThreatMap) -> float
@@ -209,24 +212,37 @@ func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
 
 class_name ExpansionJob extends RefCounted          # AI-25: the Expansion rule's Outpost pair per slot; S4 bytes
 enum Phase { IDLE, MOVE, PRESENCE }
-const SRC_BOOK: int; const SRC_DEPLETED: int; const SRC_TRAP: int; const BYTES: int
-var st_started: PackedInt32Array; var st_placed: PackedInt32Array
+const SRC_BOOK: int; const SRC_DEPLETED: int; const SRC_TRAP: int; const SRC_POLE: int; const BYTES: int
+var st_started: PackedInt32Array; var st_placed: PackedInt32Array; var st_pole: PackedInt32Array   # st_pole: AI-26
 func _init(params: EconomyParams, book: BookParams, outpost_def: int, tick_hz: int) -> void;  func reset() -> void
 static func deferred_pair(run: BookRun, outpost_def: int) -> int               # R0 B.33 A-163; -1 none
 func capture(slot: int, run: BookRun) -> void;  func pair_of(slot: int) -> int;  func phase_of(slot: int) -> int;  func used(slot: int) -> int
-func wanted(slot: int, run: BookRun, ctx: BookContext, depleted: bool) -> int;  func start(slot: int, src: int, tick: int) -> void
+func wanted(slot: int, run: BookRun, ctx: BookContext, depleted: bool, pole: bool = false) -> int;  func start(slot: int, src: int, tick: int) -> void
 func step(slot: int, tick: int, run: BookRun, host: BookHost) -> int;  func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
 
 class_name EconomyManager extends RefCounted        # AI-25: one per session, every bot slot; S4 bytes inside CommanderBrain's
 const FORMAT: int; const NONE: int; const FUNDS: int; const DONE: int
-const RULE_HARVESTERS: int; const RULE_ICE: int; const RULE_POWER: int; const RULE_STORAGE: int; const RULE_EXPANSION: int; const RULE_PADS: int; const RULE_DEFENCE: int; const RULES_ALL: int
+const RULE_HARVESTERS: int; const RULE_ICE: int; const RULE_POWER: int; const RULE_STORAGE: int; const RULE_EXPANSION: int; const RULE_PADS: int; const RULE_DEFENCE: int; const RULE_ROSTER: int; const RULES_ALL: int
 const COOL_REPLENISH: int; const COOL_POWER: int; const COOL_ICE: int; const COOL_STORAGE: int; const COOL_PADS: int; const N_COOL: int
-var prm: EconomyParams; var towers: TowerPlacer; var expansion: ExpansionJob; var sun_period_s: float; var sun_phase_deg: float
+var prm: EconomyParams; var towers: TowerPlacer; var expansion: ExpansionJob; var production: ProductionManager; var sun_period_s: float; var sun_phase_deg: float
 var st_builds: PackedInt32Array; var st_replenish: PackedInt32Array; var st_thinks: int           # st_builds[slot * 8 + rule bit index]
 func _init(params: EconomyParams, content: ContentSet, sites: MapSites, planner: BuildPlanner, book: BookParams, tick_hz: int) -> void
-func set_rules(slot: int, mask: int) -> void;  func set_sun(period_s: float, phase_deg: float) -> void;  func sun_at(tick: int) -> Vector3;  func counts() -> EconomyCount
-func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, run: BookRun, ctx: BookContext) -> void
+func set_rules(slot: int, mask: int) -> void;  func set_production(p: ProductionManager) -> void;  func set_sun(period_s: float, phase_deg: float) -> void;  func sun_at(tick: int) -> Vector3;  func counts() -> EconomyCount
+func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, run: BookRun, ctx: BookContext, tier: int = 1) -> void   # AI-26: tier
 func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
+
+class_name ProductionParams extends RefCounted      # AI-26: the tier rows' rosters (BotProfileDef.rosters) flattened per (tier, MatchArc) row + per-def tables
+const TIERS: PackedStringArray; const MAX_ROW: int; const ARCS: int
+var harvester: int; var ore_reserve: PackedFloat32Array; var ice_reserve: PackedFloat32Array; var row_start: PackedInt32Array; var row_size: PackedInt32Array
+var def: PackedInt32Array; var want: PackedInt32Array; var cost_ore: PackedFloat32Array; var cost_ice: PackedFloat32Array; var factory: PackedInt32Array
+static func from_content(c: ContentSet) -> ProductionParams;  static func row_of(tier: int, arc: int) -> int   # null: a tier row missing, a class that is no ship / ground unit
+
+class_name ProductionManager extends RefCounted     # AI-26: 05 s7.7; one per session; S4 = per-slot rest tick (EconomyManager FORMAT 2)
+const BYTES: int;  var prm: ProductionParams;  var st_queued: PackedInt32Array;  var st_cap_rests: PackedInt32Array
+func _init(params: ProductionParams, queue_max: int, rest_ticks: int) -> void;  func reset() -> void
+func think(slot: int, tier: int, tick: int, v: SimView, cnt: EconomyCount, free_ore: float, free_ice: float, host: CommanderHost) -> float   # Ore of the PRODUCE sent, 0.0 none
+func pick(slot: int, tier: int, arc: int, tick: int, v: SimView, cnt: EconomyCount, free_ore: float, free_ice: float) -> int
+func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
 ```
 
 ## Invariants
@@ -249,12 +265,14 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
 - MM6 (stand-ins): every `defence_period_s` the defence response GUARDs the hottest own structure (its cell's pressure / own defence above `defence_ratio`; ties: the more valuable) with the free gun ships within `defence_radius_m` of it; a hot cell without a structure (a Harvester line) draws none; the muster queues the `muster` class with the largest deficit (factory standing, queue below `muster_queue_max`, `muster_reserve_ore` kept; a class the host cannot order yet passes to the next). AI-26 replaces the muster, AI-28 the tier rows.
 - MM7 (R0 A-182, A-184): `raid_period_s`, `siege_period_s`, `concurrent_squads` are mirrors of the `bot_profiles` tier rows (order easy, normal, hard, brutal; the row is authoritative, AI-28's `check_profiles` enforces equality), read once at session build (`MilitaryParams.from_dict`), never per think.
 - EC1 (05 s7.5, s7.3 OB5): the economy runs only for a slot whose book handed over (`BookRun.done`) and is `reactive`, after the book and before the military manager, on the same command cap; it reads the team's Perception / ThreatMap, the planner's loaded lists, SimView reads of own entities and team totals, and public map data (MapSites, the sun from `SunPath` and `set_sun`; fixed sun by default). No enemy entity outside Perception.
-- EC2 (spending order, 05 s7.5): Defence (TowerPlacer) > the economy deficits Power, Ice, Storage > production roster (MilitaryManager's muster until AI-26) > Expansion > Pads (05 ranks no Pads row; the AI-24 books build the first Pads); 05's "tech" tier has no v1 rule. A rule whose need waits for its cost answers FUNDS and every rule behind it waits; one BUILD per think; reactive builds other than Defence wait while `max_sites` own sites assemble; production roster before expansion: an Expansion start waits while the team's free Ore (stockpile - owed) after the Outpost's cost would fall below `roster_reserve_ore`, and a running job holds its Outpost's Ore (FUNDS) until it builds or drops; a rule with no valid site, or `max_rejects` REJECTED_PLACEMENTs, rests `reject_cool_s`. The Harvester roster (2 per served field + 1, max 8, `set_replenish`) runs beside the order (no funds). `set_rules` masks rules per slot (AI-29).
+- EC2 (spending order, 05 s7.5): Defence (TowerPlacer) > the economy deficits Power, Ice, Storage > production roster (`ProductionManager`, AI-26) > Expansion > Pads (05 ranks no Pads row; the AI-24 books build the first Pads); 05's "tech" tier has no v1 rule. A rule whose need waits for its cost answers FUNDS and every rule behind it waits; one BUILD per think; reactive builds other than Defence wait while `max_sites` own sites assemble; production roster before expansion: an Expansion start waits while the team's free Ore (stockpile - owed) after the Outpost's cost would fall below `roster_reserve_ore`, and a running job holds its Outpost's Ore (FUNDS) until it builds or drops; a rule with no valid site, or `max_rejects` REJECTED_PLACEMENTs, rests `reject_cool_s`. The Harvester roster (2 per served field + 1, max 8, `set_replenish`) runs beside the order (no funds). `set_rules` masks rules per slot (AI-29).
 - EC3 (Power): projected ratio = (finished supply + own sites' supply) / (finished demand + own sites' demand), `SimView.power_balance` uncapped; below `power_low` builds power, nothing above it (05 s7.5: below 1.1 -> Solar or Reactor); a Solar Array only on the day side, else a Reactor `reactor_anchor_m` from the Core away from the enemy and >= `reactor_core_min_m` from every Core; at or above `power_stop` no power build (OB7 for the book's).
 - EC4 (BP reactive rules): with `sun_dir` set, a Solar Array candidate (book or reactive) passes only where `Economy.solar_factor` >= `solar_min`; `resolve_at` applies BP1's radius rule around a caller anchor (pulled to the nearest radius edge off a node; a node waits) plus the optional Core exclusion.
 - EC5 (R0 B.33 A-163): on a slot's first handed-over think `ExpansionJob.capture` records the deferred pair (the first `order move` + `build outpost` to one site at or after the cursor, both PENDING); the Expansion rule's book-time trigger is that pair's `OpeningBook.when_of` gate, with its token and classes; no other unexecuted book step is ever issued. Other triggers: home fields below `expand_field_frac` (contested field), the Ice rule (home-trap pair). Each trigger fires once per slot; a job is an `order move` + presence + `build outpost` aimed at the resolved site (OB6), dropped at `expand_timeout_s`.
 - EC6 (05 s7.5.1): the Defence trigger is the highest pressure / defence over the team's structure cells above `tower_pressure`, or a drop in the slot's finished structures since its last think; `tower_cooldown_s` after a placed tower. Type and score as `TowerPlacer`'s header; candidates pass `BuildPlanner.accepts`.
-- EC7 (S4): `EconomyManager.serialize` (per-slot rule clocks, storage clock, candidate index, the ExpansionJob and TowerPlacer bytes) is CommanderBrain FORMAT 3's last section; restore + continue is byte-identical inside the economy phase (`test_ai25_save_load.gd`: shipped `AiSession.make` bots saved at 5:30 and 8:00, 60 s on, S4 bytes every 5 ticks); FORMAT 1 / 2 bytes are refused and reset every manager.
+- EC7 (S4): `EconomyManager.serialize` (per-slot rule clocks, storage clock, candidate index, the ExpansionJob, TowerPlacer and (AI-26, FORMAT 2) ProductionManager bytes) is CommanderBrain FORMAT 3's last section; restore + continue is byte-identical inside the economy phase (`test_ai25_save_load.gd`: shipped `AiSession.make` bots saved at 5:30 and 8:00, 60 s on, S4 bytes every 5 ticks); FORMAT 1 / 2 bytes (the economy section's FORMAT 1 too) are refused and reset every manager.
+- PM1 (05 s7.7, R0 A-183, A-184): the roster rule (`RULE_ROSTER`) runs inside `EconomyManager.think` after Power / Ice / Storage and before Expansion; one PRODUCE per think of the class with the largest deficit fraction `(want - have) / want` over the team's own counts (`EconomyCount.have`: every own unit of the def, in the field or docked) among those whose factory stands (`EconomyCount.first`), whose queue holds < `roster_queue_max` items (queued items of the class count toward `have`) and whose free Ore / Ice (stockpile - `team_owed`, less this think's earlier PRODUCE) after the base cost stay >= the tier row's `ore_reserve` / `ice_reserve`. The rosters are `BotProfileDef.rosters` of the tier rows, by MatchArc (`open` .. `overtime`); the harvester entry is the economy rule's (`set_replenish`) and not read; the roster reserve of Expansion (`roster_reserve_ore`) keeps funds for it. A REJECTED_CAP (unit cap) rests the slot `reject_cool_s`; the sim is the judge of prerequisites (a Bomber waits for a Hangar). `military.muster` is `{}` (no PRODUCE from `MilitaryManager`).
+- PL1 (05 s7.5 pole, AI-26): `ExpansionJob.SRC_POLE`, once per slot and after the book's, depleted-fields and trap triggers: an own finished Outpost stands, `pole_after_s` passed and `EconomyCount.held01` (home fields + the contested one held by a finished own Refinery or Outpost within `pole_hold_m`) >= `pole_hold_frac`; the pair is an `order move` of `expand_units` + `build outpost` at the `pole` token (the map's `relay_station`), under the presence and spacing rules. The trip's unit must hold `pole_fuel01` (0.9) of its tank (`BookHost.pick_fuel01`: 9.4 km one way against the RTB reserve); the job waits for one (its timeout restarts on each WAIT), so the pole Outpost lands by about 18:00 on the slowest standard book, 11:13 to 13:00 on the others. Tests: `test_pole_rule.gd`, `test/sim/ai/test_ai26_pole.gd`.
 - OB7 (AI-25, 05 s7.5 "above 1.6 stop power builds"): with the economy on, a book `build` of a power-producing def (Solar Array, Reactor; not a node) is SKIPPED_HAVE when the team's projected ratio is >= `power_low` and would pass `power_stop` with it: its result, power, is already there.
 
 - Perf (AI-23, `test_commander_perf.gd`; 05 s10 / 03 s4.2 Commander row <= 0.7 ms per slice; dev laptop, SC-41 opening, two bots, vanguard_standard, 600 thinks over 0:00-5:00, best of 3): mean 104 us, p95 155 us, max 523 us. A think is `load_view` (own + known structure lists), one pass over the own list for the counts, then at most `cmds_per_think` steps; `resolve_site` scans <= `scan_cap` candidates against tens of own structures with chord compares (no trigonometry in the loops). No allocation per think except the sim's own `Command` objects. AI-55: an Outpost step's `presence` resolves the site (one `resolve_site`, at most 1 + 8 x 3 Outpost candidates; with ring 0 valid it stops at candidate 0) and the paired `order move` once more; worst case every candidate BLOCKED (`test_think_slice_with_every_outpost_candidate_blocked`, an Outpost stamped on each anchor, 260 thinks at the step, best of 3): mean 387 us vs 297 us before (one extra spiral scan), max ~1.0 ms both; CI runner: mean 265 us, max 765 us; the SC-41 opening row unchanged (227 vs 234 us, same machine and session).
@@ -263,9 +281,9 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
 
 ## Open items
 
-- AI-25: the 05 s7.5 second-Outpost-toward-a-pole rule is not implemented (folded into a later task). AiSession builds a fixed sun; the match bootstrap must call `EconomyManager.set_sun` for a moving one (`needs app`).
+- AI-25: AiSession builds a fixed sun; the match bootstrap must call `EconomyManager.set_sun` for a moving one (`needs app`).
 
-- Deprecated (R0 A-184): the `military` keys `muster`, `muster_period_s`, `muster_reserve_ore`, `muster_queue_max` are a tier-independent stand-in for 05 s7.7; an empty `muster` is valid and inert. AI-26 sets `muster` to `{}` once `BotProfileDef.rosters` drive production; the keys stay until a major version (10 s4.1).
+- Deprecated (R0 A-184): the `military` keys `muster`, `muster_period_s`, `muster_reserve_ore`, `muster_queue_max` are a tier-independent stand-in for 05 s7.7; an empty `muster` is valid and inert. AI-26 set `muster` to `{}` (the rosters drive production); the keys stay until a major version (10 s4.1).
 
 ## Test entry points
 
