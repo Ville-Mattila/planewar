@@ -9339,7 +9339,7 @@
       "R0 B.17 A-97"
     ],
     "status": "todo",
-    "acceptance_append": "; runs after ART-43; the binding run is windowed on the PC-mid reference device (01 s8.2: GTX 1060 / Ryzen 5 2600; HUM-06 'PC-mid exists'), never the GPU-less pinned runner; vfx_stress.tscn spawns every VfxCatalog id (set A and the set B placeholders), which is the right load because particle_quads_cap is catalogue-wide (07 s6 tier scaling): record it as the VFX tier-cap row, not set A only; record draws and cpu_update with p50/p95 for low / medium / high; if HIGH is over 2 ms, re-run once after ART-13 / ART-17 replace the placeholder looks before any REPORT asks the owner for a cap or row change"
+    "acceptance_append": "; runs after ART-43; the binding run is windowed on the PC-mid reference device (01 s8.2: GTX 1060 / Ryzen 5 2600; HUM-06 'PC-mid exists'), never the GPU-less pinned runner; vfx_stress.tscn spawns every VfxCatalog id (set A and the set B placeholders), which is the right load because particle_quads_cap is catalogue-wide (07 s6 tier scaling): record it as the VFX tier-cap row, not set A only; record draws and cpu_update with p50/p95 for low / medium / high; if HIGH is over 2 ms, re-run once after ART-13 / ART-17 replace the placeholder looks before any REPORT asks the owner for a cap or row change; from ART-43 (#305): in a dev_match fight the stacked additive placeholder effects wash out to near-white (same as before batching); tune the catalog intensities/alpha so the effect families keep distinct tints at the 07 s5.3 load, with a dev_match screenshot (vfx_stress --tints shows the tints survive at alpha_scale 0.25)"
   },
   {
     "id": "ART-42",
@@ -9380,7 +9380,10 @@
       "godot/src/presentation/vfx/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/250"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 305,
+    "notes": "VfxPool batched draws, router explosion lights"
   },
   {
     "id": "TA-71",
