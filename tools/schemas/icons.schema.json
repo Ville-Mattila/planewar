@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "icons.schema.json",
+  "title": "IconMap (godot/content/ui/icons.json)",
+  "$comment": "ART-20 (docs/07 s7): 06 concept -> icon id. Ids are ico_<name>; validate_content.py also checks every id against godot/assets/ui/icons_atlas.json (dangling refs). 32 AlertKinds map onto 24 alert shapes on purpose: kinds that share a sound family share a shape (icon shape + text + sound rhythm is the triple).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["_doc", "def", "alert", "team_shape", "resource", "status", "frame", "camera", "input_class", "doctrine", "hud", "command", "menu"],
+  "properties": {
+    "_doc": {"type": "string", "minLength": 1},
+    "def": {"$ref": "#/$defs/group"},
+    "alert": {"$ref": "#/$defs/group"},
+    "team_shape": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/$defs/icon_id"}},
+    "resource": {"$ref": "#/$defs/group"},
+    "status": {"$ref": "#/$defs/group"},
+    "frame": {"$ref": "#/$defs/group"},
+    "camera": {"$ref": "#/$defs/group"},
+    "input_class": {"$ref": "#/$defs/group"},
+    "doctrine": {"$ref": "#/$defs/group"},
+    "hud": {"$ref": "#/$defs/group"},
+    "command": {"$ref": "#/$defs/group"},
+    "menu": {"$ref": "#/$defs/group"}
+  },
+  "$defs": {
+    "icon_id": {"type": "string", "pattern": "^ico_[a-z0-9_]+$"},
+    "group": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/icon_id"}}
+  }
+}
