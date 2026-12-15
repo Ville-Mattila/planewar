@@ -7,7 +7,7 @@ class_name MatchView extends Node3D
 ## driver set, FIRE1 press = `local_fire`) -> trail / decal / vfx / debris `update` -> `AudioEmitter.update`. The events
 ## of every sim tick go once each to `VfxRouter.drain` and `SfxRouter.drain` (on the controller's `ticked`, so a
 ## catch-up frame loses none). A save / load swaps the controller's world: the next frame rebuilds the pools.
-## No camera, HUD or input logic here; the quality tier is `quality_tiers.json` MEDIUM until TA-31.
+## No camera, HUD or input logic here; the quality tier is the `QualityManager`'s current one (TA-31), `quality_tiers.json` MEDIUM without a manager.
 
 const TIER_ID: String = "medium"
 const VFX_SLOTS: int = 256
@@ -20,6 +20,9 @@ var content: ContentSet = null
 var camera: Camera3D = null
 var sun_dir: Vector3 = MoonLight.DEFAULT_SUN_DIR   ## maps carry no sun yet (moving sun = campaign / custom, 03 s7.8)
 var tier: QualityTierDef = null
+var quality: QualityManager = null          ## TA-31: set before `bind`; its tier is built and every change applied live
+var planet_config: PlanetTierConfig = null
+var view_config: EntityViewConfig = null
 var renderer: PlanetRenderer = null
 var entity_pool: EntityViewPool = null
 var projectiles: ProjectilePools = null
@@ -52,7 +55,7 @@ func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera
 	controller = p_controller
 	content = p_content
 	camera = p_camera
-	tier = _find_tier(TIER_ID)
+	tier = quality.current if quality != null else _find_tier(TIER_ID)
 	if tier == null:
 		return ERR_FILE_NOT_FOUND
 	_build_sky()
@@ -60,6 +63,7 @@ func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera
 	_build_pools()
 	_build_audio()
 	_adopt_world()
+	_publish_quality()
 	var _a: int = controller.ticked.connect(_on_ticked)
 	var _b: int = controller.router.pilot_input.connect(_on_pilot_input)
 	return OK
@@ -87,13 +91,15 @@ func _build_planet() -> void:
 	_map_id = controller.setup.map_id
 	renderer = PlanetRenderer.new()
 	add_child(renderer)
-	renderer.setup(controller.terrain(), PlanetTierConfig.from_def(tier))   # driven by _process, no `camera` set
+	planet_config = PlanetTierConfig.from_def(tier)
+	renderer.setup(controller.terrain(), planet_config)   # driven by _process, no `camera` set
 
 
 func _build_pools() -> void:
 	var cfg: EntityViewConfig = EntityViewConfig.from_def(tier)
 	entity_pool = EntityViewPool.new()
 	add_child(entity_pool)
+	view_config = cfg
 	entity_pool.setup(cfg, EntityClassTable.from_content(content), UnitMaterialCache.new())
 	entity_pool.viewer_team = controller.setup.slot_of(controller.local_slot()).team
 	entity_pool.tick_hz = float(content.rules.tick_hz)
@@ -239,6 +245,27 @@ func _rebuild() -> void:
 		n.queue_free()
 	_build_effects()
 	_adopt_world()
+	_publish_quality()
+
+
+## TA-31: hands the live objects to the quality manager (it applies the current tier to them at once).
+func _publish_quality() -> void:
+	if quality == null:
+		return
+	var t: QualityTargets = QualityTargets.new()
+	t.planet_cfg = planet_config
+	t.view_cfg = view_config
+	t.renderer = renderer
+	t.projectiles = projectiles
+	t.trails = trails
+	t.vfx_pool = vfx_pool
+	t.sun = _sun
+	quality.bind_live(t)
+
+
+func _exit_tree() -> void:
+	if quality != null:
+		quality.unbind_live()
 
 
 func _adopt_world() -> void:

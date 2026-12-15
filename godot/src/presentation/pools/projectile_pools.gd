@@ -31,6 +31,13 @@ func setup(capacity_per_face: int) -> void:
 		var _a: bool = _team_color.push_back(UnitMaterialCache.team_color(t))
 
 
+## TA-31: bounds the pool to `total` projectiles (tier `projectile_pool`, per face as in setup); a downshift lowers it.
+func limit_total(total: int) -> void:
+	var per_face: int = maxi(1, ceili(float(total) / float(FACES)))
+	for f: MultiMeshPool in faces:
+		f.limit_capacity(per_face)
+
+
 ## Cube face of a direction (dominant axis, ties to the lower face; same rule as `Sphere`).
 static func face_of(d: Vector3) -> int:
 	var ax: float = absf(d.x)
