@@ -38,12 +38,12 @@ static func apply(raw: PilotInput, ctx: AssistContext, profile: AssistProfile, s
 
 
 ## The two button gates, which also run without a valid context and in TURRET: DOCK is stripped unless
-## `profile.auto_dock`; FIRE2 goes through BombRelease when bomb release is on and the secondary is a bomb, and is
+## `profile.auto_dock` or `ctx.hook_available` (the wreck hook is a pilot press, not an assist; R0 A-176); FIRE2 goes through BombRelease when bomb release is on and the secondary is a bomb, and is
 ## withheld when the context is invalid (no prediction, unknown secondary: fail closed).
 static func gate_buttons(raw: PilotInput, ctx: AssistContext, profile: AssistProfile) -> void:
 	if profile.bomb_release and (not ctx.valid or ctx.secondary_is_bomb):
 		BombRelease.apply(ctx.valid and ctx.bomb_hit_predicted, raw)
-	if not profile.auto_dock:
+	if not (profile.auto_dock or ctx.hook_available):
 		raw.buttons &= ~PilotInput.DOCK
 
 

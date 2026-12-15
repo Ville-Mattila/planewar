@@ -206,3 +206,13 @@ func test_peek_neutral_input_levels_on_full_and_flies_straight_on_raw() -> void:
 		fl = AssistStack.apply(AssistKit.raw(), c, raw_p, st2, DT)
 	assert_float(lv.roll).is_less(0.0)
 	assert_float(fl.roll).is_equal(0.0)
+
+
+func test_dock_bit_kept_by_hook_available_on_a_raw_profile() -> void:
+	var c: AssistContext = AssistKit.ctx()
+	var p: AssistProfile = _profile(false, false, false, false)
+	p.auto_dock = false
+	c.hook_available = true
+	assert_int(AssistStack.apply(AssistKit.raw(0.0, 0.0, 0.0, 0.0, PilotInput.DOCK), c, p, _st, DT).buttons).is_equal(PilotInput.DOCK)
+	c.hook_available = false
+	assert_int(AssistStack.apply(AssistKit.raw(0.0, 0.0, 0.0, 0.0, PilotInput.DOCK), c, p, _st, DT).buttons).is_equal(0)
