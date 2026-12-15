@@ -3565,7 +3565,10 @@
       " R0 C3-21",
       " 06 UX-23"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 294,
+    "notes": "feed/ghosts/chooser in ui/rts; app wiring pending"
   },
   {
     "id": "UX-25",
