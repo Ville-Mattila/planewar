@@ -167,7 +167,7 @@ func _harvesters(slot: int, tick: int, v: SimView, host: CommanderHost) -> void:
 
 # 05 s7.5 Defence: the TowerPlacer's tower at the best fan candidate around the protected asset.
 func _defence(slot: int, tick: int, perc: Perception, tmap: ThreatMap, host: CommanderHost) -> int:
-	var def: int = towers.tower_type(slot, tick, _cnt.have)
+	var def: int = TowerFallback.pick(towers.tower_type(slot, tick, _cnt.have), prm.tower_low, prm.tower_high, prm.tower_missile, host)
 	var asset: Vector3 = _cnt.protected(slot, perc, tmap)
 	var dir: Vector3 = towers.site(slot, def, asset, _cnt.core, tick)
 	if dir == Vector3.ZERO and def != prm.tower_low:
@@ -200,7 +200,7 @@ func _power(slot: int, tick: int, host: CommanderHost) -> int:
 		return _verdict(slot, tick, _cnt.solar, host.build_dir(_cnt.solar, dir), host, COOL_POWER, _BIT_POWER)
 	if _cnt.core == Vector3.ZERO:
 		return _rest(slot, COOL_POWER, tick)
-	var away: Vector3 = _away(_cnt.core, _planner.enemy_hint, prm.reactor_anchor_m)
+	var away: Vector3 = BuildPlanner.away_from(_cnt.core, _planner.enemy_hint, prm.reactor_anchor_m)
 	dir = _planner.resolve_at(_cnt.reactor, away, _k_for(slot, _cnt.reactor), prm.reactor_core_min_m)
 	return _verdict(slot, tick, _cnt.reactor, host.build_dir(_cnt.reactor, dir), host, COOL_POWER, _BIT_POWER) if dir != Vector3.ZERO else _rest(slot, COOL_POWER, tick)
 
@@ -336,15 +336,6 @@ func _k_for(slot: int, def: int) -> int:
 		_k[slot] = 0
 		_rejects[slot] = 0
 	return _k[slot]
-
-
-# `metres` from `core` on the great circle away from `foe` (any tangent when there is no foe).
-static func _away(core: Vector3, foe: Vector3, metres: float) -> Vector3:
-	var t: Vector3 = core * core.dot(foe) - foe if foe != Vector3.ZERO else Vector3.ZERO
-	if t.length_squared() == 0.0:
-		t = (Vector3.UP if absf(core.y) < absf(core.x) + absf(core.z) else Vector3.RIGHT).cross(core)
-	var ang: float = metres / BuildPlanner.R
-	return (core * cos(ang) + t.normalized() * sin(ang)).normalized()
 
 
 func serialize() -> PackedByteArray:

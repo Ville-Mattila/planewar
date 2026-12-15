@@ -189,6 +189,11 @@ func power_full(def_id: int) -> bool:
 	return sup / dem >= power_low and (sup + _power[def_id]) / dem > power_stop
 
 
+## AI-26: the Ore cost of `def_id` under the bound slot's doctrine (0 unknown).
+func ore_cost(def_id: int) -> int:
+	return _cost_ore[def_id] if def_id >= 0 and def_id < _cost_ore.size() else 0
+
+
 ## The Ore and Ice of `n` of `def_id` against stockpile minus what the team's QUEUED sites and unstarted queue items still owe.
 func affordable(_kind: int, def_id: int, n: int) -> bool:
 	return float(_cost_ore[def_id] * n) <= _ore and float(_cost_ice[def_id] * n) <= _ice

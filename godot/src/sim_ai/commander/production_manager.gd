@@ -18,6 +18,8 @@ var st_cap_rests: PackedInt32Array = PackedInt32Array()   ## unit-cap refusals t
 var _queue_max: int = 0
 var _rest_ticks: int = 0
 var _rest: PackedInt32Array = PackedInt32Array()
+var _q_id: int = 0                                      ## the factory whose queue `_q` holds (one SimView copy per factory per think)
+var _q: PackedInt32Array = PackedInt32Array()
 
 
 ## `queue_max`: EconomyParams.roster_queue_max; `rest_ticks`: EconomyParams.reject_cool_ticks.
@@ -42,6 +44,7 @@ func pick(slot: int, tier: int, arc: int, tick: int, v: SimView, cnt: EconomyCou
 		return -1
 	var row: int = ProductionParams.row_of(tier, arc)
 	var tried: int = 0
+	_q_id = 0
 	for _p: int in prm.row_size[row]:
 		var k: int = _best(row, tried, cnt)
 		if k < 0:
@@ -58,6 +61,7 @@ func think(slot: int, tier: int, tick: int, v: SimView, cnt: EconomyCount, free_
 		return 0.0
 	var row: int = ProductionParams.row_of(tier, v.match_arc())
 	var tried: int = 0
+	_q_id = 0
 	for _p: int in prm.row_size[row]:
 		var k: int = _best(row, tried, cnt)
 		if k < 0:
@@ -105,11 +109,13 @@ func _ready(k: int, tier: int, v: SimView, cnt: EconomyCount, free_ore: float, f
 	var t: int = clampi(tier, 0, ProductionParams.TIERS.size() - 1)
 	if free_ore - prm.cost_ore[d] < prm.ore_reserve[t] or free_ice - prm.cost_ice[d] < prm.ice_reserve[t]:
 		return false
-	var q: PackedInt32Array = v.production_queue(cnt.first[fd])
-	if q.size() >= _queue_max:
+	if _q_id != cnt.first[fd]:
+		_q_id = cnt.first[fd]
+		_q = v.production_queue(_q_id)
+	if _q.size() >= _queue_max:
 		return false
 	var queued: int = 0
-	for item: int in q:
+	for item: int in _q:
 		queued += 1 if item == d else 0
 	return cnt.have[d] + queued < prm.want[k]
 
