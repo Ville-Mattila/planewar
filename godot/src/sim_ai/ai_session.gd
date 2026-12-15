@@ -183,6 +183,11 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 	var cb: CommanderBrain = CommanderBrain.new(c, bp, sites, c.rules.tick_hz)
 	cb.set_books(books)
 	cb.set_military(MilitaryManager.new(mp, sites, bp.lock_s, c.rules.tick_hz, c.entity_index))
-	cb.set_economy(EconomyManager.new(ep, c, sites, cb.planner(), bp, c.rules.tick_hz))
+	var pp: ProductionParams = ProductionParams.from_content(c)
+	if pp == null:
+		return _fail("bot_profiles.json: a tier row is missing or its `rosters` name a class that is not a ship or ground unit")
+	var em: EconomyManager = EconomyManager.new(ep, c, sites, cb.planner(), bp, c.rules.tick_hz)
+	em.set_production(ProductionManager.new(pp, ep.roster_queue_max, ep.reject_cool_ticks))
+	cb.set_economy(em)
 	d.set_brain(BOT_CLASS, cb, true)
 	return true

@@ -1,9 +1,10 @@
 class_name SiteToken extends RefCounted
 ## A location token of an opening book (05 s7.3): `core`, `approach:nearest_enemy`, `toward:<token>`, `cold_trap:home`,
-## `ore_field:home_N` (N from 1), `outpost_site:home_trap`, `contested_field`, `refinery`, `outpost`. Parsed once when the
+## `ore_field:home_N` (N from 1), `outpost_site:home_trap`, `contested_field`, `pole` (AI-26: the map's pole objective
+## nearest the Core), `refinery`, `outpost`. Parsed once when the
 ## book compiles; `BuildPlanner` resolves it to a point on the map.
 
-enum Kind { CORE, APPROACH, TOWARD, COLD_TRAP, ORE_FIELD, OUTPOST_SITE, CONTESTED, REFINERY, OUTPOST }
+enum Kind { CORE, APPROACH, TOWARD, COLD_TRAP, ORE_FIELD, OUTPOST_SITE, CONTESTED, REFINERY, OUTPOST, POLE }
 
 var src: String = ""
 var kind: Kind = Kind.CORE
@@ -21,6 +22,8 @@ static func parse(text: String) -> SiteToken:
 			t.kind = Kind.CORE
 		"contested_field":
 			t.kind = Kind.CONTESTED
+		"pole":
+			t.kind = Kind.POLE
 		"refinery":
 			t.kind = Kind.REFINERY
 		"outpost":

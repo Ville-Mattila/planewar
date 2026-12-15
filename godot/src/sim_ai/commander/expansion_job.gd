@@ -5,7 +5,8 @@ class_name ExpansionJob extends RefCounted
 ## Expansion pair, the first `order move` + `build outpost` to one site at or after the cursor whose two steps are still
 ## PENDING; its gate is read through `OpeningBook.when_of`, its token and unit classes through `token_of` / `classes_of`;
 ## no other unexecuted step is carried over), home fields below `expand_field_frac` (the contested field), and the Ice
-## rule (the home-trap Outpost). Each trigger fires once per slot. A job re-sends its move after `presence_retry_s`
+## rule (the home-trap Outpost) and, after the first Outpost stands, the pole (AI-26, 05 s7.5: a second Outpost toward
+## the map's pole once the team holds its half's fields; `wanted`'s `pole`). Each trigger fires once per slot. A job re-sends its move after `presence_retry_s`
 ## without presence, rests on `max_rejects` placements and is dropped at `expand_timeout_s`. S4: `write` / `read`.
 
 enum Phase { IDLE, MOVE, PRESENCE }
@@ -13,10 +14,12 @@ enum Phase { IDLE, MOVE, PRESENCE }
 const SRC_BOOK: int = 1             ## the book's deferred pair
 const SRC_DEPLETED: int = 2         ## home fields below expand_field_frac
 const SRC_TRAP: int = 4             ## the Ice rule's home-trap Outpost
+const SRC_POLE: int = 8             ## AI-26: the second Outpost toward the pole
 const BYTES: int = PlayerTable.SLOTS * 24   ## `write`'s size
 
 var st_started: PackedInt32Array = PackedInt32Array()   ## jobs started, by slot (not S4)
 var st_placed: PackedInt32Array = PackedInt32Array()    ## Outposts accepted, by slot (not S4)
+var st_pole: PackedInt32Array = PackedInt32Array()      ## AI-26: of those, the pole Outposts (not S4)
 
 var _p: EconomyParams
 var _bp: BookParams
@@ -24,6 +27,7 @@ var _hz: int = 30
 var _outpost: int = -1
 var _tok_contested: SiteToken = SiteToken.parse("contested_field")
 var _tok_trap: SiteToken = SiteToken.parse("outpost_site:home_trap")
+var _tok_pole: SiteToken = SiteToken.parse("pole")
 var _captured: PackedByteArray = PackedByteArray()
 var _used: PackedByteArray = PackedByteArray()
 var _phase: PackedByteArray = PackedByteArray()
@@ -42,9 +46,10 @@ func _init(params: EconomyParams, book: BookParams, outpost_def: int, tick_hz: i
 	_hz = tick_hz
 	var n: int = PlayerTable.SLOTS
 	var _r: Array[int] = [_captured.resize(n), _used.resize(n), _phase.resize(n), _src.resize(n), _pair.resize(n),
-			_start.resize(n), _moved.resize(n), _k.resize(n), _rejects.resize(n), st_started.resize(n), st_placed.resize(n)]
+			_start.resize(n), _moved.resize(n), _k.resize(n), _rejects.resize(n), st_started.resize(n), st_placed.resize(n), st_pole.resize(n)]
 	st_started.fill(0)
 	st_placed.fill(0)
+	st_pole.fill(0)
 	reset()
 
 
@@ -97,8 +102,8 @@ func used(slot: int) -> int:
 
 
 ## The trigger that wants a job now (SRC_BOOK: the captured pair's `when` holds in `ctx`; SRC_DEPLETED: `depleted`),
-## 0 when none or a job runs.
-func wanted(slot: int, run: BookRun, ctx: BookContext, depleted: bool) -> int:
+## then SRC_POLE when `pole` (the caller's gate: first Outpost, time, held fields) and it is unused; 0 when none or a job runs.
+func wanted(slot: int, run: BookRun, ctx: BookContext, depleted: bool, pole: bool = false) -> int:
 	if _phase[slot] != Phase.IDLE:
 		return 0
 	if _pair[slot] >= 0 and (_used[slot] & SRC_BOOK) == 0:
@@ -109,6 +114,8 @@ func wanted(slot: int, run: BookRun, ctx: BookContext, depleted: bool) -> int:
 			return SRC_BOOK
 	if depleted and (_used[slot] & SRC_DEPLETED) == 0:
 		return SRC_DEPLETED
+	if pole and (_used[slot] & SRC_POLE) == 0:
+		return SRC_POLE
 	return 0
 
 
@@ -140,6 +147,8 @@ func step(slot: int, tick: int, run: BookRun, host: BookHost) -> int:
 			_moved[slot] = tick
 			return EconomyManager.DONE
 		_phase[slot] = Phase.IDLE if o == OpeningBook.Out.FAIL else Phase.MOVE
+		if o == OpeningBook.Out.WAIT and _src[slot] == SRC_POLE:
+			_start[slot] = tick   # the pole trip waits for a fuelled unit without running out its timeout
 		return EconomyManager.NONE
 	if not host.presence(tok, _outpost):
 		if float(tick - _moved[slot]) >= _bp.presence_retry_s * float(_hz):
@@ -155,6 +164,7 @@ func _verdict(slot: int, host: BookHost, o: int) -> int:
 	if o == OpeningBook.Out.DONE:
 		_phase[slot] = Phase.IDLE
 		st_placed[slot] += 1
+		st_pole[slot] += 1 if _src[slot] == SRC_POLE else 0
 		return EconomyManager.DONE
 	if o == OpeningBook.Out.REJECT:
 		_k[slot] = host.next_k
@@ -171,11 +181,14 @@ func _aim(host: BookHost, slot: int) -> void:
 	host.site_def = _outpost
 	host.site_k = _k[slot]
 	host.site_issued = 0
+	host.pick_fuel01 = _p.pole_fuel01 if _src[slot] == SRC_POLE else 0.0
 
 
 func _token(slot: int, run: BookRun) -> SiteToken:
 	if _src[slot] == SRC_BOOK and _pair[slot] >= 0:
 		return run.book.token_of(_pair[slot])
+	if _src[slot] == SRC_POLE:
+		return _tok_pole
 	return _tok_trap if _src[slot] == SRC_TRAP else _tok_contested
 
 
