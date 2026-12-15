@@ -8,6 +8,7 @@ Blender asset tooling (docs/07 s4). Recipes are Python; `.blend` files are never
 | `lib/pw_core.py` | pure Python (no `bpy`): palette -> UV, mesh generators, foundation rule, strut layout, the check rules behind `finalize()` |
 | `mcp_bootstrap.py` | run once through the Blender MCP `execute_blender_code` tool: sets `sys.path` (needs `PW_REPO` = repo checkout path, or runs from disk), reloads `pw`, prints the exporter options |
 | `run_headless.py` | `python tools/blender/run_headless.py <recipe.py> [out_dir]`: fresh `blender -b --factory-startup` run (uses `$BLENDER_BIN`, PATH, or the newest Program Files install); never touches a running Blender |
+| `recipes/` | ART-12 recipes (19: 13 props, 3 wrecks, 3 projectiles); `pw_shapes.py` is their shared geometry (lumpy solids, tilted boxes). Run each with `run_headless.py <recipe> <abs out dir>`; outputs are committed under `godot/assets/models/` |
 | `selftest/` | acceptance recipes (`prop_test_box`, `ship_test_gear`) and negative fixtures |
 | `palette.json`, `build_palette.py` | colour source of truth (ART-02) |
 

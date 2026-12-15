@@ -44,7 +44,7 @@ func set_data(d: BarrelReadoutData) -> void
 func lines() -> PackedStringArray
 class_name ChaseLayout extends RefCounted   # UX-51, UX-56: pure Chase HUD anchors (06 s4.3); hud.json chase_margin_du, chase_gap_du, landing_guide_{w,h,dy}_du, feed_{w,y}_du, chip_{w,h}_du; one bottom-centre anchor in both forms
 static func bottom_centre(canvas_du: Vector2, size: Vector2, lift: float = 0.0) -> Vector2
-static func guide_rect(canvas_du: Vector2) -> Rect2; static func chip_rect(canvas_du: Vector2) -> Rect2   # COMPACT shield chip, right of the feed ticker
+static func guide_rect(canvas_du: Vector2, profile: UiScale.Profile = UiScale.Profile.COMPACT) -> Rect2; static func ladder_rect(canvas_du: Vector2) -> Rect2; static func keepout_rect(canvas_du: Vector2) -> Rect2; static func chip_rect(canvas_du: Vector2) -> Rect2   # UX-68: REGULAR moves the guide left of the ladder + ship keep-out (hud.json landing_guide_keepout_half_w_du, ladder_label_w_du); COMPACT keeps the 06 s4.3 centre anchor; chip_rect = COMPACT shield chip, right of the feed ticker
 static func status_pos(canvas_du: Vector2, content: Rect2) -> Vector2; static func barrel_pos(canvas_du: Vector2, content: Rect2, barrel_size: Vector2) -> Vector2   # content = StatusClusterView.content_rect()
 class_name ChaseHud extends Control   # UX-51, UX-57: scenes/ui/chase_hud.tscn; StatusCluster + BarrelReadout + ShieldChip + LandingGuide children, all hidden until fed a possessed id
 var status: StatusClusterView; var barrel: BarrelReadoutView; var chip: ShieldChipView; var guide: LandingGuideView; var profile: UiScale.Profile
@@ -108,7 +108,7 @@ enum Boost { READY, ACTIVE, COOLING }
 static func shield_remaining_s(until_s: float, clock_s: float) -> float; static func shield_ring01(until_s: float, clock_s: float) -> float
 static func shield_visible(team_flags: int, until_s: float, clock_s: float) -> bool; static func ring_fill(cooldown01: float) -> float; static func ring_ready(cooldown01: float) -> bool
 static func boost_fill(state: int) -> float;  static func boost_ring_fill(state: int, cooldown01: float) -> float; static func share01(count: int, capacity: int) -> float
-class_name LandingHudData extends RefCounted   # plain data, read only through SimView
+class_name LandingHudData extends RefCounted   # plain data, read only through SimView; UX-68: has_fuel, flight (default true; ChaseHud clears them for ground units / structures)
 var ship: int; var pad: int; var pad_dist_m: float; var pad_radius_m: float; var agl_m: float
 var v_vert: float; var v_horiz: float; var nose_deg: float; var phase: LandingMath.Phase
 var visible: bool; var pad_occupied: bool; var drift: Vector2; var docked: bool; var service: Vector3; var waiting: int
@@ -156,7 +156,7 @@ func set_data(d: LandingHudData) -> void
 func set_shield(team_flags: int, until_s: float, clock_s: float) -> void
 func strip() -> bool   # UX-56: COMPACT low strip (<= 216 x 40 du, HudText.strip_font_size() 12 du, no shield badge)
 func content_rect() -> Rect2   # UX-51: drawn extent in du from the control origin (rings and rows start at x 0)
-func rows() -> Array[PackedStringArray]
+func rows() -> Array[PackedStringArray]; func row_ids() -> Array[StringName]; func rings_shown() -> bool   # UX-68: FUEL only when data.has_fuel, bombs / rockets / flip / boost rings only when data.flight (a ship); a Siege Crawler shows AMMO only
 class_name ThreatMath extends RefCounted   # pure statics (UX-19, 06 s6.1)
 static func angle(rel: Vector3, b: Basis) -> float; static func ring_pos(a: float, radius: float) -> Vector2   # angle 0 = up, clockwise positive, (-PI, PI]
 static func intensity(dist: float, range_m: float) -> float; static func ahead(rel: Vector3, b: Basis) -> bool

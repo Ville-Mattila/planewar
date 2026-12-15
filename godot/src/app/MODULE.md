@@ -12,7 +12,7 @@ must pass; <= 300 lines.
 | May depend on | everything below it (`tools/deps.json`) |
 | Must never touch | sim internals; only `offline_host.gd` may use `Thread` (non-web branch) |
 | Autoloads used | `App` (stub) |
-| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and TA-31 quality tiers implemented; everything else planned |
+| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers implemented; everything else planned |
 
 ## Public API
 
@@ -73,6 +73,7 @@ const TILT_DEG_PER_DU: float; const COMMANDER_SNAP_ALTITUDE: float; const MIN_GR
 var controller: OrbitController; var router: InputRouter; var camera: Camera3D
 var ray_source: Callable                     # Callable(Vector2) -> PackedVector3Array [origin, dir]; else camera rays
 var core_dir: Vector3                        # own Core direction for Home and the compass in the polar cap
+var tier_hook: Callable                      # UX-67: Callable(target_altitude_m) takes CAM_TIER_TOGGLE (the rig plays the snap); invalid = the plain zoom
 func bind(r: InputRouter) -> void
 func step(dt: float) -> void                 # held pan, controller.update, camera transform; _process calls it
 func on_intent(kind: StringName, payload: Dictionary) -> void
@@ -171,9 +172,29 @@ var chase: ChaseController; var camera: Camera3D; var orbit: CameraIntentDriver;
 func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, content: ContentSet) -> void   # turns orbit_driver's own _process off; this node steps it
 func step(dt: float) -> void                 # orbit.step, then chase.follow(render_pose(alpha), vel, boost_state == 1) + update -> camera transform and fov; _process calls it
 func is_chase() -> bool
+const GROUND_FRAME_K: float                  # UX-67: 35 / 6 (06:456): a ground def without its own chase_distance_m is framed from K x bounding_radius, outside the hull
+var hold_released: bool; var write_camera: bool   # UX-67: keep following a released entity until drop(); false = a CameraRig places the camera from chase.xform
+func follow_now(dt: float) -> bool           # UX-67: feeds ChaseController the followed entity (possessed = render_pose, else the view); false while none
+func followed_id() -> int;  func prepare(id: int) -> bool;  func drop() -> void   # prepare = Chase tier set up before the sim confirmed the possess; drop = end the Chase tier
+
+class_name CameraRig extends Node            # UX-67: the match's camera (06 s5.1, s5.4, s5.5); MatchView.camera_hook = step; owns the ChaseCameraDriver, TransitionPlayer, NearFarPolicy, DeathCam
+signal tier_changed(tier: int); signal transition_finished(kind: int); signal reason_toast(text: String); signal death_cam_done(wreck: Vector3)
+enum Tier { CHASE, TACTICAL, COMMANDER };  enum Src { CHASE, ORBIT, FROZEN }
+const TOAST_PILOTED: StringName; const TOAST_DENIED: StringName    # locale keys hud.toast.piloted_by ("Piloted by {name}") / hud.toast.cannot_possess
+var tier: Tier; var driver: ChaseCameraDriver; var orbit: CameraIntentDriver; var camera: Camera3D; var match_ctl: MatchController
+var player: TransitionPlayer; var death: DeathCam; var near_far: NearFarPolicy; var names: Dictionary; var toasts: int; var reduced_motion: bool
+var xform: Transform3D; var fov: float; var near: float; var far: float; var fade: float   # what the Camera3D got this frame
+func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, content: ContentSet, tuning: CameraTuning = null) -> void   # hooks possess_requested / possess_rejected / possession_changed and orbit_driver.tier_hook
+func step(dt: float) -> void                 # death check, orbit ground_h, driver.step, then the move / death cam / tier pose, then camera transform + fov + near + far
+func on_possess_requested(id: int) -> void;  func on_possess_rejected(id: int, result: CommandResult) -> void
+func is_moving() -> bool;  func in_death_cam() -> bool
+
+class_name CameraOverlay extends Control     # UX-67: the reduced-motion black fade (rig.fade) and the reason toast (hud.json toast_s); mount under a CanvasLayer; never takes input
+func bind(r: CameraRig) -> void;  func show_reason(text: String) -> void;  func tick(dt: float) -> void
 
 class_name MatchController extends Node      # UX-39: the offline match; 30 Hz on the main thread, no Thread (TA-41 offline_host)
 signal ticked(tick: int); signal possession_changed(id: int); signal paused_changed(on: bool)
+signal possess_requested(id: int); signal possess_rejected(id: int, result: CommandResult)   # UX-67: possess() emits the first, then the second when the sim refuses
 const MAX_CATCH_UP: int                      # 4 sim ticks per frame at most
 var router: InputRouter; var bindings: BindingStore; var assists: AssistContextFiller; var render: LocalRenderPose
 var setup: MatchSetup; var possessed_id: int; var last_error: String
@@ -209,11 +230,12 @@ static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  sta
 class_name DevMatchProduction extends RefCounted   # UX-66: content/ui/dev_match.json PRODUCE list through MatchController.submit
 var accepted: int; var spawned: int; var rejected: PackedStringArray
 func queue_all(mc: MatchController, content: ContentSet, file: String = FILE) -> int   # REJECTED_PREREQ + spawn_if_prereq_missing falls back to a debug spawn beside the factory
+static func clear_of_structures(v: SimView, content: ContentSet, p: Vector3, margin: float) -> bool   # UX-67: p + margin outside every structure's footprint circle (half the footprint diagonal); the debug-spawned unit and its Chase camera are placed by it
 class_name DevFlightHud extends Node            # UX-66: FlightInstruments under the HudRoot, FlightHudData.from_state from the possessed render pose each frame; visible only for a possessed ship
 var instruments: FlightInstruments; var controller: MatchController; var home_dir: Vector3
 func attach(root: HudRoot, mc: MatchController) -> void;  func refresh() -> void
 class_name DevMatch extends Node                # UX-66: the dev match; MatchController + MatchView (camera_hook = ChaseCameraDriver.step) + ChaseHud + DevFlightHud; keys P possess under cursor, F1 Dart, F2 Siege Crawler, F3 release, F9 ai_capture (user://captures/<tick>_<id>.json), F10 HUD switch
-var auto_start: bool; var controller: MatchController; var match_view: MatchView; var chase: ChaseCameraDriver; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
+var auto_start: bool; var controller: MatchController; var match_view: MatchView; var rig: CameraRig; var chase: ChaseCameraDriver; var overlay: CameraOverlay; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
 func start(o: DevMatchOptions, content: ContentSet = null) -> Result;  func on_key(code: Key) -> void;  func possess_nearest(def: StringName) -> int;  func nearest_own_of(def: StringName) -> int;  func entity_under_cursor() -> int;  func ai_capture(id: int) -> String
 class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_match.tscn; loads dev_match.gd at run time (no sim graph in the scene script)
 ```
@@ -233,6 +255,8 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - M4: a save is `SimWorld.serialize` (world, RNG, tick, AiDriver bytes) in a `MatchSave`; load rebuilds the driver with `AiSession.make` before `SimWorld.deserialize` (S4), so the next tick is the saved tick + 1 and the run stays byte-identical to an uninterrupted one. A load while paused stays paused. Every tick is a boundary: nothing is saved mid-tick.
 - M5: a stall pays at most `MAX_CATCH_UP` ticks; the rest of the debt is dropped. The offline session runs on the main thread (`ServerSession.tick()` with no peers).
 - V1 (UX-65): `MatchView._process` order is override pose -> `PlanetRenderer.update_view(PlanetView.from_camera)` (renderer's own `camera` stays unset) -> `EntityViewPool.sync` at `(tick - 1 + alpha) / tick_hz` -> `ProjectilePools.sync` (projectiles near the camera, `weapon_driver` set, `local_fire` on the FIRE1 rising edge of the router's `pilot_input`) -> trail / decal / vfx / debris `update` -> `AudioEmitter.update` with `listener_pos` = camera. Each tick's events go once each to `VfxRouter.drain` and `SfxRouter.drain` on the controller's `ticked` (catch-up ticks lose none). A changed `controller.world()` (load) rebuilds the effect pools and invalidates the entity pool the next frame; the planet renderer is rebuilt only for another map. The native limiter is added once per audio server.
+- C2 (UX-67): `CameraRig.step` is the only writer of the Camera3D transform, fov, near and far while it is bound. Every Chase / Tactical / Commander change plays a `TransitionPlayer` move with both endpoints live each frame: POSSESS starts on `possess_requested` (before the sim answers), RELEASE on a release, SNAP on `CAM_TIER_TOGGLE`, RELEASE from the death pose when `DeathCam.is_done()`; a loaded world ends every move and cuts. `possess_rejected` calls `reverse()` only when the active move is POSSESS (kind checked first; a finished move plays a RELEASE back instead) and raises `reason_toast` once ("Piloted by <name>" for REJECTED_ALREADY_POSSESSED, else "cannot take control"). The death cam begins from the displayed pose, orbits the last followed position and hands back to the orbit view after `hold_s`; `death_cam_done` is the chooser's cue (06 s7.6). Reduced motion (`rig.reduced_motion`): 0.2 s fade-and-cut, no death orbit, no roll. Near / far each frame from `NearFarPolicy.planes` (idle) or the move's ln-interpolated near. Input is never gated on a move (01 s4.4).
+- C3 (UX-67): a ground unit with no `presentation.camera.chase_distance_m` is framed at `GROUND_FRAME_K x bounding_radius` (Siege Crawler 41 m), never inside the hull.
 - Q1 (TA-31): the tier is chosen by, in order, the `quality_tier` setting (a tier id), the stored benchmark verdict `quality_auto_tier`, the platform default (`QualitySelector.default_id`: HIGH PC / Android, MEDIUM Deck and web-desktop, LOW web-mobile and software adapters). The benchmark (06 s9.3 p90 rule, 2 s, inside the pre-warm window) runs once while `needs_benchmark()`; the platform ceiling caps it. Frame cost is `max(work + render cpu, render gpu)`, never the vsync-capped delta, and the first `WARMUP_FRAMES` are dropped; no usable sample reads INF (LOW).
 - Q2: the runtime downshift (rolling 10 s average > 1.25 x the tier's target frame time for 20 s, only while `monitoring`) steps exactly one tier down, re-arms its window for the new tier's target and records the new tier as `quality_auto_tier` under the auto preference. Nothing but an explicit `set_preference` / `apply_prefs` ever raises the tier.
 - Q3: a bound match (`bind_live`) is applied in place and bounded by the tier it was allocated for (chunk pool, entity views, projectile and trail multimeshes are never grown): live changes only lower; `unbind_live` re-evaluates the full choice for the next match. The physics tick is never touched (sim protocol constant).
@@ -246,6 +270,7 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - `godot/test/unit/app/test_loading_job.gd`, `godot/test/unit/input/remap/test_binding_store_saves.gd` (TA-69)
 - `godot/test/unit/app/test_chase_camera_driver.gd` (possess cut, 180-frame follow with no up flip, release back to orbit, re-possess)
 - `godot/test/unit/app/test_camera_intent_driver.gd` (touch through InputRouter, mouse/gamepad intents, flight modes inert)
+- `godot/test/unit/app/test_camera_rig.gd` (UX-67: possess -> release durations, continuity, near / far, rejected possess reverse + one toast, kind check, snap, death cam + hand-back, reduced motion, Crawler framing, world swap)
 - `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `test/perf/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
 
@@ -263,5 +288,5 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - UX-65: the possessed pose reaches the pool through `set_local_override(possessed_id, render_pose(alpha))` every frame (without it the possessed ship draws wrong). `MatchView.camera_hook` is where UX-66 binds the chase / orbit camera driver (UX-60 `ChaseCameraDriver`); until then the camera is placed by the caller (`match_view_demo.gd`).
 - UX-39: The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
-- C1 (UX-60): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.
+- C1 (UX-60, UX-67 hosts it in `CameraRig`): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess; the rig plays the moves). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.
 - D1 (UX-66): `dev_match.tscn`, `dev_match*.gd` and `content/ui/dev_match.json` are excluded from every export preset (`exclude_filter`); the scene is a plain Node with the launcher script only. A Siege Crawler needs an Outpost (`requires`), which the start kit lacks, so its PRODUCE is REJECTED_PREREQ and the dev list falls back to a debug spawn (`needs content` if a PRODUCE-able list is wanted).

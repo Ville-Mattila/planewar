@@ -34,3 +34,18 @@ static func list(key: String) -> Array:
 	if v is Array:
 		out = v
 	return out
+
+
+static func has(key: String) -> bool:
+	_load()
+	return _params.get(key, null) is float or _params.get(key, null) is int
+
+
+## `list(key)` as StringNames (non-string entries skipped).
+static func names(key: String) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for e: Variant in list(key):
+		if e is String:
+			var s: String = e
+			out.append(StringName(s))
+	return out

@@ -1,18 +1,14 @@
 class_name DartBrain extends AiBrain
 ## The Dart autopilot (05 s6.2, AI-13): a flat FSM over `AiState.mode` with the shared sub-machines (LandingPilot for
-## RETURN, AttackRun for ATTACK on a structure / ground unit / point, EscortPilot for ESCORT) and the air-to-air modes
-## (DartCombat); the per-order thinks are `DartModes`. Think (3 Hz slice, 05 s4.3): docked check, one TerrainProbe
-## pass (TTI, the A-69 drop-free lift, the A-89 visible clearance), PULL_UP exit (TTI >= `safety_clear_tti_s` after
-## `pull_up_min_hold_s`), the common RTB rule (one system RETURN, FLAG_PREPEND, per head), head-order dispatch, then
-## the shaping every flown command gets (Separation.term, the lift on the current radial speed, the deck floor,
-## `max_alt_m`). Act (every tick): every `pull_up_check_ticks` (staggered by slot) the 05 s5.3 trigger, the 1.0 s
-## ballistic re-sample below 0 OR the visible clearance below `FlightController.pull_up_loss` (R0 B.15 A-89), starts
-## PULL_UP (`Assist.pull_up`); otherwise the mode's controller into one reused PilotInput and `sink.drive`. The mode
-## is the HUD tag (`set_ai_tag`, 05 s6.1). Order completion (05 C4) is not wired in the sim yet: an ATTACK whose run is
-## over stays the head and the Dart flies its AUTO patrol under it (`B_RUN_DONE`); a MOVE that arrived orbits the point.
+## RETURN, AttackRun for ATTACK, EscortPilot for ESCORT) and the air-to-air modes (DartCombat); the per-order thinks are
+## `DartModes`. Think (3 Hz, 05 s4.3): docked check, one TerrainProbe pass (TTI, A-69 drop-free lift, A-89 visible clearance), PULL_UP exit (TTI >= `safety_clear_tti_s` after `pull_up_min_hold_s`), the common RTB rule, head-order
+## dispatch, then the shaping every flown command gets (Separation.term, the lift on the radial speed, the deck floor,
+## `max_alt_m`). Act (every tick): every `pull_up_check_ticks` (staggered by slot) the 05 s5.3 trigger (the 1.0 s ballistic
+## re-sample below 0 OR the visible clearance below `FlightController.pull_up_loss`, R0 B.15 A-89) starts PULL_UP
+## (`Assist.pull_up`); otherwise the mode's controller into one reused PilotInput and `sink.drive`. The mode is the HUD tag
+## (`set_ai_tag`, 05 s6.1). An ATTACK whose run is over flies its AUTO patrol under it (`B_RUN_DONE`).
 ## AI-14: the base of the Lancer, Bomber and Scout brains (`_dispatch`, `_on_home`, `_weapons` are their hooks); an
-## entity seen POSSESSED or in an overlay at act is marked `B_RESUMED`, and its first think after that re-plans a
-## running AttackRun (05 s2.5, `AttackRun.resume`).
+## entity seen POSSESSED or in an overlay at act is marked `B_RESUMED`: its first think re-plans a running AttackRun (05 s2.5).
 
 const B_RTB_SENT: int = 1        ## bflags: the RTB rule's system RETURN was submitted for this head
 const B_RUN_DONE: int = DartModes.B_RUN_DONE   ## bflags: the head ATTACK is over (target dead, no bombs, passes flown)
@@ -119,6 +115,7 @@ func think_one(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int
 
 
 func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+	modes.sink = sink
 	var s: int = EntityId.slot(id)
 	if view.dock_state(id) == DOCKED_STATE:
 		_think_docked(id, s, view, st, sink, tick)
@@ -141,7 +138,7 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	if m == AiTag.Tag.LAUNCH and _agl(id, s, view, st) < prm.launch_climb_agl:
 		_mode(id, s, m, st, sink, tick)
 		return
-	if m != AiTag.Tag.PULL_UP and m != AiTag.Tag.RETURN and st.tti[s] < prm.pull_up_tti:
+	if m != AiTag.Tag.PULL_UP and not _no_pull_up(m, s, st) and st.tti[s] < prm.pull_up_tti:
 		_enter_pull_up(id, s, m, st, sink, tick)   # the think's TTI below safety_pull_up_tti_s: the 05 s2.4 threshold, ahead of act
 		m = AiTag.Tag.PULL_UP
 	if m == AiTag.Tag.PULL_UP:
@@ -162,7 +159,7 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	if kind == OrderSpec.Kind.ATTACK and AttackRun.step_of(st, s) == AttackRun.Step.DONE \
 			and (view.bombs(id) == 0 or _return_after_attack()) and (st.bflags[s] & B_RTB_SENT) == 0:
 		_send_rtb(id, s, view, st, sink)   # 05 s6.2 BOMB: run done -> RETURN if bombs = 0 (Bomber: always, s6.4)
-	if m != AiTag.Tag.RETURN and m != AiTag.Tag.ENGAGE:
+	if not _self_flown(m, s, st) and m != AiTag.Tag.ENGAGE:
 		_shape(id, s, m, view, st, modes.stats_choices != choices, tick)
 	_mode(id, s, m, st, sink, tick)
 
@@ -195,7 +192,7 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 	st.passes[s] = 0
 	st.wp[s] = 0
 	st.bflags[s] = 0
-	st.set_target(s, head.target if head != null and head.kind == OrderSpec.Kind.ATTACK else 0)
+	st.set_target(s, head.target if head != null and (head.kind == OrderSpec.Kind.ATTACK or head.kind == OrderSpec.Kind.HAUL) else 0)
 	if _order_bound(st.mode[s]):
 		st.mode[s] = AiTag.Tag.PATROL
 	if st.mode[s] == AiTag.Tag.PULL_UP and _order_bound(st.prev_mode[s]):
@@ -203,7 +200,7 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 
 
 static func _order_bound(m: int) -> bool:
-	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LOITER or m == AiTag.Tag.BOMB or m == AiTag.Tag.MOVE or m == AiTag.Tag.ESCORT or DartModes.is_combat(m)
+	return m == AiTag.Tag.RETURN or m == AiTag.Tag.LOITER or m == AiTag.Tag.BOMB or m == AiTag.Tag.MOVE or m == AiTag.Tag.ESCORT or DartModes.is_combat(m) or (m >= AiTag.Tag.FERRY_PICK and m <= AiTag.Tag.CAPTURE)
 
 
 # One TerrainProbe pass (6 samples) + the height under the ship: TTI (ballistic), the A-69 drop-free lift and the
@@ -278,7 +275,7 @@ func _act(id: int, s: int, m: int, view: SimView, st: AiState, sink: CommandSink
 		return
 	if m != AiTag.Tag.PULL_UP and v.dot(up) < 0.0:
 		stats_sinking_acts += 1
-	if m != AiTag.Tag.PULL_UP and (tick + s) % prm.check_ticks == 0:
+	if m != AiTag.Tag.PULL_UP and (tick + s) % prm.check_ticks == 0 and not _no_pull_up(m, s, st):
 		var agl: float = p.length() - Sphere.PLANET_RADIUS - terrain.height_at(p)
 		if _pull_up_due(b, p, v, up, minf(agl, st.clear_m[s])):
 			_enter_pull_up(id, s, m, st, sink, tick)
@@ -306,13 +303,19 @@ func _weapons(id: int, _s: int, m: int, view: SimView, st: AiState, out: PilotIn
 
 
 ## AI-14 hook: the AUTO home was just set to the home pad (`st.home`); the Lancer moves it to its structure cluster.
-func _on_home(_id: int, _s: int, _view: SimView, _st: AiState) -> void:
-	pass
+func _on_home(_id: int, _s: int, _view: SimView, _st: AiState) -> void: pass
+
+
+## AI-15 hook: true while a controller of its own flies `id` (RETURN's landing; the Hauler's stages): no PULL_UP, no shaping.
+func _self_flown(m: int, _s: int, _st: AiState) -> bool: return m == AiTag.Tag.RETURN
+
+
+## AI-15 hook: true while PULL_UP must not start (the self-flown modes; the Hauler's final approach leg).
+func _no_pull_up(m: int, s: int, st: AiState) -> bool: return _self_flown(m, s, st)
 
 
 ## AI-14 hook: true when a finished ATTACK is always followed by RETURN (the Bomber, 05 s6.4); the Dart only without bombs.
-func _return_after_attack() -> bool:
-	return false
+func _return_after_attack() -> bool: return false
 
 
 # Guidance.pull_up_due with the counters: one pull_up_loss per check while sinking.

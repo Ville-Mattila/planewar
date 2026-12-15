@@ -1,5 +1,5 @@
 {
-  "_doc": "docs/06 s7.2 selection, picking, control groups, rally points (UX-20). Pick radii in du per input class; paint circle grows paint_min_du -> paint_max_du over paint_grow_s. UX-22 (docs/06 s4.4, s4.5, s7.5): production drawer grid 3 x 6, tile and tab sizes per profile in du, top = y under the top bar, long_press_s opens the tile detail, replenish_max the auto-replenish stepper, batch_count the long-press batch.",
+  "_doc": "docs/06 s7.2 selection, picking, control groups, rally points (UX-20). Pick radii in du per input class; paint circle grows paint_min_du -> paint_max_du over paint_grow_s. UX-22 (docs/06 s4.4, s4.5, s7.5): production drawer grid 3 x 6, tile and tab sizes per profile in du, top = y under the top bar, long_press_s opens the tile detail, replenish_max the auto-replenish stepper, batch_count the long-press batch. UX-23 (docs/06 s7.4, s7.6, R0 C3-21): feed_* alert feed (coalesce window, expiry, rows per profile, P0 banner seconds, lanes), ghost_* fog ghost fade, chooser_* re-embodiment timeout and key count, quick_fly_* Quick Fly score (serviced bonus, distance divisor, fuel floor, class preference per ship def id).",
   "pick_radius_touch_du": 22.0,
   "pick_radius_pointer_du": 10.0,
   "pick_radius_gamepad_du": 28.0,
@@ -30,5 +30,36 @@
   "drawer_tab_h_du": 140.0,
   "drawer_font_compact_du": 9.0,
   "drawer_font_regular_du": 11.0,
-  "replenish_pairs_max": 8
+  "replenish_pairs_max": 8,
+  "feed_coalesce_s": 15.0,
+  "feed_expire_s": 60.0,
+  "feed_rows_compact": 3,
+  "feed_rows_regular": 6,
+  "feed_banner_s": 3.0,
+  "feed_lanes": [
+    "banner",
+    "alerts",
+    "chatter",
+    "Adjutant"
+  ],
+  "feed_hideable_lanes": [
+    "alerts",
+    "chatter",
+    "Adjutant"
+  ],
+  "feed_pip_s": 10.0,
+  "ghost_fade_s": 30.0,
+  "ghost_alpha_start": 0.8,
+  "ghost_alpha_end": 0.2,
+  "chooser_timeout_s": 10.0,
+  "chooser_choices": 3,
+  "quick_fly_serviced_bonus": 1000.0,
+  "quick_fly_dist_div": 10.0,
+  "quick_fly_fuel_min01": 0.5,
+  "quick_fly_serviced_min01": 0.999,
+  "quick_fly_pref_dart": 50.0,
+  "quick_fly_pref_lancer": 40.0,
+  "quick_fly_pref_bomber": 30.0,
+  "quick_fly_pref_scout": 10.0,
+  "quick_fly_pref_hauler": 0.0
 }

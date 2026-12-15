@@ -10,13 +10,13 @@ A change to "Public API" or "Invariants" is a contract change: contract tests fi
 | May depend on | as `ui/MODULE.md`; sim named types only (`Build` is injected as a Callable) |
 | Must never touch | sim internals, `input/`, `camera/`, `net/` sources |
 | Autoloads used | `ContentDB` (defs, economy) |
-| Status | UX-20, UX-22 and UX-21 implemented |
+| Status | UX-20, UX-22, UX-21 and UX-23 implemented |
 
 ## Public API
 
 ```gdscript
 class_name RtsParams extends RefCounted   # ui/rts/rts_params.gd; numbers from content/ui/rts.json
-static func param(key: String) -> float; static func list(key: String) -> Array
+static func param(key: String) -> float; static func list(key: String) -> Array; static func has(key: String) -> bool; static func names(key: String) -> Array[StringName]
 class_name OrderClassRules extends RefCounted   # per-class order filter over order_rules.json (enabled_kinds x allowed_kinds); key = def id, towers = &"tower"
 static func from_raw(raw: Dictionary) -> OrderClassRules   # raw = OrderRulesDef.raw
 static func from_content() -> OrderClassRules                # ContentDB.order_rules
@@ -121,6 +121,42 @@ func setup(player: int, validator: Callable) -> void   # validator(def_index: in
 func arm(id: StringName, ctx: DrawerContext) -> void; func set_camera(alt_m: float, focus_cell: int) -> void; func move_to(cell: int) -> void; func rotate_by(dir: int) -> void
 func set_repeat(on: bool) -> void; func set_facts(facts: Dictionary) -> void; func confirm() -> bool; func cancel() -> void; func on_result(r: CommandResult) -> void; func revalidate(ctx: DrawerContext) -> void
 func is_valid() -> bool; func show_pending() -> bool; func reason_key() -> StringName; func reason_args(facts: Dictionary) -> Dictionary
+class_name AlertDefs extends RefCounted   # UX-23: alerts.json table, every AlertKind 0-31 mapped (validate_content.py checks the same)
+const PATH: String
+static func count() -> int; static func has(kind: int) -> bool; static func unmapped() -> PackedInt32Array
+static func priority(kind: int) -> int; static func lane(kind: int) -> StringName; static func jump(kind: int) -> String; static func sound(kind: int) -> StringName; static func text_id(kind: int) -> StringName
+class_name AlertItem extends RefCounted   # one feed row, plain data
+var kind: int; var lane: StringName; var priority: int; var subject: int; var pos: Vector3; var cell: int; var count: int; var first_s: float; var last_s: float; var text_id: StringName; var args: Dictionary; var banner_until_s: float
+func suffix() -> String
+class_name AlertFeed extends RefCounted   # the single priority feed (06 s7.4, R0 C3-21); the host passes the clock
+const CHATTER: StringName; const BANNER: StringName
+var items: Array[AlertItem]; var last_was_new: bool
+func on_event(e: SimEvent, now_s: float) -> AlertItem; func push(kind: int, subject: int, pos: Vector3, now_s: float) -> AlertItem; func push_chatter(text_id: StringName, args: Dictionary, now_s: float) -> AlertItem
+func expire(now_s: float) -> void; func rows(now_s: float, limit: int) -> Array[AlertItem]; func banner(now_s: float) -> AlertItem; func is_hidden(lane: StringName) -> bool; func toggle_lane(lane: StringName) -> bool
+static func max_rows(profile: UiScale.Profile) -> int
+class_name AlertJump extends RefCounted   # tap on a row; pure
+enum Context { CHASE, TACTICAL, COMMANDER, PEEK }; enum Action { JUMP_SELECT, PIP, RELEASE_THEN_JUMP }
+var action: Action; var pos: Vector3; var select_id: int; var pip_s: float
+static func plan(item: AlertItem, ctx: Context, core_pos: Vector3, core_id: int) -> AlertJump
+class_name GhostTracker extends RefCounted   # fog ghosts (06 s7.4); inner class Ghost {id, def_id, team, pos, t0_s}
+var local_team: int
+func on_removed(id: int, reason: int, def_id: int, team: int, pos: Vector3, now_s: float) -> void; func on_sighted(id: int) -> void; func tick(now_s: float) -> void; func count() -> int; func has(id: int) -> bool; func list() -> Array[Ghost]
+static func alpha(g: Ghost, now_s: float) -> float
+class_name QuickFly extends RefCounted   # 06 s7.6; pure over SimView reads
+static func score(v: SimView, id: int, team: int, focus: Vector3) -> float; static func serviced(v: SimView, id: int) -> bool; static func pick(v: SimView, team: int, focus: Vector3) -> int; static func command(v: SimView, player: int, team: int, focus: Vector3) -> Command
+class_name ReembodimentChooser extends RefCounted   # 06 s7.6
+enum Choice { SAME_CLASS, CORE, ROSTER, TIMEOUT }; signal chosen(choice: Choice, command: Command)
+var open: bool; var left_s: float; var same_class_id: int; var same_class_dist_m: float
+func start(v: SimView, player: int, team: int, def_id: int, from: Vector3) -> void; func available(choice: Choice) -> bool; func tick(dt: float) -> void; func choose(index: int) -> bool
+static func is_default_view(c: Choice) -> bool; static func index_for_key(keycode: int) -> int; static func index_for_button(button: int) -> int
+class_name AlertFeedView extends Control   # scenes/ui/alert_feed.tscn; thin
+signal jump_requested(item: AlertItem)
+var feed: AlertFeed; var profile: UiScale.Profile
+func set_profile(p: UiScale.Profile) -> void; func refresh(now_s: float) -> void
+static func line(it: AlertItem) -> String
+class_name ReembodimentChooserView extends Control   # scenes/ui/reembodiment_chooser.tscn; thin
+var chooser: ReembodimentChooser; var unit_name: String
+func open(v: SimView, player: int, team: int, def_id: int, from: Vector3) -> void
 ```
 
 ## Invariants
@@ -128,6 +164,7 @@ func is_valid() -> bool; func show_pending() -> bool; func reason_key() -> Strin
 - U10: pick radii 22 / 10 / 28 du (touch / pointer / gamepad), paint circle 30 -> 240 du over 1.2 s, 10 control groups, all in `rts.json`. The resolver follows the 06 s7.2 table per selected id, then filters every kind through `order_rules.json` (`OrderClassRules.allows`): the sim rejects a whole ORDER if any id's class disallows the kind, so a unit whose kind is not allowed gets no command, and an output the sim would reject never leaves the resolver (test-enforced for every target x shipped class). Where 06 s7.2 and order_rules.json differ (Harvester return/guard, Bomber escort) order_rules.json wins. Relay Station: haul CAPTURE if the class hauls, else guard if allowed. Enemy: attack for attack-capable classes when the selection has any, else move. Ground tap: SET_RALLY for rts.json `rally_classes`, else move if allowed. ORDER chunks at 32 ids per (kind, haul mode) (UX-20).
 - U11: production drawer (UX-22, 06 s7.5): BUILD lists every `buildable` structure and tower (16), UNITS every ship / ground def with `produced_at` (7), derived from ContentDB, never from a class list; 3 x 6 tiles of 44 du (COMPACT) / 64 du (REGULAR), gap 4, all 18 visible without scrolling at 800x360 and 1280x720. Tile state priority LOCKED (a `requires` structure missing, or no finished factory) > CAP_REACHED (unit cap, every factory queue full, `max_per_player`, structure cap) > UNAFFORDABLE > SPEND_LOCKED (`early_spend_left_ore` >= 0 and Ore cost > left) > AVAILABLE, the sim's check order for PRODUCE; test-enforced to agree with `CommandValidator` / `Build.can_place` on a real SimWorld. Costs are doctrine-resolved. Tap on a unit queues 1 at the factory with the shortest queue (tie: nearest the focus); long-press / RMB / pad X opens the detail page (x5 clipped to the free slots, cancel one, replenish stepper 0-12, queue items). Cancel is enabled for the queuer, or any teammate of a queuer who is disconnected, eliminated, a bot or an open slot (`PlayerTable.cancel_delegable`, test-pinned), else disabled with `ui.prod.cancel.not_owner`. An eliminated or rights-less player sees the drawer disabled with `ui.prod.disabled.eliminated`. The drawer only emits `Command`s, and for an eliminated or rights-less player nothing can open, emit or arm: one guard (`_locked`) sits in `_emit`, `_arm`, `open_detail`, `_on_tile`, `_run_slot`, `_on_secondary`, a disabled `DrawerTile` ignores RMB / pad X, and `refresh` closes an open detail page (test_drawer_eliminated.gd).
 - U12: build placement (UX-21, 06 s7.3, R0 C2-12): `PlacementMachine` is exactly the s7.3 diagram (IDLE, ARMED, POSITIONING, SENT); ARMED becomes POSITIONING at camera altitude <= `placement.json` `arm_alt_m` (1,200), the ghost starts at the focus cell, rotations wrap over 4, CONFIRM needs a valid ghost, SENT returns to IDLE on ACCEPTED (POSITIONING with `repeat`) and to POSITIONING on any rejection with a toast; CANCEL is ignored while SENT. `ui` cannot name `Build`: the validator is injected as a Callable returning a `Build.Reject` ordinal, and `PlacementRules` mirrors the 14 ordinals (test-enforced equal to `Build.Reject`). One reason line: the highest of the sim verdict and the client facts (`client_rejects`) by `placement.json` `priority` (06 order: ELIMINATED > PREREQ > NO_RADIUS > NO_PRESENCE > ENEMY_RADIUS > NOT_VISIBLE > NODE > OCCUPIED > SLOPE > SPACING > SPEND_LOCKED > FUNDS > CAP), one `ui.place.reject.*` key per value (all 13 plus `generic`); `CommandResult` codes map to Rejects (`from_result`). Outpost has no build-radius rings: it shows the presence ring (`outpost_presence_radius_m`, follows the ghost), amber friendly and red enemy spacing rings around every Core / Outpost including construction sites, as `Build.can_place` counts them (`outpost_spacing_*_m`, enemy only if visible); every other def shows the build radius of own finished structures only (sites do not count) (and visible enemy ones in red). Radii come from `ContentDB.economy` / defs, never literals. After CONFIRM the pending outline stays (`show_pending`) until `on_result`; validity flips emit `validity_flipped` (haptic `haptic_ms` 8) except the first evaluation.
+- U19: priority feed (UX-23, 06 s7.4, R0 C3-21): same AlertKind in the same `Sphere.GRID_INTEREST` cell within 15 s coalesces ("x2", refreshes the row), 3 rows COMPACT / 6 REGULAR newest first, rows expire after 60 s, P0 adds a 3 s banner, the filter hides `alerts`, `chatter`, `Adjutant` but never the banner lane; every AlertKind has a row and an `alert.<name>` locale key (test-enforced, plus validate_content). Fog ghosts exist only for OUT_OF_VISION removals of enemies, fade 80 % to 20 % linearly over 30 s and drop on sighting, DEATH or the fade end. Quick Fly scores `1000 * serviced + class_pref - dist/10` with fuel >= 50 %, ammo > 0, no pilot; the chooser defaults to Tactical over the Core after 10 s with nothing possessed. All numbers in rts.json `feed_*`, `ghost_*`, `chooser_*`, `quick_fly_*`.
 
 ## Data owned
 
@@ -138,6 +175,7 @@ func is_valid() -> bool; func show_pending() -> bool; func reason_key() -> Strin
 - `godot/test/unit/ui/test_rts_orders.gd` (U10 resolver table), `test_rts_selection.gd` (U10 picking, groups, rally)
 - `godot/test/unit/ui/test_drawer_layout.gd`, `test_drawer_math.gd`, `test_drawer_catalog.gd`, `test_drawer_model.gd` (mocked SimView), `test_drawer_sim_agreement.gd` (real SimWorld), `test_drawer_scene.gd` (U11)
 - `godot/test/unit/ui/test_placement_rules.gd` (U12 priority, keys, mirror of `Build.Reject`, result mapping), `test_placement_machine.gd` (U12 diagram), `test_placement_rings.gd` (U12 rings), `test_placement_controller.gd` (U12 pending outline, toast, haptic flip, real SimWorld agreement)
+- `godot/test/unit/ui/test_alert_feed.gd`, `test_ghost_tracker.gd`, `test_quick_fly.gd` (U19; mock `fly_mock_view.gd`)
 
 ## Open items
 
@@ -147,3 +185,7 @@ needs sim (UX-22): `LocalSimView.player_state` leaves `early_spend_left_ore` at 
 needs app (UX-21): bind `ProductionDrawer.build_armed` to `PlacementController.arm`, inject `validator` = `Build.can_place` of the local world (or ProtocolValidator mirror online), pass the camera altitude and focus cell each frame, submit `command_ready`, call `on_result` for the BUILD result, draw the ghost, footprint tint (`PlacementRules.tint`, cells from `Build.footprint_cells`), `PlacementRings` and the pending outline, and play `haptic_ms` on `validity_flipped`.
 
 needs presentation (UX-21): world-space ghost, ring and outline drawing; ui only supplies the data.
+
+needs app (UX-23): feed `ALERT` events (and CORE_EXPOSURE timers) into `AlertFeed.on_event`, call `AlertFeedView.refresh` at 4 Hz, handle `jump_requested` with `AlertJump.plan` (camera jump, PiP, safety release); call `GhostTracker.on_removed` from `ClientSession` ROSTER_REMOVE with the last known def/team/pos and `on_sighted` on any add; open the chooser after the death cam and bind `chosen` (TIMEOUT / CORE -> Tactical or Commander over the Core); wire a QUICK_FLY action to `QuickFly.command`.
+needs presentation (UX-23): hollow ghost icons with `GhostTracker.alpha`, and the world marker for P0 rows.
+needs sim_ai (SL-3): `ChatterDirector` calls `AlertFeed.push_chatter` (locale key + args).

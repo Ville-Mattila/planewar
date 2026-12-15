@@ -73,6 +73,7 @@ var cam_pos: Vector3 = Vector3.ZERO
 var px_per_m: float = DEFAULT_PX_PER_M
 var viewer_team: int = 0
 var tick_hz: float = DEFAULT_TICK_HZ
+var wreck_ease: WreckEase = null
 var far: FarPools = null
 var icons: IconPool = null
 var last_views: int = 0
@@ -157,10 +158,12 @@ class_name PoolMaterials extends RefCounted
 const FAR_SHADER: String = "res://src/presentation/shaders/unit_far.gdshader"
 const ICON_SHADER: String = "res://src/presentation/shaders/unit_icon.gdshader"
 const DECAL_SHADER: String = "res://src/presentation/shaders/unit_decal.gdshader"
+const PUFF_SHADER: String = "res://src/presentation/shaders/vfx_puff.gdshader"
 const ADDITIVE_SHADER: String = "res://src/presentation/shaders/vfx_additive.gdshader"
 static func far_material() -> ShaderMaterial
 static func icon_material() -> ShaderMaterial
 static func additive_material() -> ShaderMaterial
+static func puff_material() -> ShaderMaterial
 static func decal_material() -> ShaderMaterial
 static func make_additive() -> ShaderMaterial
 
@@ -239,7 +242,7 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
+`godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
 
 ## How to add X
 

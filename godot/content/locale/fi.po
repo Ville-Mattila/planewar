@@ -7,6 +7,102 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "alert.adjutant"
+msgstr ""
+
+msgid "alert.base_under_attack"
+msgstr ""
+
+msgid "alert.bombers_detected"
+msgstr ""
+
+msgid "alert.build_done"
+msgstr ""
+
+msgid "alert.core_exposure"
+msgstr ""
+
+msgid "alert.core_exposure_warning"
+msgstr ""
+
+msgid "alert.core_shield_down"
+msgstr ""
+
+msgid "alert.core_under_attack"
+msgstr ""
+
+msgid "alert.dusk_warn"
+msgstr ""
+
+msgid "alert.factory_idle"
+msgstr ""
+
+msgid "alert.handover_request"
+msgstr ""
+
+msgid "alert.harvester_attacked"
+msgstr ""
+
+msgid "alert.ice_low"
+msgstr ""
+
+msgid "alert.link_weak"
+msgstr ""
+
+msgid "alert.low_power"
+msgstr ""
+
+msgid "alert.meteor_warn"
+msgstr ""
+
+msgid "alert.order_overridden"
+msgstr ""
+
+msgid "alert.pending_order"
+msgstr ""
+
+msgid "alert.pole_contested"
+msgstr ""
+
+msgid "alert.production_blocked_cap"
+msgstr ""
+
+msgid "alert.relay_captured"
+msgstr ""
+
+msgid "alert.relay_contested"
+msgstr ""
+
+msgid "alert.spend_locked"
+msgstr ""
+
+msgid "alert.storage_full"
+msgstr ""
+
+msgid "alert.structure_lost"
+msgstr ""
+
+msgid "alert.supply_away"
+msgstr ""
+
+msgid "alert.teammate_ping"
+msgstr ""
+
+msgid "alert.tower_offline"
+msgstr ""
+
+msgid "alert.unit_lost"
+msgstr ""
+
+msgid "alert.waiting_for_ice"
+msgstr ""
+
+msgid "alert.waiting_for_ore"
+msgstr ""
+
+msgid "alert.wing_state"
+msgstr ""
+
 msgid "barks.almanac_warn.1"
 msgstr "Meteoriputous minuutin kuluttua, itäsauma."
 
@@ -334,6 +430,12 @@ msgstr ""
 msgid "hud.threat.lock"
 msgstr ""
 
+msgid "hud.toast.cannot_possess"
+msgstr ""
+
+msgid "hud.toast.piloted_by"
+msgstr ""
+
 msgid "hud.toast.request"
 msgstr ""
 
@@ -454,6 +556,24 @@ msgstr ""
 msgid "ui.campaign.title"
 msgstr ""
 
+msgid "ui.choose.core"
+msgstr ""
+
+msgid "ui.choose.roster"
+msgstr ""
+
+msgid "ui.choose.same_class"
+msgstr ""
+
+msgid "ui.choose.same_class_none"
+msgstr ""
+
+msgid "ui.choose.timer"
+msgstr ""
+
+msgid "ui.choose.title"
+msgstr ""
+
 msgid "ui.common.leave"
 msgstr ""
 
@@ -464,6 +584,21 @@ msgid "ui.eliminated.hint"
 msgstr ""
 
 msgid "ui.eliminated.title"
+msgstr ""
+
+msgid "ui.feed.count"
+msgstr ""
+
+msgid "ui.feed.filter"
+msgstr ""
+
+msgid "ui.feed.lane.adjutant"
+msgstr ""
+
+msgid "ui.feed.lane.alerts"
+msgstr ""
+
+msgid "ui.feed.lane.chatter"
 msgstr ""
 
 msgid "ui.loading.downloading"
@@ -785,6 +920,9 @@ msgid "ui.prod.tile.cap"
 msgstr ""
 
 msgid "ui.prod.tile.lock"
+msgstr ""
+
+msgid "ui.quickfly.none"
 msgstr ""
 
 msgid "ui.reconnect.offer"

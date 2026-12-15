@@ -56,7 +56,8 @@
         },
         "hardpoints": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^HP_[A-Za-z0-9_]+$"}, "$comment": "V11: required beyond the ship minimum (HP_Nose, HP_Tail, HP_Gear_0..2)"},
         "parts": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/node_name"}, "$comment": "V15: required node names (Turret, Barrel, Roof, Arm_L/R)"},
-        "far": {"type": "boolean", "$comment": "V15: a mesh node named <PascalId>Far (e.g. ShipDartFar, the presentation far_mesh_node) is required (07 s4.2: every unit and every structure over 15 m)"}
+        "far": {"type": "boolean", "$comment": "V15: a mesh node named <PascalId>Far (e.g. ShipDartFar, the presentation far_mesh_node) is required (07 s4.2: every unit and every structure over 15 m)"},
+        "generate_lods": {"type": "boolean", "$comment": "default true. false writes meshes/generate_lods=false (07 s4.6, R0 A-188). Allowed only for classes prop, proj, wreck, or together with far: true"}
       }
     }
   }

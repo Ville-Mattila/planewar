@@ -25,6 +25,7 @@ var run: AttackRun
 var combat: DartCombat
 var targets: TargetParams
 var stats_choices: int = 0
+var sink: CommandSink = null     ## the think's sink (set by `DartBrain._think`): the PATROL leg index is written to the head (R0 A-186.3)
 var picture: TeamPicture = TeamPicture.new()   ## per-tick visible enemy ships per team (the choice points' candidates)
 var intel: TeamIntel = null      ## AI-14: the driver's per-team intel (AiBrain.bind_intel); null: none
 var engages: bool = true         ## AI-14: the choice point runs (false: Bomber, Scout)
@@ -227,11 +228,13 @@ func _engaged(id: int, s: int, m: int, origin: Vector3, radius: float, view: Sim
 func _legs(id: int, s: int, m: int, p: Vector3, legs: OrderSpec, view: SimView, st: AiState) -> int:
 	var n: int = legs.points.size() if legs != null else prm.patrol_points
 	if m != AiTag.Tag.PATROL or st.guidance_point[s] == Vector3.ZERO:
-		st.wp[s] = _next_wp(p, st.home[s], legs, n)
+		st.wp[s] = legs.progress % n if legs != null and legs.progress > 0 else _next_wp(p, st.home[s], legs, n)   # an ordered PATROL resumes at its saved leg
 		st.guidance_point[s] = _wp_pos(st.home[s], legs, st.wp[s], n)
 	var wp: Vector3 = st.guidance_point[s]   # the waypoint, cached in PATROL (computed on entry and on each switch)
 	if Guidance.ground_dist(p, wp) < prm.patrol_switch:
 		st.wp[s] = (st.wp[s] + 1) % n
+		if legs != null and sink != null:
+			var _w: bool = sink.set_head_progress(id, st.wp[s])
 		st.guidance_point[s] = _wp_pos(st.home[s], legs, st.wp[s], n)
 	return _fly(id, s, Guidance.toward(p, wp, p.normalized()), prm.cruise_agl, view, st, AiTag.Tag.PATROL)
 

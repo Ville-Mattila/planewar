@@ -46,7 +46,7 @@ func restore(slot: int, which: int, spec: OrderSpec) -> Push                 # a
 func read(slot: int, which: int, i: int, out: OrderSpec) -> bool             # fills `out`, no allocation once `out.points` is sized
 func kind_at(slot: int, which: int, i: int) -> int                           # EntityStore.NONE_U8 when absent
 func head_issuer(slot: int) -> int;  func head_tick(slot: int) -> int        # standing head: -1 / 0 when empty
-func progress(slot: int, which: int, i: int) -> int;  func set_progress(slot: int, which: int, i: int, value: int) -> bool
+func progress(slot: int, which: int, i: int) -> int;  func set_progress(slot: int, which: int, i: int, value: int) -> bool   # called by SimSink.set_head_progress for the standing head (the PATROL leg index, R0 A-186)
 func pop_head(slot: int, which: int) -> bool;  func remove_at(slot: int, which: int, i: int) -> bool
 func clear(slot: int, which: int) -> void;  func clear_slot(slot: int) -> void   # clear_slot: both queues, call when the entity is freed
 func commit_pending(slot: int) -> bool                                       # release: pending replaces standing; false if none pending
