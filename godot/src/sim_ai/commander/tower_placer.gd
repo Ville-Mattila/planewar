@@ -14,6 +14,8 @@ const MEM: int = 8                  ## attack memory entries per slot
 const SEEN_MISSILE: int = 1         ## `seen` bit: an enemy of `missile_seen` was seen
 const SEEN_HANGAR: int = 2          ## `seen` bit: an enemy of `hangar_seen` was seen (the Pads rule)
 
+const _AXIS_PICK: float = 0.9          ## |asset.y| above it: the tangent frame starts from +X, not +Y (as BuildPlanner)
+
 var st_placed: PackedInt32Array = PackedInt32Array()   ## towers accepted, by slot (not S4)
 var st_scored: int = 0                                 ## candidates scored (work counter)
 
@@ -164,7 +166,7 @@ func tower_type(slot: int, tick: int, have: PackedInt32Array) -> int:
 
 ## The best-scoring valid candidate for `def_id` around `asset` (unit direction); ZERO when none passes the pre-check.
 func site(slot: int, def_id: int, asset: Vector3, core: Vector3, tick: int) -> Vector3:
-	var ref: Vector3 = Vector3.UP if absf(asset.y) < 0.9 else Vector3.RIGHT
+	var ref: Vector3 = Vector3.UP if absf(asset.y) < _AXIS_PICK else Vector3.RIGHT
 	var e1: Vector3 = ref.cross(asset).normalized()
 	var e2: Vector3 = asset.cross(e1)
 	var best: Vector3 = Vector3.ZERO

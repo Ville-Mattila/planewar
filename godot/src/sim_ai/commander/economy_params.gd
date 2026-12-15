@@ -4,7 +4,7 @@ class_name EconomyParams extends RefCounted
 ## value is out of range or a def name is unknown. Seconds become ticks. No literal of this lane's behaviour lives in code.
 
 const KEYS: PackedStringArray = ["harvesters_per_field", "harvesters_extra", "harvesters_max", "field_served_m",
-		"ice_low", "ice_burn_per_docked_s", "trap_reach_m", "pylon_gap_m", "power_low", "power_high", "power_stop",
+		"ice_low", "ice_burn_per_docked_s", "trap_reach_m", "pylon_gap_m", "power_low", "power_stop",
 		"solar_min_factor", "reactor_core_min_m", "reactor_anchor_m", "storage_full_frac", "storage_full_s",
 		"expand_field_frac", "expand_units", "expand_timeout_s", "ships_per_pad", "max_sites", "roster_reserve_ore", "max_rejects",
 		"reject_cool_s", "tower_pressure", "tower_cooldown_s", "tower_fan", "tower_r_min_m", "tower_r_max_m",
@@ -21,7 +21,6 @@ var ice_burn_per_docked_s: float = 0.0   ## sortie burn estimate per docked ship
 var trap_reach_m: float = 0.0        ## Cold Traps farther than this from the Core are not considered
 var pylon_gap_m: float = 0.0         ## a Pylon chain step is tried while the trap lies at most this far beyond a radius
 var power_low: float = 0.0           ## projected supply / demand below this builds power (1.1)
-var power_high: float = 0.0          ## the upper end of the target band (1.4): a power build may not start above it
 var power_stop: float = 0.0          ## at or above this no power build (1.6)
 var solar_min_factor: float = 0.0    ## the day-side rule: a Solar Array site's solar factor at least this
 var reactor_core_min_m: float = 0.0  ## a Reactor stays at least this far from every own Core (300)
@@ -33,7 +32,7 @@ var expand_units: PackedInt32Array = PackedInt32Array()   ## the classes an Expa
 var expand_ticks: int = 0            ## an Expansion job that has not placed its Outpost by then is dropped
 var ships_per_pad: int = 0           ## one Pad per this many ships (4)
 var max_sites: int = 0               ## reactive builds wait while this many own sites are assembling
-var roster_reserve_ore: float = 0.0  ## Expansion / Tech leave this much free Ore after their cost (the roster's share)
+var roster_reserve_ore: float = 0.0  ## an Expansion start leaves this much free Ore after its cost (the roster's share)
 var max_rejects: int = 0             ## REJECTED_PLACEMENT answers that rest a rule
 var reject_cool_ticks: int = 0       ## ... for this long
 var tower_pressure: float = 0.0      ## TowerPlacer trigger: hottest own cell pressure / defence above this (0.6)
@@ -75,7 +74,6 @@ static func from_dict(d: Dictionary, c: ContentSet, tick_hz: int) -> EconomyPara
 	p.trap_reach_m = Def.num(d["trap_reach_m"])
 	p.pylon_gap_m = Def.num(d["pylon_gap_m"])
 	p.power_low = Def.num(d["power_low"])
-	p.power_high = Def.num(d["power_high"])
 	p.power_stop = Def.num(d["power_stop"])
 	p.solar_min_factor = Def.num(d["solar_min_factor"])
 	p.reactor_core_min_m = Def.num(d["reactor_core_min_m"])
@@ -128,7 +126,7 @@ func _defs(d: Dictionary, c: ContentSet) -> bool:
 
 func _valid() -> bool:
 	var ok: bool = harvesters_max >= 1 and harvesters_per_field >= 0 and ships_per_pad >= 1 and max_sites >= 1 and roster_reserve_ore >= 0.0
-	ok = ok and max_rejects >= 1 and power_low > 0.0 and power_high >= power_low and power_stop >= power_high
+	ok = ok and max_rejects >= 1 and power_low > 0.0 and power_stop >= power_low
 	return ok and storage_full_frac > 0.0 and expand_ticks > 0 and not missile_seen.has(-1) and not hangar_seen.has(-1) \
 			and not expand_units.has(-1)
 

@@ -1,10 +1,10 @@
 class_name EconomyManager extends RefCounted
 ## The Commander's reactive economy (05 s7.5, AI-25): one instance serves every bot slot of a session. After the opening
 ## book hands over (`BookRun.done`), each think of a slot runs, on the book's command cap, in the 05 s7.5 spending
-## order: Defence (`TowerPlacer`) > the economy deficits Power, Tech (idle power above `power_stop` buys a tower), Ice,
-## Storage > Expansion (`ExpansionJob`, after the production roster's `roster_reserve_ore`) > Pads;
+## order: Defence (`TowerPlacer`) > the economy deficits Power, Ice, Storage > the production roster (its
+## `roster_reserve_ore`) > Expansion (`ExpansionJob`) > Pads; 05's "tech" tier has no v1 rule;
 ## the Harvester roster (`set_replenish`) is kept apart, it costs no funds. A rule that needs funds it lacks holds them
-## (the rules behind it wait: FUNDS); one structure BUILD per think; reactive builds other than Defence and Tech wait while
+## (the rules behind it wait: FUNDS); one structure BUILD per think; reactive builds other than Defence wait while
 ## `max_sites` own sites assemble. It reads the team's Perception and ThreatMap, the planner's loaded lists, SimView
 ## reads of own entities and team totals, and public map data (MapSites, the sun). `set_rules` masks rules per slot (the
 ## Adjutant profiles, AI-29). S4: the per-slot clocks, the planner candidate, the job and the tower memory (`serialize`).
@@ -21,16 +21,20 @@ const RULE_STORAGE: int = 8
 const RULE_EXPANSION: int = 16
 const RULE_PADS: int = 32
 const RULE_DEFENCE: int = 64
-const RULE_TECH: int = 128
-const RULES_ALL: int = 255
+const RULES_ALL: int = 127
 
 const COOL_REPLENISH: int = 0
 const COOL_POWER: int = 1
 const COOL_ICE: int = 2
 const COOL_STORAGE: int = 3
 const COOL_PADS: int = 4
-const COOL_TECH: int = 5
-const N_COOL: int = 6
+const N_COOL: int = 5
+
+const _BIT_ICE: int = 1             ## st_builds rule bit indexes (log2 of RULE_*)
+const _BIT_POWER: int = 2
+const _BIT_STORAGE: int = 3
+const _BIT_PADS: int = 5
+const _BIT_DEFENCE: int = 6
 
 var prm: EconomyParams
 var towers: TowerPlacer
@@ -125,8 +129,6 @@ func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: 
 	var r: int = _defence(slot, tick, perc, tmap, host) if due and (m & RULE_DEFENCE) != 0 else NONE
 	if r == NONE and (m & RULE_POWER) != 0:
 		r = _power(slot, tick, host)
-	if r == NONE and (m & RULE_TECH) != 0:
-		r = _tech(slot, tick, host)
 	if r == NONE and (m & RULE_ICE) != 0:
 		r = _ice(slot, tick, run, host)
 	if r == NONE and (m & RULE_STORAGE) != 0:
@@ -163,13 +165,13 @@ func _defence(slot: int, tick: int, perc: Perception, tmap: ThreatMap, host: Com
 	var o: int = host.build_dir(def, dir)
 	if o == OpeningBook.Out.DONE:
 		towers.placed(slot, tick)
-		st_builds[slot * 8 + 6] += 1
+		st_builds[slot * 8 + _BIT_DEFENCE] += 1
 		return DONE
 	return FUNDS if o == OpeningBook.Out.WAIT and not host.affordable(OpeningBook.Do.BUILD, def, 1) else NONE
 
 
-# 05 s7.5 Power: projected (finished + own sites) supply / demand below `power_low` builds power; below `power_high` too
-# when the Solar Array keeps it within `power_stop`. A Solar Array on the day side (the planner's sun rule) near the
+# 05 s7.5 Power: projected (finished + own sites) supply / demand below `power_low` builds power, nothing above it (the
+# book's power builds stop at `power_stop`, OB7). A Solar Array on the day side (the planner's sun rule) near the
 # Core, else (night side) a Reactor `reactor_anchor_m` from the Core away from the enemy, never within
 # `reactor_core_min_m` of a Core.
 func _power(slot: int, tick: int, host: CommanderHost) -> int:
@@ -178,17 +180,16 @@ func _power(slot: int, tick: int, host: CommanderHost) -> int:
 	var sup: float = _pb.x + _cnt.site_supply
 	var dem: float = _pb.y + _cnt.site_demand
 	var ratio: float = sup / dem if dem > 0.0 else INF
-	var must: bool = ratio < prm.power_low
-	if not must and (ratio >= prm.power_high or (sup + _cnt.solar_power) / dem > prm.power_stop):
+	if ratio >= prm.power_low:
 		return NONE
 	var dir: Vector3 = _planner.resolve_site(_cnt.solar, _tok_core, slot, _k_for(slot, _cnt.solar), 0)
 	if dir != Vector3.ZERO:
-		return _verdict(slot, tick, _cnt.solar, host.build_dir(_cnt.solar, dir), host, COOL_POWER, 2)
-	if not must or _cnt.core == Vector3.ZERO:
+		return _verdict(slot, tick, _cnt.solar, host.build_dir(_cnt.solar, dir), host, COOL_POWER, _BIT_POWER)
+	if _cnt.core == Vector3.ZERO:
 		return _rest(slot, COOL_POWER, tick)
 	var away: Vector3 = _away(_cnt.core, _planner.enemy_hint, prm.reactor_anchor_m)
 	dir = _planner.resolve_at(_cnt.reactor, away, _k_for(slot, _cnt.reactor), prm.reactor_core_min_m)
-	return _verdict(slot, tick, _cnt.reactor, host.build_dir(_cnt.reactor, dir), host, COOL_POWER, 2) if dir != Vector3.ZERO else _rest(slot, COOL_POWER, tick)
+	return _verdict(slot, tick, _cnt.reactor, host.build_dir(_cnt.reactor, dir), host, COOL_POWER, _BIT_POWER) if dir != Vector3.ZERO else _rest(slot, COOL_POWER, tick)
 
 
 # 05 s7.5 Ice: Ice below `ice_low` or income below the sortie burn (docked ships x `ice_burn_per_docked_s`): an
@@ -205,7 +206,7 @@ func _ice(slot: int, tick: int, run: BookRun, host: CommanderHost) -> int:
 	var trap: Vector3 = _sites.trap_dir(t)
 	var dir: Vector3 = _planner.resolve_at(_cnt.extractor, trap, _k_for(slot, _cnt.extractor), 0.0)
 	if dir != Vector3.ZERO:
-		return _verdict(slot, tick, _cnt.extractor, host.build_dir(_cnt.extractor, dir), host, COOL_ICE, 1)
+		return _verdict(slot, tick, _cnt.extractor, host.build_dir(_cnt.extractor, dir), host, COOL_ICE, _BIT_ICE)
 	if _sites.trap_slot(t) == slot and _cnt.have[_cnt.outpost] == 0 and (expansion.used(slot) & ExpansionJob.SRC_TRAP) == 0 \
 			and expansion.phase_of(slot) == ExpansionJob.Phase.IDLE and host.affordable(OpeningBook.Do.BUILD, _cnt.outpost, 1):
 		expansion.start(slot, ExpansionJob.SRC_TRAP, tick)
@@ -213,7 +214,7 @@ func _ice(slot: int, tick: int, run: BookRun, host: CommanderHost) -> int:
 	if _cnt.site_of(_cnt.pylon) > 0 or _planner.radius_gap_m(trap) > prm.pylon_gap_m:
 		return _rest(slot, COOL_ICE, tick)
 	dir = _planner.resolve_at(_cnt.pylon, trap, _k_for(slot, _cnt.pylon), 0.0)
-	return _verdict(slot, tick, _cnt.pylon, host.build_dir(_cnt.pylon, dir), host, COOL_ICE, 1) if dir != Vector3.ZERO else _rest(slot, COOL_ICE, tick)
+	return _verdict(slot, tick, _cnt.pylon, host.build_dir(_cnt.pylon, dir), host, COOL_ICE, _BIT_ICE) if dir != Vector3.ZERO else _rest(slot, COOL_ICE, tick)
 
 
 # 05 s7.5 Storage: Ore or Ice at `storage_full_frac` of the cap for `storage_full_s`: a Refinery toward the first home
@@ -235,7 +236,7 @@ func _storage(slot: int, team: int, tick: int, v: SimView, host: CommanderHost) 
 	if f == Vector3.ZERO:
 		return _rest(slot, COOL_STORAGE, tick)
 	var dir: Vector3 = _planner.resolve_at(_cnt.refinery, f, _k_for(slot, _cnt.refinery), 0.0)
-	return _verdict(slot, tick, _cnt.refinery, host.build_dir(_cnt.refinery, dir), host, COOL_STORAGE, 3) if dir != Vector3.ZERO else _rest(slot, COOL_STORAGE, tick)
+	return _verdict(slot, tick, _cnt.refinery, host.build_dir(_cnt.refinery, dir), host, COOL_STORAGE, _BIT_STORAGE) if dir != Vector3.ZERO else _rest(slot, COOL_STORAGE, tick)
 
 
 # 05 s7.5 Expansion: the running job, else a trigger (the book's deferred pair gate, home fields depleted); a job starts
@@ -269,22 +270,7 @@ func _pads(slot: int, tick: int, host: CommanderHost) -> int:
 		return NONE
 	var def: int = _cnt.hangar if (towers.seen(slot) & TowerPlacer.SEEN_HANGAR) != 0 and _cnt.done[_cnt.pad] > 0 else _cnt.pad
 	var dir: Vector3 = _planner.resolve_site(def, _tok_core, slot, _k_for(slot, def), 0)
-	return _verdict(slot, tick, def, host.build_dir(def, dir), host, COOL_PADS, 5) if dir != Vector3.ZERO else _rest(slot, COOL_PADS, tick)
-
-
-# Tech, last in the spending order (AI-25): projected supply / demand above `power_stop` is idle power: one
-# consumer that adds value, the TowerPlacer's tower around the Core on the bearing to the enemy base (the type rule).
-func _tech(slot: int, tick: int, host: CommanderHost) -> int:
-	if tick < _cool[slot * N_COOL + COOL_TECH] or _cnt.core == Vector3.ZERO:   # like Defence, not held by max_sites
-		return NONE
-	var dem: float = _pb.y + _cnt.site_demand
-	if dem > 0.0 and (_pb.x + _cnt.site_supply) / dem <= prm.power_stop:
-		return NONE
-	var def: int = towers.tower_type(slot, tick, _cnt.have)
-	if not host.affordable(OpeningBook.Do.BUILD, def, 1):
-		return FUNDS
-	var dir: Vector3 = towers.site(slot, def, _cnt.core, _cnt.core, tick)
-	return _verdict(slot, tick, def, host.build_dir(def, dir), host, COOL_TECH, 7) if dir != Vector3.ZERO else _rest(slot, COOL_TECH, tick)
+	return _verdict(slot, tick, def, host.build_dir(def, dir), host, COOL_PADS, _BIT_PADS) if dir != Vector3.ZERO else _rest(slot, COOL_PADS, tick)
 
 
 # A reactive BUILD's verdict: DONE resets the candidate; a placement refusal moves to the planner's next candidate and
