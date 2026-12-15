@@ -4,9 +4,9 @@ Pooled effects of `godot/src/presentation/vfx/` (TA-26 `VfxRouter`/`VfxPool`; AR
 
 | Field | Value |
 |---|---|
-| Responsibility | `VfxRouter` maps `SimEvent` kinds to pooled effects; `VfxPool` recycles hidden effect nodes under per-id live caps and a tier particle-quad budget; `DebrisPool` (200 ballistic chunks, 3 MultiMeshes); `WeaponVfx` (muzzle, rocket flame, flak burst, rail beam) driven by `WeaponVfxDriver` (new slug = muzzle, rocket = muzzle + flame every 6 syncs, rail = beam; local FIRE1 press = `local_fire`; flak not driven: `needs sim: SimView flak burst accessor`); `VfxCatalog` placeholder looks; `VfxPrewarm`. Set B (ART-17): `SmokePuffPool` (puff ring, 300 / tier `puff_cap`), `ShieldDomePool` (8 domes, inside/outside face switch, 4 ripples, Core shield via the same dome), `SpanBeamPool` + `SpanBeamDriver` (dock beam in three tones, tether) + `TetherSway`, `HoverDust` (`vfx_dust_plume` below 15 m), `BuildScaffoldPool`, `WreckEase` (R0 A-179), aggregate `VfxSetB`; reduced-motion variants throughout. Scorch quads (`DecalPool`) and tracers (`ProjectilePools`) live in `presentation/pools/` |
+| Responsibility | `VfxRouter` maps `SimEvent` kinds to pooled effects; `VfxPool` recycles effect slots under per-id live caps and a tier particle-quad budget and draws them batched, one `VfxBatch` MultiMesh per `VfxCatalog.Shape` (ART-43; growth and fade in `vfx_batch.gdshader`); `DebrisPool` (200 ballistic chunks, 3 MultiMeshes); `WeaponVfx` (muzzle, rocket flame, flak burst, rail beam) driven by `WeaponVfxDriver` (new slug = muzzle, rocket = muzzle + flame every 6 syncs, rail = beam; local FIRE1 press = `local_fire`; flak not driven: `needs sim: SimView flak burst accessor`); `VfxCatalog` placeholder looks; `VfxPrewarm`. Set B (ART-17): `SmokePuffPool` (puff ring, 300 / tier `puff_cap`), `ShieldDomePool` (8 domes, inside/outside face switch, 4 ripples, Core shield via the same dome), `SpanBeamPool` + `SpanBeamDriver` (dock beam in three tones, tether) + `TetherSway`, `HoverDust` (`vfx_dust_plume` below 15 m), `BuildScaffoldPool`, `WreckEase` (R0 A-179), aggregate `VfxSetB`; reduced-motion variants throughout. Scorch quads (`DecalPool`) and tracers (`ProjectilePools`) live in `presentation/pools/` |
 | Lane owner tier | Sonnet |
-| Status | implemented (TA-26, ART-16, ART-17); looks are placeholders until ART-13 |
+| Status | implemented (TA-26, ART-16, ART-17, ART-43); looks are placeholders until ART-13 |
 
 ## Public API
 
@@ -26,15 +26,12 @@ class_name VfxPool extends Node3D
 const DEFAULT_CAPACITY: int = 64
 const SHRINK_FRACTION: float = 0.33
 const RING_TUBE: float = 0.08
-var spawned_total: int = 0
-var dropped: int = 0
-var quad_cap: int = 2000
-var last_id: StringName = &""
-var counts: Dictionary = {}
+const MODE_SWELL: float = 0.0; const MODE_STATIC: float = 1.0; const MODE_SPAN: float = 2.0
+var spawned_total: int = 0; var dropped: int = 0; var quad_cap: int = 2000; var last_id: StringName = &""; var counts: Dictionary = {}
 func setup(max_effects: int = DEFAULT_CAPACITY) -> void
 func capacity() -> int
 func active_count() -> int
-func material_for(id: StringName) -> ShaderMaterial
+func material_for(id: StringName) -> ShaderMaterial   # ART-43: the one batch material every catalog id is drawn with (null for an unknown id); tint / intensity ride per instance
 func spawn(id: StringName, pos: Vector3, scale_mult: float = 1.0, up: Vector3 = Vector3.ZERO) -> bool
 func spawn_span(id: StringName, from: Vector3, to: Vector3, width_m: float) -> bool
 func spawn_static(id: StringName, pos: Vector3, life_s: float, scale_mult: float = 1.0, up: Vector3 = Vector3.ZERO) -> bool
@@ -42,6 +39,16 @@ func live_quads() -> int
 func live_of(id: StringName) -> int
 func clear() -> void
 func update(delta: float) -> void
+
+class_name VfxBatch extends MultiMeshPool   # ART-43: one batched draw of VfxPool per Shape; dense CPU buffer, 20 floats per instance
+const SHADER: String = "res://src/presentation/shaders/vfx_batch.gdshader"
+const STRIDE: int = 20; const COLOR_AT: int = 12; const CUSTOM_AT: int = 16
+var buffer: PackedFloat32Array; var slots: PackedInt32Array; var dirty: bool = false
+static func make_material() -> ShaderMaterial
+func setup_batch(mesh: Mesh, material: Material, p_capacity: int) -> void
+func add(slot: int, xf: Transform3D, color: Color, custom: Color) -> int;  func remove(i: int) -> int
+func upload() -> void;  func clear() -> void
+func custom_of(i: int) -> Color;  func color_of(i: int) -> Color;  func transform_of(i: int) -> Transform3D
 
 class_name VfxBudget extends RefCounted
 static func cap(id: StringName) -> int
@@ -90,6 +97,7 @@ const SMOKE_SCALE: PackedFloat32Array = [0.6, 1.0, 1.6]
 const HIT_SCALE_PER_DAMAGE: float = 0.01
 const HIT_SCALE_MAX: float = 3.0
 const SCORCH_RADIUS_M: float = 14.0
+const EXPLOSION_LIGHT_COLOR: Color = Color(1.0, 0.7, 0.4)
 var pool: VfxPool = null
 var decals: DecalPool = null
 var debris: DebrisPool = null
@@ -100,6 +108,7 @@ var domes: ShieldDomePool = null
 var wreck_ease: WreckEase = null
 var reactor_def: int = -1
 var reduced_motion: bool = false
+var lights: ExplosionLights = null   # ART-43: a lost structure (the reactor explosion included) flashes one
 static func route(kind: int) -> StringName
 static func smoke_step(hp01: float, thresholds: PackedFloat32Array) -> int
 func handle(ev: SimEvent, view: SimView) -> int
@@ -274,14 +283,14 @@ func update(view: SimView, ships: PackedInt32Array, structures: PackedInt32Array
 
 - V8: `VfxRouter.route` is a pure table over `SimEvent.Kind`; kinds without an effect route to the empty id. HIT adds smoke when hp01 is below `smoke_hp01` (0.75 / 0.5 / 0.25).
 - V9: Pools never allocate Nodes per frame; `VfxPool` recycles oldest-first when full.
+- V14 (ART-43): `VfxPool` owns one `VfxBatch` child per `VfxCatalog.Shape` (4 draw items, <= 8 at any live count; 07 s5.3), one shared material, no per-effect Node. Instances are written at spawn; `update` retires the expired (swap-remove), uploads changed batches and sets the shader `clock` (restarts while nothing is live). Swell, shrink over `SHRINK_FRACTION`, span / static modes run in the shader; `custom_aabb` hand-set. `VfxRouter.lights` flashes once per STRUCTURE_LOST.
 - V11 (ART-16): `VfxPool` never holds more than `VfxBudget.cap(id)` live effects of one id (the oldest of that id is recycled) and never more than `quad_cap` live particle quads (`VfxBudget.quads` per effect; tier cap 500 / 1,000 / 2,000, 07 s6); a spawn the budget cannot take returns false and counts in `dropped`. `DebrisPool` holds <= 200 chunks (3 MultiMeshes), analytic gravity, no physics engine, fixed RNG seed.
-
 - V12 (ART-17): the shield dome shows front faces from outside and back faces only while the camera is inside it (`ShieldDomePool.is_inside`, 1 m hysteresis); alpha <= 0.25; <= 8 domes, 4 ripples each. The puff ring holds <= `puff_cap` puffs; spans <= 8; scaffold cages <= 60. Reduced motion (`reduced_motion` on router, domes, spans, sway, ease): static possess pulse / alert ring (0.3 s), no hex scroll, frozen ripples and beam scroll, no tether sway, no wreck ease. A wreck released from a tow is drawn from its last towed pose and eased to the sim rest pose over `WreckEase.EASE_S` (R0 A-179). Hover dust below `HoverDust.HOVER_ALT_M` (15 m).
 - V13 (ART-19): `FrameBudget.apply(tier.raw, pool, puffs, lights)` is the one place the art-side tier rows land: `quad_cap` 500 / 1,000 / 2,000, puff ring 100 (LOW) / 300 (every row carries `puff_cap`; a row without it is an error and leaves the ring size alone), `ExplosionLights.cap` 0 / 2 / 4 (never above the nodes allocated at match start; shadows off). The 07 s5.3 LOW scene sums <= 305 k triangles (`FrameBudget.triangle_sum`).
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_weapon_vfx_driver.gd` (ART-42), `godot/test/unit/presentation/test_frame_budget.gd` (ART-19). Demo/screenshot: `godot/scenes/presentation/vfx/weapon_vfx_demo.tscn` (`-- --frames=N --shot=<png>`). Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (indicative, dev box; pinned-runner row is ART-41): saturated 2,000-quad stress (`peak_quads == quad_cap`, 200 debris chunks, 700 slots) adds p50 3.36 / 3.74 / 3.80 ms over the empty scene in three A/B runs, i.e. over the 2 ms gate on this box (Ryzen AI 9 HX 370, RTX 5070 Laptop); not tuned to pass.
+`godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_a.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_weapon_vfx_driver.gd` (ART-42), `godot/test/unit/presentation/test_frame_budget.gd` (ART-19), `godot/test/unit/presentation/test_vfx_batching.gd` (ART-43). Demo/screenshot: `godot/scenes/presentation/vfx/weapon_vfx_demo.tscn` (`-- --frames=N --shot=<png>`). Stress: `godot/scenes/presentation/vfx/vfx_stress.tscn` (`-- --frames=N --fx=0|1|2 --tier=low|medium|high --shot=<png>`). Perf (indicative, dev box Ryzen AI 9 HX 370 / RTX 5070 Laptop; pinned-runner row is ART-41): saturated stress (`peak_quads == quad_cap`, 200 debris chunks, 700 slots), p50 delta over the empty scene, ART-43 batched vs ART-16 per-node: LOW 0.48 vs 0.77 ms, MEDIUM 0.67 vs 1.4 ms, HIGH 1.45 vs 3.5 ms; draws 153 / 250 / 530 -> 9 (empty scene 1).
 
 ## How to add X
 

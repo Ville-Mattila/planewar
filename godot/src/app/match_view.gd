@@ -17,7 +17,6 @@ const VFX_SLOTS: int = 256
 const PROJECTILE_RANGE_M: float = 3000.0   ## projectiles drawn around the camera
 const ALL_TEAMS_MASK: int = 0xFF
 const DEFAULT_FOV_DEG: float = 75.0
-const EXPLOSION_COLOR: Color = Color(1.0, 0.7, 0.4)
 
 var controller: MatchController = null
 var content: ContentSet = null
@@ -162,6 +161,7 @@ func _build_set_b() -> void:
 	explosion_lights = ExplosionLights.new()
 	add_child(explosion_lights)
 	explosion_lights.setup()
+	vfx_router.lights = explosion_lights   # ART-43: the router flashes it for a lost structure
 	apply_budget(tier)
 
 
@@ -207,9 +207,6 @@ func _on_ticked(_tick: int) -> void:
 	var v: SimView = controller.view()
 	var _a: int = vfx_router.drain(evs, v)
 	var _b: int = sfx_router.drain(evs)
-	for e: SimEvent in evs:
-		if e.kind == SimEvent.Kind.STRUCTURE_LOST:   # a large explosion: the pooled light (the router has no light hook)
-			var _l: bool = explosion_lights.flash(e.pos if e.pos != Vector3.ZERO else v.pos(e.a), EXPLOSION_COLOR)
 
 
 func _on_pilot_input(input: PilotInput) -> void:

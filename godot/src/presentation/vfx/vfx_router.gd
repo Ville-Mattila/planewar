@@ -19,6 +19,8 @@ const STATIC_RING_S: float = 0.3
 const DEBRIS_BOMB: int = 12
 const DEBRIS_DEATH: int = 8
 const DEBRIS_STRUCTURE: int = 20
+## Explosion light colour (07 s6, warm orange).
+const EXPLOSION_LIGHT_COLOR: Color = Color(1.0, 0.7, 0.4)
 
 var pool: VfxPool = null
 var decals: DecalPool = null
@@ -33,6 +35,8 @@ var domes: ShieldDomePool = null
 var wreck_ease: WreckEase = null
 var reactor_def: int = -1
 var reduced_motion: bool = false
+## ART-43: the pooled explosion lights (ART-19); a lost structure (the Core's reactor explosion included) flashes one.
+var lights: ExplosionLights = null
 
 
 func _init(p_pool: VfxPool = null, p_decals: DecalPool = null, p_debris: DebrisPool = null) -> void:
@@ -104,6 +108,8 @@ func handle(ev: SimEvent, view: SimView) -> int:
 		decals.add(at, up, SCORCH_RADIUS_M)
 	if debris != null:
 		debris.burst(at, up, _debris_count(ev.kind))
+	if ev.kind == SimEvent.Kind.STRUCTURE_LOST and lights != null:
+		var _l: bool = lights.flash(at, EXPLOSION_LIGHT_COLOR)
 	return n
 
 

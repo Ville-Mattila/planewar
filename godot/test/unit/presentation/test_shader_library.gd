@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## colour-space handling of ART-01 applies), and declares the uniforms its CPU users set.
 
 const DIR: String = "res://src/presentation/shaders/"
-const SHADERS: PackedStringArray = ["unit_lit", "unit_lit_instanced", "prop_lit", "vfx_additive", "shield_dome", "hologram_ghost"]
+const SHADERS: PackedStringArray = ["unit_lit", "unit_lit_instanced", "prop_lit", "vfx_additive", "vfx_batch", "shield_dome", "hologram_ghost"]
 
 
 func _uniforms(shader_name: String) -> Array[String]:
@@ -26,7 +26,7 @@ func test_every_shader_loads_and_includes_moon_light() -> void:
 
 
 func test_effect_shaders_are_additive_without_depth_write() -> void:
-	for n: String in ["vfx_additive", "shield_dome", "hologram_ghost"]:
+	for n: String in ["vfx_additive", "vfx_batch", "shield_dome", "hologram_ghost"]:
 		var sh: Shader = load(DIR + n + ".gdshader")
 		assert_str(sh.code).contains("blend_add")
 		assert_str(sh.code).contains("depth_draw_never")
