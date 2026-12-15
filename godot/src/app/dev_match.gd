@@ -3,7 +3,7 @@ class_name DevMatch extends Node
 ## `DevMatchOptions` without the menu flow (boot.tscn and ScreenFlow untouched), mounts `MatchView` with the UX-60
 ## `ChaseCameraDriver` as its camera hook, the ChaseHud (UX-54) and `FlightInstruments` under one HudRoot, and queues the
 ## PRODUCE list of `content/ui/dev_match.json`. Dev keys: P possess the entity under the cursor, F1 nearest own Dart,
-## F2 nearest own Siege Crawler, F3 release, F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
+## F2 nearest own Siege Crawler, F3 release, F4 Quick Fly (UX-23), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
 
 const MOUNT_SCENE: String = "res://scenes/app/match.tscn"
 const CAPTURE_DIR: String = "user://captures"
@@ -12,6 +12,7 @@ const KEY_POSSESS: Key = KEY_P
 const KEY_DART: Key = KEY_F1
 const KEY_CRAWLER: Key = KEY_F2
 const KEY_RELEASE: Key = KEY_F3
+const KEY_QUICK_FLY: Key = KEY_F4
 const KEY_CAPTURE: Key = KEY_F9
 const KEY_HUD: Key = KEY_F10
 
@@ -23,6 +24,8 @@ var orbit: CameraIntentDriver = null
 var rig: CameraRig = null
 var chase: ChaseCameraDriver = null     ## the rig's Chase tier driver
 var overlay: CameraOverlay = null
+var quality: QualityManager = null       ## TA-31: bound to the match view; the boot benchmark is APP-01's
+var ui_host: MatchUiHost = null          ## UX-69: alert feed, ghosts, re-embodiment chooser, Quick Fly
 var hud_root: HudRoot = null
 var flight_hud: DevFlightHud = null
 var production: DevMatchProduction = DevMatchProduction.new()
@@ -82,7 +85,12 @@ func _build_view() -> void:
 	camera.far = CamMath.FAR_PLANE
 	world.add_child(camera)
 	camera.make_current()
+	quality = QualityManager.new()
+	add_child(quality)
+	var _q: Error = quality.setup(_content.quality_tiers, QualityProbe.detect(), get_viewport(), _content.quality_benchmark)
 	match_view = MatchView.new()
+	match_view.quality = quality
+	match_view.reduced_motion = opts.reduced
 	world.add_child(match_view)
 	var core_dir: Vector3 = _core_dir()
 	orbit = CameraIntentDriver.new()
@@ -95,6 +103,7 @@ func _build_view() -> void:
 	add_child(rig)
 	rig.bind(controller, orbit, camera, _content)   # owns the Chase driver and the UX-14 player; stepped by MatchView's camera_hook (03 s10.2 order)
 	chase = rig.driver
+	rig.reduced_motion = opts.reduced
 	match_view.camera_hook = rig.step
 	var _e: Error = match_view.bind(controller, _content, camera)
 
@@ -115,6 +124,9 @@ func _build_hud() -> void:
 	overlay = CameraOverlay.new()
 	layer.add_child(overlay)
 	overlay.bind(rig)
+	ui_host = MatchUiHost.new()
+	add_child(ui_host)
+	ui_host.bind(controller, rig, hud_root, match_view, _content)
 	hud_root.visible = opts.hud
 
 
@@ -176,6 +188,8 @@ func on_key(code: Key) -> void:
 			var _c: int = possess_nearest(&"siege_crawler")
 		KEY_RELEASE:
 			controller.router.intent.emit(Intents.RELEASE, {})
+		KEY_QUICK_FLY:
+			controller.router.intent.emit(Intents.QUICK_FLY, {})
 		KEY_CAPTURE:
 			var _w: String = ai_capture(entity_under_cursor())
 		KEY_HUD:

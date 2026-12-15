@@ -1,0 +1,200 @@
+extends GdUnitTestSuite
+## UX-69: dev_match hosts what UX-23 / ART-17 / TA-31 built: one event in, one visible effect out per hooked system (shield
+## dome, smoke puff, alert feed row and jump, fog ghost ring, re-embodiment chooser, Quick Fly), the quality manager bound to the
+## match view, the moving sun told to the bots' economy.
+
+var _dev: DevMatch
+var _c: ContentSet
+
+
+func before_test() -> void:
+	_c = Ai16Kit.content()
+	_dev = auto_free(DevMatch.new()) as DevMatch
+	_dev.auto_start = false
+	add_child(_dev)
+	var o: DevMatchOptions = DevMatchOptions.parse(PackedStringArray(["--map=cradle", "--bots=1", "--difficulty=easy", "--seed=7"]))
+	var res: Result = _dev.start(o, _c)
+	assert_bool(res.ok).override_failure_message(res.message).is_true()
+
+
+func _frames(n: int) -> void:
+	for _i: int in n:
+		_dev.controller.advance(1.0 / float(_c.rules.tick_hz))
+		_dev.match_view._process(1.0 / 60.0)
+		_dev.ui_host._process(1.0 / 60.0)
+
+
+func _spawn_dart(team: int, owner: int, dir: Vector3, alt: float) -> int:
+	var sd: ShipDef = _c.ships[(_c.entity_index[&"dart"] as int) - DefRanges.SHIP_BASE]
+	var fwd: Vector3 = dir.cross(Vector3.UP).normalized()
+	var cmd: Command = CommandPayload.debug_spawn(0, (_c.entity_index[&"dart"] as int), owner, team, dir * (Sphere.PLANET_RADIUS + alt), fwd * sd.v_cruise, fwd)
+	assert_int(_dev.controller.world().apply_command(cmd).code).is_equal(CommandResult.Code.ACCEPTED)
+	_dev.controller.tick_once()
+	for e: SimEvent in _dev.controller.events():
+		if e.kind == SimEvent.Kind.SPAWN and DefRanges.kind_of(_dev.controller.view().def_id(e.a)) == DefRanges.K_SHIP and _dev.controller.view().owner(e.a) == owner and _dev.controller.view().team(e.a) == team:
+			return e.a
+	return 0
+
+
+func _core_dir() -> Vector3:
+	return _dev._core_dir()
+
+
+func _inject(ev: SimEvent) -> void:
+	_dev.controller.session().last_events = [ev]
+	_dev.controller.ticked.emit(_dev.controller.tick())
+
+
+func test_quality_manager_is_bound_to_the_match_view() -> void:
+	assert_object(_dev.match_view.quality).is_same(_dev.quality)
+	assert_that(_dev.match_view.tier.id).is_equal(_dev.quality.current.id)
+	assert_bool(_dev.quality.monitoring).is_true()
+
+
+func test_core_shield_dome_shows() -> void:
+	_frames(30)
+	assert_int(_dev.match_view.vfx_b.domes.visible_count()).is_greater(0)
+
+
+func test_damaged_ship_puffs_smoke() -> void:
+	var cam: Vector3 = _dev.camera.global_position
+	var id: int = _spawn_dart(0, 0, cam.normalized(), cam.length() - Sphere.PLANET_RADIUS - 300.0)   # 300 m in front of the lens
+	assert_int(id).is_not_equal(0)
+	assert_int(_dev.controller.world().apply_command(CommandPayload.debug_set(0, id, CommandPayload.SET_HP, 1.0)).code).is_equal(CommandResult.Code.ACCEPTED)
+	_frames(30)
+	assert_int(_dev.match_view.vfx_b.puffs.emitted).is_greater(0)
+	assert_int(_dev.match_view.vfx_b.puffs.live_count()).is_greater(0)
+
+
+func test_alert_event_makes_a_feed_row_and_a_row_tap_jumps() -> void:
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.ALERT
+	ev.a = AlertKind.Kind.BASE_UNDER_ATTACK
+	ev.pos = _core_dir() * Sphere.PLANET_RADIUS
+	_inject(ev)
+	var feed: AlertFeed = _dev.ui_host.feed_view.feed
+	assert_int(feed.items.size()).is_equal(1)
+	assert_int(feed.rows(_dev.ui_host.now_s, 6).size()).is_equal(1)
+	var row: Button = _dev.ui_host.feed_view.get_child(3) as Button   # filter, lanes, banner, then the rows
+	assert_bool(row.visible).is_true()
+	assert_str(row.text).is_not_empty()
+	_dev.rig.tier = CameraRig.Tier.TACTICAL
+	_dev.ui_host.on_jump(feed.items[0])
+	assert_int(_dev.ui_host.last_jump.action).is_equal(AlertJump.Action.JUMP_SELECT)
+	assert_bool(_dev.rig.is_moving()).is_true()
+	assert_float(_dev.rig.orbit.controller.d_f.distance_to(_core_dir())).is_less(0.01)
+
+
+func test_enemy_leaving_vision_leaves_a_ghost_ring() -> void:
+	var w: GhostWatcher = _dev.ui_host.watcher
+	var seen: GhostMockView = GhostMockView.new()
+	seen.add(EntityId.make(40, 1), 1, Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 50.0))
+	w.observe(seen, 1.0)
+	assert_int(w.tracker.count()).is_equal(0)
+	seen.hidden = true   # alive, no longer visible: ROSTER_REMOVE OUT_OF_VISION
+	w.observe(seen, 2.0)
+	assert_int(w.tracker.count()).is_equal(1)
+	_frames(1)
+	assert_int(_dev.ui_host.markers.shown).is_equal(1)
+	seen.dead = true   # a death is no ghost
+	w.observe(seen, 2.5)
+	assert_int(w.tracker.count()).is_equal(1)
+
+
+func test_chooser_opens_after_the_death_cam_and_a_choice_moves_the_camera() -> void:
+	var id: int = _spawn_dart(0, 0, _core_dir(), 400.0)
+	assert_int(_dev.controller.possess(id).code).is_equal(CommandResult.Code.ACCEPTED)
+	_dev.controller.tick_once()
+	_dev.controller.router.intent.emit(Intents.RELEASE, {})
+	_dev.controller.tick_once()
+	var spare: int = _spawn_dart(0, 0, _core_dir(), 600.0)
+	assert_int(spare).is_not_equal(0)
+	_dev.rig.death_cam_done.emit(_dev.controller.view().pos(id))
+	var ch: ReembodimentChooserView = _dev.ui_host.chooser_view
+	assert_bool(ch.visible).is_true()
+	assert_bool(ch.chooser.open).is_true()
+	assert_bool(ch.chooser.available(ReembodimentChooser.Choice.SAME_CLASS)).is_true()
+	assert_bool(ch.chooser.choose(1)).is_true()   # the Core: Commander over it
+	assert_bool(ch.visible).is_false()
+	assert_float(_dev.rig.orbit.controller.altitude()).is_greater(OrbitMath.TACTICAL_A_MAX)
+	assert_bool(_dev.rig.is_moving()).is_true()
+
+
+func test_chooser_default_after_ten_seconds_is_tactical_over_the_core() -> void:
+	var id: int = _spawn_dart(0, 0, _core_dir(), 400.0)
+	assert_int(_dev.controller.possess(id).code).is_equal(CommandResult.Code.ACCEPTED)
+	_dev.controller.tick_once()
+	_dev.rig.death_cam_done.emit(Vector3(0.0, 0.0, Sphere.PLANET_RADIUS))
+	_dev.ui_host.chooser_view.chooser.tick(RtsParams.param("chooser_timeout_s") + 0.1)
+	assert_bool(_dev.ui_host.chooser_view.visible).is_false()
+	assert_bool(_dev.rig.orbit.controller.is_tactical()).is_true()
+
+
+func test_quick_fly_intent_possesses_the_best_own_ship() -> void:
+	var id: int = _spawn_dart(0, 0, _core_dir(), 400.0)
+	assert_int(id).is_not_equal(0)
+	_dev.on_key(DevMatch.KEY_QUICK_FLY)
+	_dev.controller.tick_once()
+	assert_int(_dev.controller.possessed_id).is_not_equal(0)
+	assert_int(_dev.controller.view().owner(_dev.controller.possessed_id)).is_equal(0)
+
+
+func test_quick_fly_without_a_ship_toasts() -> void:
+	var texts: Array[String] = []
+	var _c1: int = _dev.ui_host.toast.connect(func(t: String) -> void: texts.append(t))
+	for sid: int in _dev.controller.view().ships():
+		if _dev.controller.view().team(sid) == 0:
+			var _r: CommandResult = _dev.controller.world().apply_command(CommandPayload.debug_set(0, sid, CommandPayload.SET_KILL, 1.0))
+	_dev.controller.tick_once()
+	assert_int(_dev.ui_host.quick_fly()).is_equal(0)
+	assert_int(texts.size()).is_equal(1)
+
+
+func test_moving_sun_is_told_to_the_bots_economy() -> void:
+	var eco: EconomyManager = MatchSun.economy_of(_dev.controller.session().ai())
+	assert_object(eco).is_not_null()
+	var rules: MatchRules = MatchWorldBuilder.rules_for(_dev.controller.setup, _c)
+	rules.sun_period_s = 600.0
+	rules.sun_phase_deg = 30.0
+	assert_bool(MatchSun.tell_bots(_dev.controller.session().ai(), rules)).is_true()
+	assert_float(eco.sun_period_s).is_equal(600.0)
+	assert_float(eco.sun_phase_deg).is_equal(30.0)
+	assert_float(MatchSun.dir_at(rules, 0).distance_to(SunPath.dir_at(600.0, 0.0, 30.0))).is_less(0.0001)
+	rules.sun_period_s = 0.0
+	assert_that(MatchSun.dir_at(rules, 99)).is_equal(Vector3.BACK)
+
+
+func test_reduced_motion_reaches_set_b_and_the_router() -> void:
+	_dev.match_view.reduced_motion = true
+	assert_bool(_dev.match_view.vfx_b.domes.reduced_motion).is_true()
+	assert_bool(_dev.match_view.vfx_b.ease.reduced_motion).is_true()
+	assert_bool(_dev.match_view.vfx_router.reactor_def >= 0).is_true()
+	assert_object(_dev.match_view.entity_pool.wreck_ease).is_same(_dev.match_view.vfx_b.ease)
+
+
+class GhostMockView extends SimView:
+	var _ids: PackedInt32Array = PackedInt32Array()
+	var _p: Dictionary = {}
+	var _t: Dictionary = {}
+	var hidden: bool = false
+	var dead: bool = false
+
+	func add(id: int, team_id: int, at: Vector3) -> void:
+		var _a: bool = _ids.append(id)
+		_p[id] = at
+		_t[id] = team_id
+
+	func visible_ids(_team: int) -> PackedInt32Array:
+		return PackedInt32Array() if hidden or dead else _ids
+
+	func alive(_id: int) -> bool:
+		return not dead
+
+	func team(id: int) -> int:
+		return _t.get(id, -1)
+
+	func pos(id: int) -> Vector3:
+		return _p.get(id, Vector3.ZERO)
+
+	func def_id(_id: int) -> int:
+		return 0
