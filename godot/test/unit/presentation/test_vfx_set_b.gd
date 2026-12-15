@@ -1,4 +1,5 @@
 extends GdUnitTestSuite
+## timing: runaway guards only (R0 B.17 A-97)
 ## ART-17: VFX set B (07 s6): smoke puff ring, shield dome inside/outside switch, dock beam, tether and its sway,
 ## hover dust below 15 m, build scaffold, reduced-motion variants, wreck release ease (R0 A-179), router additions.
 
