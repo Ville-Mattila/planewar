@@ -33,6 +33,14 @@ const RELATION_ALLY: Color; const RELATION_ENEMY: Color; const RELATION_SELF: Co
 const WORLD_SPACE: Color; const WORLD_SUN: Color; const WORLD_EARTHSHINE: Color
 const TEAM: Array[Color]
 static func team_color(slot: int) -> Color
+class_name UiIcons extends RefCounted    # ui/theme/ui_icons.gd (ART-20, 07 s7); ids from content/ui/icons.json, cells from assets/ui/icons_atlas.json
+const MAP_PATH: String; const INDEX_PATH: String; const ATLAS_PATH: String
+static func count() -> int; static func ids() -> PackedStringArray; static func has(icon_id: String) -> bool
+static func region(icon_id: String) -> Rect2; static func texture(icon_id: String) -> AtlasTexture   # 64 px cell; empty / null when unknown
+static func for_def(def_id: String) -> String; static func for_alert(kind: int) -> String; static func for_team_slot(slot: int) -> String
+static func for_resource(key: String) -> String; static func for_status(key: String) -> String; static func for_frame(key: String) -> String
+static func for_camera(key: String) -> String; static func for_input_class(key: String) -> String; static func for_doctrine(icon_key: String) -> String
+static func for_group(group: String, key: String) -> String      # "hud" | "command" | "menu"; "" when unknown
 class_name Fmt extends RefCounted         # ui/i18n/fmt.gd (UX-29, 06 s11); separators and units from content/ui/i18n.json
 const PARAMS_PATH: String
 static func param_str(key: String) -> String; static func param_num(key: String) -> float; static func supported() -> Array
@@ -60,10 +68,12 @@ static func setup() -> String                                     # --ui_locale=
 - U7: locale = `--ui_locale`, then saved override (`user://settings.cfg` [ui] locale), then OS language; only `fi` is Finnish. Finnish gaps fall back to English (`locale/fallback="en"`), never to the key. `.po` files are built from `content/locale/src/*.csv` (+ `en.json`) by `tools/locale/build_po.py`; CI fails on a stale PO, missing id, placeholder mismatch or `max_len`.
 - U8: bomb sight and lead pip use thresholds from `hud.json` (`bomb_*`, `lead_iterations`); impact within 2 m of a 1/30 s reference, pip matches a straight-flying slug (test-enforced); the HUD calls no sim physics, `app` injects `step`/`ground`.
 - U9: landing gauges switch at hud.json `gauge_*` (vert 8/15 m/s, horiz 15/25 m/s, nose 25/45 deg; strictly above a limit is the next band, equal to the sim's `flight_common`, test-enforced); the guide shows within 1,500 m of a friendly pad and below 400 m AGL or fuel < 25 %; the grade stamp decodes LANDING `extra` = [grade, q, flags (bit0 manual, bit1 hot, bit2 dead stick), v_vert, v_horiz] and takes points / hot x / dead-stick bonus from scoring.json `landing_grade` (UX-18).
+- U17: the icon atlas holds exactly 100 white-on-transparent 64 px icons (`ico_<name>`, SVG sources in `assets/ui/icons/`, 3 du safe margin, 2 du strokes), rebuilt by `tools/art/build_icon_atlas.py` (`--check` in the Python tests); the 8 team shapes stay >= 0.25 apart at 16 px (L1 of alpha); every `AlertKind` 0-31, every ship, ground unit, structure and tower def id and every palette team slot resolves to an icon; colour comes from `UiTokens`, never from the atlas. The 32 `AlertKind`s share 24 alert shapes by design (kinds of one sound family share a shape; shape + text + sound rhythm is the triple, 07 s7). `icons.json` is schema-checked (`tools/schemas/icons.schema.json`) and every id must be an atlas cell (`validate_content.py`).
 - U5: thresholds and clamps live in `godot/content/ui/ui_scale.json`, not in code.
 
 ## Data owned
 
+`godot/content/ui/icons.json` (06 concept -> icon id), `godot/assets/ui/icons/*.svg`, generated `icons_atlas.png` and `icons_atlas.json` (ART-20).
 `godot/content/ui/ui_scale.json` (scale, profile threshold, safe margin). `godot/content/ui/i18n.json` (locales, separators, units). `scenes/ui/hud_root.tscn`, `godot/content/ui/hud.json`, `scenes/ui/flight_instruments.tscn`, `content/ui/rts.json`, `scenes/ui/{landing_guide,service_panel,grade_stamp,status_cluster,production_drawer}.tscn`; rts.json `drawer_*`, `replenish_max`, `batch_count`, `long_press_s`.
 
 ## Events emitted / consumed
@@ -82,6 +92,7 @@ Layout runs on boot and window resize only; no per-frame cost.
 - `godot/test/unit/ui/test_landing_hud.gd` (U9: gauge bands, guide rule, every grade stamp, shield timer, cooldown rings, SimView read)
 - `godot/test/unit/ui/test_hud_math.gd` (U6: pitch, ladder, bank, limb dip, heading wrap, bands, uplink)
 
+- `godot/test/unit/ui/test_ui_icons.gd` (U17: counts, bounds, every reference resolves); Python: `tools/tests/test_icon_atlas.py` (rasteriser, margins, 16 px legibility, freshness)
 - `godot/test/unit/ui/test_fmt.gd` (en/fi formats), `test_locale_select.gd` (U7); Python: `tools/tests/test_locale.py`
 
 ## How to add X (recipes for the cheapest tier)
