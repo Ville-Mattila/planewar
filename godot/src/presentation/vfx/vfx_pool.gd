@@ -19,11 +19,13 @@ var _nodes: Array[MeshInstance3D] = []
 var _age: PackedFloat32Array = PackedFloat32Array()
 var _life: PackedFloat32Array = PackedFloat32Array()
 var _size: PackedFloat32Array = PackedFloat32Array()
+var _static: PackedByteArray = PackedByteArray()   ## 1 = reduced-motion effect: constant size, fade only
 var _ids: Array[StringName] = []
 var _quads: PackedInt32Array = PackedInt32Array()
 var _live_quads: int = 0
 var _live_by_id: Dictionary = {}   ## id -> live count (kept in step with visible nodes)
 var _next: int = 0
+var _last_slot: int = 0
 var _materials: Dictionary = {}   ## id -> ShaderMaterial
 var _meshes: Array[Mesh] = []
 
@@ -57,6 +59,8 @@ func setup(max_effects: int = DEFAULT_CAPACITY) -> void:
 	var _r3: int = _life.resize(max_effects)
 	var _r4: int = _size.resize(max_effects)
 	var _r5: int = _quads.resize(max_effects)
+	var _r7: int = _static.resize(max_effects)
+	_static.fill(0)
 	var _r6: int = _ids.resize(max_effects)
 	_quads.fill(0)
 	_life.fill(0.0)
@@ -127,7 +131,19 @@ func spawn(id: StringName, pos: Vector3, scale_mult: float = 1.0, up: Vector3 = 
 	var ref: Vector3 = Vector3.FORWARD if absf(u.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
 	var x: Vector3 = u.cross(ref).normalized()
 	n.transform = Transform3D(Basis(x, u, x.cross(u)).scaled(Vector3.ONE * _size[i] * 0.1), pos)
+	_static[i] = 0
 	_finish_spawn(i, id)
+	return true
+
+
+## Reduced-motion variant of `spawn` (ART-17): the effect keeps its final size for `life_s` and only fades away over
+## the last third, no swell. 06 s10 / 07 s6 (possess pulse: static ring for 0.3 s).
+func spawn_static(id: StringName, pos: Vector3, life_s: float, scale_mult: float = 1.0, up: Vector3 = Vector3.ZERO) -> bool:
+	if not spawn(id, pos, scale_mult, up):
+		return false
+	var i: int = _last_slot
+	_life[i] = life_s
+	_static[i] = 1
 	return true
 
 
@@ -147,6 +163,7 @@ func spawn_span(id: StringName, from: Vector3, to: Vector3, width_m: float) -> b
 	n.mesh = _meshes[VfxCatalog.shape(id)]
 	n.material_override = material_for(id)
 	_life[i] = VfxCatalog.life_s(id)
+	_static[i] = 0
 	_size[i] = -1.0   ## marks a span: `update` leaves its stretched basis alone
 	n.transform = Transform3D(Basis(x * width_m, x.cross(z) * width_m, z * len_m), (from + to) * 0.5)
 	_finish_spawn(i, id)
@@ -177,6 +194,7 @@ func _bump(id: StringName, by: int) -> void:
 
 
 func _finish_spawn(i: int, id: StringName) -> void:
+	_last_slot = i
 	_nodes[i].visible = true
 	spawned_total += 1
 	last_id = id
@@ -209,6 +227,6 @@ func update(delta: float) -> void:
 			continue
 		if _size[i] < 0.0:
 			continue   ## a span keeps its stretched basis until it expires
-		var grow: float = 0.1 + 0.9 * sqrt(t)
+		var grow: float = 1.0 if _static[i] != 0 else 0.1 + 0.9 * sqrt(t)
 		var fade: float = 1.0 if t < 1.0 - SHRINK_FRACTION else (1.0 - t) / SHRINK_FRACTION
 		n.scale = Vector3.ONE * (_size[i] * grow * fade)

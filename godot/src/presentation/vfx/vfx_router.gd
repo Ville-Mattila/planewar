@@ -14,6 +14,8 @@ const HIT_SCALE_MAX: float = 3.0
 ## Bomb scorch radius in metres (07 s6 `vfx_bomb_impact_s` scorch quad).
 const SCORCH_RADIUS_M: float = 14.0
 ## Debris chunks thrown per event (ART-16; `DebrisPool`, 200 live).
+## Reduced-motion static ring lifetime (06 s10: possess pulse, static ring for 0.3 s).
+const STATIC_RING_S: float = 0.3
 const DEBRIS_BOMB: int = 12
 const DEBRIS_DEATH: int = 8
 const DEBRIS_STRUCTURE: int = 20
@@ -23,6 +25,14 @@ var decals: DecalPool = null
 var debris: DebrisPool = null
 var smoke_hp01: PackedFloat32Array = SMOKE_HP01
 var handled: int = 0
+## ART-17 set B (all optional): smoke puff ring (HIT smoke goes here instead of the pool), shield domes (ripple on HIT,
+## hide on SHIELD_COLLAPSE), wreck release ease (UNTETHERED), the Core's def id (its loss is the reactor explosion) and
+## the reduced-motion switch (static possess pulse and alert ring).
+var puffs: SmokePuffPool = null
+var domes: ShieldDomePool = null
+var wreck_ease: WreckEase = null
+var reactor_def: int = -1
+var reduced_motion: bool = false
 
 
 func _init(p_pool: VfxPool = null, p_decals: DecalPool = null, p_debris: DebrisPool = null) -> void:
@@ -54,6 +64,8 @@ static func route(kind: int) -> StringName:
 			return &"vfx_shield_hit"
 		SimEvent.Kind.POSSESSED:
 			return &"vfx_possess_pulse"
+		SimEvent.Kind.ALERT:
+			return &"vfx_alert_ring"
 	return &""
 
 
@@ -68,24 +80,53 @@ static func smoke_step(hp01: float, thresholds: PackedFloat32Array) -> int:
 
 ## Spawns the effects of one event; returns how many effects it spawned.
 func handle(ev: SimEvent, view: SimView) -> int:
+	if ev.kind == SimEvent.Kind.UNTETHERED and wreck_ease != null:
+		var _r: bool = wreck_ease.released(ev.a)
 	var id: StringName = route(ev.kind)
 	if id == &"" or pool == null:
 		return 0
 	var at: Vector3 = ev.pos if ev.pos != Vector3.ZERO else view.pos(ev.a)
+	if ev.kind == SimEvent.Kind.ALERT and ev.pos == Vector3.ZERO:
+		return 0   # an alert without a location has no world ring
 	var up: Vector3 = at.normalized()
 	var scale_mult: float = 1.0
 	if ev.kind == SimEvent.Kind.HIT:
 		scale_mult = clampf(ev.value * HIT_SCALE_PER_DAMAGE, HIT_SCALE_PER_DAMAGE, HIT_SCALE_MAX)
-	var n: int = 1 if pool.spawn(id, at, scale_mult, up) else 0
+	elif ev.kind == SimEvent.Kind.STRUCTURE_LOST and reactor_def >= 0 and view.def_id(ev.a) == reactor_def:
+		id = &"vfx_explosion_reactor"
+	var n: int = 1 if _spawn(id, ev.kind, at, scale_mult, up) else 0
 	handled += 1
 	if ev.kind == SimEvent.Kind.HIT:
-		var step: int = smoke_step(view.hp01(ev.a), smoke_hp01)
-		if step > 0 and pool.spawn(SMOKE_ID, at, SMOKE_SCALE[mini(step, SMOKE_SCALE.size()) - 1], up):
-			n += 1
+		n += _hit_extras(ev, view, at, up)
+	elif ev.kind == SimEvent.Kind.SHIELD_COLLAPSE and domes != null:
+		domes.hide_dome(ev.a)
 	elif ev.kind == SimEvent.Kind.BOMB_IMPACT and decals != null:
 		decals.add(at, up, SCORCH_RADIUS_M)
 	if debris != null:
 		debris.burst(at, up, _debris_count(ev.kind))
+	return n
+
+
+## Reduced motion swaps the possess pulse and alert ring for static rings (no swell), 0.3 s for the pulse.
+func _spawn(id: StringName, kind: int, at: Vector3, scale_mult: float, up: Vector3) -> bool:
+	if reduced_motion and (kind == SimEvent.Kind.POSSESSED or kind == SimEvent.Kind.ALERT):
+		return pool.spawn_static(id, at, STATIC_RING_S, scale_mult, up)
+	return pool.spawn(id, at, scale_mult, up)
+
+
+## Smoke at a threshold crossing (puff ring when attached, else the pooled effect) and the shield ripple.
+func _hit_extras(ev: SimEvent, view: SimView, at: Vector3, up: Vector3) -> int:
+	var n: int = 0
+	if domes != null:
+		var _rp: bool = domes.ripple(ev.a, at)
+	var step: int = smoke_step(view.hp01(ev.a), smoke_hp01)
+	if step == 0:
+		return 0
+	if puffs != null:
+		puffs.emit(at, step)
+		return 1
+	if pool.spawn(SMOKE_ID, at, SMOKE_SCALE[mini(step, SMOKE_SCALE.size()) - 1], up):
+		n += 1
 	return n
 
 
