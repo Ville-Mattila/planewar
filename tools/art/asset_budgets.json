@@ -1,5 +1,5 @@
 {
- "_doc": "07 s5.1 (triangle budgets per asset), s1.2 (scale chart), s4.2 (parts, Far meshes), s4.5 (hardpoints), s4.7 (V03, V08, V11, V13, V15); 01 s8.2. Read by tools/art/validate_glb.py and pw.finalize(); schema tools/schemas/asset_budgets.schema.json. size_m is [X, Y, Z] in Blender axes (Z up, ships nose +Y): ships [span, length, height], ground units [span, length, height], structures [footprint x, footprint y, height above ground] - the foundation skirt below y=0 is not part of the height. Hardpoint lists are minimums: recipes may add more. Props other than spires and boulders use the 80-tri class ceiling; their sizes (2-9 m, 8-40 m, 3-12 m) are not charted.",
+ "_doc": "07 s5.1 (triangle budgets per asset), s1.2 (scale chart), s4.2 (parts, Far meshes), s4.5 (hardpoints), s4.7 (V03, V08, V11, V13, V15); 01 s8.2. Read by tools/art/validate_glb.py and pw.finalize(); schema tools/schemas/asset_budgets.schema.json. size_m is [X, Y, Z] in Blender axes (Z up, ships nose +Y): ships [span, length, height], ground units [span, length, height], structures [footprint x, footprint y, height above ground] - the foundation skirt below y=0 is not part of the height. Hardpoint lists are minimums: recipes may add more. Props other than spires and boulders use the 80-tri class ceiling; their sizes (2-9 m, 8-40 m, 3-12 m) are not charted. generate_lods false = LOD gate failure resolved per 07 s4.6 / R0 A-188.",
  "schema_version": 1,
  "size_tolerance_frac": 0.1,
  "size_tolerance_min_m": 0.25,
@@ -317,7 +317,8 @@
    "max_tris": 150
   },
   "wreck_rubble_l": {
-   "max_tris": 300
+   "max_tris": 300,
+   "generate_lods": false
   },
   "proj_bomb": {
    "max_tris": 60
@@ -347,19 +348,23 @@
    "max_tris": 80
   },
   "prop_debris_a": {
-   "max_tris": 80
+   "max_tris": 80,
+   "generate_lods": false
   },
   "prop_ore_cluster_b": {
-   "max_tris": 80
+   "max_tris": 80,
+   "generate_lods": false
   },
   "prop_debris_b": {
    "max_tris": 80
   },
   "prop_ore_cluster_c": {
-   "max_tris": 80
+   "max_tris": 80,
+   "generate_lods": false
   },
   "prop_debris_c": {
-   "max_tris": 80
+   "max_tris": 80,
+   "generate_lods": false
   },
   "prop_spire_midnight": {
    "max_tris": 60

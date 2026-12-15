@@ -53,6 +53,18 @@ class Render(unittest.TestCase):
         for res in ("ships/ship_dart", "ground/gnd_harvester", "structures/str_core"):
             self.assertIn("meshes/create_shadow_meshes=true", W.render(f"res://assets/models/{res}.glb"), res)
 
+    def test_generate_lods_defaults_true_and_follows_the_budget_override(self):
+        self.assertIn("meshes/generate_lods=true\n", W.render("res://assets/models/ships/ship_dart.glb"))
+        budgets = {"assets": {"prop_debris_a": {"max_tris": 80, "generate_lods": False}}}
+        self.assertIn("meshes/generate_lods=false\n", W.render("res://assets/models/props/prop_debris_a.glb", budgets=budgets))
+
+    def test_generate_lods_false_on_a_ship_without_far_raises(self):
+        budgets = {"assets": {"ship_dart": {"max_tris": 600, "generate_lods": False}}}
+        with self.assertRaises(ValueError):
+            W.render("res://assets/models/ships/ship_dart.glb", budgets=budgets)
+        ok = {"assets": {"ship_dart": {"max_tris": 600, "generate_lods": False, "far": True}}}
+        self.assertIn("meshes/generate_lods=false\n", W.render("res://assets/models/ships/ship_dart.glb", budgets=ok))
+
     def test_uid_and_hash_are_deterministic_and_distinct(self):
         a = W.render("res://assets/models/ships/ship_dart.glb")
         self.assertEqual(a, W.render("res://assets/models/ships/ship_dart.glb"))
