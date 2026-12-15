@@ -94,9 +94,11 @@ func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray:
 		if not f.ends_with(".json"):
 			continue
 		var text: String = FileAccess.get_file_as_string(root.path_join(f))
-		if JSON.parse_string(text) == null:
+		var parsed: Variant = JSON.parse_string(text)
+		if parsed == null or ContentHash.canonical(parsed).is_empty():
 			var _a: bool = bad.push_back(f)
-			Log.error(&"boot", "def file %s does not parse (%d bytes, starts %s)" % [f, text.length(), text.left(24).c_escape()])
+			Log.error(&"boot", "def file %s does not parse or holds an unsupported number (%d bytes, starts %s)" % [f, text.length(), text.left(24).c_escape()])
+	Log.error(&"boot", "content load failed; %d def file(s) checked in %s, %d bad" % [DirAccess.get_files_at(root).size(), root, bad.size()])
 	return bad
 
 
