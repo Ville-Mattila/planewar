@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "glb.import.template"
+BUDGETS = HERE / "asset_budgets.json"
 DEFAULT_PROJECT = HERE.parent.parent / "godot"
 ID_RE = re.compile(r"^(ship|gnd|str|prop|proj|wreck)_[a-z0-9_]+$")
 UID_CHARS = "abcdefghijklmnopqrstuvwxy0123456789"  # ResourceUID char_map (34 symbols)
@@ -47,16 +49,29 @@ def res_path_of(glb: Path, project: Path) -> str:
     return "res://" + rel.as_posix()
 
 
-def render(res_path: str, template: str | None = None) -> str:
+def lods_value(asset_id: str, cls: str, budgets: dict) -> str:
+    """'true' unless asset_budgets.json sets generate_lods false (R0 A-188, 07 s4.6). Units and structures may only
+    disable generated LODs with an authored <PascalId>Far (far: true); prop, proj and wreck have no Far mesh."""
+    entry = budgets.get("assets", {}).get(asset_id, {})
+    gen = entry.get("generate_lods", True)
+    if gen is False and cls not in NO_SHADOW_MESHES and entry.get("far") is not True:
+        raise ValueError(f"{asset_id}: generate_lods false needs an authored <PascalId>Far (07 s4.6)")
+    return "true" if gen else "false"
+
+
+def render(res_path: str, template: str | None = None, budgets: dict | None = None) -> str:
     name = res_path.rsplit("/", 1)[-1]
     asset_id = name[: -len(".glb")] if name.endswith(".glb") else name
     if not ID_RE.match(asset_id):
         raise ValueError(f"{res_path}: file name must be <asset_id>.glb with asset_id matching {ID_RE.pattern}")
     cls = asset_id.split("_", 1)[0]
     text = template if template is not None else TEMPLATE.read_text(encoding="utf-8")
+    if budgets is None:
+        budgets = json.loads(BUDGETS.read_text(encoding="utf-8"))
     digest = hashlib.md5(res_path.encode()).hexdigest()
     for key, val in (("$UID$", uid_text(res_path)), ("$NAME$", name), ("$HASH$", digest), ("$RES$", res_path),
-                     ("$SHADOW$", "false" if cls in NO_SHADOW_MESHES else "true")):
+                     ("$SHADOW$", "false" if cls in NO_SHADOW_MESHES else "true"),
+                     ("$LODS$", lods_value(asset_id, cls, budgets))):
         text = text.replace(key, val)
     return text
 
