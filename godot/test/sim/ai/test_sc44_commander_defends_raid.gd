@@ -24,6 +24,9 @@ func test_sc44_bot_defends_a_raid_of_three_darts() -> void:
 		if b.id == &"vanguard_standard":
 			only.append(b)
 	cb.set_books(only)
+	# AI-26: the roster Darts would answer the raid themselves (own defence lowers the pressure ratio); this scenario is the
+	# undefended base of AI-25, so the Hard roster is emptied here. The assertions are unchanged.
+	Ai26Kit.set_roster(cb.economy.production, 2, {})
 	var _h: int = Ai27Kit.run(w, ATTACK_AT_S * HZ)
 	var before: PackedInt32Array = _structures(w, 0)
 	var towers0: int = cb.economy.towers.st_placed[0]
