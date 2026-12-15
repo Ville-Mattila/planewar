@@ -3125,8 +3125,11 @@
       " 03 s13",
       " 06 s8"
     ],
-    "status": "todo",
-    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked; UX-25 remainder (PR #280, orchestrator 2026-12-12): ScreenFlow routes the six UX-25 static screens (main_menu, setup_skirmish, campaign, briefing, replays, about) with their enter args; ScreenId gains ABOUT appended at the end (append-only); TA-31 (PR #292): host QualityManager.start_benchmark in the pre-warm window and feed apply_prefs from the settings store - call apply_prefs only when the quality setting itself changes (it clears the session downshift cap, so calling it on every settings save would undo a downshift); from UX-28 (#300): ScreenFlow registers settings.tscn under ScreenId.SETTINGS and routes its five signals; boot calls SettingsModel.load_file(), bind(quality, match), snapshot() and applies text_scale, audio, game_speed and fps (quality_tier through QualityManager.apply_prefs)"
+    "status": "done",
+    "acceptance_append": "; TA-70 remainder (PR #273, orchestrator 2026-12-11): on web, entering ScreenId.MAIN_MENU logs one console marker line, and the CI web smoke step (tools/web_smoke.py in the export web leg) passes --ready-marker with that line, so the smoke test asserts the build boots to the main menu with IndexedDB and storage blocked; UX-25 remainder (PR #280, orchestrator 2026-12-12): ScreenFlow routes the six UX-25 static screens (main_menu, setup_skirmish, campaign, briefing, replays, about) with their enter args; ScreenId gains ABOUT appended at the end (append-only); TA-31 (PR #292): host QualityManager.start_benchmark in the pre-warm window and feed apply_prefs from the settings store - call apply_prefs only when the quality setting itself changes (it clears the session downshift cap, so calling it on every settings save would undo a downshift); from UX-28 (#300): ScreenFlow registers settings.tscn under ScreenId.SETTINGS and routes its five signals; boot calls SettingsModel.load_file(), bind(quality, match), snapshot() and applies text_scale, audio, game_speed and fps (quality_tier through QualityManager.apply_prefs)",
+    "merged": "2026-12-16",
+    "pr": 303,
+    "notes": "boot sequence, web content BOM fix, settings at boot"
   },
   {
     "id": "UX-03",
