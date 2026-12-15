@@ -2860,7 +2860,8 @@
       "05 s1.3",
       " 05 AI-32"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 A-189: `DockedMode.leaves` is true at once for a ship DOCKED on a pad that is not a service pad (a `launch_pad` structure), so a released Dart relaunches through the D13 hold and patrols (05 s2.5, SC-18) and the Shipyard socket is free for the next ship; the Bomber's order rule is unchanged; test: release on the Shipyard pad -> LAUNCHED within `launch_hold_s` plus one think, no rally `MOVE`; update GD-62's test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_brain (it pins the old behaviour)"
   },
   {
     "id": "AI-33",
@@ -10368,8 +10369,11 @@
       "godot/src/sim/MODULE.md",
       "PR #284"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-186.4 (doc-only rider, no code): godot/src/sim/steer/MODULE.md Assist.auto_dock paragraph says the caller starts a fresh LandingState at possession and the assist cold-starts in L4 (no AiState hand-over; a non-fresh state is the caller's own landing tick to tick and after an S4 restore), same line count; 05:237 reads 'runs the same LandingController law from a fresh landing state (L4 falls through to the phase the pose is in; no autopilot state is handed over, R0 A-186)'; the header comment of test/sim/ai/test_sc16_handoff.gd says it proves the pure function's mid-phase entry, not a possession hand-over; SC-16 green unchanged"
+    "status": "done",
+    "acceptance_append": "; R0 A-186.4 (doc-only rider, no code): godot/src/sim/steer/MODULE.md Assist.auto_dock paragraph says the caller starts a fresh LandingState at possession and the assist cold-starts in L4 (no AiState hand-over; a non-fresh state is the caller's own landing tick to tick and after an S4 restore), same line count; 05:237 reads 'runs the same LandingController law from a fresh landing state (L4 falls through to the phase the pose is in; no autopilot state is handed over, R0 A-186)'; the header comment of test/sim/ai/test_sc16_handoff.gd says it proves the pure function's mid-phase entry, not a possession hand-over; SC-16 green unchanged",
+    "merged": "2026-12-15",
+    "pr": 295,
+    "notes": "R0 A-189: D13 ratified, P8 pilot launch takes no rally MOVE"
   },
   {
     "id": "UX-68",
