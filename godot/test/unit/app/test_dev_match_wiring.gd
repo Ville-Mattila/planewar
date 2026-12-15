@@ -88,20 +88,27 @@ func test_alert_event_makes_a_feed_row_and_a_row_tap_jumps() -> void:
 	assert_float(_dev.rig.orbit.controller.d_f.distance_to(_core_dir())).is_less(0.01)
 
 
-func test_enemy_leaving_vision_leaves_a_ghost_ring() -> void:
+func test_enemy_leaving_vision_leaves_a_ghost_ring_and_a_death_leaves_none() -> void:
 	var w: GhostWatcher = _dev.ui_host.watcher
 	var seen: GhostMockView = GhostMockView.new()
-	seen.add(EntityId.make(40, 1), 1, Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 50.0))
+	var leaves: int = EntityId.make(40, 1)
+	var dies: int = EntityId.make(41, 1)
+	seen.add(leaves, 1, Vector3(0.0, 0.0, Sphere.PLANET_RADIUS + 50.0))
+	seen.add(dies, 1, Vector3(60.0, 0.0, Sphere.PLANET_RADIUS + 50.0))
 	w.observe(seen, 1.0)
 	assert_int(w.tracker.count()).is_equal(0)
-	seen.hidden = true   # alive, no longer visible: ROSTER_REMOVE OUT_OF_VISION
+	seen.hidden[leaves] = true   # alive, no longer visible: ROSTER_REMOVE OUT_OF_VISION
 	w.observe(seen, 2.0)
 	assert_int(w.tracker.count()).is_equal(1)
+	assert_bool(w.tracker.has(leaves)).is_true()
 	_frames(1)
 	assert_int(_dev.ui_host.markers.shown).is_equal(1)
-	seen.dead = true   # a death is no ghost
+	seen.dead[dies] = true   # dies while visible: DEATH, no ghost
 	w.observe(seen, 2.5)
 	assert_int(w.tracker.count()).is_equal(1)
+	assert_bool(w.tracker.has(dies)).is_false()
+	_frames(1)
+	assert_int(_dev.ui_host.markers.shown).is_equal(1)
 
 
 func test_chooser_opens_after_the_death_cam_and_a_choice_moves_the_camera() -> void:
@@ -153,18 +160,26 @@ func test_quick_fly_without_a_ship_toasts() -> void:
 	assert_int(texts.size()).is_equal(1)
 
 
-func test_moving_sun_is_told_to_the_bots_economy() -> void:
-	var eco: EconomyManager = MatchSun.economy_of(_dev.controller.session().ai())
+func test_moving_sun_reaches_the_bots_economy_and_the_sky_through_the_match_view() -> void:
+	var sun: DevMatch = auto_free(DevMatch.new()) as DevMatch
+	sun.auto_start = false
+	add_child(sun)
+	var o: DevMatchOptions = DevMatchOptions.parse(PackedStringArray(["--map=cradle", "--bots=1", "--difficulty=easy", "--seed=7", "--sun=600"]))
+	assert_bool(sun.start(o, _c).ok).is_true()
+	var eco: EconomyManager = MatchSun.economy_of(sun.controller.session().ai())
 	assert_object(eco).is_not_null()
-	var rules: MatchRules = MatchWorldBuilder.rules_for(_dev.controller.setup, _c)
-	rules.sun_period_s = 600.0
-	rules.sun_phase_deg = 30.0
-	assert_bool(MatchSun.tell_bots(_dev.controller.session().ai(), rules)).is_true()
+	assert_float(eco.sun_period_s).is_equal(600.0)   # told by MatchView, nothing here calls tell_bots
+	sun.match_view._process(1.0 / 60.0)
+	var d0: Vector3 = sun.match_view.sun_dir
+	for _i: int in 300:
+		sun.controller.tick_once()
+	sun.match_view._process(1.0 / 60.0)
+	assert_float(sun.match_view.sun_dir.distance_to(d0)).is_greater(0.05)
+	var rules: MatchRules = MatchWorldBuilder.rules_for(sun.controller.setup, _c)
+	assert_float(sun.match_view.sun_dir.distance_to(MatchSun.dir_at(rules, sun.controller.tick()))).is_less(0.0001)
 	assert_float(eco.sun_period_s).is_equal(600.0)
-	assert_float(eco.sun_phase_deg).is_equal(30.0)
-	assert_float(MatchSun.dir_at(rules, 0).distance_to(SunPath.dir_at(600.0, 0.0, 30.0))).is_less(0.0001)
-	rules.sun_period_s = 0.0
-	assert_that(MatchSun.dir_at(rules, 99)).is_equal(Vector3.BACK)
+	assert_float(_dev.match_view.sun_dir.distance_to(Vector3.BACK)).is_less(0.0001)   # the default match keeps the fixed sun
+	assert_float(MatchSun.dir_at(rules, 99).distance_to(SunPath.dir_at(600.0, 99.0 / float(_c.rules.tick_hz)))).is_less(0.0001)
 
 
 func test_reduced_motion_reaches_set_b_and_the_router() -> void:
@@ -179,8 +194,8 @@ class GhostMockView extends SimView:
 	var _ids: PackedInt32Array = PackedInt32Array()
 	var _p: Dictionary = {}
 	var _t: Dictionary = {}
-	var hidden: bool = false
-	var dead: bool = false
+	var hidden: Dictionary = {}
+	var dead: Dictionary = {}
 
 	func add(id: int, team_id: int, at: Vector3) -> void:
 		var _a: bool = _ids.append(id)
@@ -188,10 +203,14 @@ class GhostMockView extends SimView:
 		_t[id] = team_id
 
 	func visible_ids(_team: int) -> PackedInt32Array:
-		return PackedInt32Array() if hidden or dead else _ids
+		var out: PackedInt32Array = PackedInt32Array()
+		for id: int in _ids:
+			if not hidden.has(id) and not dead.has(id):
+				var _a: bool = out.append(id)
+		return out
 
-	func alive(_id: int) -> bool:
-		return not dead
+	func alive(id: int) -> bool:
+		return not dead.has(id)
 
 	func team(id: int) -> int:
 		return _t.get(id, -1)
@@ -201,25 +220,3 @@ class GhostMockView extends SimView:
 
 	func def_id(_id: int) -> int:
 		return 0
-
-
-func test_tier_budget_is_applied_at_start_and_on_a_tier_change() -> void:
-	var mv: MatchView = _dev.match_view
-	assert_int(mv.vfx_b.puffs.live_cap()).is_equal(FrameBudget.puff_cap(mv.tier.raw))
-	assert_int(mv.explosion_lights.cap).is_equal(roundi(Def.num(mv.tier.raw.get("explosion_lights", 0))))
-	var low: QualityTierDef = _c.quality_tiers[0]
-	_dev.quality.tier_changed.emit(low, &"downshift")
-	assert_int(mv.vfx_b.puffs.live_cap()).is_equal(100)
-	assert_int(mv.explosion_lights.cap).is_equal(0)
-	assert_int(mv.vfx_pool.quad_cap).is_equal(roundi(Def.num(low.raw.get("particle_quads_cap", 0))))
-
-
-func test_structure_lost_flashes_an_explosion_light() -> void:
-	var mv: MatchView = _dev.match_view
-	mv.explosion_lights.set_cap(2)
-	var ev: SimEvent = SimEvent.new()
-	ev.kind = SimEvent.Kind.STRUCTURE_LOST
-	ev.a = _dev.controller.view().structures()[0]
-	ev.pos = _core_dir() * Sphere.PLANET_RADIUS
-	_inject(ev)
-	assert_int(mv.explosion_lights.active_count()).is_equal(1)

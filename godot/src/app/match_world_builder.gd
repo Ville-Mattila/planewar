@@ -19,7 +19,10 @@ static func rules_for(setup: MatchSetup, content: ContentSet) -> MatchRules:
 	for m: ModeDef in content.modes:
 		if m.id == setup.mode:
 			mode_def = m
-	return MatchRules.from_defs(mode_def, content.match_rules, content.rules, setup.caps_profile)
+	var r: MatchRules = MatchRules.from_defs(mode_def, content.match_rules, content.rules, setup.caps_profile)
+	r.sun_period_s = setup.sun_period_s   # UX-69: the setup's moving sun (0 = fixed)
+	r.sun_phase_deg = setup.sun_phase_deg
+	return r
 
 
 ## A world with every slot's player and start kit, no AI hook yet; null (reason in `last_error`) on any failure.

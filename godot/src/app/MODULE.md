@@ -131,7 +131,7 @@ static func make(p_slot: int, p_team: int, p_doctrine: StringName, p_kind: int, 
 func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSlot
 
 class_name MatchSetup extends RefCounted     # UX-39: map id, seed, mode, caps override, local slot, slots; JSON round trip
-var map_id: StringName; var seed_value: int; var mode: StringName; var caps_profile: StringName; var local_slot: int; var slots: Array[MatchSlot]
+var map_id: StringName; var seed_value: int; var mode: StringName; var caps_profile: StringName; var sun_period_s: float; var sun_phase_deg: float; var local_slot: int; var slots: Array[MatchSlot]   # sun_*: UX-69, MatchRules
 func add(s: MatchSlot) -> MatchSetup;  func slot_of(slot: int) -> MatchSlot;  func teams() -> PackedInt32Array
 func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSetup
 
@@ -226,7 +226,7 @@ static func dome_radii(c: ContentSet) -> Dictionary   # def id -> dome radius (C
 func bind(p_controller: MatchController, p_content: ContentSet, p_camera: Camera3D) -> Error   # once, inside the tree; ERR_UNCONFIGURED without a running controller / content / camera
 class_name DevMatchOptions extends RefCounted   # UX-66: command line of scenes/app/dev_match.tscn (dev only, excluded from every export preset)
 const BOT_SLOTS: Array[int]; const LOCAL_SLOT: int; const DOCTRINE: StringName
-var map_id: StringName; var bots: int; var difficulty: StringName; var seed_value: int; var hud: bool; var warp_ticks: int; var possess: StringName; var altitude_m: float; var frames: int; var seconds: float; var shot_path: String; var reduced: bool
+var map_id: StringName; var bots: int; var difficulty: StringName; var seed_value: int; var hud: bool; var warp_ticks: int; var possess: StringName; var altitude_m: float; var frames: int; var seconds: float; var shot_path: String; var reduced: bool; var stage: bool; var sun_period_s: float
 static func parse(args: PackedStringArray) -> DevMatchOptions;  func to_setup() -> MatchSetup   # --map --bots --difficulty --seed --hud=0 --warp --possess=dart|crawler --alt --frames --seconds --shot
 class_name DevMatchPick extends RefCounted      # UX-66: static SimView lookups for the dev keys
 static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) -> int;  static func own_structure(view: SimView, slot: int, def_id: int) -> int

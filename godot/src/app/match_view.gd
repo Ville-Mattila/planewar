@@ -22,7 +22,7 @@ const EXPLOSION_COLOR: Color = Color(1.0, 0.7, 0.4)
 var controller: MatchController = null
 var content: ContentSet = null
 var camera: Camera3D = null
-var sun_dir: Vector3 = MoonLight.DEFAULT_SUN_DIR   ## maps carry no sun yet (moving sun = campaign / custom, 03 s7.8)
+var sun_dir: Vector3 = MoonLight.DEFAULT_SUN_DIR   ## fixed +Z unless the setup has a moving sun (`MatchSetup.sun_period_s`, `_follow_sun`)
 var tier: QualityTierDef = null
 var quality: QualityManager = null          ## TA-31: set before `bind`; its tier is built and every change applied live
 var planet_config: PlanetTierConfig = null
