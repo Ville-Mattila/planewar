@@ -1,12 +1,13 @@
 class_name EntityViewPool
 extends Node3D
 ## Pooled entity views with tier caps and the far-pool hand-off (03 s10.1, R0 C1-07 / C1-17).
+##
 ## `sync(view, render_time)` draws every entity the viewer team sees: the nearest `view_cap` within their `_Far`
 ## switch distance get a pooled mesh node (nearest first, hysteresis-free: re-ranked per tick), the rest draw as
 ## `_Far` meshes through `FarPools`, and anything past the icon band as an `IconPool` glyph (~8 draws in total).
-## SimView is read once per sim tick (ids, then `SimView.read_poses` bulk calls, R0 B.11 A-56, half on the tick frame and half on the next, TA-55); between ticks the pool interpolates the last two ticks
-## with `render_time` (offline: LocalSimView; online: the same call over NetSimView, R0 C1-01). The possessed
+## SimView is read once per sim tick (ids, then `SimView.read_poses` bulk calls, R0 B.11 A-56, half on the tick frame and half on the next, TA-55); between ticks the pool interpolates the last two ticks with `render_time` (offline: LocalSimView; online: the same call over NetSimView, R0 C1-01). The possessed
 ## unit is driven by `set_local_override` every `_process` frame instead (R0 C1-07).
+##
 ## Set `cam_pos`, `px_per_m` (viewport height / (2 tan(fov / 2))) and `viewer_team` before `sync`.
 
 const MODE_VIEW: int = 0

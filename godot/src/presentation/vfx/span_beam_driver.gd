@@ -9,13 +9,15 @@ extends RefCounted
 const RANGE_M: float = 800.0
 const DOCK_WIDTH_M: float = 3.0
 const TETHER_WIDTH_M: float = 0.8
-const DOCKED: int = 2
+const DOCKED: int = HoverDust.DOCKED   ## dock_state 2 (sim pilot block: FLYING, LANDING_ASSIST, DOCKED, LAUNCHING)
 const MAX_TRACKED: int = 64
 
 var beams: SpanBeamPool = null
 var sway: TetherSway = TetherSway.new()
 
-var _prev_fwd: Dictionary = {}   ## hauler id -> Vector3 forward at the last frame
+var _prev_fwd: Dictionary = {}   ## hauler id -> Vector4(forward, clock of the sample)
+var _live: PackedInt32Array = PackedInt32Array()   ## scratch: tethers seen this frame
+var _clock: float = 0.0
 
 
 func _init(p_beams: SpanBeamPool = null) -> void:
@@ -37,6 +39,8 @@ func observe(view: SimView, ship_ids: PackedInt32Array, wreck_ids: PackedInt32Ar
 	if beams == null:
 		return 0
 	beams.begin()
+	_clock += delta
+	var _rl: int = _live.resize(0)
 	var r2: float = RANGE_M * RANGE_M
 	for id: int in ship_ids:
 		if view.dock_state(id) != DOCKED:
@@ -47,7 +51,6 @@ func observe(view: SimView, ship_ids: PackedInt32Array, wreck_ids: PackedInt32Ar
 		if pad == 0 or tone < 0 or p.distance_squared_to(cam_pos) > r2:
 			continue
 		var _a: bool = beams.add(view.pos(pad), p, DOCK_WIDTH_M, tone)
-	var live: PackedInt32Array = PackedInt32Array()
 	for w: int in wreck_ids:
 		var hauler: int = view.link(w)
 		if hauler == 0 or not view.alive(hauler):
@@ -58,19 +61,35 @@ func observe(view: SimView, ship_ids: PackedInt32Array, wreck_ids: PackedInt32Ar
 		var b: Basis = view.basis(hauler)
 		var off: float = sway.step(w, _yaw_rate(hauler, b, delta), delta)
 		var _t: bool = beams.add(view.pos(hauler), wp + b.x * off, TETHER_WIDTH_M, SpanBeamPool.Tone.TETHER)
-		var _l: bool = live.push_back(w)
-	sway.prune(live)
+		var _l: bool = _live.push_back(w)
+	sway.prune(_live)
 	beams.commit()
 	return beams.count
 
 
-## Signed yaw rate (rad/s, + = right) of the Hauler from its forward vector change about its up axis.
+## Signed yaw rate (rad/s, + = right) of the Hauler from its forward vector change about its up axis. At
+## `MAX_TRACKED` haulers the stalest sample is evicted (never the whole table).
 func _yaw_rate(hauler: int, b: Basis, delta: float) -> float:
-	if _prev_fwd.size() > MAX_TRACKED:
-		_prev_fwd.clear()
 	var fwd: Vector3 = -b.z
-	var prev: Vector3 = _prev_fwd.get(hauler, fwd)
-	_prev_fwd[hauler] = fwd
+	var prev: Vector3 = fwd
+	if _prev_fwd.has(hauler):
+		var v: Vector4 = _prev_fwd[hauler]
+		prev = Vector3(v.x, v.y, v.z)
+	elif _prev_fwd.size() >= MAX_TRACKED:
+		var _e: bool = _prev_fwd.erase(_stalest(_prev_fwd))
+	_prev_fwd[hauler] = Vector4(fwd.x, fwd.y, fwd.z, _clock)
 	if delta <= 0.0:
 		return 0.0
 	return prev.signed_angle_to(fwd, -b.y) / delta
+
+
+## Key of the entry with the smallest Vector4.w stamp.
+static func _stalest(d: Dictionary) -> int:
+	var best: int = 0
+	var best_t: float = INF
+	for k: int in d:
+		var v: Vector4 = d[k]
+		if v.w < best_t:
+			best_t = v.w
+			best = k
+	return best

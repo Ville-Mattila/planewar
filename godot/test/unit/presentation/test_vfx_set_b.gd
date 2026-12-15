@@ -14,6 +14,10 @@ class SetBView extends StubSimView:
 	var progress: Dictionary = {}   ## id -> Vector3
 	var shields: Dictionary = {}    ## id -> shield01
 	var bases: Dictionary = {}      ## id -> Basis
+	var terrain_m: float = 0.0      ## terrain_height of every direction
+
+	func terrain_height(_dir: Vector3) -> float:
+		return terrain_m
 
 	func dock_state(id: int) -> int:
 		return docks.get(id, 0)
@@ -293,8 +297,15 @@ func test_hovering_ship_below_15_m_raises_dust_plume_above_does_not() -> void:
 
 
 func test_terrain_height_lifts_the_ground_reference() -> void:
-	var p: Vector3 = Vector3(0.0, 0.0, R + 10.0)
-	assert_float(HoverDust.altitude(_view, p)).is_equal_approx(10.0, 0.01)
+	var p: Vector3 = Vector3(0.0, 0.0, R + 20.0)
+	assert_float(HoverDust.altitude(_view, p)).is_equal_approx(20.0, 0.01)
+	_view.terrain_m = 12.0
+	assert_float(HoverDust.altitude(_view, p)).is_equal_approx(8.0, 0.01)
+	var dust: HoverDust = _dust()
+	var ship: int = _view.put(0, p, 1)
+	assert_int(dust.observe(_view, PackedInt32Array([ship]), Vector3(0.0, 0.0, R), 0.016)).is_equal(1)   # 8 m over terrain
+	_view.terrain_m = 0.0
+	assert_int(dust.observe(_view, PackedInt32Array([ship]), Vector3(0.0, 0.0, R), HoverDust.PERIOD_S)).is_equal(0)   # 20 m
 
 
 # --- build scaffold ---
@@ -460,3 +471,70 @@ func test_aggregate_wires_router_and_runs_a_frame() -> void:
 	b.update(_view, ships, PackedInt32Array(), PackedInt32Array(), Vector3(0.0, 0.0, R), SmokePuffPool.EMIT_PERIOD_S)
 	assert_int(b.puffs.emitted).is_equal(1)
 	assert_int(r.pool.live_of(&"vfx_dust_plume")).is_equal(1)
+
+
+func test_tracking_tables_evict_one_stale_id_and_keep_in_flight_state() -> void:
+	# WreckEase: 70 towed wrecks, the first one released mid-flight; overflow must not drop its ease.
+	var e: WreckEase = WreckEase.new()
+	var hauler: int = _view.put(0, Vector3(0.0, 0.0, R + 100.0), 3)
+	var first: int = 0
+	var ids: PackedInt32Array = PackedInt32Array()
+	for i: int in 70:
+		var w: int = _view.put(i + 1, Vector3(float(i), 0.0, R + 90.0), 4, 0, 6.0, 1.0, true)
+		_view.links[w] = hauler
+		var _a: bool = ids.push_back(w)
+		if i == 0:
+			first = w
+			e.observe(_view, PackedInt32Array([w]), 0.016)
+	assert_bool(e.released(first)).is_true()
+	e.observe(_view, ids, 0.1)
+	e.observe(_view, ids, 0.1)
+	assert_bool(e.easing(first)).is_true()
+	assert_float(e.position_for(first, Vector3(0.0, 0.0, R)).z).is_greater(R + 1.0)
+	# TetherSway keeps its springs up to the cap and replaces one at a time.
+	var s: TetherSway = TetherSway.new()
+	for i: int in 70:
+		var _o: float = s.step(i, 0.5, 0.016)
+	assert_int(s.tracked()).is_equal(TetherSway.MAX_TRACKED)
+	# HoverDust: 140 hovering ships; the table stays capped without forgetting the recent ones.
+	var dust: HoverDust = _dust()
+	var ships: PackedInt32Array = PackedInt32Array()
+	for i: int in 140:
+		var _p: bool = ships.push_back(_view.put(100 + i, Vector3(float(i), 0.0, R + 5.0), 1))
+	var _n: int = dust.observe(_view, ships, Vector3(0.0, 0.0, R), 0.016)
+	assert_int(dust._last.size()).is_less_equal(HoverDust.MAX_TRACKED)
+	assert_bool(dust._last.has(ships[139])).is_true()
+
+
+func test_update_with_caps_filled_reports_frame_time() -> void:
+	var r: VfxRouter = _router()
+	var b: VfxSetB = auto_free(VfxSetB.new())
+	add_child(b)
+	b.setup(r.pool, r)
+	var ships: PackedInt32Array = PackedInt32Array()
+	var structs: PackedInt32Array = PackedInt32Array()
+	var wrecks: PackedInt32Array = PackedInt32Array()
+	var hauler: int = _view.put(0, Vector3(0.0, 0.0, R + 60.0), 3, 0, 6.0, 0.2)
+	for i: int in 60:
+		var s: int = _view.put(i + 1, Vector3(float(i), 0.0, R + 40.0), 1, 0, 6.0, 0.2)
+		var _a: bool = ships.push_back(s)
+		var st: int = _view.put(100 + i, Vector3(float(i), 20.0, R), 6, 0, 8.0, 0.4)
+		_view.flag_bits[st] = BuildScaffoldPool.FLAG_BUILDING
+		var _b: bool = structs.push_back(st)
+	for i: int in 8:
+		var w: int = _view.put(200 + i, Vector3(float(i), 0.0, R + 30.0), 4, 0, 6.0, 1.0, true)
+		_view.links[w] = hauler
+		var _c: bool = wrecks.push_back(w)
+		_view.shields[structs[i]] = 1.0
+	b.dome_radius_by_def[6] = 50.0
+	var cam: Vector3 = Vector3(0.0, 0.0, R)
+	for f: int in 30:
+		b.update(_view, ships, structs, wrecks, cam, SmokePuffPool.EMIT_PERIOD_S)
+	var t0: int = Time.get_ticks_usec()
+	var frames: int = 60
+	for f: int in frames:
+		b.update(_view, ships, structs, wrecks, cam, SmokePuffPool.EMIT_PERIOD_S)
+	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0 / float(frames)
+	print("ART-17 perf (report-only): VfxSetB.update with caps filled = %.3f ms/frame (puffs %d, domes %d)" % [ms, b.puffs.live_count(), b.domes.shown])
+	assert_int(b.puffs.live_count()).is_greater(0)
+	assert_int(b.domes.shown).is_equal(8)

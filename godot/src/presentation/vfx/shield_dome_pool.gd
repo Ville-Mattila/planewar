@@ -29,6 +29,8 @@ var _inside: PackedByteArray = PackedByteArray()
 var _rip_dir: Array[PackedVector3Array] = []
 var _rip_age: Array[PackedFloat32Array] = []
 var _in_use: PackedByteArray = PackedByteArray()
+var _uni: PackedVector4Array = PackedVector4Array()   ## scratch ripple uniform, reused for every dome
+var _seen: PackedInt32Array = PackedInt32Array()      ## scratch for `sync`
 
 
 func setup() -> void:
@@ -39,6 +41,7 @@ func setup() -> void:
 	sph.height = 2.0
 	var shader: Shader = load("res://src/presentation/shaders/shield_dome.gdshader")
 	MoonLight.ensure_globals()
+	var _r0: int = _uni.resize(RIPPLES)
 	var _r: int = _key.resize(MAX_DOMES)
 	var _r2: int = _center.resize(MAX_DOMES)
 	var _r3: int = _radius.resize(MAX_DOMES)
@@ -173,8 +176,7 @@ func update(delta: float, cam_pos: Vector3) -> int:
 
 
 func _ripple_uniform(i: int, delta: float) -> PackedVector4Array:
-	var out: PackedVector4Array = PackedVector4Array()
-	var _r: int = out.resize(RIPPLES)
+	var out: PackedVector4Array = _uni
 	var ages: PackedFloat32Array = _rip_age[i]
 	var dirs: PackedVector3Array = _rip_dir[i]
 	for r: int in RIPPLES:
@@ -195,7 +197,8 @@ func _ripple_uniform(i: int, delta: float) -> PackedVector4Array:
 ## Shows a dome for every entity in `ids` whose def has a dome radius in `radius_by_def` (Core and Shield Projector) and
 ## whose `shield01` is above 0; hides the rest. Returns domes shown.
 func sync(view: SimView, ids: PackedInt32Array, radius_by_def: Dictionary) -> int:
-	var seen: PackedInt32Array = PackedInt32Array()
+	var seen: PackedInt32Array = _seen
+	var _rs: int = seen.resize(0)
 	for id: int in ids:
 		var d: int = view.def_id(id)
 		if not radius_by_def.has(d):

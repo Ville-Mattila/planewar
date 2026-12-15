@@ -47,8 +47,6 @@ func observe(view: SimView, ids: PackedInt32Array, cam_pos: Vector3, delta: floa
 	if pool == null:
 		return 0
 	_clock += delta
-	if _last.size() > MAX_TRACKED:
-		_last.clear()
 	var n: int = 0
 	var r2: float = RANGE_M * RANGE_M
 	for id: int in ids:
@@ -62,9 +60,23 @@ func observe(view: SimView, ids: PackedInt32Array, cam_pos: Vector3, delta: floa
 		var last: float = _last.get(id, -PERIOD_S)
 		if _clock - last < PERIOD_S:
 			continue
+		if _last.size() >= MAX_TRACKED and not _last.has(id):
+			var _e: bool = _last.erase(_stalest())
 		_last[id] = _clock
 		var ground: Vector3 = p - up * maxf(alt, 0.0)
 		if pool.spawn(PLUME_ID, ground, 1.0, up):
 			n += 1
 	raised += n
 	return n
+
+
+## Ship id whose last plume is oldest (evicted at `MAX_TRACKED`, so one stale ship goes, not the whole table).
+func _stalest() -> int:
+	var best: int = 0
+	var best_t: float = INF
+	for k: int in _last:
+		var t: float = _last[k]
+		if t < best_t:
+			best_t = t
+			best = k
+	return best
