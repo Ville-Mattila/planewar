@@ -99,6 +99,8 @@
   "hud.pending.verb.supply_drop": "drop supplies",
   "hud.pending.verb.patrol_route": "patrol route",
   "hud.pending.verb.attack_via": "attack {target}",
+  "hud.toast.cannot_possess": "Cannot take control of that unit",
+  "hud.toast.piloted_by": "Piloted by {name}",
   "hud.toast.request": "{name} asks to fly your unit",
   "hud.badge.slot": "Player {n}",
   "hud.beacon.canister": "SUPPLY",

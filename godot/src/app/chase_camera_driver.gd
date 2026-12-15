@@ -2,11 +2,18 @@ class_name ChaseCameraDriver extends Node
 ## Camera tier switch of the match (UX-60; 06 s5.2, R0 C1-01): while the local slot possesses an entity the Chase tier
 ## (`ChaseController`) is fed that entity's render pose every frame and writes the Camera3D; on release (or when the
 ## possessed entity is gone) the OrbitController of the `CameraIntentDriver` takes the camera back. A hard cut both ways
-## until UX-14's TransitionPlayer. The pose is `MatchController.render_pose(alpha())` (two-tick interpolation until
+## on its own; UX-67's `CameraRig` hosts it and plays the UX-14 transitions on top (`prepare`, `hold_released`, `drop`,
+## `follow_now`). Ground units are framed from their def size (`GROUND_FRAME_K`). The pose is `MatchController.render_pose(alpha())` (two-tick interpolation until
 ## `Prediction.render_state` exists, NET-18); velocity and boost come from the SimView. Tuning: camera.json through
 ## `CameraTuning`. Not an autoload; `app` owns one per match. It turns the orbit driver's own `_process` off and steps it.
 
+## UX-67: 06:456's rule for a def with no `presentation.camera.chase_distance_m` of its own, as D0 = K x bounding_radius
+## (35 x bounding / 6 for ships, the Dart's 35 m at 6 m): a Siege Crawler (bounding 7) is framed from 41 m, outside the hull.
+const GROUND_FRAME_K: float = 35.0 / 6.0
+
 var chase: ChaseController = ChaseController.new(CameraTuning.load_file())
+var hold_released: bool = false       ## UX-67: keep following a released entity until `drop()` (the RELEASE transition's endpoint)
+var write_camera: bool = true          ## UX-67: false when a CameraRig places the camera from `chase.xform`
 var camera: Camera3D
 var orbit: CameraIntentDriver
 var match_ctl: MatchController
@@ -41,25 +48,62 @@ func is_chase() -> bool:
 func step(dt: float) -> void:
 	if orbit != null:
 		orbit.step(dt)
-	if _id == 0 or match_ctl == null or not match_ctl.is_running():
-		return
-	var v: SimView = match_ctl.view()
-	if not v.alive(_id):
-		_id = 0
-		return
-	var pose: Transform3D = match_ctl.render_pose(match_ctl.alpha())
-	chase.follow(pose.origin, -pose.basis.z, pose.basis.y, v.vel(_id), v.boost_state(_id) == 1)
-	chase.update(dt)
-	if camera != null:
+	if follow_now(dt) and write_camera and camera != null:
 		camera.global_transform = chase.xform
 		camera.fov = chase.fov
 
 
+## Feeds `ChaseController` the followed entity (`dt` 0 = place it without time passing); false while none is followed.
+## The possessed entity comes as `render_pose(alpha)`, an entity only requested (UX-67) or just released from the view.
+func follow_now(dt: float) -> bool:
+	if _id == 0 or match_ctl == null or not match_ctl.is_running():
+		return false
+	var v: SimView = match_ctl.view()
+	if not v.alive(_id):
+		_id = 0
+		return false
+	var pose: Transform3D = Transform3D(v.basis(_id), v.pos(_id))
+	if _id == match_ctl.possessed_id:
+		pose = match_ctl.render_pose(match_ctl.alpha())
+	chase.follow(pose.origin, -pose.basis.z, pose.basis.y, v.vel(_id), v.boost_state(_id) == 1)
+	chase.update(dt)
+	return true
+
+
+## The entity the Chase tier follows (possessed, requested or held after a release), 0 = none.
+func followed_id() -> int:
+	return _id
+
+
+## UX-67: sets the Chase tier up for `id` before the sim confirms the possession (06 s5.4: possess starts on the intent).
+func prepare(id: int) -> bool:
+	_setup_chase(id)
+	return _id == id
+
+
+## Ends the Chase tier (a rejected possess, the end of a RELEASE transition).
+func drop() -> void:
+	_id = 0
+
+
 func _on_possession_changed(id: int) -> void:
+	if id != 0 and id == _id:
+		return   # prepared on the request (UX-67): the chase spring keeps running
+	if id == 0 and hold_released and _id != 0:
+		return   # the rig drops it when the RELEASE transition ends
 	_id = 0
 	if id == 0 or match_ctl == null or not match_ctl.is_running():
 		return
-	var did: int = match_ctl.view().def_id(id)
+	_setup_chase(id)
+
+
+func _setup_chase(id: int) -> void:
+	if match_ctl == null or not match_ctl.is_running():
+		return
+	var v: SimView = match_ctl.view()
+	if not v.alive(id):
+		return
+	var did: int = v.def_id(id)
 	var kind: int = DefRanges.kind_of(did)
 	var pres: Dictionary = {}
 	var v_cruise: float = INF
@@ -73,7 +117,7 @@ func _on_possession_changed(id: int) -> void:
 			v_dive = sd.v_dive_max
 		DefRanges.K_GROUND:
 			var gd: GroundUnitDef = _content.ground_units[did - DefRanges.GROUND_BASE]
-			pres = gd.presentation.raw if gd.presentation != null else {}
+			pres = _framed(gd.presentation.raw if gd.presentation != null else {}, gd.bounding_radius)
 			mode = ChaseController.Mode.GROUND
 		DefRanges.K_STRUCTURE:
 			var st: StructureDef = _content.structures[did - DefRanges.STRUCTURE_BASE]
@@ -84,6 +128,18 @@ func _on_possession_changed(id: int) -> void:
 	chase.set_mode(mode)
 	chase.set_ship(v_cruise, v_dive, pres)   # also resets: the first frame snaps (hard cut)
 	_id = id
+
+
+## A ground unit's presentation with D0 from its size when the def names none (UX-66 finding: the Crawler's chase
+## camera sat inside the hull at the 18 m GROUND default).
+static func _framed(raw: Dictionary, bounding_radius: float) -> Dictionary:
+	if CameraTuning.chase_distance(raw, 0.0) > 0.0:
+		return raw
+	var out: Dictionary = raw.duplicate(true)
+	var cam: Dictionary = {}
+	cam["chase_distance_m"] = roundf(GROUND_FRAME_K * bounding_radius)
+	out["camera"] = cam
+	return out
 
 
 func _ground_radius(dir: Vector3) -> float:

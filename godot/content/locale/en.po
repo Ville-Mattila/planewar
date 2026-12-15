@@ -430,6 +430,12 @@ msgstr "Hostile"
 msgid "hud.threat.lock"
 msgstr "ROCKET LOCK"
 
+msgid "hud.toast.cannot_possess"
+msgstr "Cannot take control of that unit"
+
+msgid "hud.toast.piloted_by"
+msgstr "Piloted by {name}"
+
 msgid "hud.toast.request"
 msgstr "{name} asks to fly your unit"
 

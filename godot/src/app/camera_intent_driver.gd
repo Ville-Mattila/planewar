@@ -21,6 +21,9 @@ var camera: Camera3D
 var ray_source: Callable
 ## Own Core direction (unit, from the moon centre) for Home and the compass inside the polar cap.
 var core_dir: Vector3 = Vector3.RIGHT
+## UX-67: Callable(target_altitude_m: float) -> void; when valid CAM_TIER_TOGGLE hands the tier switch to it (the `CameraRig`
+## plays the 06 s5.4 snap) instead of the plain zoom.
+var tier_hook: Callable = Callable()
 
 var _pan_vec: Vector2 = Vector2.ZERO
 var _grabbing: bool = false
@@ -162,6 +165,9 @@ func _zoom(log_delta: float, anchor: Variant) -> void:
 ## Snap toward the tap: Tactical -> Commander altitude, Commander -> Home altitude, anchored on the tap.
 func _tier_toggle(pos: Variant) -> void:
 	var target: float = OrbitController.HOME_ALTITUDE if not controller.is_tactical() else COMMANDER_SNAP_ALTITUDE
+	if tier_hook.is_valid():
+		tier_hook.call(target)
+		return
 	var d: float = log(controller.altitude() / target)
 	var r: PackedVector3Array = _ray(pos)
 	if r.size() >= 2:

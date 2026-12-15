@@ -128,3 +128,21 @@ func test_launcher_scene_is_a_plain_mount_and_loads_the_dev_script() -> void:
 	var root: Node = auto_free(scene.instantiate()) as Node
 	assert_bool(root is DevMatchLauncher).is_true()
 	assert_object(load(DevMatchLauncher.DEV_SCRIPT)).is_not_null()
+
+
+## UX-67: the debug-spawned Crawler stands where its 41 m Chase camera (behind it, GROUND_FRAME_K x radius) and the hull are
+## outside every structure's footprint circle.
+func test_the_crawler_chase_camera_is_outside_every_structure() -> void:
+	var v: SimView = _dev.controller.view()
+	var cid: int = 0
+	for _i: int in 40:
+		_ticks(60)
+		cid = _dev.nearest_own_of(&"siege_crawler")
+		if cid != 0:
+			break
+	assert_int(cid).is_not_equal(0)
+	var gd: GroundUnitDef = _c.ground_units[v.def_id(cid) - DefRanges.GROUND_BASE]
+	var fwd: Vector3 = -v.basis(cid).z
+	var cam: Vector3 = v.pos(cid) - fwd * ChaseCameraDriver.GROUND_FRAME_K * gd.bounding_radius
+	assert_bool(DevMatchProduction.clear_of_structures(v, _c, v.pos(cid), gd.bounding_radius)).is_true()
+	assert_bool(DevMatchProduction.clear_of_structures(v, _c, cam, gd.bounding_radius)).is_true()

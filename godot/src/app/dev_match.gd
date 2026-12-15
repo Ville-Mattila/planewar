@@ -20,7 +20,9 @@ var controller: MatchController = null
 var match_view: MatchView = null
 var camera: Camera3D = null
 var orbit: CameraIntentDriver = null
-var chase: ChaseCameraDriver = null
+var rig: CameraRig = null
+var chase: ChaseCameraDriver = null     ## the rig's Chase tier driver
+var overlay: CameraOverlay = null
 var hud_root: HudRoot = null
 var flight_hud: DevFlightHud = null
 var production: DevMatchProduction = DevMatchProduction.new()
@@ -89,17 +91,12 @@ func _build_view() -> void:
 	add_child(orbit)
 	orbit.bind(controller.router)
 	orbit.controller.set_focus(core_dir, _tangent(core_dir), opts.altitude_m)
-	chase = ChaseCameraDriver.new()
-	add_child(chase)
-	chase.bind(controller, orbit, camera, _content)
-	chase.set_process(false)   # MatchView's camera_hook steps it in the 03 s10.2 order
-	match_view.camera_hook = _step_camera
+	rig = CameraRig.new()
+	add_child(rig)
+	rig.bind(controller, orbit, camera, _content)   # owns the Chase driver and the UX-14 player; stepped by MatchView's camera_hook (03 s10.2 order)
+	chase = rig.driver
+	match_view.camera_hook = rig.step
 	var _e: Error = match_view.bind(controller, _content, camera)
-
-
-func _step_camera(delta: float) -> void:
-	orbit.controller.ground_h = controller.terrain().height_at(orbit.controller.d_f)   # the orbit pose is relative to the ground under its focus
-	chase.step(delta)
 
 
 func _build_hud() -> void:
@@ -115,6 +112,9 @@ func _build_hud() -> void:
 	add_child(flight_hud)
 	flight_hud.home_dir = _core_dir()
 	flight_hud.attach(hud_root, controller)
+	overlay = CameraOverlay.new()
+	layer.add_child(overlay)
+	overlay.bind(rig)
 	hud_root.visible = opts.hud
 
 
