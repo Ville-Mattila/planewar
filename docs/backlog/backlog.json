@@ -2863,8 +2863,11 @@
       "05 s1.3",
       " 05 AI-32"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-189: `DockedMode.leaves` is true at once for a ship DOCKED on a pad that is not a service pad (a `launch_pad` structure), so a released Dart relaunches through the D13 hold and patrols (05 s2.5, SC-18) and the Shipyard socket is free for the next ship; the Bomber's order rule is unchanged; test: release on the Shipyard pad -> LAUNCHED within `launch_hold_s` plus one think, no rally `MOVE`; update GD-62's test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_brain (it pins the old behaviour)"
+    "status": "done",
+    "acceptance_append": "; R0 A-189: `DockedMode.leaves` is true at once for a ship DOCKED on a pad that is not a service pad (a `launch_pad` structure), so a released Dart relaunches through the D13 hold and patrols (05 s2.5, SC-18) and the Shipyard socket is free for the next ship; the Bomber's order rule is unchanged; test: release on the Shipyard pad -> LAUNCHED within `launch_hold_s` plus one think, no rally `MOVE`; update GD-62's test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_brain (it pins the old behaviour)",
+    "merged": "2026-12-15",
+    "pr": 299,
+    "notes": "debug overlay data; A-189 by appended DockedMode.leaves_launch_pad"
   },
   {
     "id": "AI-33",
