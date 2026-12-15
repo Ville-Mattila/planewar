@@ -31,15 +31,15 @@ static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int:
 	return best
 
 
-## Nearest live entity of `def_id` owned by `slot` to `from`; 0 when there is none. A ship still DOCKED on its factory's launch
-## pad is skipped: a ship possessed there never leaves it (LaunchBay forgets it, the thrust launch rule serves service pads only).
+## Nearest live entity of `def_id` owned by `slot` to `from`; 0 when there is none. A ship still DOCKED on a pad counts: the
+## pilot launches it by holding thrust (sim/docking D13, also on the Shipyard launch pad since GD-62).
 static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) -> int:
 	var best: int = 0
 	var best_d: float = INF
 	var kind: int = DefRanges.kind_of(def_id)
 	var list: PackedInt32Array = view.ships() if kind == DefRanges.K_SHIP else view.ids_near(from, Sphere.PLANET_RADIUS * 4.0, Spatial.MASK_GROUND)
 	for id: int in list:
-		if view.alive(id) and view.owner(id) == slot and view.def_id(id) == def_id and (view.flags(id) & EntityStore.F_DOCKED) == 0:
+		if view.alive(id) and view.owner(id) == slot and view.def_id(id) == def_id:
 			var d: float = view.pos(id).distance_squared_to(from)
 			if d < best_d:
 				best = id

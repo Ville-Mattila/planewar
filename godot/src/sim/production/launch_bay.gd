@@ -108,8 +108,8 @@ func read_state(buf: StreamPeerBuffer) -> bool:
 	return StateIO.get_props(buf, self, _LISTS) and l_pad.size() == l_ship.size()
 
 
-# Leave the pad; a ship someone possessed in the meantime stays docked for the pilot's own launch (GD-15) and its velocity
-# is not touched.
+# Leave the pad; a ship someone possessed in the meantime stays docked for the pilot's own launch (GD-15: the thrust hold of
+# Docking D13, GD-62) and its velocity is not touched.
 func _launch(i: int, t: int) -> void:
 	var u: int = EntityId.slot(l_ship[i])
 	if _store.control_state[u] == ControlMachine.State.POSSESSED:
