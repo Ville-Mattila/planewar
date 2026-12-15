@@ -107,3 +107,42 @@ func test_bind_hands_the_snapshot_to_quality_and_the_match() -> void:
 	assert_str(String(q.preference)).is_equal("low")
 	var _b: bool = m.set_value(&"quality_tier", "auto")
 	assert_str(String(q.preference)).is_equal("auto")
+
+
+func test_worst_case_blob_fits_and_an_over_cap_blob_is_never_pushed() -> void:
+	var m: SettingsModel = _model()
+	m.set_signed_in(true)
+	for k: StringName in SettingsDefs.all_keys():
+		if SettingsDefs.syncs(k):
+			var v: Variant = SettingsDefs.range_of(k).y if SettingsDefs.kind(k) == SettingsDefs.KIND_RANGE else null
+			if v == null and SettingsDefs.kind(k) == SettingsDefs.KIND_CHOICE:
+				var o: PackedStringArray = SettingsDefs.options_of(k)
+				var longest: String = o[0]
+				for id: String in o:
+					if id.length() > longest.length():
+						longest = id
+				v = longest
+			if v != null:
+				var _ok: bool = m.set_value(k, v)
+	assert_int(m.blob_bytes()).is_less_equal(SettingsDefs.param_int("max_blob_bytes"))
+	assert_bool(m.to_blob().is_empty()).is_false()
+	var pushes: Array[Dictionary] = []
+	m.push_requested.connect(func(b: Dictionary) -> void: pushes.append(b))
+	m.max_blob_bytes = 100
+	assert_bool(m.to_blob().is_empty()).is_true()
+	var _w: bool = m.set_value(&"mono", true)
+	assert_array(pushes).is_empty()
+	assert_bool(m.get_bool(&"mono")).is_true()
+
+
+func test_an_oversized_remote_is_ignored_and_a_tie_keeps_local() -> void:
+	var m: SettingsModel = _model()
+	m.set_signed_in(true)
+	_now = 2000
+	var _a: bool = m.set_value(&"fov", 80.0)
+	var big: Dictionary = {"updated_at": 9000, "camera": {"fov": 61.0}, "pad": "x".repeat(SettingsDefs.param_int("max_blob_bytes"))}
+	assert_bool(m.pull(big)).is_false()
+	assert_float(m.get_float(&"fov")).is_equal(80.0)
+	assert_int(m.updated_at).is_equal(2000)
+	assert_bool(m.pull({"updated_at": 2000, "camera": {"fov": 61.0}})).is_false()
+	assert_float(m.get_float(&"fov")).is_equal(80.0)

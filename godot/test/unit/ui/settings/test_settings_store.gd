@@ -149,3 +149,40 @@ func test_a_newer_file_format_is_ignored() -> void:
 	var s: SettingsStore = _store()
 	assert_int(s.load_file()).is_equal(ERR_FILE_UNRECOGNIZED)
 	assert_bool(s.get_bool(&"mono")).is_false()
+
+
+func test_a_corrupt_file_reports_the_parse_error_and_keeps_defaults() -> void:
+	var _d: Result = Saves.try_make_dir(TMP.get_base_dir())
+	var _w: Result = Saves.try_write_text(TMP, "[settings\nmono = = true\n{{{")
+	var s: SettingsStore = _store()
+	assert_int(s.load_file()).is_not_equal(OK)
+	assert_bool(s.get_bool(&"mono")).is_false()
+	assert_float(s.get_float(&"fov")).is_equal(70.0)
+
+
+func test_every_runtime_composed_key_resolves_in_every_shipped_locale() -> void:
+	var keys: Array[StringName] = []
+	for t: StringName in SettingsDefs.tabs():
+		keys.append(StringName("ui.settings.tab." + String(t)))
+	for k: StringName in SettingsDefs.all_keys():
+		if SettingsDefs.kind(k) == SettingsDefs.KIND_ACTION:
+			keys.append(StringName("ui.settings.action." + String(k)))
+		else:
+			keys.append(SettingsRows.label_key(k))
+		for o: String in SettingsDefs.options_of(k):
+			keys.append(SettingsRows.option_key(k, o))
+	for id: StringName in TouchLayout.control_ids():
+		keys.append(StringName("ui.touch.ctl." + String(id)))
+	for d: String in ["left", "up", "down", "right"]:
+		keys.append(StringName("ui.touch.nudge." + d))
+	for k: String in ["mirror", "reset", "scale", "opacity", "too_many_right", "too_close"]:
+		keys.append(StringName("ui.touch." + k))
+	for k: String in ["clean", "dirty", "applied"]:
+		keys.append(StringName("ui.settings.state." + k))
+	keys.append(SettingsStore.REASON_RANKED)
+	var _n: int = LocaleSelect.register_translations("res://content/locale")
+	for loc: String in Fmt.supported():
+		var _l: String = LocaleSelect.apply(loc)
+		for key: StringName in keys:
+			assert_str(tr(key)).override_failure_message("%s missing in %s" % [key, loc]).is_not_equal(String(key))
+	var _b: String = LocaleSelect.apply("en")

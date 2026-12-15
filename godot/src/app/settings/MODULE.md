@@ -34,6 +34,7 @@ func apply_locale() -> void
 - S1 (R0 C2-36): the local file `user://settings/settings.cfg` is the truth; every accepted write saves it first, then emits `changed` and, when signed in, `push_requested(to_blob())`. A guest (`signed_in` false) never emits a push and `pull` returns false without touching the values.
 - S2: `pull(remote)` is last-write-wins by `updated_at`: a strictly newer remote replaces the synced values (validated through `SettingsDefs.coerce`; bad values fall back to defaults) and the stamp, saves, and does not echo a push; an equal or older remote changes nothing and, when the local copy is newer, answers with `push_requested`.
 - S3: the blob is `{updated_at, input_class_override, assist_tier_override, video_tier, locale, reduced_motion, colour_blind_mode}` plus one sub-dictionary per tab for the other synced settings (04 s10.3), at most `max_blob_bytes` (8192, test-enforced); device-local settings (`sync` false: touch layout, fullscreen) never leave the device.
+- S5: over `max_blob_bytes` `to_blob()` returns an empty Dictionary and nothing is pushed (local file kept); `pull` ignores a remote whose JSON exceeds the cap (local kept, returns false). A remote with `updated_at` equal to the local stamp is a tie: local wins, nothing changes and nothing is pushed.
 - S4: `bind(quality, match)` applies `snapshot()` to `QualityManager.apply_prefs` and `MatchController.apply_settings` at once and on every change; a `locale` change also calls `LocaleSelect` (saved override and active locale).
 
 ## Test entry points

@@ -229,3 +229,13 @@ func test_locale_change_retranslates_the_screen() -> void:
 	var _back: String = LocaleSelect.apply("en")
 	TranslationServer.remove_translation(tr_fi)
 	s.free()
+
+
+func test_slider_value_labels_never_wrap() -> void:
+	var s: SettingsScreen = _screen()
+	s.show_tab(&"audio")
+	var slider: Control = s.control_of(&"vol_music")
+	var shown: Label = slider.get_parent().get_child(1) as Label
+	assert_int(shown.autowrap_mode).is_equal(TextServer.AUTOWRAP_OFF)
+	assert_str(shown.text).is_equal("100%")
+	s.free()

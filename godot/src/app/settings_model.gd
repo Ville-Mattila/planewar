@@ -7,6 +7,8 @@ class_name SettingsModel extends SettingsStore
 signal push_requested(blob: Dictionary)
 
 var signed_in: bool = false
+## The 04 s10.3 cap for settings.client; a test seam like `clock`.
+var max_blob_bytes: int = SettingsDefs.param_int("max_blob_bytes")
 
 var _quality: QualityManager
 var _match: MatchController
@@ -28,8 +30,14 @@ func sync_enabled() -> bool:
 
 
 ## The settings.client blob: `updated_at`, the 04 s10.3 top-level fields, and one sub-dictionary per tab for the rest.
-## Device-local settings (`sync` false in settings.json) are left out. Always <= `max_blob_bytes`.
+## Device-local settings (`sync` false in settings.json) are left out. Over `max_blob_bytes` it returns an empty
+## Dictionary (never push; the local file stays the truth).
 func to_blob() -> Dictionary:
+	var full: Dictionary = _blob()
+	return full if JSON.stringify(full).to_utf8_buffer().size() <= max_blob_bytes else {}
+
+
+func _blob() -> Dictionary:
 	var out: Dictionary = {"updated_at": updated_at}
 	for k: StringName in SettingsDefs.all_keys():
 		if not SettingsDefs.syncs(k):
@@ -46,7 +54,7 @@ func to_blob() -> Dictionary:
 
 
 func blob_bytes() -> int:
-	return JSON.stringify(to_blob()).to_utf8_buffer().size()
+	return JSON.stringify(_blob()).to_utf8_buffer().size()
 
 
 ## Merges a stored blob last-write-wins: a newer remote replaces the synced values (device-local ones stay), an older
@@ -54,9 +62,11 @@ func blob_bytes() -> int:
 func pull(remote: Dictionary) -> bool:
 	if not sync_enabled():
 		return false
+	if JSON.stringify(remote).to_utf8_buffer().size() > max_blob_bytes:
+		return false   # oversized remote: ignored, local stays
 	var at: int = int(SettingsDefs.num(remote.get("updated_at", 0)))
 	if at <= updated_at:
-		if updated_at > at:
+		if updated_at > at and not to_blob().is_empty():
 			push_requested.emit(to_blob())
 		return false
 	var flat: Dictionary = values()
@@ -108,5 +118,5 @@ func _on_changed(key: StringName) -> void:
 		_match.apply_settings(snapshot())
 	if key == &"locale":
 		apply_locale()
-	if sync_enabled() and not _muted:
+	if sync_enabled() and not _muted and not to_blob().is_empty():
 		push_requested.emit(to_blob())
