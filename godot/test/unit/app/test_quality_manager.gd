@@ -100,11 +100,36 @@ func test_downshift_under_synthetic_load_steps_down_once_and_never_up() -> void:
 		t += 1.0 / 25.0
 	assert_array(downs).is_equal([&"medium"])
 	assert_that(m.current.id).is_equal(&"medium")
-	assert_that(m.auto_tier).is_equal(&"medium")
+	assert_bool(m.needs_benchmark()).is_true()   # a downshift is session-only: nothing is stored
+	assert_that(m.to_prefs()[QualityManager.KEY_AUTO]).is_equal("")
 	assert_int(m.downshifts).is_equal(1)
 	for i: int in 3000:
 		var _s2: bool = m.step(1.0 / 144.0)   # recovery does not raise the tier
 	assert_that(m.current.id).is_equal(&"medium")
+	m.on_benchmark(2.0)   # a fresh verdict of HIGH in the same session does not raise it
+	assert_that(m.current.id).is_equal(&"medium")
+	m.set_preference(&"high")   # only an explicit user choice does
+	assert_that(m.current.id).is_equal(&"high")
+	var next_session: QualityManager = _mgr()
+	next_session.apply_prefs(m.to_prefs())
+	assert_that(next_session.current.id).is_equal(&"high")
+
+
+func test_a_phone_holding_30_fps_is_not_downshifted() -> void:
+	var p: QualityProbe = _pc()
+	p.is_mobile = true
+	var m: QualityManager = _mgr(p)
+	m.set_preference(&"high")
+	m.monitoring = true
+	assert_int(m.monitor.target_fps).is_equal(30)
+	for i: int in 3000:   # 100 s at 30 fps
+		var _s: bool = m.step(1.0 / 30.0)
+	assert_that(m.current.id).is_equal(&"high")
+	assert_int(Engine.max_fps).is_equal(30)
+	var slow: bool = false
+	for i: int in 2000:   # 20 fps does downshift it
+		slow = m.step(1.0 / 20.0) or slow
+	assert_bool(slow).is_true()
 
 
 func test_downshift_is_inert_at_low_and_when_not_monitoring() -> void:

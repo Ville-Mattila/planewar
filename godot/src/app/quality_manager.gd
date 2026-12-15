@@ -5,7 +5,7 @@ class_name QualityManager extends Node
 ## Selection: a user preference (`quality_tier` setting: "auto" or a tier id) wins; "auto" uses the stored benchmark
 ## result (`quality_auto_tier`), else the platform default until `start_benchmark` (inside the pre-warm window) has
 ## run once (`needs_benchmark`). Downshift: `QualityDownshift` over the frame times (while `monitoring`); one step
-## down per trigger, never up on its own, and recorded as the new auto tier. While a match is bound (`bind_live`)
+## down per trigger and never up on its own within the session (`_cap`; not saved, the next session re-selects). While a match is bound (`bind_live`)
 ## the tier is bounded by the one the pools were allocated for, so a live settings change only ever lowers; the
 ## full choice applies at the next match. 06 owns the settings UI: it calls `apply_prefs` / `set_preference`.
 
@@ -32,6 +32,7 @@ var bench: QualityBenchmarkDef = QualityBenchmarkDef.new()   ## ContentDB.qualit
 var monitor: QualityDownshift = QualityDownshift.new()
 
 var _targets: QualityTargets = null
+var _cap: int = -1            ## session ceiling set by a downshift (never raised by auto), -1 = none
 var _alloc: int = -1          ## tier index the bound match allocated for, -1 = none bound
 var _idx: int = -1
 
@@ -90,6 +91,7 @@ func apply_prefs(prefs: Dictionary) -> void:
 	if preference != PREF_AUTO and index_of(preference) < 0:
 		preference = PREF_AUTO
 	auto_tier = StringName(str(prefs.get(KEY_AUTO, auto_tier)))
+	_cap = -1
 	_select(REASON_SETTING)
 
 
@@ -103,6 +105,7 @@ func set_preference(id: StringName) -> void:
 	if id != PREF_AUTO and index_of(id) < 0:
 		return
 	preference = id
+	_cap = -1   # an explicit user choice lifts the session ceiling
 	_select(REASON_SETTING)
 
 
@@ -132,14 +135,13 @@ func step(delta: float) -> bool:
 	return downshift()
 
 
-## One step down (no-op at LOW). The result becomes the auto tier so the next session starts there.
+## One step down (no-op at LOW), for this session only (`_cap`).
 func downshift() -> bool:
 	if _idx <= 0:
 		monitor.rearm(monitor.target_fps)
 		return false
 	downshifts += 1
-	if preference == PREF_AUTO:
-		auto_tier = tiers[_idx - 1].id
+	_cap = _idx - 1   # this session only: `quality_auto_tier` is untouched, the next session selects afresh (03 s13)
 	_apply_index(_idx - 1, REASON_DOWNSHIFT)
 	return true
 
@@ -151,6 +153,8 @@ func _on_benchmark_finished(p90_ms: float, _n: int, b: QualityBenchmark) -> void
 
 func _select(reason: StringName) -> void:
 	var i: int = _resolve()
+	if _cap >= 0:
+		i = mini(i, _cap)
 	if _alloc >= 0:
 		i = mini(i, _alloc)
 	_apply_index(i, reason)
@@ -169,8 +173,8 @@ func _apply_index(i: int, reason: StringName) -> void:
 	current = tiers[_idx]
 	budget = QualityBudget.from_dict(current.raw)
 	var sun: DirectionalLight3D = _targets.sun if _targets != null else null
-	var _scale: float = QualityApplier.apply_engine(current, probe, viewport, sun)
+	var _scale: float = QualityApplier.apply_engine(current, probe, viewport, sun, tiers)
 	if _targets != null:
 		QualityLive.apply(current, _targets)
-	monitor.rearm(roundi(Def.num(current.raw.get("target_fps", 60))))
+	monitor.rearm(QualityApplier.target_fps_for(current, probe))
 	tier_changed.emit(current, reason)

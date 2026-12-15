@@ -4,10 +4,12 @@ class_name QualityApplier extends RefCounted
 ## builds, caps, pools, particles, trails) go through `QualityLive`. The physics tick never changes (it is the sim
 ## protocol constant), so nothing here touches `physics_ticks_per_second`. Every number is read from the tier def.
 
+const MOBILE_FPS: int = 30     ## 06 s9.3 / 01 s8.2: Android caps at 30 (60 optional on HIGH, a settings choice)
+
 
 
 ## Applies `tier` to `viewport` and `sun` (either may be null) and the engine frame cap. Returns the 3D scale used.
-static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Viewport, sun: DirectionalLight3D) -> float:
+static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Viewport, sun: DirectionalLight3D, tiers: Array[QualityTierDef] = []) -> float:
 	var raw: Dictionary = tier.raw
 	var scale: float = Def.num(raw.get("scaling_3d_scale", 1.0))
 	if viewport != null:
@@ -16,9 +18,9 @@ static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Vi
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		viewport.scaling_3d_scale = scale
 		viewport.msaa_3d = msaa_of(roundi(Def.num(raw.get("msaa_samples", 0))))
-		viewport.mesh_lod_threshold = lod_threshold(raw, probe)
+		viewport.mesh_lod_threshold = lod_threshold(raw, probe, tiers)
 	apply_shadows(raw.get("sun_shadows", {}), sun)
-	Engine.max_fps = roundi(Def.num(raw.get("max_fps", 0)))
+	Engine.max_fps = max_fps_for(tier, probe)
 	if Engine.max_fps == 0:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	return scale
@@ -32,11 +34,29 @@ static func msaa_of(samples: int) -> Viewport.MSAA:
 	return Viewport.MSAA_DISABLED
 
 
-## 07 s4.6 `threshold_pixels`: per platform, so MEDIUM carries a `_deck` value used on the Deck.
-static func lod_threshold(raw: Dictionary, probe: QualityProbe) -> float:
+## 07 s4.6 `threshold_pixels` is per platform, not per tier (03 s13, R0 C2-29): the HIGH row's value (1.0) on PC and
+## Deck, the LOW row's value (3.0) on mobile and web builds. With no `tiers` list the tier's own value is used.
+static func lod_threshold(raw: Dictionary, probe: QualityProbe, tiers: Array[QualityTierDef] = []) -> float:
+	if tiers.size() >= 2:
+		var row: Dictionary = tiers[0].raw if (probe.is_phone() or probe.is_web) else tiers[tiers.size() - 1].raw
+		return Def.num(row.get("lod_threshold_pixels", 1.0))
 	if probe.is_deck and raw.has("lod_threshold_pixels_deck"):
 		return Def.num(raw.get("lod_threshold_pixels_deck", 1.0))
 	return Def.num(raw.get("lod_threshold_pixels", 1.0))
+
+
+## `Engine.max_fps`: the tier's cap, but a phone never exceeds MOBILE_FPS (06 s9.3, 01 s8.2: 30 fps stable on mobile).
+static func max_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int:
+	var cap: int = roundi(Def.num(tier.raw.get("max_fps", 0)))
+	if probe.is_phone():
+		return MOBILE_FPS if cap == 0 else mini(cap, MOBILE_FPS)
+	return cap
+
+
+## The frame rate the downshift measures against: the tier target, capped at MOBILE_FPS on a phone.
+static func target_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int:
+	var t: int = roundi(Def.num(tier.raw.get("target_fps", 60)))
+	return mini(t, MOBILE_FPS) if probe.is_phone() else t
 
 
 ## `shadows` is the tier's `sun_shadows` block: off, or map size / splits / max distance (HIGH, PC only).
