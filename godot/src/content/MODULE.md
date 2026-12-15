@@ -117,7 +117,7 @@ class_name QualityBenchmarkDef extends Def     # TA-31: quality_tiers.json `benc
 var duration_s: float; var chunk_count: int; var chunk_depth: int; var icon_count: int; var builds_per_frame: int; var warmup_frames: int
 var p90_high_ms: float; var p90_medium_ms: float; var p90_high_phone_ms: float; var min_cores_high: int
 var downshift_window_s: float; var downshift_over_factor: float; var downshift_sustain_s: float
-static func from_dict(d: Dictionary) -> QualityBenchmarkDef
+static func from_dict(d: Dictionary) -> QualityBenchmarkDef   # block optional, field defaults apply when absent (R0 A-190)
 class_name OrderRulesDef extends Def
 static func from_dict(d: Dictionary) -> OrderRulesDef
 class_name AssistDef extends Def

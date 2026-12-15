@@ -23,8 +23,7 @@
     }
   },
   "required": [
-    "quality_tiers",
-    "benchmark"
+    "quality_tiers"
   ],
   "$defs": {
     "id": {
@@ -425,7 +424,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 64,
-          "$comment": "03 s13 selection input OS.get_processor_count(): below this at most MEDIUM"
+          "$comment": "03 s13 names OS.get_processor_count() as a selection input without a threshold; 4 is provisional (R0 A-190)"
         },
         "downshift": {
           "type": "object",

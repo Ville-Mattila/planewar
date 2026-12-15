@@ -1,5 +1,5 @@
 {
-  "_doc": "03 s13 quality tiers table (LOW / MEDIUM / HIGH, R0 C2-29, R0 B.9 A-22, TA-47). Knobs that 03 s13 defers to 07 (particle quads, explosion lights, puff cap) cite 07 s6 tier scaling; the LOD threshold cites 07 s4.6 as 03 s13 does. Selection and downshift are app/presentation behaviour (TA-31), not data.",
+  "_doc": "03 s13 quality tiers table (LOW / MEDIUM / HIGH, R0 C2-29, R0 B.9 A-22, TA-47). Knobs that 03 s13 defers to 07 (particle quads, explosion lights, puff cap) cite 07 s6 tier scaling; the LOD threshold cites 07 s4.6 as 03 s13 does. Selection and downshift behaviour is app code (TA-31); its thresholds are the optional `benchmark` block (R0 A-190).",
   "quality_tiers": [
     {
       "id": "low",
@@ -115,7 +115,7 @@
     }
   ],
   "benchmark": {
-    "_doc": "06 s9.3 p90 rule (R0 C2-29): the one benchmark is 03 s13's 2 s micro-benchmark (build 20 depth-5 chunks, render 400 icon instances) inside the pre-warm window; p90 < 12 ms HIGH, < 22 ms MEDIUM, else LOW, phones HIGH only below 10 ms; 03 s13 platform caps (fewer than 4 cores: at most MEDIUM); warm-up frames drop shader-compile hitches; builds_per_frame is the LOW tier rate. Downshift: 03 s13 (rolling 10 s average frame time over target by 25 percent for 20 s, one step down).",
+    "_doc": "06 s9.3 p90 rule (R0 C2-29): the one benchmark is 03 s13's 2 s micro-benchmark (build 20 depth-5 chunks, render 400 icon instances) inside the pre-warm window; p90 < 12 ms HIGH, < 22 ms MEDIUM, else LOW, phones HIGH only below 10 ms; min_cores_high 4 is provisional: 03 s13 names OS.get_processor_count() as an input but gives no threshold (R0 A-190, owner to confirm); warm-up frames drop shader-compile hitches; builds_per_frame is the LOW tier rate. Downshift: 03 s13 (rolling 10 s average frame time over target by 25 percent for 20 s, one step down).",
     "duration_s": 2.0,
     "chunk_count": 20,
     "chunk_depth": 5,
