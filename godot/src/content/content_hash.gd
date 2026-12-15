@@ -5,6 +5,7 @@ class_name ContentHash extends RefCounted
 
 const EXCLUDED_FILES: PackedStringArray = ["sfx.json", "vfx_prewarm.json", "chat_filter.json"]
 const STRIPPED_KEYS: PackedStringArray = ["presentation", "_doc"]
+const BOM_CODE: int = 0xFEFF
 const MAX_SAFE: float = 9007199254740992.0  # 2^53
 
 
@@ -15,8 +16,7 @@ static func hash_texts(files: Dictionary) -> PackedByteArray:
 	var parts: Array[String] = []
 	for n: String in names:
 		var text: String = str(files[n])
-		if text.begins_with("\ufeff"):
-			text = text.substr(1)
+		text = strip_bom(text)
 		var parsed: Variant = JSON.parse_string(text)
 		if parsed == null:
 			return PackedByteArray()
@@ -34,14 +34,24 @@ static func hash_texts(files: Dictionary) -> PackedByteArray:
 static func first_bad(files: Dictionary) -> String:
 	for n: String in included_names(files.keys()):
 		var text: String = str(files[n])
-		if text.begins_with("\ufeff"):
-			text = text.substr(1)
+		text = strip_bom(text)
 		var parsed: Variant = JSON.parse_string(text)
 		if parsed == null:
 			return "%s: does not parse (%d chars, starts %s)" % [n, text.length(), text.left(24).c_escape()]
 		if canonical(parsed).is_empty():
 			return "%s: holds an unsupported number" % n
 	return ""
+
+
+## True when the text starts with U+FEFF. Compared by code unit: `begins_with` with a BOM needle matched every text on
+## web release exports and cut the opening brace off each def file (APP-01 web smoke).
+static func starts_with_bom(text: String) -> bool:
+	return text.length() > 0 and text.unicode_at(0) == BOM_CODE
+
+
+## The text without a leading BOM.
+static func strip_bom(text: String) -> String:
+	return text.substr(1) if starts_with_bom(text) else text
 
 
 static func included_names(names: Array) -> PackedStringArray:

@@ -108,3 +108,11 @@ func test_bom_is_stripped_only_when_present_and_a_leading_brace_is_never_dropped
 	assert_array(ContentHash.hash_texts(files)).is_equal(ContentHash.hash_texts(files_bom))
 	assert_int(ContentHash.hash_texts(files).size()).is_equal(32)
 	assert_str(ContentHash.first_bad({"a.json": "\n  {\"x\": 1}"})).is_empty()
+
+
+func test_strip_bom_by_code_unit() -> void:
+	assert_bool(ContentHash.starts_with_bom("\ufeff{}")).is_true()
+	assert_bool(ContentHash.starts_with_bom("{}")).is_false()
+	assert_bool(ContentHash.starts_with_bom("")).is_false()
+	assert_str(ContentHash.strip_bom("\ufeff{}")).is_equal("{}")
+	assert_str(ContentHash.strip_bom("{}")).is_equal("{}")
