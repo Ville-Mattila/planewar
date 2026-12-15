@@ -37,6 +37,7 @@ func before_test() -> void:
 func after_test() -> void:
 	Saves.simulate_unavailable = false
 	Engine.time_scale = 1.0
+	Engine.max_fps = 0
 	var _e: Error = DirAccess.remove_absolute(PATH)
 	var _s: Error = DirAccess.remove_absolute(SETTINGS)
 
@@ -104,6 +105,7 @@ func test_boot_loads_binds_and_applies_the_settings() -> void:
 	assert_float(Engine.time_scale).is_equal_approx(0.75, 0.001)
 	App.offline_match = false
 	Engine.time_scale = 1.0
+	Engine.max_fps = 0
 
 
 func test_only_a_quality_tier_write_calls_apply_prefs_so_a_downshift_survives_other_saves() -> void:
@@ -175,3 +177,13 @@ func test_the_browser_activation_answer_may_be_a_bool_or_a_number() -> void:
 		await _flow.run(_window)
 		assert_that(_next).is_equal(ScreenId.START_GATE)
 	WebBridge.reset_seams()
+
+
+func test_a_tier_change_reapplies_the_users_fps_cap_through_the_production_hook() -> void:
+	await _flow.run(_window)
+	var _a: bool = _flow.settings.set_value(&"fps_cap", "30")
+	var q: QualityManager = _flow.quality
+	var tier_cap: int = QualityApplier.max_fps_for(q.current, q.probe)
+	Engine.max_fps = 999   # what a tier change would leave behind
+	_flow._on_tier_changed(q.current, &"test")
+	assert_int(Engine.max_fps).is_equal(SettingsApplier.effective_fps("30", tier_cap))

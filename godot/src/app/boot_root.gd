@@ -5,6 +5,9 @@ class_name BootRoot extends Node
 
 signal main_menu_shown(ms_since_start: int)
 
+## Screens opened from the pause menu keep the match's speed (B4).
+const PAUSE_SCREENS: Array[StringName] = [ScreenId.PAUSE, ScreenId.SETTINGS, ScreenId.SAVE_LOAD]
+
 var flow: ScreenFlow = null
 var boot: BootFlow = null
 var marker_sink: Callable = Callable()   ## test seam: Callable(line: String); default is the web console
@@ -48,7 +51,9 @@ func _on_finished(next: StringName, args: Dictionary) -> void:
 
 
 func _on_screen_changed(id: StringName, _args: Dictionary) -> void:
-	if id != ScreenId.MATCH and id != ScreenId.PAUSE:   # menus, loading, online: full speed
+	if id == ScreenId.MATCH and App.offline_match and App.settings != null:
+		SettingsApplier.apply_game_speed(App.settings.snapshot(), true)   # back from pause Settings: the new speed
+	elif not (App.offline_match and PAUSE_SCREENS.has(id)) and id != ScreenId.MATCH:   # menus, loading, online: full speed
 		App.offline_match = false
 		SettingsApplier.apply_game_speed({}, false)
 	if id != ScreenId.MAIN_MENU:

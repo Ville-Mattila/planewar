@@ -56,6 +56,7 @@ static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> v
 
 - B1 (APP-01): boot order is prefs -> WebGL2 check (web with no adapter = ERROR_NO_WEBGL2) -> `ContentDB.load_all_async` -> `QualityManager` (selected from the stored prefs, published on `App`) -> pre-warm window (every `VfxPrewarm.load_list()` effect spawned once, then the 2 s benchmark only while `needs_benchmark()`, verdict persisted) -> hand-off by `BootRoute`: web without `navigator.userActivation.hasBeenActive` -> START_GATE; first run -> AGE_GATE; else MAIN_MENU. After the age prompt: LOADING with Mission 1 (`content/campaign/m01_*.json`) when one exists, else MAIN_MENU (`AGE_GATE -> MAIN_MENU` is an APP-01 edge). Storage blocked = WARN_STORAGE banner and no first run (nothing could remember the age answer; the empty band is the most restricted for UX-35). Entering MAIN_MENU on web logs `BootFlow.MENU_MARKER` once.
 - B2: boot builds `SettingsModel` (load_file, bind(quality, null), `SettingsApplier.apply(snapshot())`); `apply_prefs` runs at bind and only when `quality_tier` changes (S4), so a downshift survives other saves.   B3: `ScreenHost.handle_back` is false while the host pops (`pop_via`), so a ui screen's own `handle_back -> back_requested` pops exactly once.
+- B4: while `App.offline_match` is set, PAUSE, SETTINGS and SAVE_LOAD keep the match's `Engine.time_scale`; entering MATCH re-applies `game_speed` (a pause-Settings change takes effect on return); any other screen resets to 1.0 and clears the flag.
 
 ## Test entry points
 

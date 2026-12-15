@@ -112,3 +112,32 @@ func test_game_speed_applies_on_an_offline_match_start_and_resets_for_any_other_
 	assert_float(Engine.time_scale).is_equal_approx(1.0, 0.001)
 	App.settings = old
 	var _r: Error = DirAccess.remove_absolute("user://test_settings_applier.cfg")
+
+
+func test_pause_settings_keep_the_match_speed_and_a_changed_speed_applies_on_return() -> void:
+	var settings: SettingsModel = SettingsModel.new("user://test_settings_applier2.cfg")
+	var _w: bool = settings.set_value(&"game_speed", "75")
+	var old: SettingsStore = App.settings
+	App.settings = settings
+	var root: BootRoot = auto_free(BootRoot.new()) as BootRoot
+	root.auto_run = false
+	add_child(root)
+	App.offline_match = true
+	Engine.time_scale = 0.75
+	for id: StringName in [ScreenId.PAUSE, ScreenId.SETTINGS, ScreenId.PAUSE, ScreenId.SAVE_LOAD, ScreenId.PAUSE, ScreenId.MATCH]:
+		root.flow.screen_changed.emit(id, {})
+		assert_float(Engine.time_scale).is_equal_approx(0.75, 0.001)
+	root.flow.screen_changed.emit(ScreenId.PAUSE, {})
+	root.flow.screen_changed.emit(ScreenId.SETTINGS, {})
+	var _c: bool = settings.set_value(&"game_speed", "100")   # changed in pause Settings
+	root.flow.screen_changed.emit(ScreenId.PAUSE, {})
+	root.flow.screen_changed.emit(ScreenId.MATCH, {})
+	assert_float(Engine.time_scale).is_equal_approx(1.0, 0.001)
+	var _d: bool = settings.set_value(&"game_speed", "75")
+	root.flow.screen_changed.emit(ScreenId.MATCH, {})
+	assert_float(Engine.time_scale).is_equal_approx(0.75, 0.001)
+	root.flow.screen_changed.emit(ScreenId.MAIN_MENU, {})
+	assert_bool(App.offline_match).is_false()
+	assert_float(Engine.time_scale).is_equal_approx(1.0, 0.001)
+	App.settings = old
+	var _r: Error = DirAccess.remove_absolute("user://test_settings_applier2.cfg")

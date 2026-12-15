@@ -89,7 +89,7 @@ func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray:
 		if not f.ends_with(".json"):
 			continue
 		var text: String = FileAccess.get_file_as_string(root.path_join(f))
-		var parsed: Variant = JSON.parse_string(text)
+		var parsed: Variant = JSON.parse_string(ContentHash.strip_bom(text))
 		if parsed == null or ContentHash.canonical(parsed).is_empty():
 			var _a: bool = bad.push_back(f)
 			Log.error(&"boot", "def file %s does not parse or holds an unsupported number (%d bytes, starts %s)" % [f, text.length(), text.left(24).c_escape()])
