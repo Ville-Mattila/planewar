@@ -10361,6 +10361,9 @@
       "godot/src/ui/MODULE.md",
       "PR #284"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 288,
+    "notes": "screenshots verified by orchestrator; nits: ladder label offset to hud.json"
   }
 ]
