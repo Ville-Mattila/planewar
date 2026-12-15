@@ -4978,7 +4978,8 @@
       " 01 ADR-13",
       " 06 UX-35"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from APP-01 (#303) review: an unknown or empty age band (the age prompt is skipped while web storage is blocked) is treated as under 13 everywhere the band gates something, with a test; the age prompt links the privacy policy and terms; add APP-01's four ScreenId edges (AGE_GATE->MAIN_MENU, MAIN_MENU->ABOUT, SETTINGS->ACCOUNT, SETTINGS->PROFILE) to the 06 s8 screen diagram"
   },
   {
     "id": "UX-42",
