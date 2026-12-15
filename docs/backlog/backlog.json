@@ -2738,7 +2738,10 @@
       "05 s7.4-7.5",
       " 05 AI-25"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 296,
+    "notes": "economy manager; vanguard_rush solar step removed"
   },
   {
     "id": "AI-26",
@@ -2756,7 +2759,7 @@
       " 05 AI-26"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd (raids and sieges per bot) after the muster change"
+    "acceptance_append": "; R0 A-183 (PM-12): rosters are BotProfileDef.rosters on the bot_profiles rows (R0 B.1, A-5), typed by content; no new top-level block in bot_profiles.json and no new ContentSet.bot_blocks key; R0 A-184 (Architect ruling PR #272): once the production manager closes deficits from BotProfileDef.rosters, AI-26 sets military.muster to {} in bot_profiles.json (a value change; no muster key or schema property is removed or renamed, 10 s4.1) and a test asserts MilitaryManager issues no PRODUCE with the shipped file; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd (raids and sieges per bot) after the muster change; from AI-25 (#296): 05's second Outpost toward a pole, as an ExpansionJob rule after the first Outpost, in 05 s7.5 spending order; test: a solo bot past 10:00 places it"
   },
   {
     "id": "AI-27",
@@ -2842,7 +2845,7 @@
       " 05 AI-30"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.23 A-118 (AI-17 review Q4): ai_tick gains a raid-over-a-base case (about 20 towers, 30 enemy ships inside range) and the TEST-04 A/B a tower scenario; from the numbers AI-30 decides whether the tower brain's first candidate pass needs a cap (for example nearest K by the near_built distance), filing a sim_ai follow-up if yes or recording the measurement and 'no cap' if no; no cap is required before AI-30"
+    "acceptance_append": "; R0 B.23 A-118 (AI-17 review Q4): ai_tick gains a raid-over-a-base case (about 20 towers, 30 enemy ships inside range) and the TEST-04 A/B a tower scenario; from the numbers AI-30 decides whether the tower brain's first candidate pass needs a cap (for example nearest K by the near_built distance), filing a sim_ai follow-up if yes or recording the measurement and 'no cap' if no; no cap is required before AI-30; from AI-25 (#296) review: CI whole Commander think after the 5:00 hand-over is mean 383-447 us, p95 585-608 us against the 0.7 ms row (about 15 % headroom); about 300 us of that is AI-25's economy plus a per-think BuildPlanner reload, so cache the planner and report the Commander think p95 in ai_tick"
   },
   {
     "id": "AI-32",
@@ -10433,6 +10436,7 @@
       "godot/src/ui/rts/MODULE.md",
       "docs/06-platforms-input-ux.md s5"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; MatchView/dev_match calls EconomyManager.set_sun with the moving sun direction (AI-25 assumed a fixed sun)"
   }
 ]
