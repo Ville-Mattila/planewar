@@ -34,6 +34,8 @@ var defs: NetDefs = NetDefs.new()
 var terrain: Terrain = null
 var _possessor: PackedByteArray = PackedByteArray()
 var _possessor_gen: PackedInt32Array = PackedInt32Array()
+var _dome_last: PackedFloat32Array = PackedFloat32Array()   ## per roster index: the last dome charge seen from a held byte (NET-66), -1 none
+var _dome_gen: PackedInt32Array = PackedInt32Array()
 
 
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void:
@@ -45,6 +47,8 @@ func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void:
 	var _a: int = _possessor.resize(Roster.CAPACITY)
 	_possessor.fill(NONE)
 	var _b: int = _possessor_gen.resize(Roster.CAPACITY)
+	var _c: int = _dome_last.resize(Roster.CAPACITY) | _dome_gen.resize(Roster.CAPACITY)
+	_dome_last.fill(-1.0)
 
 
 ## Defs (gravity and barrel tables, radii, hp) and the map's terrain; the decoder's gravity, dt and barrel table follow.
@@ -54,7 +58,7 @@ func bind(net_defs: NetDefs, map_terrain: Terrain) -> void:
 	decoder.gravity = defs.gravity
 	decoder.dt = 1.0 / float(defs.tick_hz)
 	decoder.gravity_def = defs.gravity_def
-	decoder.barrel_def = defs.barrel_def
+	decoder.barrel_def = defs.held_def
 	pose.gravity = defs.gravity
 	pose.dt = decoder.dt
 	pose.gravity_def = defs.gravity_def
@@ -287,7 +291,32 @@ func service_state(id: int) -> int:
 func barrel_elevation(id: int) -> float:
 	var i: int = index_of(id)
 	var f: BaselineFrame = pose.frame()
-	return defs.barrel_rad(roster.def_of(i), f.barrel[i]) if i >= 0 and f != null else 0.0
+	return defs.barrel_rad(roster.def_of(i), f.barrel[i]) if i >= 0 and f != null and defs.barrel_def[roster.def_of(i)] != 0 else 0.0
+
+
+## NET-66: a dome def's charge / cap (0..1) from its tier-A byte (within 1 / 255 of the sim); 0.0 when flags bit 6 ("shield up",
+## ClassFlags) is clear, for a collapsed / removed dome and for any entity without a dome. Bit 6 up with no byte held (tier B / C,
+## after a KEYFRAME) reads the last charge this view saw from a byte (or 1.0 when none) with `field_unknown` true (NetUnknown).
+func shield01(id: int) -> float:
+	var i: int = index_of(id)
+	var d: int = roster.def_of(i) if i >= 0 else -1
+	if i < 0 or not defs.valid(d) or defs.dome[d] == 0 or (flags_byte(i) & Codec.FLAG_CLASS_BIT) == 0:
+		return 0.0
+	var f: BaselineFrame = pose.frame()
+	if _dome_gen[i] != roster.generation_of(i):
+		_dome_gen[i] = roster.generation_of(i)
+		_dome_last[i] = -1.0
+	if f != null and f.barrel[i] != 0:
+		_dome_last[i] = defs.barrel_rad(d, f.barrel[i])
+	return _dome_last[i] if _dome_last[i] >= 0.0 else 1.0
+
+
+## NET-66: the Ore of a live wreck from its hp byte (the sim's wreck hp is the Ore, `hp01` = Ore / the from-def hp, clamped) x the
+## from-def hp: within one hp quantum, saturating at the from-def hp; 0.0 for any other entity or a dead id.
+func wreck_ore(id: int) -> float:
+	var i: int = index_of(id)
+	var d: int = roster.def_of(i) if i >= 0 else -1
+	return hp01(id) * defs.hp[d] if i >= 0 and defs.valid(d) and defs.kind_of(d, i) == K_WRECK else 0.0
 
 
 func incoming_rockets(id: int) -> int: return NetOwnReads.incoming_rockets(self, id)

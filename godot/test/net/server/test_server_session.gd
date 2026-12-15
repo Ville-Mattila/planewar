@@ -205,6 +205,7 @@ func test_a_recording_gets_the_ticks_straight_line_shots() -> void:
 		rig.step()
 	var file: PackedByteArray = writer.finish(PackedByteArray([1]), w.tick())
 	var r: ReplayReader = ReplayReader.new(WorldTestKit.content().rules.gravity, 30)
+	r.decoder.barrel_def = NetDefs.new(WorldTestKit.content()).held_def      # the def-gated byte of barrel and dome defs (NET-66): the reader has no defs of its own
 	assert_int(r.open_bytes(file)).is_equal(ReplayFormat.Status.OK)
 	var shots: int = 0
 	var ft: int = r.next_frame()
