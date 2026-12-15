@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 const SURFACE: Vector3 = Vector3(0.0, 0.0, Sphere.PLANET_RADIUS)
 
 var _pool: VfxPool
+var _by_look: Dictionary = {}   ## buffer-row look key -> effect id (built once)
 
 
 func before_test() -> void:
@@ -45,16 +46,25 @@ func test_caps_hold_for_every_id_under_spam() -> void:
 		assert_int(_pool.live_of(StringName(id))).is_less_equal(VfxBudget.cap(StringName(id)))
 
 
-## Quads of the visible effect nodes, recounted from their shared per-id material (independent of `live_quads()`).
+## (shape, tint, intensity, life, size) of an effect id: the look the batch instance buffer carries (spawned at scale 1).
+func _key(shape: int, tint: Color, intensity: float, life: float, size: float) -> String:
+	return "%d|%s|%.3f|%.3f|%.2f" % [shape, tint.to_html(false), intensity, life, size]
+
+
+## Quads of the live instances, recounted from the batches' instance buffers (independent of `live_quads()`).
 func _recount(pool: VfxPool) -> int:
-	var by_material: Dictionary = {}
-	for id: String in VfxCatalog.ids():
-		by_material[pool.material_for(StringName(id))] = StringName(id)
+	if _by_look.is_empty():
+		for id: String in VfxCatalog.ids():
+			var sid: StringName = StringName(id)
+			var k: String = _key(VfxCatalog.shape(sid), VfxCatalog.color(sid), VfxCatalog.intensity(sid), VfxCatalog.life_s(sid), VfxCatalog.size_m(sid))
+			assert_bool(_by_look.has(k)).is_false()   # every catalog id is told apart by its buffer row
+			_by_look[k] = sid
 	var total: int = 0
-	for c: Node in pool.get_children():
-		var n: MeshInstance3D = c as MeshInstance3D
-		if n != null and n.visible:
-			total += VfxBudget.quads(by_material[n.material_override])
+	for shape: int in pool.get_child_count():
+		var batch: VfxBatch = pool.get_child(shape) as VfxBatch
+		for i: int in batch.count:
+			var cu: Color = batch.custom_of(i)
+			total += VfxBudget.quads(_by_look[_key(shape, batch.color_of(i), cu.a, cu.g, batch.transform_of(i).basis.y.length())])
 	return total
 
 
@@ -102,14 +112,18 @@ func test_span_stretches_between_two_points() -> void:
 	var a: Vector3 = SURFACE
 	var b: Vector3 = SURFACE + Vector3(0.0, 0.0, 100.0)
 	assert_bool(_pool.spawn_span(&"vfx_rail_beam", a, b, 2.0)).is_true()
-	var node: MeshInstance3D = _pool.get_child(0) as MeshInstance3D
-	assert_float(node.global_transform.origin.distance_to((a + b) * 0.5)).is_less(0.001)
-	assert_float(node.transform.basis.z.length()).is_equal_approx(100.0, 0.01)
-	assert_float(node.transform.basis.x.length()).is_equal_approx(2.0, 0.01)
+	var batch: VfxBatch = _pool.get_child(VfxCatalog.shape(&"vfx_rail_beam")) as VfxBatch
+	assert_int(batch.count).is_equal(1)
+	var xf: Transform3D = batch.transform_of(0)
+	assert_float(xf.origin.distance_to((a + b) * 0.5)).is_less(0.001)
+	assert_float(xf.basis.z.length()).is_equal_approx(100.0, 0.01)
+	assert_float(xf.basis.x.length()).is_equal_approx(2.0, 0.01)
+	assert_float(batch.custom_of(0).b).is_equal(VfxPool.MODE_SPAN)   # the shader leaves a span's basis alone
 	_pool.update(0.1)
-	assert_float(node.transform.basis.z.length()).is_equal_approx(100.0, 0.01)
+	assert_float(batch.transform_of(0).basis.z.length()).is_equal_approx(100.0, 0.01)
 	_pool.update(0.2)
-	assert_bool(node.visible).is_false()
+	assert_int(batch.count).is_equal(0)
+	assert_int(_pool.active_count()).is_equal(0)
 
 
 func test_weapon_vfx_spawn_the_listed_effects() -> void:
