@@ -7,6 +7,8 @@ var map_id: StringName = &"cradle"
 var seed_value: int = 1
 var mode: StringName = &"skirmish"
 var caps_profile: StringName = &""
+var sun_period_s: float = 0.0     ## UX-69: 0 = the fixed +Z sun; > 0 = a moving sun (custom / campaign), MatchRules.sun_period_s
+var sun_phase_deg: float = 0.0
 var local_slot: int = 0
 var slots: Array[MatchSlot] = []
 
@@ -38,7 +40,7 @@ func to_dict() -> Dictionary:
 	for s: MatchSlot in slots:
 		list.append(s.to_dict())
 	return {"map_id": String(map_id), "seed": seed_value, "mode": String(mode), "caps_profile": String(caps_profile),
-			"local_slot": local_slot, "slots": list}
+			"local_slot": local_slot, "sun_period_s": sun_period_s, "sun_phase_deg": sun_phase_deg, "slots": list}
 
 
 static func from_dict(d: Dictionary) -> MatchSetup:
@@ -48,6 +50,8 @@ static func from_dict(d: Dictionary) -> MatchSetup:
 	m.mode = StringName(str(d.get("mode", "skirmish")))
 	m.caps_profile = StringName(str(d.get("caps_profile", "")))
 	m.local_slot = d.get("local_slot", 0)
+	m.sun_period_s = d.get("sun_period_s", 0.0)
+	m.sun_phase_deg = d.get("sun_phase_deg", 0.0)
 	var raw: Variant = d.get("slots", [])
 	if raw is Array:
 		var list: Array = raw
