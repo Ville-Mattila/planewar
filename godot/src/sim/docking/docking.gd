@@ -8,6 +8,10 @@ class_name Docking extends RefCounted
 ## ORDER_DONE) after the ship's SERVICED and after its LAUNCHED (R0 B.34 A-167, D15). State (S4, economy section, format
 ## 13): the queue, the per-ship service record, `LandingLog`, `PilotTrack`. No Nodes, signals or RNG; constants from defs only.
 
+const _PAD_NONE: int = 0
+const _PAD_SERVICE: int = 1
+const _PAD_LAUNCH: int = 2
+
 var queue: PadQueue
 var service: PadService
 var landings: LandingLog
@@ -168,10 +172,6 @@ func _serve_docked(dt: float) -> void:
 	_release_orphans()
 	service.open()
 	var links: PackedInt32Array = _store.link
-	var did: PackedInt32Array = _store.def_id
-	var flags: PackedByteArray = _store.flags
-	var pad_r: PackedFloat32Array = _defs.pad_radius_by_def
-	var yard: PackedByteArray = _defs.launch_pad_by_def
 	var hold_on: bool = _hold_ticks > 0 and _inputs != null
 	var thrust: PackedFloat64Array = _inputs.e_thrust if hold_on else PackedFloat64Array()
 	var hold: PackedFloat32Array = _store.timer_b if hold_on else PackedFloat32Array()   # one copy-on-write when a hold is written
@@ -183,9 +183,8 @@ func _serve_docked(dt: float) -> void:
 		if s < 0:
 			continue
 		var p: int = links[s] & EntityId.SLOT_MASK
-		var d: int = did[p]
-		var serves: bool = d < pad_r.size() and pad_r[d] > 0.0                  # PadQueries.serves; else GD-62: a launch pad
-		if (not serves and (d >= yard.size() or yard[d] == 0)) or (flags[p] & EntityStore.F_BUILDING) != 0:
+		var pad_kind: int = _pad_kind(p)
+		if pad_kind == _PAD_NONE:
 			continue
 		if hold_on:                                           # A-119: the launch hold, k ticks of thrust >= launch_thrust_min
 			if thrust[s] < _launch_min:
@@ -200,7 +199,7 @@ func _serve_docked(dt: float) -> void:
 					_launching[n_launch] = s
 					n_launch += 1
 					continue                                  # leaving: no service this tick
-		if not serves or _store.team[p] != _store.team[s]:
+		if pad_kind != _PAD_SERVICE or _store.team[p] != _store.team[s]:
 			continue                                          # a launch pad never serves (D10); GD-23: nor a neutral / enemy Relay pad
 		_serve_one(s, p, dt)
 	service.close()
@@ -208,6 +207,17 @@ func _serve_docked(dt: float) -> void:
 		_store.timer_b = hold
 	hold = PackedFloat32Array()
 	_after_close(n_launch)
+
+
+# Pad slot `p` of a docked ship: _PAD_SERVICE (a finished service pad, PadQueries.serves), _PAD_LAUNCH (a finished
+# `launch_pad` structure: the D13 hold only, GD-62), _PAD_NONE (neither, or still building).
+func _pad_kind(p: int) -> int:
+	var d: int = _store.def_id[p]
+	if (_store.flags[p] & EntityStore.F_BUILDING) != 0:
+		return _PAD_NONE
+	if d < _defs.pad_radius_by_def.size() and _defs.pad_radius_by_def[d] > 0.0:
+		return _PAD_SERVICE
+	return _PAD_LAUNCH if d < _defs.launch_pad_by_def.size() and _defs.launch_pad_by_def[d] != 0 else _PAD_NONE
 
 
 # After `close`: the RETURN completions (ORDER_DONE after every SERVICED of the pass), then the launches, which write the
