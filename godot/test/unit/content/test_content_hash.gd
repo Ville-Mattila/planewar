@@ -100,7 +100,7 @@ func test_first_bad_names_the_failing_file() -> void:
 
 func test_bom_is_stripped_only_when_present_and_a_leading_brace_is_never_dropped() -> void:
 	# web release exports collapsed the BOM source literal to "", so begins_with was always true and substr(1) ate the
-	# opening brace of every file (APP-01 web smoke). The escape form keeps the literal a real U+FEFF.
+	# opening brace of every file (APP-01 web smoke). The check compares the code unit, so no literal is involved.
 	var plain: String = "{\"x\": 1}"
 	var with_bom: String = "﻿" + plain
 	var files: Dictionary = {"a.json": plain}

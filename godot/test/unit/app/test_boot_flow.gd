@@ -95,10 +95,15 @@ func test_boot_loads_binds_and_applies_the_settings() -> void:
 	await _flow.run(_window)
 	assert_object(_flow.settings).is_not_null()
 	assert_object(App.settings).is_same(_flow.settings)
-	assert_float(Engine.time_scale).is_equal_approx(0.75, 0.001)
+	assert_float(Engine.time_scale).is_equal_approx(1.0, 0.001)   # the speed applies in an offline match only (A11Y-15)
 	assert_float(_window.get_window().content_scale_factor).is_greater_equal(1.0)
-	var _c: bool = _flow.settings.set_value(&"game_speed", "100")   # a later write re-applies
+	App.offline_match = true
+	var _c: bool = _flow.settings.set_value(&"game_speed", "100")   # a later write re-applies inside a match
 	assert_float(Engine.time_scale).is_equal_approx(1.0, 0.001)
+	var _d: bool = _flow.settings.set_value(&"game_speed", "75")
+	assert_float(Engine.time_scale).is_equal_approx(0.75, 0.001)
+	App.offline_match = false
+	Engine.time_scale = 1.0
 
 
 func test_only_a_quality_tier_write_calls_apply_prefs_so_a_downshift_survives_other_saves() -> void:

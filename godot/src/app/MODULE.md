@@ -18,7 +18,7 @@ must pass; <= 300 lines.
 
 ```gdscript
 # autoload: godot/src/app/app.gd (no class_name)
-var quality: QualityManager; var prefs: BootPrefs; var settings: SettingsStore   # set by BootFlow at the pre-warm window; null before and in tools
+var quality: QualityManager; var prefs: BootPrefs; var offline_match: bool; var settings: SettingsStore   # set by BootFlow at the pre-warm window; null before and in tools
 class_name ScreenId extends RefCounted     # 06 s8 flowchart ids and edges
 const BOOT: StringName; const START_GATE: StringName; const AGE_GATE: StringName; const MAIN_MENU: StringName
 const ONLINE: StringName; const ACCOUNT: StringName; const QUEUE: StringName; const SETUP_CUSTOM: StringName

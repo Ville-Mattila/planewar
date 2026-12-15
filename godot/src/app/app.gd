@@ -6,6 +6,7 @@ extends Node
 
 var quality: QualityManager = null
 var prefs: BootPrefs = null
+var offline_match: bool = false   ## true while an offline match runs: only then the game speed setting applies (A11Y-15)
 var settings: SettingsStore = null   # a SettingsModel at run time; typed as its ui base so the autoload does not pull the sim graph (exit leak, UX-65)
 
 

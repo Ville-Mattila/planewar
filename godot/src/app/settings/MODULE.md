@@ -31,9 +31,10 @@ func apply_locale() -> void
 # owns: godot/src/app/settings_applier.gd
 class_name SettingsApplier extends RefCounted
 const MIN_DB: float; const FPS_NONE: String; const SPEED_PERCENT: float; const VOLUME_BUSES: Dictionary[String, Array]
-static func apply(prefs: Dictionary, win: Window) -> void
+static func apply(prefs: Dictionary, win: Window, quality: QualityManager, offline_match: bool) -> void
 static func apply_text_scale(prefs: Dictionary, win: Window) -> float; static func apply_audio(prefs: Dictionary) -> void
-static func apply_fps(prefs: Dictionary) -> void; static func apply_game_speed(prefs: Dictionary) -> void
+static func apply_fps(prefs: Dictionary, quality: QualityManager) -> void; static func apply_game_speed(prefs: Dictionary, offline_match: bool) -> void
+static func effective_fps(user_cap: String, tier_cap: int) -> int   # min(user cap, tier cap); "none" = the tier's cap; re-applied on every tier change
 static func volume_db(bus: StringName, linear: float) -> float; static func game_speed(prefs: Dictionary) -> float
 ```
 

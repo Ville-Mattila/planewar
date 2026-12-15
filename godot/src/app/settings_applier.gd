@@ -16,11 +16,12 @@ const VOLUME_BUSES: Dictionary[String, Array] = {
 }
 
 
-static func apply(prefs: Dictionary, win: Window) -> void:
+## `offline_match`: the game speed applies only inside an offline match (A11Y-15); every other entry runs at 1.0.
+static func apply(prefs: Dictionary, win: Window, quality: QualityManager, offline_match: bool) -> void:
 	var _f: float = apply_text_scale(prefs, win)
 	apply_audio(prefs)
-	apply_fps(prefs)
-	apply_game_speed(prefs)
+	apply_fps(prefs, quality)
+	apply_game_speed(prefs, offline_match)
 
 
 static func apply_text_scale(prefs: Dictionary, win: Window) -> float:
@@ -44,14 +45,21 @@ static func apply_audio(prefs: Dictionary) -> void:
 				AudioServer.set_bus_volume_db(i, volume_db(bus, Def.num(prefs[key])))
 
 
-## A number caps `Engine.max_fps` (never above the tier's own cap); "none" leaves the tier's cap.
-static func apply_fps(prefs: Dictionary) -> void:
-	var v: String = str(prefs.get("fps_cap", FPS_NONE))
-	if v == FPS_NONE or not v.is_valid_int():
+## The effective `Engine.max_fps`: the smaller of the user's cap and the tier's own cap (0 = uncapped). "none" or an
+## unknown value leaves the tier's cap, so raising or removing the user cap takes effect and a downshift keeps it.
+static func effective_fps(user_cap: String, tier_cap: int) -> int:
+	if user_cap == FPS_NONE or not user_cap.is_valid_int() or user_cap.to_int() <= 0:
+		return tier_cap
+	var cap: int = user_cap.to_int()
+	return cap if tier_cap == 0 else mini(cap, tier_cap)
+
+
+## Recomputed on every settings write and on every tier change (`QualityManager.tier_changed`).
+static func apply_fps(prefs: Dictionary, quality: QualityManager) -> void:
+	if quality == null or quality.current == null:
 		return
-	var cap: int = v.to_int()
-	if Engine.max_fps == 0 or cap < Engine.max_fps:
-		Engine.max_fps = cap
+	var tier_cap: int = QualityApplier.max_fps_for(quality.current, quality.probe)
+	Engine.max_fps = effective_fps(str(prefs.get("fps_cap", FPS_NONE)), tier_cap)
 
 
 static func game_speed(prefs: Dictionary) -> float:
@@ -59,6 +67,6 @@ static func game_speed(prefs: Dictionary) -> float:
 	return v.to_float() / SPEED_PERCENT if v.is_valid_float() else 1.0
 
 
-static func apply_game_speed(prefs: Dictionary) -> void:
-	if prefs.has("game_speed"):
-		Engine.time_scale = game_speed(prefs)
+## `Engine.time_scale` follows the setting inside an offline match and is 1.0 everywhere else (menus, online).
+static func apply_game_speed(prefs: Dictionary, offline_match: bool) -> void:
+	Engine.time_scale = game_speed(prefs) if offline_match else 1.0

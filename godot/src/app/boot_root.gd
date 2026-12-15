@@ -48,6 +48,9 @@ func _on_finished(next: StringName, args: Dictionary) -> void:
 
 
 func _on_screen_changed(id: StringName, _args: Dictionary) -> void:
+	if id != ScreenId.MATCH and id != ScreenId.PAUSE:   # menus, loading, online: full speed
+		App.offline_match = false
+		SettingsApplier.apply_game_speed({}, false)
 	if id != ScreenId.MAIN_MENU:
 		return
 	var ms: int = Time.get_ticks_msec()

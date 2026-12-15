@@ -105,8 +105,9 @@ func _make_quality(window: Node) -> void:
 	settings = SettingsModel.new(settings_path)
 	var _l: Error = settings.load_file()
 	settings.bind(quality, null)   # quality_tier -> apply_prefs now and only when that setting changes (TA-31)
-	SettingsApplier.apply(settings.snapshot(), window.get_window())
+	SettingsApplier.apply(settings.snapshot(), window.get_window(), quality, App.offline_match)
 	var _c: int = settings.changed.connect(_on_setting_changed.bind(window))
+	var _t: int = quality.tier_changed.connect(_on_tier_changed)
 	App.quality = quality
 	App.prefs = prefs
 	App.settings = settings
@@ -138,7 +139,12 @@ func _prewarm(window: Node) -> void:
 
 ## Text scale, audio, fps cap and game speed follow every settings write; the tier is the model's own hook.
 func _on_setting_changed(_key: StringName, window: Node) -> void:
-	SettingsApplier.apply(settings.snapshot(), window.get_window())
+	SettingsApplier.apply(settings.snapshot(), window.get_window(), quality, App.offline_match)
+
+
+## A tier change (downshift, setting, benchmark) resets `Engine.max_fps` to the tier's cap; the user's cap is re-applied.
+func _on_tier_changed(_tier: QualityTierDef, _why: StringName) -> void:
+	SettingsApplier.apply_fps(settings.snapshot(), quality)
 
 
 func _user_activated() -> bool:
