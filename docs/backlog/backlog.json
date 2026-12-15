@@ -3833,7 +3833,10 @@
       "07 s5.1",
       " 07 ART-12"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-15",
+    "pr": 289,
+    "notes": "A-188 generate_lods per-asset override"
   },
   {
     "id": "ART-13",
