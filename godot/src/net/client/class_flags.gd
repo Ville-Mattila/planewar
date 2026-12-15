@@ -4,7 +4,7 @@ class_name ClassFlags
 ## set while the ship carries cargo or tows at least one wreck. Wreck: set while it is towed (the A-165 clause). Every other
 ## class leaves it clear. A client never reads the bit on a ship as TETHERED (a ferrying Hauler is not), only on a wreck;
 ## the TETHERED / UNTETHERED pairs are the source of `link` (NetSimView). Dome def (Shield Projector, Core): set while the dome is
-## up (`SimView.shield01 > 0`, NET-66), so a client reads `shield01` as 1.0 / 0.0 (the charge fraction is not replicated).
+## up (`SimView.shield01 > 0`, NET-66), the gate for the dome charge byte NetSimView.shield01 reads (the charge itself is the def-gated tier-A byte).
 ## Static, allocation-free.
 
 

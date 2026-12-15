@@ -105,7 +105,7 @@ func _fill_entity(st: EntityStore, view: SimView, s: int, r: int) -> void:
 			Codec.make_flags(st.control_state[s], bits), team, st.ai_tag[s], false, _vis_c[s] | st.visible_mask[s])
 	frame.gen[r] = g
 	# N11 / A-156 on every row; a def without a barrel has elevation 0.0 in the view and barrel_byte -1 (no byte).
-	var e: float = view.barrel_elevation(EntityId.make(s, g)) if _bar_c[s] != 0 else 0.0
+	var e: float = (view.shield01(EntityId.make(s, g)) if defs.dome[d] != 0 else view.barrel_elevation(EntityId.make(s, g))) if _bar_c[s] != 0 else 0.0
 	frame.set_barrel(r, defs.barrel_byte(d, e))
 	_row_of[s] = r
 
@@ -122,7 +122,7 @@ func _new_entry(st: EntityStore, s: int, g: int, d: int, team: int) -> void:
 	_vis_c[s] = (1 << team) if team < SnapshotCodec.TEAM_MAX else 0
 	var valid: bool = defs.valid(d)
 	_cls_c[s] = 1 if valid and (defs.hauler[d] != 0 or defs.dome[d] != 0 or defs.kind_of(d, s) == NetSimView.K_WRECK) else 0
-	_bar_c[s] = 1 if valid and defs.barrel_def[d] != 0 else 0
+	_bar_c[s] = 1 if valid and defs.held_def[d] != 0 else 0
 
 
 func _fill_projectile(ps: ProjectileStore, i: int, r: int) -> void:

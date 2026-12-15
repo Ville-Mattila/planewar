@@ -61,3 +61,19 @@ func test_a_dome_def_sets_the_bit_while_its_dome_is_up() -> void:
 		assert_int(ClassFlags.bit(_defs, d, 5, 0.0, EntityStore.F_ALIVE, true)).is_equal(Codec.FLAG_CLASS_BIT)
 		assert_int(ClassFlags.bit(_defs, d, 5, 0.0, EntityStore.F_ALIVE, false)).is_equal(0)
 	assert_int(ClassFlags.bit(_defs, _dart, 5, 0.0, EntityStore.F_ALIVE, true)).is_equal(0)   # no dome def: the flag is ignored
+
+
+## NET-66 (PROTOCOL_VERSION 5): a dome def carries the def-gated byte = round(charge * 255), within 1 / 255 on the way back; no
+## def has both a barrel and a dome; a barrel def is still not a dome.
+func test_a_dome_def_carries_the_charge_byte() -> void:
+	var core: int = WorldTestKit.def_id(&"core")
+	assert_int(_defs.held_def[core]).is_equal(1)
+	assert_int(_defs.barrel_def[core]).is_equal(0)
+	assert_int(_defs.held_def[_dart]).is_equal(0)
+	for d: int in _defs.held_def.size():
+		assert_bool(_defs.dome[d] != 0 and _defs.barrel_def[d] != 0).is_false()
+	for c: float in [0.0, 0.1, 0.375, 0.999, 1.0]:
+		var b: int = _defs.barrel_byte(core, c)
+		assert_int(b).is_between(0, 255)
+		assert_float(_defs.barrel_rad(core, BaselineFrame.BARREL_KNOWN | b)).is_equal_approx(c, 0.5 / 255.0 + 1e-6)
+	assert_int(_defs.barrel_byte(_dart, 0.5)).is_equal(-1)

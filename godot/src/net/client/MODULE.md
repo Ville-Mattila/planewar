@@ -108,6 +108,7 @@ var tick_hz: int; var gravity: float; var hp: PackedFloat32Array; var fuel_s: Pa
 var barrel_def: PackedByteArray; var barrel_lo: PackedFloat64Array; var barrel_hi: PackedFloat64Array   # NET-61: BarrelSlew's def rule, radians
 var hauler: PackedByteArray                           # NET-63: 1 = ship def with cargo_ice or tow_slots (ClassFlags)
 var dome: PackedByteArray                             # NET-66: 1 = structure def with a `shield` / `integrated_shield` block (ClassFlags)
+var held_def: PackedByteArray                         # NET-66: 1 = barrel def or dome def (the def-gated tier-A byte; SnapshotDecoder.barrel_def, FrameFiller)
 func barrel_byte(def_id: int, e: float) -> int;  func barrel_rad(def_id: int, held: int) -> float   # -1 no barrel (SnapshotFrame.set_barrel); 0.0 when not held
 func _init(content: ContentSet = null) -> void;  func valid(def_id: int) -> bool;  func kind_of(def_id: int, slot: int) -> int;  func requires_of(def_id: int) -> PackedInt32Array
 
@@ -224,11 +225,12 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   `EntityId` and are not listed (04 s3.7 "approximate by design", A-112).
 - `read_poses` over the canonical 940 entities costs 3.4 ms dev box / 5.1 ms CI, over the 03 s10.2 "entity sync 2.4 ms"
   row it is charged to; owner TA-52 (EntityViewPool.sync switch and re-measure, R0 B.11 A-56) with net support.
-- NET-66 closed GD-41 / GD-38: no wire change. `shield01` = flags bit 6 of a dome def (set by `FrameFiller` while `shield01 > 0`,
-  the bit 04 s3.3 already named "shield up"): 1.0 up, 0.0 down or no dome; the charge fraction is not replicated, so the TEST-02
-  factory keeps `shield01` exempt (the scene's Core holds 0.375). `wreck_ore` = the wreck's hp byte x the from-def hp (the wreck's hp
+- NET-66 closed GD-41 / GD-38, `PROTOCOL_VERSION` 5. `shield01` = charge / cap of a dome def: the NET-61 def-gated tier-A byte
+  (`NetDefs.held_def` = barrel or dome, byte = round(shield01 x 255), `FrameFiller`), gated by flags bit 6 "shield up" (clear = 0.0);
+  within 1 / 255 of the sim, no longer exempt in the TEST-02 factory. A dome not in tier A (B / C, after a KEYFRAME) reads the last
+  charge this view saw (1.0 when none) with `field_unknown` true, like `barrel_elevation`. `wreck_ore` = the wreck's hp byte x the from-def hp (the wreck's hp
   is its Ore, `hp01` = Ore / that hp clamped): within hp / 255, saturating at the from-def hp, 0.0 for non-wrecks; exempt in the
   factory only because the scene's wreck is not visible to team 0. `test/net/test_wreck_shield_parity.gd` pins both against
-  `LocalSimView` (hook prompt included). `PROTOCOL_VERSION` unchanged (layout and bit meaning as documented).
+  `LocalSimView` (hook prompt included; partial-charge dome through ServerRig + FrameFiller).
 - TEAM_DETAIL-sourced accessors (`supply01`, `pad_occupant`, `order_head`, `order_issuer`, `auto_replenish_target`) land
   with NET-39; other teams' `stockpile` / `unit_count` / `visible_enemy_ships` are not received by design (04 s3.7).

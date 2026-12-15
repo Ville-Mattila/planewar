@@ -182,7 +182,8 @@ func fill_frame() -> void:
 		frame.set_entity(r, s, local.pos(id), local.vel(id), local.basis(id).get_rotation_quaternion(), local.hp01(id),
 				Codec.make_flags(local.control_state(id), bits), local.team(id) & 0xFF, local.ai_tag(id), false, vis)
 		frame.gen[r] = EntityId.gen(id)
-		frame.set_barrel(r, defs.barrel_byte(local.def_id(id), local.barrel_elevation(id)))
+		var d: int = local.def_id(id)
+		frame.set_barrel(r, defs.barrel_byte(d, local.shield01(id) if defs.dome[d] != 0 else local.barrel_elevation(id)))
 	for k: int in proj.size():
 		_fill_projectile(ps, proj[k], ids.size() + k)
 

@@ -5,8 +5,8 @@ class_name NetUnknown
 
 ## Never received for any entity: no 04 s3.7 row (overlay, cargo, cargo_kind: R0 B.23 A-116; `link` left in NET-63: the wreck's
 ## tow end is received, see `field`), a TEAM_DETAIL row NET-39
-## has not landed, the LANDING event not routed (landing_grade_last). `shield01` (flags bit 6 of a dome def) and `wreck_ore`
-## (the wreck's hp byte x the from-def hp) left NEVER in NET-66.
+## has not landed, the LANDING event not routed (landing_grade_last). `shield01` (a dome def's tier-A charge byte, flags bit 6
+## the gate) and `wreck_ore` (the wreck's hp byte x the from-def hp) left NEVER in NET-66; shield01 is unknown for a dome that is up while no byte is held.
 ## barrel_elevation left NEVER in NET-61: unknown for a def with a barrel while no tier-A value is held (R0 B.31 A-152).
 ## While this list is non-empty every entity is `unknown` as a whole.
 const NEVER: PackedStringArray = [
@@ -38,6 +38,10 @@ static func field(v: NetSimView, i: int, accessor: StringName) -> bool:
 			var d: int = v.roster.def_of(i)
 			var f: BaselineFrame = v.pose.frame()
 			return v.defs.valid(d) and v.defs.barrel_def[d] != 0 and (f == null or f.barrel[i] == 0)
+		"shield01":
+			var sd: int = v.roster.def_of(i)
+			var sf: BaselineFrame = v.pose.frame()
+			return v.defs.valid(sd) and v.defs.dome[sd] != 0 and (v.flags_byte(i) & Codec.FLAG_CLASS_BIT) != 0 and (sf == null or sf.barrel[i] == 0)
 		"link":
 			return not NetTow.is_wreck_index(i) or v.tow.link_unknown(i, v.flags_byte(i))   # ship / pad ends: NET-39; the tow end: NET-63 (A-165)
 		"radius":

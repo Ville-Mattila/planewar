@@ -100,12 +100,16 @@ func test_shield01_of_a_core_and_a_projector_follows_the_dome() -> void:
 	for id: int in [cid, pid]:
 		assert_bool(v.alive(id)).is_true()
 		assert_float(_rig.local.shield01(id)).is_equal(1.0)
-		assert_float(v.shield01(id)).is_equal(_rig.local.shield01(id))
+		assert_float(v.shield01(id)).is_equal_approx(_rig.local.shield01(id), 1.0 / 255.0)
 		assert_bool(v.field_unknown(id, &"shield01")).is_false()
-	var shot: int = SK.hit(w, proj, 1)                                          # a collapse: the dome goes down
-	assert_int(shot).is_greater_equal(0)
+	var shot: int = SK.hit(w, proj, 1)                                          # one absorbed bomb: a partial charge
+	assert_int(shot).is_equal(1)
 	_tick(2)
-	assert_bool(_rig.local.shield01(pid) > 0.0).is_equal(v.shield01(pid) > 0.0)
+	var part: float = _rig.local.shield01(pid)
+	assert_float(part).is_between(0.01, 0.99)
+	assert_float(v.shield01(pid)).is_equal_approx(part, 1.0 / 255.0)
+	assert_float(v.shield01(cid)).is_equal_approx(_rig.local.shield01(cid), 1.0 / 255.0)
+	assert_float(v.barrel_elevation(pid)).is_equal(0.0)                         # the dome byte is not a barrel
 	var hid: int = w.store().id_of(K.put(w, &"hauler", 0, 0, 20.0, 3000.0))
 	_tick()
 	assert_float(v.shield01(hid)).is_equal(0.0)                                 # no dome: the SimView default, never -1.0
@@ -141,4 +145,28 @@ func test_the_server_session_path_replicates_the_dome_bit_and_the_wreck() -> voi
 	assert_float(v.shield01(cid)).is_greater(0.0)
 	assert_float(v.wreck_ore(wid)).is_greater_equal(0.0)
 	assert_float(v.wreck_ore(wid)).is_equal_approx(w.view().wreck_ore(wid), v.defs.hp[v.def_id(wid)] / 255.0)
+	assert_int(rig.total_malformed()).is_equal(0)
+
+
+## Partial charge through ServerSession + FrameFiller: a Shield Projector after one absorbed bomb reads the sim's fraction.
+func test_the_server_session_path_replicates_a_partial_charge() -> void:
+	var w: SimWorld = SK.world()
+	var proj: int = SK.projector(w, 400.0)
+	var _f: int = SK.fill(w, proj)
+	assert_int(SK.hit(w, proj, 1)).is_equal(1)
+	var pid: int = w.store().id_of(proj)
+	var ship: int = SK.put(w, &"dart", WorldTestKit.at(60.0, 420.0))        # the possessed unit keeps the dome in tier A
+	var before: float = w.view().shield01(pid)
+	assert_float(before).is_between(0.01, 0.99)
+	var rig: ServerRig = ServerRig.new(w, WorldTestKit.content())
+	var cs: ClientSession = rig.add_client(0, 0)
+	assert_int(rig.join_all()).is_less(20)
+	rig.clients[0].send_command(Command.possess(rig.slots[0], ship))
+	rig.step(30)
+	var after: float = w.view().shield01(pid)                                  # the dome recharges while the rig runs
+	var v: NetSimView = cs.view()
+	assert_bool(v.alive(pid)).is_true()
+	assert_float(v.shield01(pid)).is_between(minf(before, after) - 1.0 / 255.0, maxf(before, after) + 1.0 / 255.0)
+	assert_float(absf(v.shield01(pid) - after)).is_less(0.1)
+	assert_bool(v.field_unknown(pid, &"shield01")).is_false()
 	assert_int(rig.total_malformed()).is_equal(0)

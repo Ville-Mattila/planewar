@@ -227,7 +227,8 @@ func test_replicable_part_of_exempt_clauses() -> void:
 	assert_int(v.control_state(s.a)).is_equal(SimViewScene.CONTROL & Codec.FLAG_CONTROL_MASK)
 	assert_float(v.flip_cooldown01(s.a)).is_equal_approx(SimViewScene.FLIP_CD01, 0.5 / 255.0)
 	assert_float(v.boost_cooldown01(s.a)).is_equal_approx(SimViewScene.BOOST_CD01, 0.5 / 63.0)
-	assert_float(v.shield01(s.core)).is_equal(1.0)                                  # NET-66: the dome bit: 1.0 up (the sim's 0.375 charge is not on the wire)
+	assert_float(v.shield01(s.core)).is_equal_approx(0.375, 1.0 / 255.0)             # NET-66: the dome byte, within one quantum
+	assert_bool(v.field_unknown(s.core, &"shield01")).is_false()
 	assert_float(v.wreck_ore(s.wreck)).is_equal(0.0)                                # not received: a dead id reads the default
 	var out: PackedInt32Array = PackedInt32Array([-7, -7])
 	assert_int(v.visible_enemy_ships(0, out)).is_equal(1)
