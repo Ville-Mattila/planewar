@@ -132,3 +132,16 @@ func test_blocked_storage_raises_the_storage_warning_and_still_boots() -> void:
 	assert_bool(_flow.storage_warning).is_true()
 	assert_bool(warned[0]).is_true()
 	assert_that(_next).is_equal(ScreenId.AGE_GATE)
+
+
+func test_diagnose_content_names_the_def_files_that_do_not_parse() -> void:
+	var dir: String = "user://test_boot_defs"
+	var _m: Error = DirAccess.make_dir_recursive_absolute(dir)
+	for pair: Array in [["good.json", "{\"a\": 1}"], ["bad.json", "{\"a\": 1} trailing"], ["note.txt", "x"]]:
+		var f: FileAccess = FileAccess.open(dir.path_join(str(pair[0])), FileAccess.WRITE)
+		f.store_string(str(pair[1]))
+		f.close()
+	assert_array(_flow.diagnose_content(dir)).is_equal(["bad.json"])
+	for n: String in ["good.json", "bad.json", "note.txt"]:
+		var _r: Error = DirAccess.remove_absolute(dir.path_join(n))
+	var _d: Error = DirAccess.remove_absolute(dir)

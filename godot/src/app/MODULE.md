@@ -57,7 +57,7 @@ var prefs: BootPrefs; var probe: QualityProbe; var quality: QualityManager; var 
 var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
 func run(window: Node) -> void              # prefs -> defs (ContentDB.load_all_async) -> quality manager -> pre-warm + benchmark -> `finished(next, args)`
 func on_settings_changed(settings: Dictionary) -> bool   # apply_prefs only when `quality_tier` changed (keeps the session downshift cap)
-func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary
+func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary; func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray
 class_name BootLauncher extends Node       # the only script on boot.tscn; loads BootRoot at run time (autoloads do not compile under validate_scenes -s); var root: Node
 class_name BootRoot extends Node           # ScreenFlow + BootFlow on a CanvasLayer; logs MENU_MARKER (web) on MAIN_MENU
 signal main_menu_shown(ms_since_start: int);  var flow: ScreenFlow; var boot: BootFlow; var marker_sink: Callable; var auto_run: bool

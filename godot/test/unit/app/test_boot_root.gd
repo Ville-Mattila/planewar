@@ -1,4 +1,5 @@
 extends GdUnitTestSuite
+## timing: runaway guards only (R0 B.17 A-97)
 ## APP-01: boot.tscn end to end (headless): boots to the main menu, logs the web smoke marker once on entering it,
 ## and the cold boot to the menu stays inside the 10 s PC-mid budget (01 s8.2).
 

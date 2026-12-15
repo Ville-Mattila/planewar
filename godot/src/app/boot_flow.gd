@@ -42,6 +42,7 @@ func run(window: Node) -> void:
 	progress.emit(LOADING_CORE, 0.0)
 	await ContentDB.load_all_async()
 	if not ContentDB.is_loaded():
+		var _bad: PackedStringArray = diagnose_content()
 		failed.emit(LOADING_CORE)
 		return
 	progress.emit(LOADING_CORE, 1.0)
@@ -84,6 +85,19 @@ func menu_args() -> Dictionary:
 		"native": not probe.is_web, "version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"content_hash": ContentDB.content_hash_hex().left(8), "git_sha": "",
 	}
+
+
+## Logs every def file that does not parse (name, size, first bytes) so a failed load names its cause in the console.
+func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray:
+	var bad: PackedStringArray = PackedStringArray()
+	for f: String in DirAccess.get_files_at(root):
+		if not f.ends_with(".json"):
+			continue
+		var text: String = FileAccess.get_file_as_string(root.path_join(f))
+		if JSON.parse_string(text) == null:
+			var _a: bool = bad.push_back(f)
+			Log.error(&"boot", "def file %s does not parse (%d bytes, starts %s)" % [f, text.length(), text.left(24).c_escape()])
+	return bad
 
 
 func _make_quality(window: Node) -> void:
