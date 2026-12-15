@@ -68,12 +68,12 @@ func start(o: DevMatchOptions, content: ContentSet = null) -> Result:
 	_build_hud()
 	_pending_possess = o.possess
 	if o.stage:
-		stage_demo()
+		_stage_demo()
 	return Result.success()
 
 
 ## `--stage=1` (screenshots): a damaged Dart beside the Core (smoke), an ALERT event (feed row) and a fog ghost.
-func stage_demo() -> void:
+func _stage_demo() -> void:
 	var core: Vector3 = _core_dir()
 	var d: int = _content.entity_index[&"dart"]
 	var fwd: Vector3 = _tangent(core)
