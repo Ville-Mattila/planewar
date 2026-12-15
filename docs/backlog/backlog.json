@@ -2802,7 +2802,7 @@
       " 05 AI-28"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks; R0 A-184 (Architect ruling PR #272): check_profiles also rejects a file whose military.raid_period_s[i], military.siege_period_s[i] or military.concurrent_squads[i] differs from the same-named field of the bot_profiles row of tier i (order easy, normal, hard, brutal) and names both paths (one failing fixture per key under tools/tests); MilitaryParams keeps reading the block; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd on the changed tier rows"
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): AiDriver.add_bot(slot: int, profile_id: StringName) -> void (05:106) resolves the profile's tier from bot_profiles.json and calls schedule_bot; an unknown id or an adjutant_* id is Log.error and no change; unit test for all four tier ids and both refusals; sim_ai/MODULE.md current; R0 A-182 (PM-12): the bot_profiles tier row is authoritative for vision / ghost_memory_s / reaction_delay_s / max_commands_per_think / human_order_lock_s; tools/validate_content.py check_profiles rejects a file whose perception.<tier> row differs from the bot_profiles row of the same id on any of the first three, whose opening_book.cmds_per_think[i] differs from max_commands_per_think of the row of tier i (order easy, normal, hard, brutal), or whose opening_book.lock_s differs from human_order_lock_s of any tier row, and names both paths (one failing fixture per key under tools/tests); perception.team and adjutant_* rows are not checked; PerceptionParams and BookParams keep reading the blocks; R0 A-184 (Architect ruling PR #272): check_profiles also rejects a file whose military.raid_period_s[i], military.siege_period_s[i] or military.concurrent_squads[i] differs from the same-named field of the bot_profiles row of tier i (order easy, normal, hard, brutal) and names both paths (one failing fixture per key under tools/tests); MilitaryParams keeps reading the block; R0 A-186.6: until TA-34's nightly soak-gdunit job exists, the PR body carries the counts line of a local run of godot/test/soak/test_ai27_military_soak.gd on the changed tier rows; from UX-69 (#301): add a typed AiDriver.bot_brain() accessor and switch app MatchSun.economy_of to it (it reads _bot_brain by name today)"
   },
   {
     "id": "AI-29",
@@ -3208,7 +3208,7 @@
       " 06 UX-06"
     ],
     "status": "todo",
-    "acceptance_append": "; registers the ux_* InputMap actions in project.godot and sets gestures.stick_zone / fire_zone so UX-04 touch flight is live (test: a synthetic touch drag moves PilotInput); from UX-28 (#300): the touch HUD places its controls through TouchLayout.rect_of over content/ui/touch_layout.json; in-PR input lane grant: the input mappers read sensitivity, dead-zone, hold/toggle, vibration, aim-assist strength and input_class_override from the SettingsModel snapshot, one test per setting"
+    "acceptance_append": "; registers the ux_* InputMap actions in project.godot and sets gestures.stick_zone / fire_zone so UX-04 touch flight is live (test: a synthetic touch drag moves PilotInput); from UX-28 (#300): the touch HUD places its controls through TouchLayout.rect_of over content/ui/touch_layout.json; in-PR input lane grant: the input mappers read sensitivity, dead-zone, hold/toggle, vibration, aim-assist strength and input_class_override from the SettingsModel snapshot, one test per setting; from UX-69 (#301): a mapper emits Intents.QUICK_FLY on every input class (dev key F4 today)"
   },
   {
     "id": "UX-07",
@@ -3405,7 +3405,8 @@
       "06 s5.6",
       " 06 UX-15"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from UX-69 (#301): alert rows open a Chase PiP on the alert's subject through MatchUiHost.pip_requested (raised today, unused)"
   },
   {
     "id": "UX-16",
@@ -10449,7 +10450,28 @@
       "godot/src/ui/rts/MODULE.md",
       "docs/06-platforms-input-ux.md s5"
     ],
-    "status": "todo",
-    "acceptance_append": "; MatchView/dev_match calls EconomyManager.set_sun with the moving sun direction (AI-25 assumed a fixed sun); from ART-19 (#297): call FrameBudget.apply(tier.raw, vfx_pool, vfx_set_b.puffs, explosion_lights) at start and on every tier change and ExplosionLights.flash on large explosions; one puff-cap path only: add puff_cap 300 to the MEDIUM and HIGH rows of quality_tiers.json and drop QualityBudget.DEFAULT_PUFF_CAP (100) so neither default exists"
+    "status": "done",
+    "acceptance_append": "; MatchView/dev_match calls EconomyManager.set_sun with the moving sun direction (AI-25 assumed a fixed sun); from ART-19 (#297): call FrameBudget.apply(tier.raw, vfx_pool, vfx_set_b.puffs, explosion_lights) at start and on every tier change and ExplosionLights.flash on large explosions; one puff-cap path only: add puff_cap 300 to the MEDIUM and HIGH rows of quality_tiers.json and drop QualityBudget.DEFAULT_PUFF_CAP (100) so neither default exists",
+    "merged": "2026-12-15",
+    "pr": 301,
+    "notes": "match wiring"
+  },
+  {
+    "id": "UX-70",
+    "title": "ui: Roster / scoreboard panel (06 s5 ROSTER row: players, doctrine, what they fly, connection, Auto economy tag, player_score) in pause and as the re-embodiment chooser's Roster choice",
+    "lane": "ui+app",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "UX-23",
+      "UX-69"
+    ],
+    "milestone": "M3",
+    "acceptance": "A Roster panel per 06 (line 244 binding P / Menu > Players / roster in pause; line 673 fields at 1 Hz over SimView, offline from the lobby roster + possessor) opens from pause, the P key and the re-embodiment chooser's Roster choice (UX-23; today it falls back to Tactical over the Core); picking a friendly unit in it possesses that unit; tests: one per open path, field rendering from a fixture roster, possess from the panel; screenshot in the PR",
+    "docs": [
+      "docs/06-platforms-input-ux.md s5",
+      "godot/src/ui/rts/MODULE.md"
+    ],
+    "status": "todo"
   }
 ]
