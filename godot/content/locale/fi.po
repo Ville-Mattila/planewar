@@ -484,42 +484,6 @@ msgstr ""
 msgid "ui.about.version"
 msgstr ""
 
-msgid "ui.age.confirm"
-msgstr ""
-
-msgid "ui.age.lang.en"
-msgstr ""
-
-msgid "ui.age.lang.fi"
-msgstr ""
-
-msgid "ui.age.prompt"
-msgstr ""
-
-msgid "ui.age.title"
-msgstr ""
-
-msgid "ui.age.year_hint"
-msgstr ""
-
-msgid "ui.boot.state.error_no_webgl2"
-msgstr ""
-
-msgid "ui.boot.state.loading_core"
-msgstr ""
-
-msgid "ui.boot.state.loading_map_pack"
-msgstr ""
-
-msgid "ui.boot.state.prewarm"
-msgstr ""
-
-msgid "ui.boot.state.warn_storage"
-msgstr ""
-
-msgid "ui.boot.title"
-msgstr ""
-
 msgid "ui.briefing.back"
 msgstr ""
 
@@ -1165,6 +1129,432 @@ msgstr ""
 msgid "ui.results.vote_passed"
 msgstr ""
 
+msgid "ui.settings.account.delete"
+msgstr ""
+
+msgid "ui.settings.account.delete_body"
+msgstr ""
+
+msgid "ui.settings.account.delete_cancel"
+msgstr ""
+
+msgid "ui.settings.account.delete_confirm"
+msgstr ""
+
+msgid "ui.settings.account.delete_guest"
+msgstr ""
+
+msgid "ui.settings.account.guest"
+msgstr ""
+
+msgid "ui.settings.account.local_only"
+msgstr ""
+
+msgid "ui.settings.account.sign_in"
+msgstr ""
+
+msgid "ui.settings.account.sign_out"
+msgstr ""
+
+msgid "ui.settings.account.signed_in"
+msgstr ""
+
+msgid "ui.settings.account.synced"
+msgstr ""
+
+msgid "ui.settings.action.remap"
+msgstr ""
+
+msgid "ui.settings.back"
+msgstr ""
+
+msgid "ui.settings.key.adjutant"
+msgstr ""
+
+msgid "ui.settings.key.aim_assist_strength"
+msgstr ""
+
+msgid "ui.settings.key.assist_tier"
+msgstr ""
+
+msgid "ui.settings.key.auto_dock"
+msgstr ""
+
+msgid "ui.settings.key.auto_level"
+msgstr ""
+
+msgid "ui.settings.key.auto_throttle"
+msgstr ""
+
+msgid "ui.settings.key.battery_saver"
+msgstr ""
+
+msgid "ui.settings.key.bomb_release"
+msgstr ""
+
+msgid "ui.settings.key.captions"
+msgstr ""
+
+msgid "ui.settings.key.chase_distance"
+msgstr ""
+
+msgid "ui.settings.key.colour_preset"
+msgstr ""
+
+msgid "ui.settings.key.cruise"
+msgstr ""
+
+msgid "ui.settings.key.dead_zone_pad"
+msgstr ""
+
+msgid "ui.settings.key.edge_pan"
+msgstr ""
+
+msgid "ui.settings.key.fov"
+msgstr ""
+
+msgid "ui.settings.key.fps_cap"
+msgstr ""
+
+msgid "ui.settings.key.free_roll"
+msgstr ""
+
+msgid "ui.settings.key.fullscreen"
+msgstr ""
+
+msgid "ui.settings.key.game_speed"
+msgstr ""
+
+msgid "ui.settings.key.heading_mode"
+msgstr ""
+
+msgid "ui.settings.key.hold_brake"
+msgstr ""
+
+msgid "ui.settings.key.hold_fire"
+msgstr ""
+
+msgid "ui.settings.key.hold_free_look"
+msgstr ""
+
+msgid "ui.settings.key.hold_map_peek"
+msgstr ""
+
+msgid "ui.settings.key.hold_paint_select"
+msgstr ""
+
+msgid "ui.settings.key.input_class_override"
+msgstr ""
+
+msgid "ui.settings.key.invert_pitch"
+msgstr ""
+
+msgid "ui.settings.key.locale"
+msgstr ""
+
+msgid "ui.settings.key.mono"
+msgstr ""
+
+msgid "ui.settings.key.pip_2d"
+msgstr ""
+
+msgid "ui.settings.key.quality_tier"
+msgstr ""
+
+msgid "ui.settings.key.reduced_motion"
+msgstr ""
+
+msgid "ui.settings.key.render_scale"
+msgstr ""
+
+msgid "ui.settings.key.roll_follow"
+msgstr ""
+
+msgid "ui.settings.key.sens_kbm"
+msgstr ""
+
+msgid "ui.settings.key.sens_pad"
+msgstr ""
+
+msgid "ui.settings.key.steer"
+msgstr ""
+
+msgid "ui.settings.key.subtitle_backing"
+msgstr ""
+
+msgid "ui.settings.key.subtitle_size"
+msgstr ""
+
+msgid "ui.settings.key.subtitles"
+msgstr ""
+
+msgid "ui.settings.key.text_scale"
+msgstr ""
+
+msgid "ui.settings.key.touch_layout"
+msgstr ""
+
+msgid "ui.settings.key.vibration"
+msgstr ""
+
+msgid "ui.settings.key.vibration_intensity"
+msgstr ""
+
+msgid "ui.settings.key.vol_alerts"
+msgstr ""
+
+msgid "ui.settings.key.vol_master"
+msgstr ""
+
+msgid "ui.settings.key.vol_music"
+msgstr ""
+
+msgid "ui.settings.key.vol_sfx"
+msgstr ""
+
+msgid "ui.settings.key.vol_voice"
+msgstr ""
+
+msgid "ui.settings.locked_ranked"
+msgstr ""
+
+msgid "ui.settings.opt.adjutant.economy"
+msgstr ""
+
+msgid "ui.settings.opt.adjutant.full"
+msgstr ""
+
+msgid "ui.settings.opt.adjutant.off"
+msgstr ""
+
+msgid "ui.settings.opt.assist_tier.auto"
+msgstr ""
+
+msgid "ui.settings.opt.assist_tier.full"
+msgstr ""
+
+msgid "ui.settings.opt.assist_tier.raw"
+msgstr ""
+
+msgid "ui.settings.opt.assist_tier.standard"
+msgstr ""
+
+msgid "ui.settings.opt.auto_dock.auto"
+msgstr ""
+
+msgid "ui.settings.opt.auto_dock.off"
+msgstr ""
+
+msgid "ui.settings.opt.auto_dock.on"
+msgstr ""
+
+msgid "ui.settings.opt.auto_level.auto"
+msgstr ""
+
+msgid "ui.settings.opt.auto_level.off"
+msgstr ""
+
+msgid "ui.settings.opt.auto_level.on"
+msgstr ""
+
+msgid "ui.settings.opt.auto_throttle.auto"
+msgstr ""
+
+msgid "ui.settings.opt.auto_throttle.off"
+msgstr ""
+
+msgid "ui.settings.opt.auto_throttle.on"
+msgstr ""
+
+msgid "ui.settings.opt.bomb_release.auto"
+msgstr ""
+
+msgid "ui.settings.opt.bomb_release.off"
+msgstr ""
+
+msgid "ui.settings.opt.bomb_release.on"
+msgstr ""
+
+msgid "ui.settings.opt.colour_preset.default"
+msgstr ""
+
+msgid "ui.settings.opt.colour_preset.deuteranopia"
+msgstr ""
+
+msgid "ui.settings.opt.colour_preset.high_contrast"
+msgstr ""
+
+msgid "ui.settings.opt.colour_preset.protanopia"
+msgstr ""
+
+msgid "ui.settings.opt.colour_preset.relation"
+msgstr ""
+
+msgid "ui.settings.opt.colour_preset.tritanopia"
+msgstr ""
+
+msgid "ui.settings.opt.cruise.auto"
+msgstr ""
+
+msgid "ui.settings.opt.cruise.off"
+msgstr ""
+
+msgid "ui.settings.opt.cruise.on"
+msgstr ""
+
+msgid "ui.settings.opt.fps_cap.120"
+msgstr ""
+
+msgid "ui.settings.opt.fps_cap.30"
+msgstr ""
+
+msgid "ui.settings.opt.fps_cap.60"
+msgstr ""
+
+msgid "ui.settings.opt.fps_cap.none"
+msgstr ""
+
+msgid "ui.settings.opt.game_speed.100"
+msgstr ""
+
+msgid "ui.settings.opt.game_speed.75"
+msgstr ""
+
+msgid "ui.settings.opt.heading_mode.free"
+msgstr ""
+
+msgid "ui.settings.opt.heading_mode.north_up"
+msgstr ""
+
+msgid "ui.settings.opt.hold_brake.hold"
+msgstr ""
+
+msgid "ui.settings.opt.hold_brake.toggle"
+msgstr ""
+
+msgid "ui.settings.opt.hold_fire.hold"
+msgstr ""
+
+msgid "ui.settings.opt.hold_fire.toggle"
+msgstr ""
+
+msgid "ui.settings.opt.hold_free_look.hold"
+msgstr ""
+
+msgid "ui.settings.opt.hold_free_look.toggle"
+msgstr ""
+
+msgid "ui.settings.opt.hold_map_peek.hold"
+msgstr ""
+
+msgid "ui.settings.opt.hold_map_peek.toggle"
+msgstr ""
+
+msgid "ui.settings.opt.hold_paint_select.hold"
+msgstr ""
+
+msgid "ui.settings.opt.hold_paint_select.toggle"
+msgstr ""
+
+msgid "ui.settings.opt.input_class_override.auto"
+msgstr ""
+
+msgid "ui.settings.opt.input_class_override.gamepad"
+msgstr ""
+
+msgid "ui.settings.opt.input_class_override.pointer"
+msgstr ""
+
+msgid "ui.settings.opt.input_class_override.touch"
+msgstr ""
+
+msgid "ui.settings.opt.locale.auto"
+msgstr ""
+
+msgid "ui.settings.opt.locale.en"
+msgstr ""
+
+msgid "ui.settings.opt.locale.fi"
+msgstr ""
+
+msgid "ui.settings.opt.quality_tier.auto"
+msgstr ""
+
+msgid "ui.settings.opt.quality_tier.high"
+msgstr ""
+
+msgid "ui.settings.opt.quality_tier.low"
+msgstr ""
+
+msgid "ui.settings.opt.quality_tier.medium"
+msgstr ""
+
+msgid "ui.settings.opt.steer.arcade"
+msgstr ""
+
+msgid "ui.settings.opt.steer.auto"
+msgstr ""
+
+msgid "ui.settings.opt.steer.direct"
+msgstr ""
+
+msgid "ui.settings.opt.steer.mouse_aim"
+msgstr ""
+
+msgid "ui.settings.opt.subtitle_size.l"
+msgstr ""
+
+msgid "ui.settings.opt.subtitle_size.m"
+msgstr ""
+
+msgid "ui.settings.opt.subtitle_size.s"
+msgstr ""
+
+msgid "ui.settings.reset_tab"
+msgstr ""
+
+msgid "ui.settings.state.applied"
+msgstr ""
+
+msgid "ui.settings.state.clean"
+msgstr ""
+
+msgid "ui.settings.state.dirty"
+msgstr ""
+
+msgid "ui.settings.tab.about"
+msgstr ""
+
+msgid "ui.settings.tab.accessibility"
+msgstr ""
+
+msgid "ui.settings.tab.account"
+msgstr ""
+
+msgid "ui.settings.tab.audio"
+msgstr ""
+
+msgid "ui.settings.tab.camera"
+msgstr ""
+
+msgid "ui.settings.tab.controls"
+msgstr ""
+
+msgid "ui.settings.tab.gameplay"
+msgstr ""
+
+msgid "ui.settings.tab.graphics"
+msgstr ""
+
+msgid "ui.settings.tab.language"
+msgstr ""
+
+msgid "ui.settings.tab.touch"
+msgstr ""
+
+msgid "ui.settings.title"
+msgstr ""
+
 msgid "ui.setup.back"
 msgstr ""
 
@@ -1189,5 +1579,56 @@ msgstr ""
 msgid "ui.setup.title"
 msgstr ""
 
-msgid "ui.start.tap"
+msgid "ui.touch.ctl.bomb"
+msgstr ""
+
+msgid "ui.touch.ctl.boost"
+msgstr ""
+
+msgid "ui.touch.ctl.brake"
+msgstr ""
+
+msgid "ui.touch.ctl.dock"
+msgstr ""
+
+msgid "ui.touch.ctl.fire"
+msgstr ""
+
+msgid "ui.touch.ctl.release"
+msgstr ""
+
+msgid "ui.touch.ctl.stick"
+msgstr ""
+
+msgid "ui.touch.ctl.throttle"
+msgstr ""
+
+msgid "ui.touch.mirror"
+msgstr ""
+
+msgid "ui.touch.nudge.down"
+msgstr ""
+
+msgid "ui.touch.nudge.left"
+msgstr ""
+
+msgid "ui.touch.nudge.right"
+msgstr ""
+
+msgid "ui.touch.nudge.up"
+msgstr ""
+
+msgid "ui.touch.opacity"
+msgstr ""
+
+msgid "ui.touch.reset"
+msgstr ""
+
+msgid "ui.touch.scale"
+msgstr ""
+
+msgid "ui.touch.too_close"
+msgstr ""
+
+msgid "ui.touch.too_many_right"
 msgstr ""

@@ -79,3 +79,18 @@ The `!` line fails the job if the checker *accepts* the bad file. A non-zero exi
 
 `tools/art/fixtures/palette_bad.json` is a deliberately broken palette (Coral moved next to Amber, relation
 colours too close under deuteranopia). Keep it failing.
+
+## UI icon atlas (ART-20, docs/07 s7)
+
+```
+python tools/art/build_icon_atlas.py          # godot/assets/ui/icons/ico_*.svg -> icons_atlas.png + icons_atlas.json + tools/art/icons_contact_sheet.png
+python tools/art/build_icon_atlas.py --check  # exit 1 if the committed atlas pixels or index are stale
+python -m unittest tools/tests/test_icon_atlas.py
+```
+
+- 100 self-drawn SVGs (32 du grid, 3 du safe margin, 2 du strokes, white on transparent; the UI tints with `UiTokens`), 64 px cells,
+  1024 x 512, sorted by id. Families: `team_*` 8 shapes, `frame_*` 3, `res_*` 3, `cls_*` 26 class glyphs (def id suffix), `status_*` 3,
+  `alert_*` 24, `hud_*` 18, `cmd_*` 4, `menu_*` 8, `doctrine_*` 3. Add an icon: drop `ico_<name>.svg`, reference it in
+  `godot/content/ui/icons.json` (the test demands every icon is referenced), re-run the builder; the atlas has room for 128.
+- SVG subset only: polygon, polyline, line, rect, circle, ellipse, path with absolute M L H V Z; solid fills, round strokes.
+- Pure stdlib, integer rasteriser (4x4 supersampling): pixels are identical everywhere; `--check` compares decoded pixels, not PNG bytes.

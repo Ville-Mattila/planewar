@@ -1,0 +1,135 @@
+{
+ "_doc": "docs/07 s7 + ART-20: icon ids (ico_<name>, atlas godot/assets/ui/icons_atlas.json) referenced by 06 UI: class glyph per def id (ships, ground units, structures, towers; 'wreck' for dead hulls), alert icon per AlertKind ordinal (shape channel of 'icon shape + text + sound rhythm'; kinds sharing a sound family share a shape), team shape per palette slot 0-7 (palette.json team[].shape), resources, status accents (ok/warn/danger always with their shape), frame styles (own and allied solid, enemy brackets, neutral dashed; 06 s7.5), camera tiers, input classes, doctrines. Read by UiIcons. hud / command / menu groups: HUD gauges and controls (fuel, ammo, hull, shield, boost, brake, flip, fire, bomb, missile, possess, release, land, uplink, minimap), RTS commands, menu and system icons; key = name without the ico_<group>_ prefix.",
+ "def": {
+  "dart": "ico_cls_dart",
+  "lancer": "ico_cls_lancer",
+  "bomber": "ico_cls_bomber",
+  "scout": "ico_cls_scout",
+  "hauler": "ico_cls_hauler",
+  "core": "ico_cls_core",
+  "outpost": "ico_cls_outpost",
+  "relay_pylon": "ico_cls_relay_pylon",
+  "solar_array": "ico_cls_solar_array",
+  "reactor": "ico_cls_reactor",
+  "refinery": "ico_cls_refinery",
+  "ice_extractor": "ico_cls_ice_extractor",
+  "pad": "ico_cls_pad",
+  "hangar": "ico_cls_hangar",
+  "shipyard": "ico_cls_shipyard",
+  "vehicle_bay": "ico_cls_vehicle_bay",
+  "sensor_mast": "ico_cls_sensor_mast",
+  "relay_station": "ico_cls_relay_station",
+  "harvester": "ico_cls_harvester",
+  "siege_crawler": "ico_cls_siege_crawler",
+  "autocannon_turret": "ico_cls_autocannon_turret",
+  "flak_battery": "ico_cls_flak_battery",
+  "missile_tower": "ico_cls_missile_tower",
+  "rail_lance": "ico_cls_rail_lance",
+  "shield_projector": "ico_cls_shield_projector",
+  "wreck": "ico_cls_wreck"
+ },
+ "alert": {
+  "0": "ico_alert_core",
+  "1": "ico_alert_core",
+  "2": "ico_alert_core",
+  "3": "ico_alert_base",
+  "4": "ico_alert_structure_lost",
+  "5": "ico_alert_power",
+  "6": "ico_alert_bombers",
+  "7": "ico_alert_handover",
+  "8": "ico_alert_harvester",
+  "9": "ico_alert_unit_lost",
+  "10": "ico_alert_ice_low",
+  "11": "ico_alert_pole",
+  "12": "ico_alert_ping",
+  "13": "ico_alert_build_done",
+  "14": "ico_alert_cap",
+  "15": "ico_alert_idle",
+  "16": "ico_alert_pending",
+  "17": "ico_alert_link",
+  "18": "ico_alert_adjutant",
+  "19": "ico_alert_pending",
+  "20": "ico_alert_storage",
+  "21": "ico_alert_structure_lost",
+  "22": "ico_alert_ice_low",
+  "23": "ico_alert_ore_wait",
+  "24": "ico_alert_pole",
+  "25": "ico_alert_pole",
+  "26": "ico_alert_core",
+  "27": "ico_alert_locked",
+  "28": "ico_alert_meteor",
+  "29": "ico_alert_dusk",
+  "30": "ico_alert_supply",
+  "31": "ico_alert_wing"
+ },
+ "team_shape": [
+  "ico_team_circle",
+  "ico_team_triangle",
+  "ico_team_square",
+  "ico_team_diamond",
+  "ico_team_cross",
+  "ico_team_star5",
+  "ico_team_chevron",
+  "ico_team_ring"
+ ],
+ "resource": {
+  "ore": "ico_res_ore",
+  "ice": "ico_res_ice",
+  "power": "ico_res_power"
+ },
+ "status": {
+  "ok": "ico_status_ok",
+  "warn": "ico_status_warn",
+  "danger": "ico_status_danger"
+ },
+ "frame": {
+  "solid": "ico_frame_solid",
+  "brackets": "ico_frame_brackets",
+  "dashed": "ico_frame_dashed"
+ },
+ "camera": {
+  "chase": "ico_hud_cam_chase",
+  "tactical": "ico_hud_cam_tactical",
+  "commander": "ico_hud_cam_commander"
+ },
+ "input_class": {
+  "pointer": "ico_menu_keyboard",
+  "gamepad": "ico_menu_gamepad",
+  "touch": "ico_menu_touch"
+ },
+ "doctrine": {
+  "doctrine_vanguard": "ico_doctrine_vanguard",
+  "doctrine_bulwark": "ico_doctrine_bulwark",
+  "doctrine_foundry": "ico_doctrine_foundry"
+ },
+ "hud": {
+  "ammo": "ico_hud_ammo",
+  "bomb": "ico_hud_bomb",
+  "boost": "ico_hud_boost",
+  "brake": "ico_hud_brake",
+  "fire": "ico_hud_fire",
+  "flip": "ico_hud_flip",
+  "fuel": "ico_hud_fuel",
+  "hull": "ico_hud_hull",
+  "land": "ico_hud_land",
+  "minimap": "ico_hud_minimap",
+  "missile": "ico_hud_missile",
+  "possess": "ico_hud_possess",
+  "release": "ico_hud_release",
+  "shield": "ico_hud_shield",
+  "uplink": "ico_hud_uplink"
+ },
+ "command": {
+  "attack": "ico_cmd_attack",
+  "build": "ico_cmd_build",
+  "move": "ico_cmd_move",
+  "repair": "ico_cmd_repair"
+ },
+ "menu": {
+  "back": "ico_menu_back",
+  "close": "ico_menu_close",
+  "pause": "ico_menu_pause",
+  "play": "ico_menu_play",
+  "settings": "ico_menu_settings"
+ }
+}

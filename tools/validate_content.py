@@ -613,6 +613,8 @@ ALERTS_JSON = "godot/content/ui/alerts.json"
 PINGS_JSON = "godot/content/ui/pings.json"
 GLYPHS_JSON = "godot/content/ui/glyphs.json"
 CAMERA_JSON = "godot/content/ui/camera.json"
+ICONS_JSON = "godot/content/ui/icons.json"
+ICON_ATLAS_JSON = "godot/assets/ui/icons_atlas.json"
 ALERT_KIND_GD = "godot/src/sim/alert_kind.gd"
 # R0 B.3 / C2-39: QuickPing.Kind, frozen ordinals (06 s9.5 wheel entries).
 PING_KIND_NAMES = ["ATTACK_HERE", "DEFEND_HERE", "NEED_ESCORT", "ENEMY_BOMBERS", "ON_MY_WAY", "NEED_ICE", "THANKS",
@@ -701,6 +703,33 @@ def check_ui_schema(val: Validator, rep: Report, root: Path, stems: set[str], re
         validate(val, rep, rel, data, stem)
 
 
+def icon_refs(data: Any) -> list[tuple[str, str]]:
+    """(json pointer, icon id) for every id in an icons.json document."""
+    out: list[tuple[str, str]] = []
+    for group, body in (data.items() if isinstance(data, dict) else []):
+        if group.startswith("_"):
+            continue
+        items = enumerate(body) if isinstance(body, list) else (body.items() if isinstance(body, dict) else [])
+        out += [(f"/{group}/{k}", v) for k, v in items if isinstance(v, str)]
+    return out
+
+
+def check_icons(val: Validator, rep: Report, root: Path, stems: set[str]) -> None:
+    """ART-20: content/ui/icons.json against icons.schema.json, and every id must be a cell of icons_atlas.json."""
+    check_ui_schema(val, rep, root, stems, ICONS_JSON, "icons")
+    path = root / ICONS_JSON
+    if not path.is_file():
+        return
+    data = load_json(path, rep, ICONS_JSON)
+    atlas = load_json(root / ICON_ATLAS_JSON, rep, ICON_ATLAS_JSON) if (root / ICON_ATLAS_JSON).is_file() else None
+    if not isinstance(atlas, dict) or not isinstance(atlas.get("icons"), dict):
+        rep.add(ICON_ATLAS_JSON, "missing or without an icons table (python tools/art/build_icon_atlas.py)")
+        return
+    for ptr, iid in icon_refs(data):
+        if iid not in atlas["icons"]:
+            rep.add(f"{ICONS_JSON}:{ptr}", f"dangling icon id '{iid}': not in {ICON_ATLAS_JSON}")
+
+
 def run_dup_sweep(rep: Report, root: Path, skip: set[str]) -> None:
     """TA-75: every other JSON under godot/content/ (ui, locale, maps meta/features, missions, ...) parses without a
     duplicate object key; the files loaded above already did."""
@@ -724,7 +753,8 @@ def run(root: Path) -> Report:
     check_pings(val, rep, root, stems)
     check_ui_schema(val, rep, root, stems, GLYPHS_JSON, "glyphs")
     check_ui_schema(val, rep, root, stems, CAMERA_JSON, "camera")
-    run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, ALERTS_JSON, PINGS_JSON, GLYPHS_JSON, CAMERA_JSON,
+    check_icons(val, rep, root, stems)
+    run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, ALERTS_JSON, PINGS_JSON, GLYPHS_JSON, CAMERA_JSON, ICONS_JSON, ICON_ATLAS_JSON,
                               "godot/content/biome_ramps.json"})
     run_examples(val, rep, root, stems)
     run_scenarios(val, rep, root, stems)

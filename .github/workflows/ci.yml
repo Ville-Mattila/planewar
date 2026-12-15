@@ -81,6 +81,8 @@ jobs:
           fi
           # build_palette.py --check compares PNG bytes, which differ per zlib build (Windows 3.14 zlib-ng vs Linux): compare pixels.
           python .github/scripts/atlas_check.py
+          # ART-20: icon atlas pixels (same pixel comparison, own builder)
+          python tools/art/build_icon_atlas.py --check
       - name: CI helper scripts parse
         run: python -m py_compile .github/scripts/*.py
 
