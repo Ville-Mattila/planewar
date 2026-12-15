@@ -36,13 +36,15 @@ func _ready() -> void:
 
 
 func _on_progress(state: StringName, fraction: float) -> void:
+	Log.info(&"boot", "%s %.1f at %d ms" % [state, fraction, Time.get_ticks_msec()])
 	var screen: BootScreen = flow.current as BootScreen
 	if screen != null:
 		screen.show_state(state, fraction)
 
 
 func _on_finished(next: StringName, args: Dictionary) -> void:
-	var _g: bool = flow.go(next, args)
+	var ok: bool = flow.go(next, args)
+	Log.info(&"boot", "hand-off to %s: %s" % [next, "shown" if ok else "refused"])
 
 
 func _on_screen_changed(id: StringName, _args: Dictionary) -> void:

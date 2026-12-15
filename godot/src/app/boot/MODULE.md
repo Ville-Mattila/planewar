@@ -22,7 +22,7 @@ var prefs: BootPrefs; var probe: QualityProbe; var quality: QualityManager; var 
 var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
 func run(window: Node) -> void              # prefs -> defs (ContentDB.load_all_async) -> quality manager -> pre-warm + benchmark -> `finished(next, args)`
 var settings: SettingsModel; var settings_path: String   # loaded + bound to `quality` at boot, `SettingsApplier.apply` on every write; signal remap_requested
-func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary; func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray
+func first_run() -> bool; func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary; func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray
 class_name BootLauncher extends Node       # the only script on boot.tscn; loads BootRoot at run time (autoloads do not compile under validate_scenes -s); var root: Node
 class_name BootRoot extends Node           # ScreenFlow + BootFlow on a CanvasLayer; logs MENU_MARKER (web) on MAIN_MENU
 signal main_menu_shown(ms_since_start: int);  var flow: ScreenFlow; var boot: BootFlow; var marker_sink: Callable; var auto_run: bool
@@ -54,7 +54,7 @@ static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> v
 
 ## Invariants
 
-- B1 (APP-01): boot order is prefs -> WebGL2 check (web with no adapter = ERROR_NO_WEBGL2) -> `ContentDB.load_all_async` -> `QualityManager` (selected from the stored prefs, published on `App`) -> pre-warm window (every `VfxPrewarm.load_list()` effect spawned once, then the 2 s benchmark only while `needs_benchmark()`, verdict persisted) -> hand-off by `BootRoute`: web without `navigator.userActivation.hasBeenActive` -> START_GATE; first run -> AGE_GATE; else MAIN_MENU. After the age prompt: LOADING with Mission 1 (`content/campaign/m01_*.json`) when one exists, else MAIN_MENU (`AGE_GATE -> MAIN_MENU` is an APP-01 edge). Storage blocked = WARN_STORAGE banner and a first run each launch. Entering MAIN_MENU on web logs `BootFlow.MENU_MARKER` once.
+- B1 (APP-01): boot order is prefs -> WebGL2 check (web with no adapter = ERROR_NO_WEBGL2) -> `ContentDB.load_all_async` -> `QualityManager` (selected from the stored prefs, published on `App`) -> pre-warm window (every `VfxPrewarm.load_list()` effect spawned once, then the 2 s benchmark only while `needs_benchmark()`, verdict persisted) -> hand-off by `BootRoute`: web without `navigator.userActivation.hasBeenActive` -> START_GATE; first run -> AGE_GATE; else MAIN_MENU. After the age prompt: LOADING with Mission 1 (`content/campaign/m01_*.json`) when one exists, else MAIN_MENU (`AGE_GATE -> MAIN_MENU` is an APP-01 edge). Storage blocked = WARN_STORAGE banner and no first run (nothing could remember the age answer; the empty band is the most restricted for UX-35). Entering MAIN_MENU on web logs `BootFlow.MENU_MARKER` once.
 - B2: boot builds `SettingsModel` (load_file, bind(quality, null), `SettingsApplier.apply(snapshot())`); `apply_prefs` runs at bind and only when `quality_tier` changes (S4), so a downshift survives other saves.   B3: `ScreenHost.handle_back` is false while the host pops (`pop_via`), so a ui screen's own `handle_back -> back_requested` pops exactly once.
 
 ## Test entry points

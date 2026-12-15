@@ -69,7 +69,7 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 		ScreenKit.on(Signal(inner, &"back_requested"), back)
 	match id:
 		ScreenId.START_GATE:
-			ScreenKit.on(Signal(inner, &"started"), func() -> void: var _g: bool = flow.go(BootRoute.after_start_gate(boot.prefs.is_first_run())))
+			ScreenKit.on(Signal(inner, &"started"), func() -> void: var _g: bool = flow.go(BootRoute.after_start_gate(boot.first_run())))
 		ScreenId.AGE_GATE:
 			ScreenKit.on(Signal(inner, &"confirmed"), func(band: StringName, _code: String) -> void: var _a: bool = on_age_confirmed(flow, boot, band))
 		ScreenId.MAIN_MENU:

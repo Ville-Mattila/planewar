@@ -54,8 +54,14 @@ func run(window: Node) -> void:
 	progress.emit(PREWARM, 0.0)
 	await _prewarm(window)
 	progress.emit(PREWARM, 1.0)
-	var next: StringName = BootRoute.after_boot(probe.is_web, _user_activated(), prefs.is_first_run())
+	var next: StringName = BootRoute.after_boot(probe.is_web, _user_activated(), first_run())
 	finished.emit(next, args_for(next))
+
+
+## A first run needs storage to remember the answer: with it blocked (web private mode) the age prompt is not shown on
+## every launch; the stored band stays empty, which UX-35 treats as the most restricted band (chat and analytics off).
+func first_run() -> bool:
+	return prefs.storage_ok and prefs.is_first_run()
 
 
 ## Enter args of the screens boot hands off to (what the host reads, 06 s8 / ui screens).

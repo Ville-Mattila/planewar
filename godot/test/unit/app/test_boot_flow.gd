@@ -141,7 +141,8 @@ func test_blocked_storage_raises_the_storage_warning_and_still_boots() -> void:
 	await _flow.run(_window)
 	assert_bool(_flow.storage_warning).is_true()
 	assert_bool(warned[0]).is_true()
-	assert_that(_next).is_equal(ScreenId.AGE_GATE)
+	assert_that(_next).is_equal(ScreenId.MAIN_MENU)   # nothing could remember the answer: no age prompt on every launch
+	assert_bool(_flow.first_run()).is_false()
 
 
 func test_diagnose_content_names_the_def_files_that_do_not_parse() -> void:
