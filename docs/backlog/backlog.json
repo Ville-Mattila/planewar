@@ -10258,8 +10258,11 @@
       "R0 A-164",
       "06 s3.6"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 B.37 A-176: the 06 s3.6 Auto-dock row reads 'DOCK bit is sent if profile.auto_dock, or while a wreck hook is available (a possessed ship with a free tow slot and a free wreck within salvage_hook_m; R0 A-108, not an assist)' and its last sentence 'The server ignores DOCK from Raw players in ranked (04)' is replaced by 'In ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)'"
+    "status": "done",
+    "acceptance_append": "; R0 B.37 A-176: the 06 s3.6 Auto-dock row reads 'DOCK bit is sent if profile.auto_dock, or while a wreck hook is available (a possessed ship with a free tow slot and a free wreck within salvage_hook_m; R0 A-108, not an assist)' and its last sentence 'The server ignores DOCK from Raw players in ranked (04)' is replaced by 'In ranked the client profile forces the tier default; the server does not filter DOCK in v1 (R0 A-176)'",
+    "merged": "2026-12-15",
+    "pr": 293,
+    "notes": "hook_available from doctrine tow_slots"
   },
   {
     "id": "UX-64",
@@ -10381,5 +10384,24 @@
     "merged": "2026-12-15",
     "pr": 288,
     "notes": "screenshots verified by orchestrator; nits: ladder label offset to hud.json"
+  },
+  {
+    "id": "NET-66",
+    "title": "net: NetSimView answers wreck_ore and shield01 for replicated entities (online tow hook prompt and shield domes)",
+    "lane": "net",
+    "tier": "Sonnet",
+    "size_days": 0.5,
+    "depends_on": [
+      "NET-63",
+      "NET-06"
+    ],
+    "milestone": "M4",
+    "acceptance": "NetSimView overrides wreck_ore(id) and shield01(id) from data the client already receives (or the smallest append to an existing block, with PROTOCOL_VERSION bump and 04 s3 rows edited in the same PR if a field is missing); online, WreckHookPrompt.from_view / AssistContext.hook_available (UX-63, PR #293) becomes true exactly when it is true on LocalSimView for the same state, and ShieldDomePool (ART-17, PR #290) gets the real shield01 instead of -1 for a team's shielded Core; tests: a loopback NetSimView vs LocalSimView parity case for both queries; net MODULE.md current (Opus review if the wire changes)",
+    "docs": [
+      "docs/04-networking-and-backend.md s3",
+      "godot/src/net/MODULE.md",
+      "godot/src/sim/MODULE.md SimView"
+    ],
+    "status": "todo"
   }
 ]
