@@ -182,9 +182,10 @@ func test_release_while_docked_on_the_shipyard_keeps_it_docked() -> void:
 	assert_vector(w.store().vel[EntityId.slot(id)]).is_equal(Vector3.ZERO)
 
 
-# The same release with the shipped Dart brain driving (AiDriver, DartKit; release overlay included): nothing it drives on
-# a pad that gives no service launches the ship, so it stays DOCKED.
-func test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_brain() -> void:
+# R0 A-189 (AI-32): the same release with the shipped Dart brain driving (AiDriver, DartKit; release overlay included). The
+# Shipyard is a launch_pad structure, not a service pad: DockedMode.leaves is true at once, so the ship is LAUNCHED within
+# launch_hold_s plus one think (the brain holds full thrust, D13), takes no rally MOVE, and the socket is free.
+func test_release_while_docked_on_the_shipyard_relaunches_under_the_dart_brain() -> void:
 	var w: SimWorld = DartKit.world(62)
 	var _drv: AiDriver = DartKit.driver(w)
 	var at: Vector3 = Vector3(DartKit.R, 0.0, 0.0)
@@ -196,11 +197,16 @@ func test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_br
 	var all: Array[SimEvent] = []
 	assert_int(_thrust_until_launch(w, id, 0.0, 5, all)).is_equal(0)
 	assert_int(K.code(w, Command.release(0))).is_equal(C.ACCEPTED)
-	var ev: Array[SimEvent] = K.run(w, 5 * _hz)
+	var ev: Array[SimEvent] = K.run(w, 1)
 	assert_int(K.count_kind(ev, SimEvent.Kind.RELEASED)).is_equal(1)
-	assert_int(K.count_kind(ev, SimEvent.Kind.LAUNCHED)).is_equal(0)
-	assert_bool(_docked(w, id)).is_true()
+	var think: int = maxi(1, DartKit.params().think_ticks)
+	var budget: int = _hold_ticks() + think + 1
+	ev.append_array(K.run(w, budget))
+	assert_int(K.count_kind(ev, SimEvent.Kind.LAUNCHED)).override_failure_message("not relaunched within the hold plus one think").is_equal(1)
+	assert_bool(_docked(w, id)).is_false()
+	assert_int(w.view().pad_occupant(yard)).is_equal(0)   # the socket is free for the next ship
 	assert_int(w.store().control_state[EntityId.slot(id)]).is_equal(ControlMachine.State.AUTO)
+	assert_object(w.view().order_head(id)).is_null()      # no rally MOVE
 
 
 # R0 A-189 (production P8): a ship that leaves by its pilot's own launch takes no rally MOVE; its saved queue is untouched

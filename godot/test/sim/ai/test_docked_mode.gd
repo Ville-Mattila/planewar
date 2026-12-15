@@ -479,3 +479,12 @@ func test_a_capture_stay_on_another_teams_open_pad_never_takes_the_paused_fuel_e
 	assert_int(left).is_equal(0)
 	assert_int(_w.view().link(id)).is_equal(relay)
 	assert_int(_w.view().ai_tag(id)).is_equal(AiTag.Tag.DOCKED)
+
+
+# R0 A-189 (AI-32): `on_launch_pad` frees an order-less ship (a Dart) at once, never a Bomber waiting for its order.
+func test_a1_89_on_launch_pad_leaves_at_once_except_a_bomber_without_an_order() -> void:
+	var id: int = _docked(&"bomber", 0.5)
+	var s: int = EntityId.slot(id)
+	assert_bool(DockedMode.leaves(id, s, _w.view(), _d.state, false, -1.0)).is_false()          # unserviced on a service pad: stays
+	assert_bool(DockedMode.leaves(id, s, _w.view(), _d.state, false, -1.0, true)).is_true()     # on a launch pad: leaves
+	assert_bool(DockedMode.leaves(id, s, _w.view(), _d.state, true, -1.0, true)).is_false()     # the Bomber's order rule is unchanged

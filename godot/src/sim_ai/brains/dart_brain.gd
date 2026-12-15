@@ -21,6 +21,7 @@ var gains: FlightGains
 var probe_params: ProbeParams
 var terrain: Terrain
 var modes: DartModes
+var launch_pad_by_def: PackedByteArray = PackedByteArray()   ## R0 A-189: 1 = `launch_pad` structure by def id
 var stats_pull_ups: int = 0      ## PULL_UP entries (tests)
 var stats_sinking_acts: int = 0  ## flight acts (not LAUNCH / RETURN / PULL_UP) while sinking: the A-96 counter's denominator
 var stats_longest_pull_up: int = 0   ## longest PULL_UP hold in ticks (A-92: reported, no max hold in v1)
@@ -65,13 +66,12 @@ static func fill(b: DartBrain, c: ContentSet, ap: Dictionary, def: ShipDef, t: T
 	if dp == null or fg == null or lp == null or bp == null or fp == null or tp == null:
 		return false
 	tp.bind(c.entity_index)
-	var pads: PackedFloat32Array = PackedFloat32Array()
-	var _r: int = pads.resize(DefRanges.END)
+	var pads: PackedFloat32Array = PackedFloat32Array(); var _r: int = pads.resize(DefRanges.END)
 	for sd: StructureDef in c.structures:
 		var d: int = c.entity_index.get(sd.id, -1)
 		if d >= 0 and d < DefRanges.END and sd.pads > 0:
 			pads[d] = sd.pad_radius_m
-	b.prm = dp
+	b.prm = dp; b.launch_pad_by_def = DockedMode.launch_pad_defs(c)
 	b.gains = fg
 	b.probe_params = bp.probe
 	b.terrain = t
@@ -343,7 +343,7 @@ func _enter_pull_up(id: int, s: int, m: int, st: AiState, sink: CommandSink, tic
 func _think_docked(id: int, s: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
 	if st.land_phase[s] != LandingController.Phase.DONE:
 		modes.landing.release(id, st)   # AI-27: docked, the landing is over: no pad claim outlives it
-	if not DockedMode.leaves(id, s, view, st, _docked_needs_order(), prm.auto_launch_fuel01):
+	if not DockedMode.leaves(id, s, view, st, _docked_needs_order(), prm.auto_launch_fuel01, DockedMode.on_launch_pad(id, view, launch_pad_by_def)):
 		_mode(id, s, AiTag.Tag.DOCKED, st, sink, tick)
 		return
 	st.home[s] = view.pos(id)
