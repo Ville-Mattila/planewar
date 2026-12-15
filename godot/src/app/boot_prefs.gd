@@ -21,7 +21,7 @@ func _init(p_path: String = "") -> void:
 ## Reads the file; an absent or unreadable one leaves the defaults (first run). False = storage is blocked.
 func load_file() -> bool:
 	_cfg = ConfigFile.new()
-	storage_ok = Saves.storage_available()
+	storage_ok = Saves.storage_available() and OS.is_userfs_persistent()   # web with IndexedDB blocked writes memory only (06 s9.1)
 	var rd: Result = Saves.try_read_text(path)
 	if rd.ok:
 		var _e: Error = _cfg.parse(str(rd.value))
