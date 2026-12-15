@@ -12,30 +12,29 @@ must pass; <= 300 lines.
 | May depend on | everything below it (`tools/deps.json`) |
 | Must never touch | sim internals; only `offline_host.gd` may use `Thread` (non-web branch) |
 | Autoloads used | `App` (stub) |
-| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers implemented; everything else planned |
+| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers and APP-01 boot (BootFlow, BootRoot, screen routes, start / age gates) implemented; everything else planned |
 
 ## Public API
 
 ```gdscript
-# autoload: godot/src/app/app.gd (stub: no public members yet)
+# autoload: godot/src/app/app.gd (no class_name)
+var quality: QualityManager; var prefs: BootPrefs   # set by BootFlow at the pre-warm window; null before and in tools
 class_name ScreenId extends RefCounted     # 06 s8 flowchart ids and edges
 const BOOT: StringName; const START_GATE: StringName; const AGE_GATE: StringName; const MAIN_MENU: StringName
 const ONLINE: StringName; const ACCOUNT: StringName; const QUEUE: StringName; const SETUP_CUSTOM: StringName
 const SETUP_SKIRMISH: StringName; const SETUP_COOP: StringName; const CAMPAIGN: StringName; const BRIEFING: StringName
 const REPLAYS: StringName; const REPLAY_VIEWER: StringName; const SETTINGS: StringName; const PROFILE: StringName
 const LOBBY: StringName; const LOADING: StringName; const MATCH: StringName; const PAUSE: StringName
-const SAVE_LOAD: StringName; const RECONNECTING: StringName; const RESULTS: StringName
+const SAVE_LOAD: StringName; const RECONNECTING: StringName; const RESULTS: StringName; const ABOUT: StringName   # ABOUT appended (APP-01)
 static func all_ids() -> Array[StringName]
 static func targets(from: StringName) -> Array[StringName]
 static func clears_stack(id: StringName) -> bool
 static func is_transient(id: StringName) -> bool
-
 class_name FlowScreen extends Control      # base of every hosted screen
 func enter(_args: Dictionary) -> void
 func exit() -> void
 func handle_back() -> bool
 func initial_focus() -> Control
-
 class_name ScreenFlow extends Node
 signal screen_changed(id: StringName, args: Dictionary)
 signal quit_requested
@@ -50,7 +49,40 @@ func start(id: StringName, args: Dictionary = {}) -> bool
 func go(id: StringName, args: Dictionary = {}) -> bool
 func back() -> bool
 func on_intent(kind: StringName, _payload: Dictionary) -> void
-
+class_name BootFlow extends Node           # APP-01: the boot coroutine (01 s8.2, 06 s8 Boot states)
+signal progress(state: StringName, fraction: float); signal finished(next: StringName, args: Dictionary); signal failed(state: StringName)
+const LOADING_CORE: StringName; const LOADING_MAP_PACK: StringName; const PREWARM: StringName; const ERROR_NO_WEBGL2: StringName; const WARN_STORAGE: StringName
+const MENU_MARKER: String                  # "planewar: main_menu ready": the web smoke --ready-marker line
+var prefs: BootPrefs; var probe: QualityProbe; var quality: QualityManager; var benchmark_enabled: bool; var prewarmed: int; var prewarm_ids: PackedStringArray
+var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
+func run(window: Node) -> void              # prefs -> defs (ContentDB.load_all_async) -> quality manager -> pre-warm + benchmark -> `finished(next, args)`
+func on_settings_changed(settings: Dictionary) -> bool   # apply_prefs only when `quality_tier` changed (keeps the session downshift cap)
+func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary
+class_name BootLauncher extends Node       # the only script on boot.tscn; loads BootRoot at run time (autoloads do not compile under validate_scenes -s); var root: Node
+class_name BootRoot extends Node           # ScreenFlow + BootFlow on a CanvasLayer; logs MENU_MARKER (web) on MAIN_MENU
+signal main_menu_shown(ms_since_start: int);  var flow: ScreenFlow; var boot: BootFlow; var marker_sink: Callable; var auto_run: bool
+class_name BootRoute extends RefCounted    # pure hand-off rules
+static func after_boot(web: bool, user_activated: bool, first_run: bool) -> StringName; static func after_start_gate(first_run: bool) -> StringName
+static func after_age(mission_id: StringName) -> StringName; static func mission_one(dir: String = CAMPAIGN_DIR) -> StringName; static func mission_args(mission_id: StringName) -> Dictionary
+class_name BootPrefs extends RefCounted    # first-run flag, age band, quality keys in user://settings.cfg through Saves
+var path: String; var storage_ok: bool;  func load_file() -> bool; func is_first_run() -> bool; func age_band() -> StringName; func complete_intro(band: StringName) -> Error; func quality_prefs() -> Dictionary; func set_quality_prefs(prefs: Dictionary) -> Error; func save_file() -> Error
+class_name AgeBand extends RefCounted      # 06 s9.5: only the band is stored; year-only entry rounds to the younger band
+enum Band { UNDER_13, AGE_13_15, AGE_16_17, ADULT }
+static func band_for(year: int, now_year: int) -> Band; static func name_of(band: Band) -> StringName; static func parse_year(text: String, now_year: int) -> int; static func valid_year(year: int, now_year: int) -> bool
+class_name BootScreen extends FlowScreen
+func show_state(p_state: StringName, fraction: float) -> void; func status_text() -> String; func banner_text() -> String
+class_name StartGateScreen extends FlowScreen
+signal started
+class_name AgeGateScreen extends FlowScreen   # enum State { ENTRY, CONFIRM }
+signal confirmed(band: StringName, locale_code: String)
+var state: State; var band: AgeBand.Band; var now_year: int; var settings_path: String
+func set_year_text(text: String) -> void; func confirm() -> bool; func choose_language(code: StringName) -> Error
+func language_button(code: StringName) -> Button; func year_field() -> LineEdit; func confirm_button() -> Button
+class_name ScreenHost extends FlowScreen      # hosts a ui ScreenBase (ui cannot name FlowScreen, D1); var inner: ScreenBase
+static func make(scene: PackedScene) -> ScreenHost;  func pop_via(flow: ScreenFlow) -> bool
+class_name ScreenRoutes extends RefCounted    # UX-25's six static screens + boot / gates registered on a ScreenFlow
+static func register_all(flow: ScreenFlow, boot: BootFlow) -> void; static func args_for(id: StringName, boot: BootFlow) -> Dictionary; static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void
+static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
 class_name ChaseHudHost extends Node   # UX-51: feeds ChaseHud each frame from the active SimView for the possessed entity; looks up the GroundUnitDef
 var hud: ChaseHud; var view: SimView; var local_player: int; var possessed_id: int; var shield_until_s: float   # match controller sets view / possessed_id
 func active_id() -> int                      # possessed_id while alive and view.possessor == local_player, else 0
@@ -58,7 +90,6 @@ func refresh() -> void                       # _process calls it; pushes the inp
 var router: InputRouter; var bindings: BindingStore   # UX-58: input context sources
 func bind_input(r: InputRouter, store: BindingStore) -> void   # connects input_class_changed / glyph_set_changed, pushes ChaseHud.set_input_context now
 func set_bindings(store: BindingStore) -> void; func push_context() -> void   # a remap edit shows on the next refresh
-
 class_name LoadingJob extends RefCounted   # TA-69: map output SHA-256 via ChunkedHasher, one budgeted step per frame
 const META_FILE: String
 var expected: Dictionary                     # file name -> hex digest from meta.json outputs
@@ -67,7 +98,6 @@ func step(budget_usec: int = ChunkedHasher.DEFAULT_BUDGET_USEC) -> bool   # true
 func is_done() -> bool
 func error() -> Error                        # OK, ERR_FILE_CORRUPT on a digest mismatch
 func progress() -> float
-
 class_name CameraIntentDriver extends Node   # UX-44: router CAM_* intents -> OrbitController, RTS mode only
 const TILT_DEG_PER_DU: float; const COMMANDER_SNAP_ALTITUDE: float; const MIN_GRAB_DT: float   # 0.15, 5000, 0.001
 var controller: OrbitController; var router: InputRouter; var camera: Camera3D
@@ -82,39 +112,31 @@ class_name QualityProbe extends RefCounted      # TA-31: platform facts for the 
 const DECK_ENV: String; const SOFTWARE_ADAPTERS: PackedStringArray
 var adapter_name: String; var processor_count: int; var is_deck: bool; var is_mobile: bool; var is_web: bool; var is_web_mobile: bool
 static func detect() -> QualityProbe;  func is_software() -> bool;  func is_phone() -> bool
-
 class_name QualitySelector extends RefCounted   # TA-31: pure p90 rule (06 s9.3) + platform ceiling; ids ordered low, medium, high
 const P90_FRACTION: float                  # 0.9; the 12 / 22 / 10 ms and 4-core values are QualityBenchmarkDef fields
 static func p90(samples: PackedFloat32Array) -> float;  static func rule_index(p90_ms: float, phone: bool, b: QualityBenchmarkDef) -> int;  static func ceiling_index(probe: QualityProbe, b: QualityBenchmarkDef) -> int
 static func pick(p90_ms: float, probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName;  static func default_id(probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName
-
 class_name QualityDownshift extends RefCounted  # TA-31: rolling 10 s average frame time > target x 1.25 for 20 s
 const BUCKET_S: float; const MAX_SAMPLE_S: float
 var target_fps: int; var window_s: float; var over_factor: float; var sustain_s: float; var over_s: float   # window / factor / sustain from QualityBenchmarkDef.downshift_*
 func _init(p_target_fps: int = 60, b: QualityBenchmarkDef = null) -> void
 func limit_s() -> float;  func average_s() -> float;  func feed(dt: float) -> bool;  func rearm(p_target_fps: int) -> void
-
 class_name QualityBenchmark extends Node        # TA-31: 03 s13's 2 s micro-benchmark (20 depth-5 chunks, 400 icons) inside the pre-warm window
 signal finished(p90_ms: float, samples: int)
 const ICON_SIZE_M: float; const ICON_SPREAD_M: float; const VIEW_DIST_M: float; const MIN_SAMPLES: int; const MIN_VIEWPORT_PX: int
 var cfg: QualityBenchmarkDef; var elapsed_s: float; var samples: PackedFloat32Array; var result_p90_ms: float; var work_override: Callable   # work_override: test seam, Callable() -> float ms
 func begin(terrain: Terrain, with_viewport: bool = true, p_cfg: QualityBenchmarkDef = null) -> void;  func is_running() -> bool;  func step(delta: float) -> void   # ends before a frame would pass cfg.duration_s; INF p90 with no sample
-
 class_name QualityApplier extends RefCounted    # TA-31: engine-level 03 s13 rows: scaling_3d, MSAA, sun shadows, mesh LOD threshold (per platform: 1.0 PC / 3.0 mobile + web), max_fps (30 on a phone; vsync when uncapped)
 static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Viewport, sun: DirectionalLight3D, tiers: Array[QualityTierDef] = []) -> float
 static func msaa_of(samples: int) -> Viewport.MSAA;  static func lod_threshold(raw: Dictionary, probe: QualityProbe, tiers: Array[QualityTierDef] = []) -> float;  static func max_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int;  static func target_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int;  static func apply_shadows(shadows: Variant, sun: DirectionalLight3D) -> void
-
 class_name QualityTargets extends RefCounted    # TA-31: the live per-match objects a tier is written into
 var planet_cfg: PlanetTierConfig; var view_cfg: EntityViewConfig; var renderer: PlanetRenderer; var projectiles: ProjectilePools; var trails: TrailPool; var vfx_pool: VfxPool; var sun: DirectionalLight3D
-
 class_name QualityLive extends RefCounted       # TA-31: per-match rows applied in place (planet K / depth / builds / chunk cap / detail, entity cap, icon band, projectile pool, trails, particle quads)
 static func apply(tier: QualityTierDef, t: QualityTargets) -> void
-
 class_name QualityBudget extends RefCounted     # TA-31: light and puff caps published for ART-19 (no node consumer yet)
 const DEFAULT_PUFF_CAP: int
 var local_lights: int; var explosion_lights: int; var puff_cap: int
 static func from_dict(d: Dictionary) -> QualityBudget
-
 class_name QualityManager extends Node         # TA-31: active tier, selection, benchmark verdict, settings hook, downshift; MatchView.quality binds a match to it
 signal tier_changed(tier: QualityTierDef, reason: StringName)
 const PREF_AUTO: StringName; const KEY_PREF: String; const KEY_AUTO: String; const REASON_DEFAULT: StringName; const REASON_BENCHMARK: StringName; const REASON_SETTING: StringName; const REASON_DOWNSHIFT: StringName
@@ -130,35 +152,29 @@ class_name MatchSlot extends RefCounted      # UX-39: one slot of a MatchSetup
 var slot: int; var team: int; var doctrine: StringName; var kind: int; var difficulty: StringName   # kind = PlayerTable.KIND_HUMAN / KIND_BOT; difficulty = bot_profiles tier id
 static func make(p_slot: int, p_team: int, p_doctrine: StringName, p_kind: int, p_difficulty: StringName = &"normal") -> MatchSlot
 func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSlot
-
 class_name MatchSetup extends RefCounted     # UX-39: map id, seed, mode, caps override, local slot, slots; JSON round trip
 var map_id: StringName; var seed_value: int; var mode: StringName; var caps_profile: StringName; var local_slot: int; var slots: Array[MatchSlot]
 func add(s: MatchSlot) -> MatchSetup;  func slot_of(slot: int) -> MatchSlot;  func teams() -> PackedInt32Array
 func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSetup
-
 class_name MatchWorldBuilder extends RefCounted   # UX-39: SimWorld from a setup; static
 const MAPS_ROOT: String; const FEATURES_FILE: String;  static var last_error: String
 static func map_dir(setup: MatchSetup) -> String;  static func rules_for(setup: MatchSetup, content: ContentSet) -> MatchRules
 static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false) -> SimWorld   # load_map, add_player, spawn_start_kit at start_slots, Cold Trap cells; null + last_error
 static func make_driver(setup: MatchSetup, content: ContentSet, w: SimWorld) -> AiDriver                      # AiSession.make
 static func register_kit_units(w: SimWorld, d: AiDriver) -> void                                              # drains the kit SPAWN events into d.on_event
-
 class_name MatchSave extends RefCounted      # UX-39: magic "PWMS", FORMAT 1, JSON header (setup, tick), SimWorld.serialize bytes
 const MAGIC: PackedByteArray; const FORMAT: int; const HEAD_BYTES: int
 var setup: MatchSetup; var tick: int; var world_bytes: PackedByteArray
 static func pack(p_setup: MatchSetup, p_tick: int, p_world: PackedByteArray) -> PackedByteArray;  static func unpack(bytes: PackedByteArray) -> MatchSave   # null on a short / foreign / other-FORMAT file
-
 class_name LocalRenderPose extends RefCounted   # UX-39: two-tick interpolation of the possessed pose until Prediction.render_state (NET-18)
 var has_pose: bool
 func reset() -> void;  func push(pos: Vector3, basis: Basis) -> void;  func sample(alpha: float) -> Transform3D
-
 class_name BombPredictor extends RefCounted     # UX-39: 06 s6.3 predictor, 15 Hz, 8 s, Ballistics.predict_impact; structures measured as the bomb measures them (CB4 rectangle, not a disc)
 const HZ: int; const HORIZON_S: float; const HIT_RADIUS_M: float   # 15, 8.0, 15.0
 func _init(content: ContentSet) -> void
 func impact(p: Vector3, v: Vector3, terrain: Terrain) -> Vector4               # xyz, w time; Ballistics.NO_IMPACT
 func hit_at(point: Vector3, team: int, view: SimView) -> bool                  # enemy structure footprint (the CB4 rectangle: Blast.rect_distance on SimView.basis, footprint[0] cells along fwd x up, [1] along fwd) or enemy ground unit centre within 15 m
 func hit_predicted(id: int, view: SimView, terrain: Terrain) -> bool
-
 class_name AssistContextFiller extends RefCounted   # UX-39: fills the possessed ship's AssistContext each tick
 const TARGET_RANGE_M: float                     # 1000
 var ctx: AssistContext; var predictor: BombPredictor
@@ -166,7 +182,6 @@ func _init(content: ContentSet) -> void
 func on_possess(id: int, view: SimView) -> void  # reads the ship def: secondary_is_bomb; 0 = released
 func ship_id() -> StringName                      # UX-62: def id of the possessed ship, &"" while none
 func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void   # valid only for a live ship possessed by `slot`
-
 class_name ChaseCameraDriver extends Node   # UX-60: Chase tier while the local slot possesses, OrbitController otherwise; hard cut both ways (UX-14 adds the transition)
 var chase: ChaseController; var camera: Camera3D; var orbit: CameraIntentDriver; var match_ctl: MatchController
 func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, content: ContentSet) -> void   # turns orbit_driver's own _process off; this node steps it
@@ -176,7 +191,6 @@ const GROUND_FRAME_K: float                  # UX-67: 35 / 6 (06:456): a ground 
 var hold_released: bool; var write_camera: bool   # UX-67: keep following a released entity until drop(); false = a CameraRig places the camera from chase.xform
 func follow_now(dt: float) -> bool           # UX-67: feeds ChaseController the followed entity (possessed = render_pose, else the view); false while none
 func followed_id() -> int;  func prepare(id: int) -> bool;  func drop() -> void   # prepare = Chase tier set up before the sim confirmed the possess; drop = end the Chase tier
-
 class_name CameraRig extends Node            # UX-67: the match's camera (06 s5.1, s5.4, s5.5); MatchView.camera_hook = step; owns the ChaseCameraDriver, TransitionPlayer, NearFarPolicy, DeathCam
 signal tier_changed(tier: int); signal transition_finished(kind: int); signal reason_toast(text: String); signal death_cam_done(wreck: Vector3)
 enum Tier { CHASE, TACTICAL, COMMANDER };  enum Src { CHASE, ORBIT, FROZEN }
@@ -188,10 +202,8 @@ func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, 
 func step(dt: float) -> void                 # death check, orbit ground_h, driver.step, then the move / death cam / tier pose, then camera transform + fov + near + far
 func on_possess_requested(id: int) -> void;  func on_possess_rejected(id: int, result: CommandResult) -> void
 func is_moving() -> bool;  func in_death_cam() -> bool
-
 class_name CameraOverlay extends Control     # UX-67: the reduced-motion black fade (rig.fade) and the reason toast (hud.json toast_s); mount under a CanvasLayer; never takes input
 func bind(r: CameraRig) -> void;  func show_reason(text: String) -> void;  func tick(dt: float) -> void
-
 class_name MatchController extends Node      # UX-39: the offline match; 30 Hz on the main thread, no Thread (TA-41 offline_host)
 signal ticked(tick: int); signal possession_changed(id: int); signal paused_changed(on: bool)
 signal possess_requested(id: int); signal possess_rejected(id: int, result: CommandResult)   # UX-67: possess() emits the first, then the second when the sim refuses
@@ -241,7 +253,6 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 ```
 
 ## Invariants
-
 - `go` only follows `ScreenId.targets` edges; going to the stack top pops instead (Pause -> Match).
 - `BOOT`, `START_GATE`, `AGE_GATE`, `LOADING`, `RESULTS` are never pushed; entering `MAIN_MENU`, `LOADING` or `RESULTS` clears the stack (no back from a match into Lobby/Briefing; Save/Load cycles stay bounded).
 - `back()` pops only when the reverse edge exists in `ScreenId.targets`; `go`/`back` change the stack only after the new screen showed.
@@ -260,10 +271,11 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - Q1 (TA-31): the tier is chosen by, in order, the `quality_tier` setting (a tier id), the stored benchmark verdict `quality_auto_tier`, the platform default (`QualitySelector.default_id`: HIGH PC / Android, MEDIUM Deck and web-desktop, LOW web-mobile and software adapters). The benchmark (06 s9.3 p90 rule, 2 s, inside the pre-warm window) runs once while `needs_benchmark()`; the platform ceiling caps it. Frame cost is `max(work + render cpu, render gpu)`, never the vsync-capped delta, and the first `WARMUP_FRAMES` are dropped; no usable sample reads INF (LOW).
 - Q2: the runtime downshift (rolling 10 s average > 1.25 x the tier's target frame time for 20 s, only while `monitoring`) steps exactly one tier down for the rest of the session (a session ceiling; `quality_auto_tier` is not written, the next session selects afresh) and re-arms its window for the new tier's target. A phone measures against 30 fps (06 s9.3). Nothing but an explicit `set_preference` / `apply_prefs` ever raises the tier.
 - Q3: a bound match (`bind_live`) is applied in place and bounded by the tier it was allocated for (chunk pool, entity views, projectile and trail multimeshes are never grown): live changes only lower; `unbind_live` re-evaluates the full choice for the next match. The physics tick is never touched (sim protocol constant).
+- B1 (APP-01): boot order is prefs -> WebGL2 check (web with no adapter = ERROR_NO_WEBGL2) -> `ContentDB.load_all_async` -> `QualityManager` (selected from the stored prefs, published on `App`) -> pre-warm window (every `VfxPrewarm.load_list()` effect spawned once, then the 2 s benchmark only while `needs_benchmark()`, verdict persisted) -> hand-off by `BootRoute`: web without `navigator.userActivation.hasBeenActive` -> START_GATE; first run -> AGE_GATE; else MAIN_MENU. After the age prompt: LOADING with Mission 1 (`content/campaign/m01_*.json`) when one exists, else MAIN_MENU (`AGE_GATE -> MAIN_MENU` is an APP-01 edge). Storage blocked = WARN_STORAGE banner and a first run each launch. Entering MAIN_MENU on web logs `BootFlow.MENU_MARKER` once.
+- B2: `BootFlow.on_settings_changed` calls `apply_prefs` only when `quality_tier` differs from the applied one (it clears the downshift cap, so a save of any other key must not undo a downshift).  B3: `ScreenHost.handle_back` is false while the host pops (`pop_via`), so a ui screen's own `handle_back -> back_requested` pops exactly once.
 - Every shown screen ends with a focus owner inside it (`initial_focus()` or the first focusable descendant).
 
 ## Test entry points
-
 - `godot/test/unit/app/test_screen_flow.gd`
 - `godot/test/unit/ui/hud/test_chase_hud.gd` (UX-51: ChaseHudHost + ChaseHud with a LocalSimView)
 - `godot/test/unit/app/test_chase_hud_host_input.gd` (UX-58: class switch and remap change the wreck-prompt label)
@@ -273,22 +285,16 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - `godot/test/unit/app/test_camera_rig.gd` (UX-67: possess -> release durations, continuity, near / far, rejected possess reverse + one toast, kind check, snap, death cam + hand-back, reduced motion, Crawler framing, world swap)
 - `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `test/perf/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
-
 - `godot/test/unit/app/test_quality_selector.gd`, `test_quality_downshift.gd`, `test_quality_benchmark.gd`, `test_quality_applier.gd`, `test_quality_manager.gd`, `test_match_view_quality.gd` (TA-31: p90 rule and ceilings, downshift timing, 2 s window and warm-up, every engine row per tier, selection / settings hook / downshift / live rows)
-
 - `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
-
+- `godot/test/unit/app/test_boot_flow.gd`, `test_boot_root.gd`, `test_boot_route.gd`, `test_boot_prefs.gd`, `test_age_band.gd`, `test_age_gate_screen.gd`, `test_screen_routes.gd` (APP-01: states, pre-warm count, benchmark once, settings hook, start gate, WebGL2 / storage, marker, six screens + args, age prompt)
 - `godot/test/unit/app/test_dev_match.gd` (UX-66: PRODUCE list, 300 ticks + possess a Dart by Intents.POSSESS, injected input moves it, F3 release -> AUTO, Siege Crawler GROUND, HUD switch, ai_capture)
 
 ## Open items
-
 - TA-31: the Deck 60 -> 30 fps drop (06 s9.4, p95 > 25 ms) and the planet mesher variant per tier (only A until S-WORLD-1) are not implemented; local lights are published, not applied (ART-19).
-
-- TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row; `QualityBudget` (local / explosion lights, puff cap) has no node consumer until ART-19.
-
-- Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
+- TA-31: UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row; `QualityBudget` (local / explosion lights, puff cap) has no node consumer until ART-19.
+- APP-01: settings / lobby / loading / match screens register in `ScreenRoutes` from their tasks (UX-28, UX-69); UX-28's `SettingsModel` calls `BootFlow.on_settings_changed`. Boot progress inside LOADING_CORE is coarse (0 / 1): per-file progress needs a `ContentDB` signal (needs content). UX-35 owns the month question and under-13 locks of the age prompt.
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - UX-65: the possessed pose reaches the pool through `set_local_override(possessed_id, render_pose(alpha))` every frame (without it the possessed ship draws wrong). `MatchView.camera_hook` is where UX-66 binds the chase / orbit camera driver (UX-60 `ChaseCameraDriver`); until then the camera is placed by the caller (`match_view_demo.gd`).
-- UX-39: The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - C1 (UX-60, UX-67 hosts it in `CameraRig`): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess; the rig plays the moves). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.
 - D1 (UX-66): `dev_match.tscn`, `dev_match*.gd` and `content/ui/dev_match.json` are excluded from every export preset (`exclude_filter`); the scene is a plain Node with the launcher script only. A Siege Crawler needs an Outpost (`requires`), which the start kit lacks, so its PRODUCE is REJECTED_PREREQ and the dev list falls back to a debug spawn (`needs content` if a PRODUCE-able list is wanted).

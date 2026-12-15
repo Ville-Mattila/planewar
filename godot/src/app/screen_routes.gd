@@ -1,0 +1,95 @@
+class_name ScreenRoutes extends RefCounted
+## Registers the screens `ScreenFlow` shows and wires their signals to flow moves (06 s8). UX-25's six static screens
+## (main_menu, setup_skirmish, campaign, briefing, replays, about) are ui scenes hosted by `ScreenHost`; boot, the web
+## start gate and the age prompt are app screens. Later screens (lobby, loading, match, settings) register the same
+## way from their own tasks. `ctx` supplies the menu footer args and the version string.
+
+const SCENE_DIR: String = "res://scenes/ui/screens/"
+const STATIC_SCENES: Dictionary[StringName, String] = {
+	ScreenId.MAIN_MENU: "main_menu.tscn", ScreenId.SETUP_SKIRMISH: "setup_skirmish.tscn",
+	ScreenId.CAMPAIGN: "campaign.tscn", ScreenId.BRIEFING: "briefing.tscn",
+	ScreenId.REPLAYS: "replays.tscn", ScreenId.ABOUT: "about.tscn",
+}
+## Main menu item id (MenuModel) -> screen it opens; items with no screen yet (online, quit...) are not listed.
+const MENU_TARGETS: Dictionary[StringName, StringName] = {
+	MenuModel.SKIRMISH: ScreenId.SETUP_SKIRMISH, MenuModel.COOP: ScreenId.SETUP_COOP,
+	MenuModel.CAMPAIGN: ScreenId.CAMPAIGN, MenuModel.REPLAYS: ScreenId.REPLAYS,
+	MenuModel.SETTINGS: ScreenId.SETTINGS, MenuModel.PROFILE: ScreenId.PROFILE,
+	MenuModel.ONLINE: ScreenId.ONLINE, MenuModel.ABOUT: ScreenId.ABOUT,
+}
+
+
+## Registers every screen this lane can show and connects the flow's `screen_changed` to the wiring below.
+static func register_all(flow: ScreenFlow, boot: BootFlow) -> void:
+	flow.register(ScreenId.BOOT, func() -> FlowScreen: return BootScreen.new())
+	flow.register(ScreenId.START_GATE, func() -> FlowScreen: return StartGateScreen.new())
+	flow.register(ScreenId.AGE_GATE, func() -> FlowScreen: return AgeGateScreen.new())
+	for id: StringName in STATIC_SCENES:
+		var scene: PackedScene = load(SCENE_DIR + STATIC_SCENES[id]) as PackedScene
+		flow.register(id, func() -> FlowScreen: return ScreenHost.make(scene))
+	ScreenKit.on(flow.screen_changed, func(id: StringName, _args: Dictionary) -> void: wire(flow, boot, id))
+
+
+## Enter args for a screen opened from a menu or the campaign map (boot passes the main menu's own).
+static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
+	match id:
+		ScreenId.MAIN_MENU:
+			return boot.menu_args()
+		ScreenId.SETUP_SKIRMISH:
+			var caps: CapsDef = ContentDB.caps(Config.default_offline_caps_profile())
+			var lite: bool = Config.default_offline_caps_profile() == &"lite"
+			return {"caps": {"slots": caps.slots, "units": caps.units, "structures": caps.structures,
+				"projectiles": caps.projectiles, "wrecks": caps.wrecks}, "lite": lite}
+		ScreenId.CAMPAIGN:
+			var missions: Array[Dictionary] = []
+			for m: String in StaticParams.id_list("mission_ids"):
+				missions.append({"id": m, "complete": false})
+			return {"missions": missions}
+		ScreenId.REPLAYS:
+			return {"entries": [], "protocol_version": Protocol.PROTOCOL_VERSION, "content_hash": ContentDB.content_hash_hex()}
+		ScreenId.ABOUT:
+			return {"version": str(boot.menu_args().get("version", ""))}
+	return {}
+
+
+## Connects the signals of the screen just shown. Every show builds a fresh instance, so nothing connects twice.
+static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
+	var inner: Control = flow.current
+	var host: ScreenHost = inner as ScreenHost
+	if host != null:
+		inner = host.inner
+	if inner == null:
+		return
+	var back: Callable = func() -> void:
+		var _b: bool = host.pop_via(flow) if host != null else flow.back()
+	if inner.has_signal(&"back_requested"):
+		ScreenKit.on(Signal(inner, &"back_requested"), back)
+	match id:
+		ScreenId.START_GATE:
+			ScreenKit.on(Signal(inner, &"started"), func() -> void: var _g: bool = flow.go(BootRoute.after_start_gate(boot.prefs.is_first_run())))
+		ScreenId.AGE_GATE:
+			ScreenKit.on(Signal(inner, &"confirmed"), func(band: StringName, _code: String) -> void: var _a: bool = on_age_confirmed(flow, boot, band))
+		ScreenId.MAIN_MENU:
+			ScreenKit.on(Signal(inner, &"item_chosen"), func(item: StringName) -> void: var _m: bool = on_menu_item(flow, boot, item))
+		ScreenId.CAMPAIGN:
+			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, {"mission": String(m)}))
+		ScreenId.BRIEFING:
+			ScreenKit.on(Signal(inner, &"launch_requested"), func(m: StringName) -> void: var _l: bool = flow.go(ScreenId.LOADING, {"mission": String(m), "mode": "campaign"}))
+
+
+static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool:
+	if item == MenuModel.QUIT:
+		flow.quit_requested.emit()
+		return true
+	if not MENU_TARGETS.has(item):
+		return false
+	var target: StringName = MENU_TARGETS[item]
+	return flow.go(target, args_for(target, boot))
+
+
+## Stores the band, then Mission 1 when authored, else the main menu.
+static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool:
+	var _e: Error = boot.prefs.complete_intro(band)
+	var mission: StringName = BootRoute.mission_one()
+	var next: StringName = BootRoute.after_age(mission)
+	return flow.go(next, BootRoute.mission_args(mission) if next == ScreenId.LOADING else args_for(next, boot))

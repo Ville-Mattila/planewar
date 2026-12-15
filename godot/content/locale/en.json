@@ -302,5 +302,18 @@
   "ui.choose.core": "Core (Commander view)",
   "ui.choose.roster": "Roster",
   "ui.choose.timer": "{s} s",
-  "ui.quickfly.none": "No ship available to fly"
+  "ui.quickfly.none": "No ship available to fly",
+  "ui.boot.title": "PLANEWAR",
+  "ui.boot.state.loading_core": "Loading game data",
+  "ui.boot.state.loading_map_pack": "Loading maps",
+  "ui.boot.state.prewarm": "Preparing effects",
+  "ui.boot.state.error_no_webgl2": "This browser does not support WebGL 2. Please try a current browser.",
+  "ui.boot.state.warn_storage": "Progress will not be saved in this browser mode.",
+  "ui.start.tap": "Tap to start",
+  "ui.age.title": "Welcome, pilot",
+  "ui.age.prompt": "What year were you born?",
+  "ui.age.year_hint": "Year, for example 1990",
+  "ui.age.confirm": "Continue",
+  "ui.age.lang.en": "English",
+  "ui.age.lang.fi": "Suomi"
 }

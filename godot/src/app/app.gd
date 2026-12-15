@@ -1,6 +1,11 @@
 extends Node
-## Autoload `App` (stub, TA-01). No class_name: it would hide the autoload singleton.
-## Full implementation (boot flow, mode selection): docs/03 and the app lane.
+## Autoload `App` (01 s9.3, 03 s13). No class_name: it would hide the autoload singleton.
+## Holds the session objects boot builds (`BootFlow`) so screens and the match find them without a lookup:
+## `quality` (TA-31 tier manager) and `prefs` (first-run / quality keys). Both are null until boot reached the
+## pre-warm window (and in tools that never run boot).
+
+var quality: QualityManager = null
+var prefs: BootPrefs = null
 
 
 func _ready() -> void:

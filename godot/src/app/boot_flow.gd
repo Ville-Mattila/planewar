@@ -1,0 +1,129 @@
+class_name BootFlow extends Node
+## Boot sequence (01 s8.2, 03 s13, 06 s8 / s9.1): core defs via `ContentDB.load_all_async`, the pre-warm window (every
+## `vfx_prewarm.json` effect spawned once, plus the TA-31 2 s benchmark while no verdict is stored), then the hand-off
+## screen from `BootRoute`. States are the boot screen's (06 s8 table): LOADING_CORE, LOADING_MAP_PACK, PREWARM,
+## ERROR_NO_WEBGL2, WARN_STORAGE. `run` is a coroutine; headless tests drive it with `benchmark_enabled = false`.
+
+signal progress(state: StringName, fraction: float)   ## fraction 0..1 within the state
+signal finished(next: StringName, args: Dictionary)   ## the screen to show after Boot, with its enter args
+signal failed(state: StringName)                       ## ERROR_NO_WEBGL2, or LOADING_CORE when the defs did not load
+
+const LOADING_CORE: StringName = &"loading_core"
+const LOADING_MAP_PACK: StringName = &"loading_map_pack"
+const PREWARM: StringName = &"prewarm"
+const ERROR_NO_WEBGL2: StringName = &"error_no_webgl2"
+const WARN_STORAGE: StringName = &"warn_storage"
+const MENU_MARKER: String = "planewar: main_menu ready"   ## the web smoke test's --ready-marker line
+const SETTLE_FRAMES: int = 2                                ## frames the pre-warmed effects stay drawn
+const PREWARM_AT: Vector3 = Vector3(0.0, 0.0, -5.0)         ## in front of the pre-warm camera
+
+var prefs: BootPrefs = BootPrefs.new()
+var probe: QualityProbe = null
+var quality: QualityManager = null
+var benchmark_enabled: bool = true
+var prewarmed: int = 0                  ## effects spawned in the pre-warm window
+var prewarm_ids: PackedStringArray = PackedStringArray()
+var storage_warning: bool = false
+var user_activated_override: int = -1   ## test seam: -1 detect, 0 / 1 force the web start-gate fact
+
+var _applied_tier: String = String(QualityManager.PREF_AUTO)
+
+
+func run(window: Node) -> void:
+	if probe == null:
+		probe = QualityProbe.detect()
+	storage_warning = not prefs.load_file()
+	if storage_warning:
+		progress.emit(WARN_STORAGE, 1.0)
+	if probe.is_web and probe.adapter_name.is_empty():
+		progress.emit(ERROR_NO_WEBGL2, 1.0)
+		failed.emit(ERROR_NO_WEBGL2)
+		return
+	progress.emit(LOADING_CORE, 0.0)
+	await ContentDB.load_all_async()
+	if not ContentDB.is_loaded():
+		failed.emit(LOADING_CORE)
+		return
+	progress.emit(LOADING_CORE, 1.0)
+	progress.emit(LOADING_MAP_PACK, 0.0)
+	await get_tree().process_frame
+	progress.emit(LOADING_MAP_PACK, 1.0)
+	_make_quality(window)
+	progress.emit(PREWARM, 0.0)
+	await _prewarm(window)
+	progress.emit(PREWARM, 1.0)
+	var next: StringName = BootRoute.after_boot(probe.is_web, _user_activated(), prefs.is_first_run())
+	finished.emit(next, args_for(next))
+
+
+## Settings hook (06 s8: SettingsModel calls it on every save). `apply_prefs` clears the session downshift cap, so it
+## runs only when the quality setting itself changed (TA-31 acceptance); the other keys are the settings screen's.
+func on_settings_changed(settings: Dictionary) -> bool:
+	var tier: String = str(settings.get(QualityManager.KEY_PREF, _applied_tier))
+	if quality == null or tier == _applied_tier:
+		return false
+	_applied_tier = tier
+	quality.apply_prefs(settings)
+	var _e: Error = prefs.set_quality_prefs(quality.to_prefs())
+	return true
+
+
+## Enter args of the screens boot hands off to (what the host reads, 06 s8 / ui screens).
+func args_for(id: StringName) -> Dictionary:
+	match id:
+		ScreenId.MAIN_MENU:
+			return menu_args()
+		ScreenId.AGE_GATE:
+			return {"locale": TranslationServer.get_locale()}
+	return {}
+
+
+func menu_args() -> Dictionary:
+	return {
+		"signed_in": false, "reachable": true, "continue_available": false, "update_required": false,
+		"native": not probe.is_web, "version": str(ProjectSettings.get_setting("application/config/version", "")),
+		"content_hash": ContentDB.content_hash_hex().left(8), "git_sha": "",
+	}
+
+
+func _make_quality(window: Node) -> void:
+	quality = QualityManager.new()
+	add_child(quality)
+	var _e: Error = quality.setup(ContentDB.quality_tiers, probe, window.get_viewport(), ContentDB.quality_benchmark)
+	quality.apply_prefs(prefs.quality_prefs())
+	_applied_tier = String(quality.preference)
+	App.quality = quality
+	App.prefs = prefs
+
+
+## The pre-warm window (06 s9.1): one of every `vfx_prewarm.json` effect drawn in front of a camera for a few frames,
+## then the benchmark (2 s) when no verdict is stored.
+func _prewarm(window: Node) -> void:
+	var root: Node3D = Node3D.new()
+	var cam: Camera3D = Camera3D.new()
+	root.add_child(cam)
+	var pool: VfxPool = VfxPool.new()
+	root.add_child(pool)
+	window.add_child(root)
+	cam.current = true
+	prewarm_ids = VfxPrewarm.load_list()
+	pool.setup(maxi(prewarm_ids.size(), 1))
+	prewarmed = VfxPrewarm.run(pool, prewarm_ids, PREWARM_AT)
+	for i: int in SETTLE_FRAMES:
+		await get_tree().process_frame
+	VfxPrewarm.finish(pool)
+	if benchmark_enabled and quality.needs_benchmark():
+		var bench: QualityBenchmark = quality.start_benchmark(window)
+		await bench.finished
+		var _e: Error = prefs.set_quality_prefs(quality.to_prefs())
+		bench.queue_free()
+	root.queue_free()
+
+
+func _user_activated() -> bool:
+	if user_activated_override >= 0:
+		return user_activated_override == 1
+	if not probe.is_web:
+		return true
+	var v: Variant = WebBridge.eval("navigator.userActivation ? navigator.userActivation.hasBeenActive : true")
+	return v is bool and v == true
