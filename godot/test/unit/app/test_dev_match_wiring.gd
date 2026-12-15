@@ -220,3 +220,25 @@ class GhostMockView extends SimView:
 
 	func def_id(_id: int) -> int:
 		return 0
+
+
+func test_tier_budget_is_applied_at_start_and_on_a_tier_change() -> void:
+	var mv: MatchView = _dev.match_view
+	assert_int(mv.vfx_b.puffs.live_cap()).is_equal(FrameBudget.puff_cap(mv.tier.raw))
+	assert_int(mv.explosion_lights.cap).is_equal(roundi(Def.num(mv.tier.raw.get("explosion_lights", 0))))
+	var low: QualityTierDef = _c.quality_tiers[0]
+	_dev.quality.tier_changed.emit(low, &"downshift")
+	assert_int(mv.vfx_b.puffs.live_cap()).is_equal(100)
+	assert_int(mv.explosion_lights.cap).is_equal(0)
+	assert_int(mv.vfx_pool.quad_cap).is_equal(roundi(Def.num(low.raw.get("particle_quads_cap", 0))))
+
+
+func test_structure_lost_flashes_an_explosion_light() -> void:
+	var mv: MatchView = _dev.match_view
+	mv.explosion_lights.set_cap(2)
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.STRUCTURE_LOST
+	ev.a = _dev.controller.view().structures()[0]
+	ev.pos = _core_dir() * Sphere.PLANET_RADIUS
+	_inject(ev)
+	assert_int(mv.explosion_lights.active_count()).is_equal(1)
