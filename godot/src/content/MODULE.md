@@ -37,7 +37,7 @@ var slots_by_player_count: Dictionary                                # TA-09: mo
 var bot_promises: Array[BotPromiseDef];  var bot_profiles: Array[BotProfileDef];  var autopilots: Array[AutopilotDef];  var bot_blocks: Dictionary   # AI-58: bot_profiles.json blocks `perception`, `threat`, `opening_book`, AI-27 `military` (raw, name -> Dictionary; empty without the file)
 var order_rules: OrderRulesDef;   var build_orders: Array[BuildOrderDef];   var assists: AssistDef
 var scoring: ScoringDef;          var medals: Array[MedalDef];              var progression: ProgressionDef
-var quality_tiers: Array[QualityTierDef];  var maps: Array[MapDef]
+var quality_tiers: Array[QualityTierDef];  var quality_benchmark: QualityBenchmarkDef;  var maps: Array[MapDef]
 var wing: WingDef;  var callsigns: CallsignDef;  var barks: Array[BarkDef]   # FEAT-01: R0 B.1 (08 SL-2 / SL-3); null / empty when the file is absent (N8)
 var supply_canister: SupplyCanisterDef                              # FEAT-01: commander_verbs.json (08 SL-5, candidate); null when absent (N8)
 var missions: Array[MissionDef];  func mission(id: StringName) -> MissionDef   # [planned: GD-30] content/campaign/mNN_<id>.json (02 s16.3); empty until GD-30 (N8)
@@ -113,6 +113,11 @@ class_name MedalDef extends Def
 static func from_dict(d: Dictionary) -> MedalDef
 class_name QualityTierDef extends Def
 static func from_dict(d: Dictionary) -> QualityTierDef
+class_name QualityBenchmarkDef extends Def     # TA-31: quality_tiers.json `benchmark` block (singleton, id quality_benchmark; ContentSet / ContentDB.quality_benchmark)
+var duration_s: float; var chunk_count: int; var chunk_depth: int; var icon_count: int; var builds_per_frame: int; var warmup_frames: int
+var p90_high_ms: float; var p90_medium_ms: float; var p90_high_phone_ms: float; var min_cores_high: int
+var downshift_window_s: float; var downshift_over_factor: float; var downshift_sustain_s: float
+static func from_dict(d: Dictionary) -> QualityBenchmarkDef   # block optional, field defaults apply when absent (R0 A-190)
 class_name OrderRulesDef extends Def
 static func from_dict(d: Dictionary) -> OrderRulesDef
 class_name AssistDef extends Def

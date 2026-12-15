@@ -26,6 +26,7 @@ var scoring: ScoringDef = null
 var medals: Array[MedalDef] = []
 var progression: ProgressionDef = null
 var quality_tiers: Array[QualityTierDef] = []
+var quality_benchmark: QualityBenchmarkDef = QualityBenchmarkDef.new()  ## TA-31: quality_tiers.json `benchmark` block (defaults when absent)
 var maps: Array[MapDef] = []
 var wing: WingDef = null  ## FEAT-01 (08 SL-2); null when wing.json is absent (N8)
 var callsigns: CallsignDef = null  ## FEAT-01 (08 SL-3)

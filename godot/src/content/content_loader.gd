@@ -192,7 +192,12 @@ func _load_optional() -> void:
 		var m: MedalDef = MedalDef.from_dict(e)
 		_take(m, "medals.json")
 		_s.medals.append(m)
-	for e: Dictionary in _entries(_top("quality_tiers.json"), "quality_tiers", "quality_tiers.json"):
+	var qt_top: Dictionary = _top("quality_tiers.json")
+	if qt_top.has("benchmark") and typeof(qt_top["benchmark"]) == TYPE_DICTIONARY:
+		var qb: Dictionary = qt_top["benchmark"]
+		_s.quality_benchmark = QualityBenchmarkDef.from_dict(qb)
+		_take(_s.quality_benchmark, "quality_tiers.json")
+	for e: Dictionary in _entries(qt_top, "quality_tiers", "quality_tiers.json"):
 		var q: QualityTierDef = QualityTierDef.from_dict(e)
 		_take(q, "quality_tiers.json")
 		_s.quality_tiers.append(q)

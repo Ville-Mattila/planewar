@@ -37,6 +37,7 @@ var scoring: ScoringDef = null
 var medals: Array[MedalDef] = []
 var progression: ProgressionDef = null
 var quality_tiers: Array[QualityTierDef] = []
+var quality_benchmark: QualityBenchmarkDef = QualityBenchmarkDef.new()
 var maps: Array[MapDef] = []
 var wing: WingDef = null  ## wing.json (08 SL-2); null until shipped (N8)
 var callsigns: CallsignDef = null  ## callsigns.json (08 SL-3)
@@ -241,6 +242,7 @@ func _adopt(s: ContentSet, texts: Dictionary) -> void:
 	medals = s.medals
 	progression = s.progression
 	quality_tiers = s.quality_tiers
+	quality_benchmark = s.quality_benchmark
 	maps = s.maps
 	wing = s.wing
 	callsigns = s.callsigns

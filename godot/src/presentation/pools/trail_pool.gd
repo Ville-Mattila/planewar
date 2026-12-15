@@ -25,6 +25,14 @@ func setup_trails(segments: int) -> void:
 	_age.fill(LIFE_S)
 
 
+## TA-31: a downshift keeps the ring inside the lower segment cap (0 = trails off).
+func limit_capacity(n: int) -> void:
+	super.limit_capacity(n)
+	if _next >= capacity:
+		_next = 0
+	commit()
+
+
 func enabled() -> bool:
 	return capacity > 0
 

@@ -148,6 +148,7 @@ var capacity: int = 0
 var count: int = 0
 func setup(mesh: Mesh, material: Material, p_capacity: int, use_custom: bool = false) -> void
 func begin() -> void
+func limit_capacity(n: int) -> void
 func push(xf: Transform3D, color: Color, custom: Color = Color.BLACK) -> bool
 func set_at(i: int, xf: Transform3D, color: Color) -> void
 func commit() -> void
@@ -177,6 +178,7 @@ var weapon_driver: WeaponVfxDriver = null   # ART-42: optional; sync() ends with
 var dropped: int = 0
 func setup(capacity_per_face: int) -> void
 static func face_of(d: Vector3) -> int
+func limit_total(total: int) -> void
 func sync(view: SimView, ids: PackedInt32Array) -> void
 func draw_calls() -> int
 func instance_total() -> int
@@ -186,6 +188,7 @@ const LIFE_S: float = 1.6
 const WIDTH_M: float = 1.5
 const UPDATE_INTERVAL_S: float = 0.0667
 func setup_trails(segments: int) -> void
+func limit_capacity(n: int) -> void
 func enabled() -> bool
 func add_segment(from: Vector3, to: Vector3, color: Color) -> bool
 func update(delta: float) -> void

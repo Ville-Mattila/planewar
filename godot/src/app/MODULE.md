@@ -12,7 +12,7 @@ must pass; <= 300 lines.
 | May depend on | everything below it (`tools/deps.json`) |
 | Must never touch | sim internals; only `offline_host.gd` may use `Thread` (non-web branch) |
 | Autoloads used | `App` (stub) |
-| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig implemented; everything else planned |
+| Status | UX-24 ScreenFlow, UX-44 CameraIntentDriver, UX-51 ChaseHudHost and UX-39 MatchController (offline session) and UX-60 ChaseCameraDriver and UX-65 MatchView and UX-66 dev match entry and UX-67 CameraRig and TA-31 quality tiers implemented; everything else planned |
 
 ## Public API
 
@@ -78,6 +78,54 @@ func bind(r: InputRouter) -> void
 func step(dt: float) -> void                 # held pan, controller.update, camera transform; _process calls it
 func on_intent(kind: StringName, payload: Dictionary) -> void
 func compass_tap() -> void;  func toggle_north_up() -> void;  func follow(dir: Vector3, on: bool = true) -> void
+class_name QualityProbe extends RefCounted      # TA-31: platform facts for the tier choice (03 s13, 06 s9.3-9.4)
+const DECK_ENV: String; const SOFTWARE_ADAPTERS: PackedStringArray
+var adapter_name: String; var processor_count: int; var is_deck: bool; var is_mobile: bool; var is_web: bool; var is_web_mobile: bool
+static func detect() -> QualityProbe;  func is_software() -> bool;  func is_phone() -> bool
+
+class_name QualitySelector extends RefCounted   # TA-31: pure p90 rule (06 s9.3) + platform ceiling; ids ordered low, medium, high
+const P90_FRACTION: float                  # 0.9; the 12 / 22 / 10 ms and 4-core values are QualityBenchmarkDef fields
+static func p90(samples: PackedFloat32Array) -> float;  static func rule_index(p90_ms: float, phone: bool, b: QualityBenchmarkDef) -> int;  static func ceiling_index(probe: QualityProbe, b: QualityBenchmarkDef) -> int
+static func pick(p90_ms: float, probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName;  static func default_id(probe: QualityProbe, ids: Array[StringName], b: QualityBenchmarkDef) -> StringName
+
+class_name QualityDownshift extends RefCounted  # TA-31: rolling 10 s average frame time > target x 1.25 for 20 s
+const BUCKET_S: float; const MAX_SAMPLE_S: float
+var target_fps: int; var window_s: float; var over_factor: float; var sustain_s: float; var over_s: float   # window / factor / sustain from QualityBenchmarkDef.downshift_*
+func _init(p_target_fps: int = 60, b: QualityBenchmarkDef = null) -> void
+func limit_s() -> float;  func average_s() -> float;  func feed(dt: float) -> bool;  func rearm(p_target_fps: int) -> void
+
+class_name QualityBenchmark extends Node        # TA-31: 03 s13's 2 s micro-benchmark (20 depth-5 chunks, 400 icons) inside the pre-warm window
+signal finished(p90_ms: float, samples: int)
+const ICON_SIZE_M: float; const ICON_SPREAD_M: float; const VIEW_DIST_M: float; const MIN_SAMPLES: int; const MIN_VIEWPORT_PX: int
+var cfg: QualityBenchmarkDef; var elapsed_s: float; var samples: PackedFloat32Array; var result_p90_ms: float; var work_override: Callable   # work_override: test seam, Callable() -> float ms
+func begin(terrain: Terrain, with_viewport: bool = true, p_cfg: QualityBenchmarkDef = null) -> void;  func is_running() -> bool;  func step(delta: float) -> void   # ends before a frame would pass cfg.duration_s; INF p90 with no sample
+
+class_name QualityApplier extends RefCounted    # TA-31: engine-level 03 s13 rows: scaling_3d, MSAA, sun shadows, mesh LOD threshold (per platform: 1.0 PC / 3.0 mobile + web), max_fps (30 on a phone; vsync when uncapped)
+static func apply_engine(tier: QualityTierDef, probe: QualityProbe, viewport: Viewport, sun: DirectionalLight3D, tiers: Array[QualityTierDef] = []) -> float
+static func msaa_of(samples: int) -> Viewport.MSAA;  static func lod_threshold(raw: Dictionary, probe: QualityProbe, tiers: Array[QualityTierDef] = []) -> float;  static func max_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int;  static func target_fps_for(tier: QualityTierDef, probe: QualityProbe) -> int;  static func apply_shadows(shadows: Variant, sun: DirectionalLight3D) -> void
+
+class_name QualityTargets extends RefCounted    # TA-31: the live per-match objects a tier is written into
+var planet_cfg: PlanetTierConfig; var view_cfg: EntityViewConfig; var renderer: PlanetRenderer; var projectiles: ProjectilePools; var trails: TrailPool; var vfx_pool: VfxPool; var sun: DirectionalLight3D
+
+class_name QualityLive extends RefCounted       # TA-31: per-match rows applied in place (planet K / depth / builds / chunk cap / detail, entity cap, icon band, projectile pool, trails, particle quads)
+static func apply(tier: QualityTierDef, t: QualityTargets) -> void
+
+class_name QualityBudget extends RefCounted     # TA-31: light and puff caps published for ART-19 (no node consumer yet)
+const DEFAULT_PUFF_CAP: int
+var local_lights: int; var explosion_lights: int; var puff_cap: int
+static func from_dict(d: Dictionary) -> QualityBudget
+
+class_name QualityManager extends Node         # TA-31: active tier, selection, benchmark verdict, settings hook, downshift; MatchView.quality binds a match to it
+signal tier_changed(tier: QualityTierDef, reason: StringName)
+const PREF_AUTO: StringName; const KEY_PREF: String; const KEY_AUTO: String; const REASON_DEFAULT: StringName; const REASON_BENCHMARK: StringName; const REASON_SETTING: StringName; const REASON_DOWNSHIFT: StringName
+var tiers: Array[QualityTierDef]; var probe: QualityProbe; var current: QualityTierDef; var budget: QualityBudget; var preference: StringName; var auto_tier: StringName
+var downshifts: int; var monitoring: bool; var viewport: Viewport; var bench: QualityBenchmarkDef; var monitor: QualityDownshift
+func setup(p_tiers: Array[QualityTierDef], p_probe: QualityProbe, p_viewport: Viewport, p_bench: QualityBenchmarkDef = null) -> Error   # p_bench = ContentDB.quality_benchmark
+func tier_ids() -> Array[StringName];  func index_of(id: StringName) -> int;  func needs_benchmark() -> bool
+func start_benchmark(host: Node, terrain: Terrain = null) -> QualityBenchmark;  func on_benchmark(p90_ms: float) -> void
+func apply_prefs(prefs: Dictionary) -> void;  func to_prefs() -> Dictionary;  func set_preference(id: StringName) -> void   # settings hook: keys quality_tier ("auto" | id), quality_auto_tier
+func bind_live(targets: QualityTargets) -> void;  func unbind_live() -> void
+func step(delta: float) -> bool;  func downshift() -> bool
 class_name MatchSlot extends RefCounted      # UX-39: one slot of a MatchSetup
 var slot: int; var team: int; var doctrine: StringName; var kind: int; var difficulty: StringName   # kind = PlayerTable.KIND_HUMAN / KIND_BOT; difficulty = bot_profiles tier id
 static func make(p_slot: int, p_team: int, p_doctrine: StringName, p_kind: int, p_difficulty: StringName = &"normal") -> MatchSlot
@@ -164,8 +212,9 @@ func attach_hud(root: HudRoot) -> ChaseHudHost   # single-call (a second call re
 func apply_settings(prefs: Dictionary) -> void                          # AssistProfile.build_tuned from the content's assists.json snapshot -> InputRouter.set_assist_profile; also on input_class_changed
 func assist_profile() -> AssistProfile                                   # UX-62: the live profile; theta_trim_deg is set for the possessed ship on every possess
 class_name MatchView extends Node3D          # UX-65: the 03 s10.2 client frame loop of a running match (mount scene `scenes/app/match.tscn`: a plain Node3D, no script, because a script-bearing scene makes the exporter load the whole sim script graph and leak it at exit; the app adds `MatchView.new()` under it); builds sky, planet, pools, audio; _process drives them
-const TIER_ID: String; const VFX_SLOTS: int; const PROJECTILE_RANGE_M: float; const ALL_TEAMS_MASK: int; const DEFAULT_FOV_DEG: float   # "medium" until TA-31
+const TIER_ID: String; const VFX_SLOTS: int; const PROJECTILE_RANGE_M: float; const ALL_TEAMS_MASK: int; const DEFAULT_FOV_DEG: float   # "medium" without a QualityManager
 var controller: MatchController; var content: ContentSet; var camera: Camera3D; var sun_dir: Vector3; var tier: QualityTierDef
+var quality: QualityManager; var planet_config: PlanetTierConfig; var view_config: EntityViewConfig   # TA-31: `quality` set before bind; its current tier is built and every change applied live
 var renderer: PlanetRenderer; var entity_pool: EntityViewPool; var projectiles: ProjectilePools; var trails: TrailPool; var decals: DecalPool
 var vfx_pool: VfxPool; var debris: DebrisPool; var weapon_driver: WeaponVfxDriver; var vfx_router: VfxRouter; var sfx_router: SfxRouter; var emitter: AudioEmitter
 var trace: PackedStringArray; var trace_on: bool   # test seam: step names of the last frame (start, override, camera_hook, planet, entity_sync, projectile_sync, pool_updates, audio)
@@ -208,6 +257,9 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - V1 (UX-65): `MatchView._process` order is override pose -> `PlanetRenderer.update_view(PlanetView.from_camera)` (renderer's own `camera` stays unset) -> `EntityViewPool.sync` at `(tick - 1 + alpha) / tick_hz` -> `ProjectilePools.sync` (projectiles near the camera, `weapon_driver` set, `local_fire` on the FIRE1 rising edge of the router's `pilot_input`) -> trail / decal / vfx / debris `update` -> `AudioEmitter.update` with `listener_pos` = camera. Each tick's events go once each to `VfxRouter.drain` and `SfxRouter.drain` on the controller's `ticked` (catch-up ticks lose none). A changed `controller.world()` (load) rebuilds the effect pools and invalidates the entity pool the next frame; the planet renderer is rebuilt only for another map. The native limiter is added once per audio server.
 - C2 (UX-67): `CameraRig.step` is the only writer of the Camera3D transform, fov, near and far while it is bound. Every Chase / Tactical / Commander change plays a `TransitionPlayer` move with both endpoints live each frame: POSSESS starts on `possess_requested` (before the sim answers), RELEASE on a release, SNAP on `CAM_TIER_TOGGLE`, RELEASE from the death pose when `DeathCam.is_done()`; a loaded world ends every move and cuts. `possess_rejected` calls `reverse()` only when the active move is POSSESS (kind checked first; a finished move plays a RELEASE back instead) and raises `reason_toast` once ("Piloted by <name>" for REJECTED_ALREADY_POSSESSED, else "cannot take control"). The death cam begins from the displayed pose, orbits the last followed position and hands back to the orbit view after `hold_s`; `death_cam_done` is the chooser's cue (06 s7.6). Reduced motion (`rig.reduced_motion`): 0.2 s fade-and-cut, no death orbit, no roll. Near / far each frame from `NearFarPolicy.planes` (idle) or the move's ln-interpolated near. Input is never gated on a move (01 s4.4).
 - C3 (UX-67): a ground unit with no `presentation.camera.chase_distance_m` is framed at `GROUND_FRAME_K x bounding_radius` (Siege Crawler 41 m), never inside the hull.
+- Q1 (TA-31): the tier is chosen by, in order, the `quality_tier` setting (a tier id), the stored benchmark verdict `quality_auto_tier`, the platform default (`QualitySelector.default_id`: HIGH PC / Android, MEDIUM Deck and web-desktop, LOW web-mobile and software adapters). The benchmark (06 s9.3 p90 rule, 2 s, inside the pre-warm window) runs once while `needs_benchmark()`; the platform ceiling caps it. Frame cost is `max(work + render cpu, render gpu)`, never the vsync-capped delta, and the first `WARMUP_FRAMES` are dropped; no usable sample reads INF (LOW).
+- Q2: the runtime downshift (rolling 10 s average > 1.25 x the tier's target frame time for 20 s, only while `monitoring`) steps exactly one tier down for the rest of the session (a session ceiling; `quality_auto_tier` is not written, the next session selects afresh) and re-arms its window for the new tier's target. A phone measures against 30 fps (06 s9.3). Nothing but an explicit `set_preference` / `apply_prefs` ever raises the tier.
+- Q3: a bound match (`bind_live`) is applied in place and bounded by the tier it was allocated for (chunk pool, entity views, projectile and trail multimeshes are never grown): live changes only lower; `unbind_live` re-evaluates the full choice for the next match. The physics tick is never touched (sim protocol constant).
 - Every shown screen ends with a focus owner inside it (`initial_focus()` or the first focusable descendant).
 
 ## Test entry points
@@ -222,11 +274,17 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - `godot/test/unit/app/test_match_view.gd` (UX-65: 120 frames on tiny_test with a firing Dart; load rebuild; demo `test/perf/app/match_view_demo.tscn -- --frames=N --shot=<png>`)
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
 
+- `godot/test/unit/app/test_quality_selector.gd`, `test_quality_downshift.gd`, `test_quality_benchmark.gd`, `test_quality_applier.gd`, `test_quality_manager.gd`, `test_match_view_quality.gd` (TA-31: p90 rule and ceilings, downshift timing, 2 s window and warm-up, every engine row per tier, selection / settings hook / downshift / live rows)
+
 - `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
 
 - `godot/test/unit/app/test_dev_match.gd` (UX-66: PRODUCE list, 300 ticks + possess a Dart by Intents.POSSESS, injected input moves it, F3 release -> AUTO, Siege Crawler GROUND, HUD switch, ai_capture)
 
 ## Open items
+
+- TA-31: the Deck 60 -> 30 fps drop (06 s9.4, p95 > 25 ms) and the planet mesher variant per tier (only A until S-WORLD-1) are not implemented; local lights are published, not applied (ART-19).
+
+- TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row; `QualityBudget` (local / explosion lights, puff cap) has no node consumer until ART-19.
 
 - Real screens (UX-25..28) register factories; scene paths per 06 s8 table.
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61 (`SimWorld.load_map` will mark the cells). The frame fill with no peer or replay is measured by TA-41 (TickBudget INTEREST..REPLAY next to SIM), no server change now. `ContentDB` gives no `ContentSet` until CONTENT-10. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.

@@ -28,6 +28,12 @@ func begin() -> void:
 	count = 0
 
 
+## TA-31: bounds the usable capacity to `n` (never above what `setup` allocated), e.g. after a tier downshift.
+func limit_capacity(n: int) -> void:
+	capacity = clampi(n, 0, multimesh.instance_count if multimesh != null else 0)
+	count = mini(count, capacity)
+
+
 ## False when the pool is full (the instance is dropped).
 func push(xf: Transform3D, color: Color, custom: Color = Color.BLACK) -> bool:
 	if count >= capacity:
