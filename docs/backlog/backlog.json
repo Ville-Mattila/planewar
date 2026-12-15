@@ -3374,8 +3374,11 @@
       "godot/src/app/MODULE.md",
       "PR #279"
     ],
-    "status": "todo",
-    "acceptance_append": "; UX-66 finding (PR #284): the chase camera sits inside the Siege Crawler box in GROUND mode — the rig frames ground units from their def size (no clipping into the hull), test with dev_match --possess=crawler"
+    "status": "done",
+    "acceptance_append": "; UX-66 finding (PR #284): the chase camera sits inside the Siege Crawler box in GROUND mode — the rig frames ground units from their def size (no clipping into the hull), test with dev_match --possess=crawler",
+    "merged": "2026-12-15",
+    "pr": 291,
+    "notes": "CameraRig in app; dev crawler spawn clears structures"
   },
   {
     "id": "UX-15",
@@ -10164,7 +10167,8 @@
       "R0-amendments-03 A-43",
       "docs/spikes TA-25 REPORT.md"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; UX-67 findings (PR #291): ChaseController clearance checks terrain only - the chase camera must also clear structures (bounding radius from defs; test: a ground unit parked beside a production bay keeps its 41 m chase camera outside the structure); ChaseCameraDriver.GROUND_FRAME_K (35/6 x bounding_radius, R0 A-177 / 06 s5) moves to ground_units.json as chase_distance_m like ships.json; camera/MODULE.md replaces the 'CameraRig is a later task' note with a pointer to app CameraRig (UX-67)"
   },
   {
     "id": "UX-60",
