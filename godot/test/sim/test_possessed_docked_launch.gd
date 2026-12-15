@@ -31,11 +31,13 @@ func _hold_ticks() -> int:
 
 
 # The start-kit world (its kit SPAWNs drained) with one Dart produced and parked DOCKED on the Shipyard; the parking step's
-# events are drained. Returns [world, dart id, yard id].
-func _parked() -> Array:
+# events are drained; `rally` != ZERO sets the Shipyard's rally point first. Returns [world, dart id, yard id].
+func _parked(rally: Vector3 = Vector3.ZERO) -> Array:
 	var w: SimWorld = K.solo_world()
 	var _kit: Array[SimEvent] = K.run(w, 1)
 	var yard: int = w.store().id_of(K.find(w, &"shipyard"))
+	if rally != Vector3.ZERO:
+		assert_int(K.code(w, Command.set_rally(0, yard, rally))).is_equal(C.ACCEPTED)
 	assert_int(K.code(w, Command.produce(0, yard, K.def(&"dart"), 1))).is_equal(C.ACCEPTED)
 	var id: int = 0
 	for _i: int in 40 * _hz:
@@ -199,6 +201,31 @@ func test_release_while_docked_on_the_shipyard_keeps_it_docked_under_the_dart_br
 	assert_int(K.count_kind(ev, SimEvent.Kind.LAUNCHED)).is_equal(0)
 	assert_bool(_docked(w, id)).is_true()
 	assert_int(w.store().control_state[EntityId.slot(id)]).is_equal(ControlMachine.State.AUTO)
+
+
+# R0 A-189 (production P8): a ship that leaves by its pilot's own launch takes no rally MOVE; its saved queue is untouched
+# and after release it is AUTO (the produced Dart had no order).
+func test_a_pilot_launch_from_a_shipyard_with_a_rally_point_takes_no_rally_move() -> void:
+	var a: Array = _parked(WorldTestKit.at(300.0, 900.0))
+	var w: SimWorld = a[0]
+	var id: int = a[1]
+	var yard: int = a[2]
+	assert_bool(w.economy().production.launch.has_rally(EntityId.slot(yard))).is_true()
+	_possess(w, id)
+	var all: Array[SimEvent] = []
+	assert_int(_thrust_until_launch(w, id, 1.0, 10 * _hz, all)).is_equal(_hold_ticks())
+	for _i: int in _hz:
+		all.append_array(_pilot_step(w, 1.0))
+	assert_int(DockingTestKit.of_kind(all, SimEvent.Kind.LAUNCHED).size()).is_equal(1)
+	assert_object(w.view().order_head(id)).is_null()
+	for e: SimEvent in all:
+		var order_ev: bool = e.kind == SimEvent.Kind.ORDER_DONE or e.kind == SimEvent.Kind.ORDER_FAILED
+		assert_bool(order_ev and e.a == id).override_failure_message("order event for the pilot-launched ship").is_false()
+	assert_int(K.code(w, Command.release(0))).is_equal(C.ACCEPTED)
+	var ev: Array[SimEvent] = K.run(w, 1)
+	assert_int(K.count_kind(ev, SimEvent.Kind.RELEASED)).is_equal(1)
+	assert_int(w.store().control_state[EntityId.slot(id)]).is_equal(ControlMachine.State.AUTO)
+	assert_object(w.view().order_head(id)).is_null()
 
 
 # The pilot launch is deterministic: a save mid-hold reloads byte-exact and launches on the same tick as the original.
