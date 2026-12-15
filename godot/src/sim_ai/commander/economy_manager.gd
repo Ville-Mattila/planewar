@@ -1,15 +1,16 @@
 class_name EconomyManager extends RefCounted
 ## The Commander's reactive economy (05 s7.5, AI-25): one instance serves every bot slot of a session. After the opening
 ## book hands over (`BookRun.done`), each think of a slot runs, on the book's command cap, in the 05 s7.5 spending
-## order: Defence (`TowerPlacer`) > the economy deficits Power, Ice, Storage > the production roster (its
-## `roster_reserve_ore`) > Expansion (`ExpansionJob`) > Pads; 05's "tech" tier has no v1 rule;
-## the Harvester roster (`set_replenish`) is kept apart, it costs no funds. A rule that needs funds it lacks holds them
+## order: Defence (`TowerPlacer`) > the economy deficits Power, Ice, Storage > the production roster (`ProductionManager`,
+## AI-26; it leaves the Ore of an open Expansion trigger or running job, `_exp_hold`) > Expansion (`ExpansionJob`, with the
+## pole Outpost) > Pads; 05's "tech" tier has no v1 rule; the Harvester roster (`set_replenish`) costs no funds and is kept
+## apart. A rule that needs funds it lacks holds them
 ## (the rules behind it wait: FUNDS); one structure BUILD per think; reactive builds other than Defence wait while
 ## `max_sites` own sites assemble. It reads the team's Perception and ThreatMap, the planner's loaded lists, SimView
 ## reads of own entities and team totals, and public map data (MapSites, the sun). `set_rules` masks rules per slot (the
 ## Adjutant profiles, AI-29). S4: the per-slot clocks, the planner candidate, the job and the tower memory (`serialize`).
 
-const FORMAT: int = 1
+const FORMAT: int = 2                 ## AI-26: + the ProductionManager's bytes (1 refused)
 const NONE: int = 0                 ## a rule's answer: nothing to do (or blocked): the next rule runs
 const FUNDS: int = 1                ## a need waits for its cost: the rules behind it wait too
 const DONE: int = 2                 ## a command went out: no further build this think
@@ -21,7 +22,8 @@ const RULE_STORAGE: int = 8
 const RULE_EXPANSION: int = 16
 const RULE_PADS: int = 32
 const RULE_DEFENCE: int = 64
-const RULES_ALL: int = 127
+const RULE_ROSTER: int = 128        ## AI-26: the production roster (05 s7.7)
+const RULES_ALL: int = 255
 
 const COOL_REPLENISH: int = 0
 const COOL_POWER: int = 1
@@ -39,6 +41,7 @@ const _BIT_DEFENCE: int = 6
 var prm: EconomyParams
 var towers: TowerPlacer
 var expansion: ExpansionJob
+var production: ProductionManager = null   ## AI-26: the roster rule's manager (`set_production`); null: no roster rule
 var sun_period_s: float = 0.0       ## the match's sun (MatchRules); 0 = fixed sun at +Z (skirmish)
 var sun_phase_deg: float = 0.0
 var st_builds: PackedInt32Array = PackedInt32Array()    ## [slot * 8 + rule bit index] BUILDs accepted (not S4)
@@ -60,6 +63,7 @@ var _rejects: PackedInt32Array = PackedInt32Array()
 var _cnt: EconomyCount
 var _pb: Vector2 = Vector2.ZERO     ## this think's SimView.power_balance(team) (one read: it walks the structures)
 var _sp: Vector3 = Vector3.ZERO     ## this think's SimView.stockpile(team)
+var _want: int = 0                  ## this think's open Expansion trigger (`_exp_hold`)
 var _free: Vector2 = Vector2.ZERO   ## this think's free Ore / Ice (stockpile - team_owed)
 var _cost_ore: PackedInt32Array = PackedInt32Array()
 var _cost_ice: PackedInt32Array = PackedInt32Array()
@@ -74,6 +78,7 @@ func _init(params: EconomyParams, content: ContentSet, sites: MapSites, planner:
 	_band_deg = content.economy.solar_band_deg if content.economy != null else 0.0
 	_cnt = EconomyCount.new(content)
 	_cnt.set_served_m(params.field_served_m)
+	_cnt.set_hold_m(params.pole_hold_m)
 	towers = TowerPlacer.new(params, content, planner)
 	expansion = ExpansionJob.new(params, book, _cnt.outpost, tick_hz)
 	var n: int = PlayerTable.SLOTS
@@ -89,6 +94,11 @@ func _init(params: EconomyParams, content: ContentSet, sites: MapSites, planner:
 	st_builds.fill(0)
 	st_replenish.fill(0)
 	_reset()
+
+
+## AI-26: the production manager the roster rule runs (session configuration).
+func set_production(p: ProductionManager) -> void:
+	production = p
 
 
 ## The rules slot `slot` runs (RULE_* bits; RULES_ALL by default). Session configuration (an Adjutant profile).
@@ -113,7 +123,7 @@ func counts() -> EconomyCount:
 
 ## One think of handed-over bot `slot`; `ctx` = the think's BookContext (the deferred pair's gate reads it).
 func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost,
-		run: BookRun, ctx: BookContext) -> void:
+		run: BookRun, ctx: BookContext, tier: int = 1) -> void:
 	st_thinks += 1
 	_cnt.load(slot, v, perc, _planner, _sites, sun_at(tick), _band_deg)
 	expansion.capture(slot, run)
@@ -133,8 +143,11 @@ func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: 
 		r = _ice(slot, tick, run, host)
 	if r == NONE and (m & RULE_STORAGE) != 0:
 		r = _storage(slot, team, tick, v, host)
+	var hold: float = _exp_hold(slot, tick, v, run, ctx, m)
+	if r == NONE and (m & RULE_ROSTER) != 0 and production != null:
+		_free.x -= production.think(slot, tier, tick, v, _cnt, _free.x - hold, _free.y, host)   # one PRODUCE; its Ore leaves the funds
 	if r == NONE and (m & RULE_EXPANSION) != 0:
-		r = _expansion(slot, tick, v, run, ctx, host)
+		r = _expansion(slot, tick, run, host)
 	if r == NONE and (m & RULE_PADS) != 0:
 		r = _pads(slot, tick, host)
 
@@ -154,7 +167,7 @@ func _harvesters(slot: int, tick: int, v: SimView, host: CommanderHost) -> void:
 
 # 05 s7.5 Defence: the TowerPlacer's tower at the best fan candidate around the protected asset.
 func _defence(slot: int, tick: int, perc: Perception, tmap: ThreatMap, host: CommanderHost) -> int:
-	var def: int = towers.tower_type(slot, tick, _cnt.have)
+	var def: int = TowerFallback.pick(towers.tower_type(slot, tick, _cnt.have), prm.tower_low, prm.tower_high, prm.tower_missile, host)
 	var asset: Vector3 = _cnt.protected(slot, perc, tmap)
 	var dir: Vector3 = towers.site(slot, def, asset, _cnt.core, tick)
 	if dir == Vector3.ZERO and def != prm.tower_low:
@@ -187,7 +200,7 @@ func _power(slot: int, tick: int, host: CommanderHost) -> int:
 		return _verdict(slot, tick, _cnt.solar, host.build_dir(_cnt.solar, dir), host, COOL_POWER, _BIT_POWER)
 	if _cnt.core == Vector3.ZERO:
 		return _rest(slot, COOL_POWER, tick)
-	var away: Vector3 = _away(_cnt.core, _planner.enemy_hint, prm.reactor_anchor_m)
+	var away: Vector3 = BuildPlanner.away_from(_cnt.core, _planner.enemy_hint, prm.reactor_anchor_m)
 	dir = _planner.resolve_at(_cnt.reactor, away, _k_for(slot, _cnt.reactor), prm.reactor_core_min_m)
 	return _verdict(slot, tick, _cnt.reactor, host.build_dir(_cnt.reactor, dir), host, COOL_POWER, _BIT_POWER) if dir != Vector3.ZERO else _rest(slot, COOL_POWER, tick)
 
@@ -241,16 +254,25 @@ func _storage(slot: int, team: int, tick: int, v: SimView, host: CommanderHost) 
 
 # 05 s7.5 Expansion: the running job, else a trigger (the book's deferred pair gate, home fields depleted); a job starts
 # only when its Outpost is affordable.
-func _expansion(slot: int, tick: int, v: SimView, run: BookRun, ctx: BookContext, host: CommanderHost) -> int:
+func _expansion(slot: int, tick: int, run: BookRun, host: CommanderHost) -> int:
 	if expansion.phase_of(slot) != ExpansionJob.Phase.IDLE:
 		return _job(slot, tick, run, host)
-	var src: int = expansion.wanted(slot, run, ctx, _cnt.home_left01(slot, v) < prm.expand_field_frac)
-	if src == 0:
+	if _want == 0:
 		return NONE
 	if not _spare(_cnt.outpost):
 		return FUNDS
-	expansion.start(slot, src, tick)
+	expansion.start(slot, _want, tick)
 	return _job(slot, tick, run, host)
+
+
+# The Ore the roster leaves to Expansion: its Outpost's cost while a job runs or a trigger is open (a roster that always has
+# a deficit must not starve it). Records the open trigger in `_want`.
+func _exp_hold(slot: int, tick: int, v: SimView, run: BookRun, ctx: BookContext, m: int) -> float:
+	_want = 0
+	var idle: bool = expansion.phase_of(slot) == ExpansionJob.Phase.IDLE
+	if (m & RULE_EXPANSION) != 0 and idle:
+		_want = expansion.wanted(slot, run, ctx, _cnt.home_left01(slot, v) < prm.expand_field_frac, _cnt.pole_due(slot, tick, prm))
+	return _cost_ore[_cnt.outpost] if (m & RULE_EXPANSION) != 0 and (_want != 0 or not idle) else 0.0
 
 
 # One step of the running Outpost job; while it still moves or waits for presence its Outpost's Ore is held (FUNDS: the
@@ -316,15 +338,6 @@ func _k_for(slot: int, def: int) -> int:
 	return _k[slot]
 
 
-# `metres` from `core` on the great circle away from `foe` (any tangent when there is no foe).
-static func _away(core: Vector3, foe: Vector3, metres: float) -> Vector3:
-	var t: Vector3 = core * core.dot(foe) - foe if foe != Vector3.ZERO else Vector3.ZERO
-	if t.length_squared() == 0.0:
-		t = (Vector3.UP if absf(core.y) < absf(core.x) + absf(core.z) else Vector3.RIGHT).cross(core)
-	var ang: float = metres / BuildPlanner.R
-	return (core * cos(ang) + t.normalized() * sin(ang)).normalized()
-
-
 func serialize() -> PackedByteArray:
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.put_u8(FORMAT)
@@ -337,6 +350,8 @@ func serialize() -> PackedByteArray:
 		b.put_32(_rejects[s])
 	expansion.write(b)
 	towers.write(b)
+	if production != null:
+		production.write(b)
 	return b.data_array
 
 
@@ -348,7 +363,8 @@ func deserialize(bytes: PackedByteArray) -> bool:
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.data_array = bytes
 	var head: int = 1 + PlayerTable.SLOTS * (N_COOL + 4) * 4
-	if bytes.size() != head + ExpansionJob.BYTES + TowerPlacer.BYTES or b.get_u8() != FORMAT:
+	var extra: int = ProductionManager.BYTES if production != null else 0
+	if bytes.size() != head + ExpansionJob.BYTES + TowerPlacer.BYTES + extra or b.get_u8() != FORMAT:
 		return false
 	for s: int in PlayerTable.SLOTS:
 		for j: int in N_COOL:
@@ -357,7 +373,7 @@ func deserialize(bytes: PackedByteArray) -> bool:
 		_k[s] = b.get_32()
 		_k_def[s] = b.get_32()
 		_rejects[s] = b.get_32()
-	if expansion.read(b) and towers.read(b):
+	if expansion.read(b) and towers.read(b) and (production == null or production.read(b)):
 		return true
 	_reset()
 	return false
@@ -371,3 +387,5 @@ func _reset() -> void:
 	_rejects.fill(0)
 	expansion.reset()
 	towers.reset()
+	if production != null:
+		production.reset()

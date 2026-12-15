@@ -10,7 +10,7 @@ const KEYS: PackedStringArray = ["harvesters_per_field", "harvesters_extra", "ha
 		"reject_cool_s", "tower_pressure", "tower_cooldown_s", "tower_fan", "tower_r_min_m", "tower_r_max_m",
 		"tower_rings", "attack_memory_s", "attack_radius_m", "w_attack", "w_base", "value_w", "value_per_ore",
 		"supply_bonus", "supply_malus", "overlap_w", "low_agl_m", "high_agl_m", "tower_low", "tower_high",
-		"tower_missile", "missile_seen", "hangar_seen"]
+		"tower_missile", "missile_seen", "hangar_seen", "roster_queue_max", "pole_after_s", "pole_hold_m", "pole_hold_frac", "pole_fuel01"]
 
 var harvesters_per_field: int = 0    ## Harvesters per Ore Field a finished own Refinery serves (05 s7.5: 2)
 var harvesters_extra: int = 0        ## plus this many (1)
@@ -33,6 +33,11 @@ var expand_ticks: int = 0            ## an Expansion job that has not placed its
 var ships_per_pad: int = 0           ## one Pad per this many ships (4)
 var max_sites: int = 0               ## reactive builds wait while this many own sites are assembling
 var roster_reserve_ore: float = 0.0  ## an Expansion start leaves this much free Ore after its cost (the roster's share)
+var roster_queue_max: int = 0        ## AI-26: the production manager keeps at most this many items in a factory's queue (2)
+var pole_after_ticks: int = 0        ## AI-26: the pole Outpost rule waits for this time (540 s) ...
+var pole_hold_frac: float = 0.0      ## ... and for the team to hold this share of its half's Ore Fields (0.5) ...
+var pole_fuel01: float = 0.0        ## the pole trip's unit has at least this fuel01 (0.9: the way there and the RTB reserve for the way back)
+var pole_hold_m: float = 0.0         ## ... a field is held by a finished own Refinery or Outpost this close to its centre (1,000 m)
 var max_rejects: int = 0             ## REJECTED_PLACEMENT answers that rest a rule
 var reject_cool_ticks: int = 0       ## ... for this long
 var tower_pressure: float = 0.0      ## TowerPlacer trigger: hottest own cell pressure / defence above this (0.6)
@@ -85,6 +90,11 @@ static func from_dict(d: Dictionary, c: ContentSet, tick_hz: int) -> EconomyPara
 	p.ships_per_pad = roundi(Def.num(d["ships_per_pad"]))
 	p.max_sites = roundi(Def.num(d["max_sites"]))
 	p.roster_reserve_ore = Def.num(d["roster_reserve_ore"])
+	p.roster_queue_max = roundi(Def.num(d["roster_queue_max"]))
+	p.pole_after_ticks = roundi(Def.num(d["pole_after_s"]) * hz)
+	p.pole_hold_frac = Def.num(d["pole_hold_frac"])
+	p.pole_hold_m = Def.num(d["pole_hold_m"])
+	p.pole_fuel01 = Def.num(d["pole_fuel01"])
 	p.max_rejects = roundi(Def.num(d["max_rejects"]))
 	p.reject_cool_ticks = roundi(Def.num(d["reject_cool_s"]) * hz)
 	if not (p._towers(d, hz) and p._defs(d, c)):
@@ -127,6 +137,7 @@ func _defs(d: Dictionary, c: ContentSet) -> bool:
 func _valid() -> bool:
 	var ok: bool = harvesters_max >= 1 and harvesters_per_field >= 0 and ships_per_pad >= 1 and max_sites >= 1 and roster_reserve_ore >= 0.0
 	ok = ok and max_rejects >= 1 and power_low > 0.0 and power_stop >= power_low
+	ok = ok and roster_queue_max >= 1 and pole_after_ticks >= 0 and pole_hold_frac >= 0.0 and pole_hold_m > 0.0 and pole_fuel01 >= 0.0 and pole_fuel01 <= 1.0
 	return ok and storage_full_frac > 0.0 and expand_ticks > 0 and not missile_seen.has(-1) and not hangar_seen.has(-1) \
 			and not expand_units.has(-1)
 

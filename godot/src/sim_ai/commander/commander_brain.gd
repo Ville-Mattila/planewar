@@ -105,7 +105,7 @@ func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink
 		var _n: int = run.book.think(run, _ctx, host, tick, _hz, _p, cap)
 	var tmap: ThreatMap = _intel.threat_map(_teams[i])
 	if eco and run.done:
-		economy.think(slot, _teams[i], tick, view, perc, tmap, host, run, _ctx)
+		economy.think(slot, _teams[i], tick, view, perc, tmap, host, run, _ctx, tier)
 	if military != null and tmap != null:
 		military.think(slot, _teams[i], tier, tick, view, perc, tmap, host, run.done)
 

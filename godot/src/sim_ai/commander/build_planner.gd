@@ -142,7 +142,7 @@ func anchor(tok: SiteToken, slot: int, issued: int) -> Vector3:
 		SiteToken.Kind.TOWARD:
 			var t: Vector3 = _target_of(tok.inner, slot, core)
 			a = _toward(core, t, _p.toward_first_m + _p.toward_step_m * float(issued)) if t != Vector3.ZERO else Vector3.ZERO
-		SiteToken.Kind.COLD_TRAP, SiteToken.Kind.ORE_FIELD, SiteToken.Kind.CONTESTED:
+		SiteToken.Kind.COLD_TRAP, SiteToken.Kind.ORE_FIELD, SiteToken.Kind.CONTESTED, SiteToken.Kind.POLE:
 			a = _target_of(tok, slot, core)
 		SiteToken.Kind.OUTPOST_SITE:
 			a = _outpost_site(slot, core)
@@ -235,6 +235,8 @@ func _target_of(tok: SiteToken, slot: int, core: Vector3) -> Vector3:
 			return _sites.home_field(slot, tok.nth)
 		SiteToken.Kind.CONTESTED:
 			return _sites.contested(core)
+		SiteToken.Kind.POLE:
+			return _sites.pole(core)
 	return Vector3.ZERO
 
 
@@ -371,3 +373,12 @@ func _outpost_rings() -> int:
 static func _within(a: Vector3, b: Vector3, r_m: float) -> bool:
 	var chord: float = r_m - r_m * r_m * r_m / (24.0 * R2)
 	return a.distance_squared_to(b) * R2 <= chord * chord
+
+
+## `metres` from `core` on the great circle away from `foe` (any tangent when there is no foe).
+static func away_from(core: Vector3, foe: Vector3, metres: float) -> Vector3:
+	var t: Vector3 = core * core.dot(foe) - foe if foe != Vector3.ZERO else Vector3.ZERO
+	if t.length_squared() == 0.0:
+		t = (Vector3.UP if absf(core.y) < absf(core.x) + absf(core.z) else Vector3.RIGHT).cross(core)
+	var ang: float = metres / BuildPlanner.R
+	return (core * cos(ang) + t.normalized() * sin(ang)).normalized()

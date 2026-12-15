@@ -26,11 +26,20 @@ static func rules(mode_id: StringName, debug: bool = false) -> MatchRules:
 
 ## A cradle world with bots on `slots` (team k for slots[k] unless `teams` names them), start kits, Ice nodes marked.
 static func world(seed_value: int, slots: PackedInt32Array, doctrines: Array[StringName], mode_id: StringName = &"skirmish",
-		teams: PackedInt32Array = PackedInt32Array(), debug: bool = false) -> SimWorld:
+		teams: PackedInt32Array = PackedInt32Array(), debug: bool = false, caps_units: int = 0) -> SimWorld:
 	var w: SimWorld = SimWorld.new(content())
 	var map: MapDef = MapDef.new()
 	map.id = &"cradle"
-	var res: Result = w.load_map(map, seed_value, rules(mode_id, debug))
+	var mr: MatchRules = rules(mode_id, debug)
+	if caps_units > 0:                    # AI-26: a unit cap of its own (a copy: the shipped profile stays)
+		var cp: CapsDef = CapsDef.new()
+		cp.units = caps_units
+		cp.structures = mr.caps.structures
+		cp.projectiles = mr.caps.projectiles
+		cp.wrecks = mr.caps.wrecks
+		cp.slots = mr.caps.slots
+		mr.caps = cp
+	var res: Result = w.load_map(map, seed_value, mr)
 	assert(res.ok, res.message)
 	for k: int in slots.size():
 		var tm: int = teams[k] if k < teams.size() else k
