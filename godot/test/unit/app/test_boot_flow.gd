@@ -67,6 +67,17 @@ func test_prewarm_spawns_every_vfx_prewarm_entry() -> void:
 	assert_int(_flow.prewarmed).is_equal(expected.size())
 
 
+func test_prewarm_list_comes_from_vfx_prewarm_json() -> void:
+	await _flow.run(_window)
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(VfxPrewarm.LIST_PATH))
+	var d: Dictionary = parsed
+	var effects: Array = d["effects"]
+	assert_int(_flow.prewarm_ids.size()).is_equal(effects.size())
+	assert_int(_flow.prewarmed).is_equal(effects.size())
+	for e: Variant in effects:
+		assert_bool(_flow.prewarm_ids.has(str(e))).is_true()
+
+
 func test_quality_manager_is_built_applied_and_published_on_app() -> void:
 	var pre: SettingsModel = SettingsModel.new(SETTINGS)
 	var _w: bool = pre.set_value(&"quality_tier", "low")

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vfx_prewarm.schema.json",
+  "title": "VfxPrewarm list (godot/content/vfx_prewarm.json)",
+  "$comment": "07 s6 / ART-18. Ids are checked against VfxCatalog by test_vfx_prewarm_ids.gd (the catalog lives in GDScript).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_doc",
+    "effects"
+  ],
+  "properties": {
+    "_doc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "effects": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^vfx_[a-z0-9_]+$"
+      }
+    }
+  }
+}

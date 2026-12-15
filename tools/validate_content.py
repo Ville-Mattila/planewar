@@ -613,6 +613,7 @@ ALERTS_JSON = "godot/content/ui/alerts.json"
 PINGS_JSON = "godot/content/ui/pings.json"
 GLYPHS_JSON = "godot/content/ui/glyphs.json"
 CAMERA_JSON = "godot/content/ui/camera.json"
+VFX_PREWARM_JSON = "godot/content/vfx_prewarm.json"
 ICONS_JSON = "godot/content/ui/icons.json"
 ICON_ATLAS_JSON = "godot/assets/ui/icons_atlas.json"
 ALERT_KIND_GD = "godot/src/sim/alert_kind.gd"
@@ -753,8 +754,9 @@ def run(root: Path) -> Report:
     check_pings(val, rep, root, stems)
     check_ui_schema(val, rep, root, stems, GLYPHS_JSON, "glyphs")
     check_ui_schema(val, rep, root, stems, CAMERA_JSON, "camera")
+    check_ui_schema(val, rep, root, stems, VFX_PREWARM_JSON, "vfx_prewarm")
     check_icons(val, rep, root, stems)
-    run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, ALERTS_JSON, PINGS_JSON, GLYPHS_JSON, CAMERA_JSON, ICONS_JSON, ICON_ATLAS_JSON,
+    run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, ALERTS_JSON, PINGS_JSON, GLYPHS_JSON, CAMERA_JSON, VFX_PREWARM_JSON, ICONS_JSON, ICON_ATLAS_JSON,
                               "godot/content/biome_ramps.json"})
     run_examples(val, rep, root, stems)
     run_scenarios(val, rep, root, stems)
