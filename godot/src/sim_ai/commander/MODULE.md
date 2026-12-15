@@ -2,19 +2,19 @@
 
 Contract for `godot/src/sim_ai/commander/**`: the Commander bot's opening book (05 s7.3), site resolution
 (`BuildPlanner.resolve_site`, ADR-05 radius, 02 AR-1 Outpost presence and spacing) and the bot think that runs them;
-AI-23; the military manager (squads, raids, sieges, 05 s7.6) AI-27. Sub-module of `sim_ai` (R0 B.9 A-21 split pattern):
-`sim_ai/MODULE.md` keeps `AiBrain` / `AiDriver`. The reactive managers (AI-25 economy, AI-26 production), the
+AI-23; the military manager (squads, raids, sieges, 05 s7.6) AI-27; the reactive economy and TowerPlacer (05 s7.5) AI-25. Sub-module of `sim_ai` (R0 B.9 A-21 split pattern):
+`sim_ai/MODULE.md` keeps `AiBrain` / `AiDriver`. The production manager (AI-26), the
 `CommandGovernor` (AI-28) and the Adjutant (AI-29) land here later. A change to "Public API" or "Invariants" is a contract change: contract tests first, same PR (ADR-11);
 `tools/gen_module_api.py --check` must pass; <= 300 lines (ADR-14).
 
 | Field | Value |
 |---|---|
-| Responsibility | Compile a `build_orders.json` entry into an `OpeningBook`, run it step by step for one bot slot (`BookRun`), resolve its location tokens to placeable sites, and turn each action into `Command`s through the `CommandSink`. The military manager (AI-27): squads, the raid and siege planners, the defence response and a muster stand-in. Not here: the reactive planner (AI-25), the rosters (AI-26), the rate governor (AI-28). |
+| Responsibility | Compile a `build_orders.json` entry into an `OpeningBook`, run it step by step for one bot slot (`BookRun`), resolve its location tokens to placeable sites, and turn each action into `Command`s through the `CommandSink`. The military manager (AI-27): squads, the raid and siege planners, the defence response and a muster stand-in. The reactive economy (AI-25): Harvesters, Ice, Power, Storage, Expansion, Pads, Defence (TowerPlacer), Tech. Not here: the rosters (AI-26), the rate governor (AI-28), the Adjutant profiles (AI-29). |
 | Lane owner tier | Opus (Commander); Sonnet for recipes against this file |
 | May depend on | `core`, `content`, `sim`, `sim_ai` (Perception) (`tools/deps.json` row `sim_ai`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`; no `await`, signals, `Thread`, autoloads; never an entity the team does not see |
 | Autoloads used | None |
-| Status | implemented (AI-23). Constants: `godot/content/defs/bot_profiles.json` block `opening_book` (AI-58; `AiSession.make` builds the Commander on it); books: `godot/content/defs/build_orders.json` (AI-24: 3 doctrines x 2 books, schema `tools/schemas/build_orders.schema.json`, cross-file rules in `tools/validate_content.py` `check_books`); `godot/test/sim/ai/ai23_books.json` stays the interpreter's unit fixture. AI-55: Outpost presence and its book move read the resolved site (OB6, BP1). AI-27: block `military` (05 s7.6 numbers; R0 A-184: the per-tier cadence arrays mirror AI-28's tier rows (MM7), `muster` is a deprecated stand-in (Open items); schema `tools/schemas/bot_profiles.schema.json`). |
+| Status | implemented (AI-23). Constants: `godot/content/defs/bot_profiles.json` block `opening_book` (AI-58; `AiSession.make` builds the Commander on it); books: `godot/content/defs/build_orders.json` (AI-24: 3 doctrines x 2 books, schema `tools/schemas/build_orders.schema.json`, cross-file rules in `tools/validate_content.py` `check_books`); `godot/test/sim/ai/ai23_books.json` stays the interpreter's unit fixture. AI-55: Outpost presence and its book move read the resolved site (OB6, BP1). AI-25: block `economy` (05 s7.5 / s7.5.1 numbers, `EconomyParams`; `AiSession.make` builds the `EconomyManager` on it). AI-27: block `military` (05 s7.6 numbers; R0 A-184: the per-tier cadence arrays mirror AI-28's tier rows (MM7), `muster` is a deprecated stand-in (Open items); schema `tools/schemas/bot_profiles.schema.json`). |
 
 ## Public API
 
@@ -51,6 +51,8 @@ class_name MapSites extends RefCounted               # features.json: start slot
 static func from_features(d: Dictionary) -> MapSites                           # null without start_slots
 func slot_count() -> int;  func has_slot(slot: int) -> bool;  func slot_dir(slot: int) -> Vector3
 func home_field(slot: int, nth: int) -> Vector3;  func home_trap(slot: int) -> Vector3;  func contested(from: Vector3) -> Vector3   # ZERO = none
+func field_count() -> int;  func field_dir(i: int) -> Vector3;  func field_slot(i: int) -> int;  func field_capacity(i: int) -> int   # AI-25: file order (= OreFields index)
+func trap_count() -> int;  func trap_dir(i: int) -> Vector3;  func trap_slot(i: int) -> int;  func trap_rate(i: int) -> float;  func trap_radius(i: int) -> float
 
 class_name BuildPlanner extends RefCounted           # token -> anchor -> k-th valid candidate (unit direction)
 enum Status { OK, UNRESOLVED, BLOCKED }
@@ -62,9 +64,12 @@ func _init(content: ContentSet, params: BookParams, sites: MapSites) -> void
 func is_structure(def_id: int) -> bool;  func is_outpost_def(def_id: int) -> bool;  func clear_view() -> void
 func add_own(def_id: int, dir: Vector3, done: bool) -> void;  func add_foe(def_id: int, dir: Vector3) -> void
 func load_view(perc: Perception, v: SimView) -> void
+var sun_dir: Vector3; var solar_min: float                                     # AI-25 day-side rule (ZERO: off; CommanderBrain sets both)
 func anchor(tok: SiteToken, slot: int, issued: int) -> Vector3
 func accepts(def_id: int, c: Vector3) -> bool                                  # the pre-check alone
 func resolve_site(def_id: int, tok: SiteToken, slot: int, k: int, issued: int) -> Vector3
+func resolve_at(def_id: int, a: Vector3, k: int, min_core_m: float) -> Vector3   # AI-25: an open spiral around a caller anchor (+ Core exclusion)
+func radius_gap_m(c: Vector3) -> float;  func supplied(c: Vector3) -> bool     # AI-25: metres beyond the nearest finished radius; inside a supply node's radius
 
 class_name BookHost extends RefCounted               # what a book needs from its bot (abstract; Out answers)
 var next_k: int
@@ -73,6 +78,7 @@ func presence(_tok: SiteToken, _def_id: int) -> bool;  func affordable(_kind: in
 func build(_def_id: int, _tok: SiteToken, _k: int, _issued: int) -> int;  func produce(_def_id: int, _count: int) -> int
 func replenish(_def_id: int, _n: int) -> int;  func order(_kind: int, _classes: PackedInt32Array, _tok: SiteToken) -> int
 func raid(_target: StringName, _with: StringName) -> int
+func power_full(_def_id: int) -> bool                                           # AI-25: a power build that would only add surplus (OB7); base false
 
 class_name BookRun extends RefCounted                # one bot's progress; S4 bytes
 const PENDING: int; const DONE: int; const SKIPPED_HAVE: int; const SKIPPED_REJECTS: int; const SKIPPED_STALL: int; const SKIPPED_FAIL: int; const FORMAT: int
@@ -96,6 +102,8 @@ class_name CommanderHost extends BookHost            # the bot's actions: Comman
 const WAIT_REJECTS: PackedInt32Array
 var planner: BuildPlanner; var cmds_left: int; var military: MilitaryManager
 func submit(cmd: Command) -> CommandResult                                     # AI-27: one command on this think's cap
+var power_low: float; var power_stop: float                                    # AI-25: the economy's power band (0: off)
+func build_dir(def_id: int, dir: Vector3) -> int;  func power_full(def_id: int) -> bool   # AI-25: a reactive BUILD at a resolved site; OB7
 const WAIT_FUNDS: int; const WAIT_SITE: int; const WAIT_CMDS: int; const WAIT_PRESENCE: int
 var st_by_code: PackedInt32Array; var st_waits: PackedInt32Array; var st_by_reject: PackedInt32Array; var st_cmds: int; var st_accepted: int; var st_placement_rejects: int; var st_repeat_rejects: int; var st_locked: int; var st_raids: int
 func _init(content: ContentSet, params: BookParams, plan: BuildPlanner, tick_hz: int) -> void
@@ -103,8 +111,9 @@ func bind_doctrine(slot: int, doctrine: StringName) -> void
 func bind_think(v: SimView, sink: CommandSink, perc: Perception, slot: int, tick: int, cap: int, have_done: PackedInt32Array) -> void
 
 class_name CommanderBrain extends AiBrain            # AiDriver.set_brain(cls, brain, true) + schedule_bot(slot, tier)
-const FORMAT: int                                                              # 2 (AI-27: the military section; FORMAT 1 refused)
-var st_thinks: int; var host: CommanderHost; var military: MilitaryManager
+const FORMAT: int                                                              # 3 (AI-27: the military section; AI-25: the economy section; 1, 2 refused)
+var st_thinks: int; var host: CommanderHost; var military: MilitaryManager; var economy: EconomyManager
+func set_economy(e: EconomyManager) -> void;  func planner() -> BuildPlanner  # AI-25
 func _init(content: ContentSet, params: BookParams, sites: MapSites, tick_hz: int) -> void
 func set_military(m: MilitaryManager) -> void                                  # AI-27; also the host's `raid` receiver
 func set_books(books: Array[OpeningBook]) -> void;  func pick_book(doctrine: StringName) -> OpeningBook
@@ -176,6 +185,48 @@ func _init(params: MilitaryParams, sites: MapSites, lock_s: float, tick_hz: int,
 func request_raid(slot: int, target: StringName, with: StringName) -> void;  func squads_of(slot: int) -> Array[Squad]
 func think(slot: int, team: int, tier: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, handed_over: bool) -> void
 func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
+
+class_name EconomyParams extends RefCounted         # AI-25: block `economy` + its def ids (session configuration; seconds -> ticks)
+const KEYS: PackedStringArray
+static func from_dict(d: Dictionary, c: ContentSet, tick_hz: int) -> EconomyParams   # null: a missing key, bad value or unknown def
+
+class_name EconomyCount extends RefCounted          # AI-25: one think's facts for one slot (preallocated)
+var have: PackedInt32Array; var done: PackedInt32Array; var ships: int; var docked: int; var structs_done: int; var sites: int
+var site_supply: float; var site_demand: float; var solar_power: float; var ice_income: float; var served_fields: int; var core: Vector3
+func _init(content: ContentSet) -> void;  func set_served_m(m: float) -> void
+func load(slot: int, v: SimView, perc: Perception, planner: BuildPlanner, map: MapSites, sun: Vector3, band_deg: float) -> void
+func site_of(def: int) -> int;  func free_trap(_slot: int, reach_m: float) -> int;  func unserved_home_field(slot: int) -> Vector3
+func home_left01(slot: int, v: SimView) -> float;  func protected(_slot: int, perc: Perception, tmap: ThreatMap) -> Vector3;  func hot_ratio(perc: Perception, tmap: ThreatMap) -> float
+
+class_name TowerPlacer extends RefCounted           # AI-25: 05 s7.5.1; per slot attack memory + seen bits + cooldown; S4 bytes
+const MEM: int; const SEEN_MISSILE: int; const SEEN_HANGAR: int; const BYTES: int
+var st_placed: PackedInt32Array; var st_scored: int
+func _init(params: EconomyParams, content: ContentSet, planner: BuildPlanner) -> void;  func reset() -> void
+func range_of(def_id: int) -> float;  func seen(slot: int) -> int;  func observe(slot: int, tick: int, v: SimView, perc: Perception, core: Vector3) -> void
+func due(slot: int, tick: int, hot: float, n_structs: int) -> bool;  func placed(slot: int, tick: int) -> void;  func tower_type(slot: int, tick: int, have: PackedInt32Array) -> int
+func site(slot: int, def_id: int, asset: Vector3, core: Vector3, tick: int) -> Vector3;  func score(slot: int, def_id: int, c: Vector3, off: Vector3, core: Vector3, tick: int) -> float
+func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
+
+class_name ExpansionJob extends RefCounted          # AI-25: the Expansion rule's Outpost pair per slot; S4 bytes
+enum Phase { IDLE, MOVE, PRESENCE }
+const SRC_BOOK: int; const SRC_DEPLETED: int; const SRC_TRAP: int; const BYTES: int
+var st_started: PackedInt32Array; var st_placed: PackedInt32Array
+func _init(params: EconomyParams, book: BookParams, outpost_def: int, tick_hz: int) -> void;  func reset() -> void
+static func deferred_pair(run: BookRun, outpost_def: int) -> int               # R0 B.33 A-163; -1 none
+func capture(slot: int, run: BookRun) -> void;  func pair_of(slot: int) -> int;  func phase_of(slot: int) -> int;  func used(slot: int) -> int
+func wanted(slot: int, run: BookRun, ctx: BookContext, depleted: bool) -> int;  func start(slot: int, src: int, tick: int) -> void
+func step(slot: int, tick: int, run: BookRun, host: BookHost) -> int;  func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
+
+class_name EconomyManager extends RefCounted        # AI-25: one per session, every bot slot; S4 bytes inside CommanderBrain's
+const FORMAT: int; const NONE: int; const FUNDS: int; const DONE: int
+const RULE_HARVESTERS: int; const RULE_ICE: int; const RULE_POWER: int; const RULE_STORAGE: int; const RULE_EXPANSION: int; const RULE_PADS: int; const RULE_DEFENCE: int; const RULE_TECH: int; const RULES_ALL: int
+const COOL_REPLENISH: int; const COOL_POWER: int; const COOL_ICE: int; const COOL_STORAGE: int; const COOL_PADS: int; const COOL_TECH: int; const N_COOL: int
+var prm: EconomyParams; var towers: TowerPlacer; var expansion: ExpansionJob; var sun_period_s: float; var sun_phase_deg: float
+var st_builds: PackedInt32Array; var st_replenish: PackedInt32Array; var st_thinks: int           # st_builds[slot * 8 + rule bit index]
+func _init(params: EconomyParams, content: ContentSet, sites: MapSites, planner: BuildPlanner, book: BookParams, tick_hz: int) -> void
+func set_rules(slot: int, mask: int) -> void;  func set_sun(period_s: float, phase_deg: float) -> void;  func sun_at(tick: int) -> Vector3;  func counts() -> EconomyCount
+func think(slot: int, team: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, run: BookRun, ctx: BookContext) -> void
+func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
 ```
 
 ## Invariants
@@ -197,14 +248,25 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
 - MM5: one ORDER carries every member (`Squad.MAX_MEMBERS` 16 <= the wire's 32 ids); a state's orders go together or not at all; no allocation per think except the sim's `Command` objects and a launch's `Squad`.
 - MM6 (stand-ins): every `defence_period_s` the defence response GUARDs the hottest own structure (its cell's pressure / own defence above `defence_ratio`; ties: the more valuable) with the free gun ships within `defence_radius_m` of it; a hot cell without a structure (a Harvester line) draws none; the muster queues the `muster` class with the largest deficit (factory standing, queue below `muster_queue_max`, `muster_reserve_ore` kept; a class the host cannot order yet passes to the next). AI-26 replaces the muster, AI-28 the tier rows.
 - MM7 (R0 A-182, A-184): `raid_period_s`, `siege_period_s`, `concurrent_squads` are mirrors of the `bot_profiles` tier rows (order easy, normal, hard, brutal; the row is authoritative, AI-28's `check_profiles` enforces equality), read once at session build (`MilitaryParams.from_dict`), never per think.
+- EC1 (05 s7.5, s7.3 OB5): the economy runs only for a slot whose book handed over (`BookRun.done`) and is `reactive`, after the book and before the military manager, on the same command cap; it reads the team's Perception / ThreatMap, the planner's loaded lists, SimView reads of own entities and team totals, and public map data (MapSites, the sun from `SunPath` and `set_sun`; fixed sun by default). No enemy entity outside Perception.
+- EC2 (spending order): Defence (TowerPlacer) > Power > Ice > Storage > Expansion > Pads > Tech; a rule whose need waits for its cost answers FUNDS and every rule behind it waits; one BUILD per think; reactive builds other than Defence wait while `max_sites` own sites assemble; a rule with no valid site, or `max_rejects` REJECTED_PLACEMENTs, rests `reject_cool_s`. The Harvester roster (2 per served field + 1, max 8, `set_replenish`) runs beside the order (no funds). `set_rules` masks rules per slot (AI-29).
+- EC3 (Power): projected ratio = (finished supply + own sites' supply) / (finished demand + own sites' demand), `SimView.power_balance` uncapped; below `power_low` builds power; below `power_high` too when the Solar Array keeps it <= `power_stop`; a Solar Array only on the day side, else (below `power_low`) a Reactor `reactor_anchor_m` from the Core away from the enemy and >= `reactor_core_min_m` from every Core. Tech: above `power_stop`, idle power buys one TowerPlacer tower around the Core (AI-25 decision, 05 s7.5 Spending order "tech").
+- EC4 (BP reactive rules): with `sun_dir` set, a Solar Array candidate (book or reactive) passes only where `Economy.solar_factor` >= `solar_min`; `resolve_at` applies BP1's radius rule around a caller anchor (pulled to the nearest radius edge off a node; a node waits) plus the optional Core exclusion.
+- EC5 (R0 B.33 A-163): on a slot's first handed-over think `ExpansionJob.capture` records the deferred pair (the first `order move` + `build outpost` to one site at or after the cursor, both PENDING); the Expansion rule's book-time trigger is that pair's `OpeningBook.when_of` gate, with its token and classes; no other unexecuted book step is ever issued. Other triggers: home fields below `expand_field_frac` (contested field), the Ice rule (home-trap pair). Each trigger fires once per slot; a job is an `order move` + presence + `build outpost` aimed at the resolved site (OB6), dropped at `expand_timeout_s`.
+- EC6 (05 s7.5.1): the Defence trigger is the highest pressure / defence over the team's structure cells above `tower_pressure`, or a drop in the slot's finished structures since its last think; `tower_cooldown_s` after a placed tower. Type and score as `TowerPlacer`'s header; candidates pass `BuildPlanner.accepts`.
+- EC7 (S4): `EconomyManager.serialize` (per-slot rule clocks, storage clock, candidate index, the ExpansionJob and TowerPlacer bytes) is CommanderBrain FORMAT 3's last section; restore + continue is byte-identical (SC-47); FORMAT 1 / 2 bytes are refused and reset every manager.
+- OB7 (AI-25, 05 s7.5 "above 1.6 stop power builds"): with the economy on, a book `build` of a power-producing def (Solar Array, Reactor; not a node) is SKIPPED_HAVE when the team's projected ratio is >= `power_low` and would pass `power_stop` with it: its result, power, is already there.
 
 - Perf (AI-23, `test_commander_perf.gd`; 05 s10 / 03 s4.2 Commander row <= 0.7 ms per slice; dev laptop, SC-41 opening, two bots, vanguard_standard, 600 thinks over 0:00-5:00, best of 3): mean 104 us, p95 155 us, max 523 us. A think is `load_view` (own + known structure lists), one pass over the own list for the counts, then at most `cmds_per_think` steps; `resolve_site` scans <= `scan_cap` candidates against tens of own structures with chord compares (no trigonometry in the loops). No allocation per think except the sim's own `Command` objects. AI-55: an Outpost step's `presence` resolves the site (one `resolve_site`, at most 1 + 8 x 3 Outpost candidates; with ring 0 valid it stops at candidate 0) and the paired `order move` once more; worst case every candidate BLOCKED (`test_think_slice_with_every_outpost_candidate_blocked`, an Outpost stamped on each anchor, 260 thinks at the step, best of 3): mean 387 us vs 297 us before (one extra spiral scan), max ~1.0 ms both; CI runner: mean 265 us, max 765 us; the SC-41 opening row unchanged (227 vs 234 us, same machine and session).
 - Perf (AI-27, `test/sim/ai/test_ai27_military_perf.gd`; 05 s10 Commander row, the military share of the slice): two bots, 0:00-8:00, 960 thinks: mean 95 us, p95 283 us, max 584 us (dev laptop); round 2 (rest-of-route ABORT, the structure scan of the defence response): mean 113 us, p95 321 us, max 875 us; <= `candidates` route risks per plan; one `ForcePool.load` per think, a handful of squads stepped, at most one plan.
+- Perf (AI-25, `test/sim/ai/test_ai25_economy_perf.gd`; 05 s10 Commander row, the economy slice): two Hard bots, the economy from 5:00 to 10:00, 601 thinks: mean 272-310 us, p95 396-475 us, max ~0.8-1.3 ms (dev laptop, three runs). Per think one `EconomyCount.load` over the team's own list (~18), field / trap scans over the slot's Refineries / Extractors, at most one `resolve_site` / `resolve_at` (a rule without a site rests `reject_cool_s`), and on a Defence / Tech think one TowerPlacer fan (27 candidates); the hot-cell test reads the structure cells only, never all 384. SimView `power_balance` / `stockpile` read once per think.
 
 ## Open items
+
+- AI-25: `vanguard_rush` keeps 1.85 power (Outpost +5 on a demand of 20) between ~2:00 and the 5:00 hand-over, where the reactive rules do not run (EC1): 74 % of a 10-minute solo run in [1.0, 1.6] (the other five books 95-100 %). `needs content:` a consumer before its Outpost, or an Architect ruling to let the Tech rule run in the book phase. The 05 s7.5 second-Outpost-toward-a-pole rule is not implemented. AiSession builds a fixed sun; the match bootstrap must call `EconomyManager.set_sun` for a moving one (`needs app`).
 
 - Deprecated (R0 A-184): the `military` keys `muster`, `muster_period_s`, `muster_reserve_ore`, `muster_queue_max` are a tier-independent stand-in for 05 s7.7; an empty `muster` is valid and inert. AI-26 sets `muster` to `{}` once `BotProfileDef.rosters` drive production; the keys stay until a major version (10 s4.1).
 
 ## Test entry points
 
-`godot/test/unit/sim_ai/commander/`: `test_book_condition.gd` (grammar), `test_site_tokens.gd` (tokens, `MapSites`), `test_build_planner.gd` (BP1), `test_opening_book.gd` (OB1-OB5, `BookRun` bytes), `test_commander_brain.gd` (CB1, CB2, bytes), `test_commander_perf.gd` (the Commander row), `test_book_move_reach.gd` (OB6), `test_affordable_owed.gd`, `test_affordable_owed_book.gd` (OB1 affordable, owed, same-think deduction), `test_book_site_aim.gd` (OB6 / BP1: the build `presence` and a paired `order move` aim at, AI-55), `test_military.gd` (AI-27: `MilitaryParams` incl. an empty `muster`, `Squad` bytes, `ForcePool.pick` / reach, `MilitaryManager` raid requests and bytes, CB3 FORMAT 2, MM6 defence GUARD, no PRODUCE on an empty muster), `test_squad_runner.gd` (MM3: FORM -> INGRESS, the leader at the rally point, rejoin, ABORT on the rest of the route and on losses, the unissued timeouts). Scenarios `godot/test/sim/ai/`: `test_sc40_opening_vanguard.gd` (SC-40), `test_sc41_all_books.gd` (SC-41), `test_sc43_commander_fog.gd` (SC-43 with the real Commander), `test_sc47_commander_save_load.gd` (CB3), `test_sc41_outpost_ring_k.gd` (OB6 / BP1 on the SC-41 world with ring 0 blocked, AI-55), `test_ai27_raid_launch.gd` (MM2, MM3: each bot raids; a siege from EXPAND), `test_ai27_ambush_abort.gd` (MM3 ABORT), `test_ai27_military_perf.gd` (MM perf); the AI-27 acceptance soak is `godot/test/soak/test_ai27_military_soak.gd` (4 bots, 20 min; dev box, not CI). Fixtures `ai23_kit.gd`, `bot_profiles.json`, `ai23_books.json`.
+`godot/test/unit/sim_ai/commander/`: `test_book_condition.gd` (grammar), `test_site_tokens.gd` (tokens, `MapSites`), `test_build_planner.gd` (BP1), `test_opening_book.gd` (OB1-OB5, `BookRun` bytes), `test_commander_brain.gd` (CB1, CB2, bytes), `test_commander_perf.gd` (the Commander row), `test_book_move_reach.gd` (OB6), `test_affordable_owed.gd`, `test_affordable_owed_book.gd` (OB1 affordable, owed, same-think deduction), `test_book_site_aim.gd` (OB6 / BP1: the build `presence` and a paired `order move` aim at, AI-55), `test_military.gd` (AI-27: `MilitaryParams` incl. an empty `muster`, `Squad` bytes, `ForcePool.pick` / reach, `MilitaryManager` raid requests and bytes, CB3 FORMAT 2, MM6 defence GUARD, no PRODUCE on an empty muster), `test_squad_runner.gd` (MM3: FORM -> INGRESS, the leader at the rally point, rejoin, ABORT on the rest of the route and on losses, the unissued timeouts), `test_economy.gd` (AI-25: EconomyParams, EC4 day side / `resolve_at` / `radius_gap_m` / `supplied`, EC5 deferred pair + `when_of` gate, EC6 type and fan, EC7 bytes + FORMAT 3, OB7 `power_full`). Scenarios `godot/test/sim/ai/`: `test_sc40_opening_vanguard.gd` (SC-40), `test_sc41_all_books.gd` (SC-41), `test_sc43_commander_fog.gd` (SC-43 with the real Commander), `test_sc47_commander_save_load.gd` (CB3), `test_sc41_outpost_ring_k.gd` (OB6 / BP1 on the SC-41 world with ring 0 blocked, AI-55), `test_ai27_raid_launch.gd` (MM2, MM3: each bot raids; a siege from EXPAND), `test_ai27_ambush_abort.gd` (MM3 ABORT), `test_ai27_military_perf.gd` (MM perf); AI-25: `test_sc44_commander_defends_raid.gd` (SC-44), `test_ai25_power_band.gd` (the 10-minute power acceptance), `test_ai25_economy_perf.gd` (EC perf); the AI-27 acceptance soak is `godot/test/soak/test_ai27_military_soak.gd` (4 bots, 20 min; dev box, not CI). Fixtures `ai23_kit.gd`, `bot_profiles.json`, `ai23_books.json`.

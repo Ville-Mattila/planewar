@@ -1,5 +1,5 @@
 {
-  "_doc": "05 s7.3, s7.4, s7.8, R0 B.1: the session blocks of the Commander bot beside the tier rows (AI-26 / AI-28 append rosters and tier rows to `bot_profiles`): `perception` (05 s7.8 Information rows per tier plus the AI driver's per-team `team` row), `threat` (05 s7.4 threat-map numbers) `opening_book` (05 s7.3 interpreter and planner constants) and `military` (05 s7.6 military manager numbers, AI-27; R0 A-184). Values moved verbatim from the AI-22 / AI-23 test fixtures (AI-58).",
+  "_doc": "05 s7.3, s7.4, s7.8, R0 B.1: the session blocks of the Commander bot beside the tier rows (AI-26 / AI-28 append rosters and tier rows to `bot_profiles`): `perception` (05 s7.8 Information rows per tier plus the AI driver's per-team `team` row), `threat` (05 s7.4 threat-map numbers) `opening_book` (05 s7.3 interpreter and planner constants) `military` (05 s7.6 military manager numbers, AI-27; R0 A-184) and `economy` (05 s7.5 reactive economy and TowerPlacer numbers, AI-25). Values moved verbatim from the AI-22 / AI-23 test fixtures (AI-58).",
   "bot_profiles": [],
   "perception": {
     "_doc": "05 s7.8 Information rows per tier (vision own/team, ghost_memory_s 10/30/60/90) and reaction_delay_s 6/2/0.5/0 mirroring bot_promises.json reaction_s (R0 C2-13; test_perception.gd asserts the mirror); 'team' is the AI driver's per-team intel behind the brains' sampler (05 s6: team vision, no delay, Brutal's memory).",
@@ -162,5 +162,61 @@
     "muster_reserve_ore": 300,
     "muster_queue_max": 2,
     "reach_frac": 0.85
+  },
+  "economy": {
+    "_doc": "05 s7.5 reactive economy and 05 s7.5.1 TowerPlacer (AI-25), run after the opening book hands over. Harvesters: harvesters_per_field 2 per Ore Field a finished Refinery serves (within field_served_m: the start Refinery stands 500 m from the Core toward Home Field A, 600 m from its centre) + harvesters_extra 1, at most harvesters_max 8 (set_replenish). Ice: Ice below ice_low 300 or income below ice_burn_per_docked_s 2 Ice/s x docked ships builds an Extractor on the nearest free Cold Trap in build radius within trap_reach_m of the Core, else the home-trap Outpost pair, else a Pylon toward it while the trap is at most pylon_gap_m beyond a radius. Power: projected supply / demand (finished + own sites) below power_low 1.1 builds power, below power_high 1.4 too when the Solar Array keeps it at or below power_stop 1.6; a Solar Array only where the sun's solar factor is >= solar_min_factor (day side), else a Reactor reactor_anchor_m from the Core away from the enemy and >= reactor_core_min_m 300 m from every Core. Storage: Ore or Ice at storage_full_frac 90 % of the cap for storage_full_s 30 s builds a Refinery toward the first unserved home field. Expansion: the book's deferred pair gate (R0 B.33 A-163) or home fields below expand_field_frac 30 % send an Outpost pair to the contested field (expand_units when no book pair; dropped after expand_timeout_s). Pads: one per ships_per_pad 4 ships; a Hangar instead once a hangar_seen enemy was seen and a Pad stands. Reactive builds wait while max_sites own sites assemble; max_rejects placement refusals rest a rule reject_cool_s. TowerPlacer: trigger at hottest own cell pressure / defence above tower_pressure 0.6 or after a structure loss, tower_cooldown_s between towers; candidates on a tower_fan 9-direction fan at tower_r_min_m 150 .. tower_r_max_m 350 m in tower_rings rings; score = sum of w_b x coverage over the recent attack bearings (w_attack each, attack_memory_s 60 s, enemy ships within attack_radius_m of an own Core / Outpost) and the bearing to the enemy base (w_base) + value_w 0.5 x protected value in range / value_per_ore 1000 + supply_bonus 0.3 inside a supply radius else supply_malus -1.0 - overlap_w 0.5 x same-type overlap; type: attackers mostly below low_agl_m 150 m tower_low, mostly above high_agl_m 400 m tower_high, a missile_seen enemy seen tower_missile, else the fewer of tower_low / tower_high.",
+    "harvesters_per_field": 2,
+    "harvesters_extra": 1,
+    "harvesters_max": 8,
+    "field_served_m": 700,
+    "ice_low": 300,
+    "ice_burn_per_docked_s": 2.0,
+    "trap_reach_m": 2500,
+    "pylon_gap_m": 500,
+    "power_low": 1.1,
+    "power_high": 1.4,
+    "power_stop": 1.6,
+    "solar_min_factor": 0.99,
+    "reactor_core_min_m": 300,
+    "reactor_anchor_m": 420,
+    "storage_full_frac": 0.9,
+    "storage_full_s": 30,
+    "expand_field_frac": 0.3,
+    "expand_units": [
+      "dart",
+      "scout"
+    ],
+    "expand_timeout_s": 240,
+    "ships_per_pad": 4,
+    "max_sites": 2,
+    "max_rejects": 3,
+    "reject_cool_s": 30,
+    "tower_pressure": 0.6,
+    "tower_cooldown_s": 15,
+    "tower_fan": 9,
+    "tower_r_min_m": 150,
+    "tower_r_max_m": 350,
+    "tower_rings": 3,
+    "attack_memory_s": 60,
+    "attack_radius_m": 1500,
+    "w_attack": 1.0,
+    "w_base": 0.5,
+    "value_w": 0.5,
+    "value_per_ore": 1000,
+    "supply_bonus": 0.3,
+    "supply_malus": -1.0,
+    "overlap_w": 0.5,
+    "low_agl_m": 150,
+    "high_agl_m": 400,
+    "tower_low": "autocannon_turret",
+    "tower_high": "flak_battery",
+    "tower_missile": "missile_tower",
+    "missile_seen": [
+      "bomber",
+      "hauler"
+    ],
+    "hangar_seen": [
+      "bomber"
+    ]
   }
 }

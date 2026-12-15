@@ -16,7 +16,7 @@ func _texts() -> Dictionary:
 func test_loader_carries_the_four_blocks() -> void:
 	var s: ContentSet = ContentLoader.build(_texts(), {})
 	assert_bool(s.ok()).is_true()
-	assert_array(s.bot_blocks.keys()).contains_exactly_in_any_order(["perception", "threat", "opening_book", "military"])
+	assert_array(s.bot_blocks.keys()).contains_exactly_in_any_order(["perception", "threat", "opening_book", "military", "economy"])
 	var ob: Dictionary = s.bot_blocks["opening_book"]
 	assert_float(float(ob["book_end_s"])).is_equal(300.0)
 	var perc: Dictionary = s.bot_blocks["perception"]
