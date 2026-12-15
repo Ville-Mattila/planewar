@@ -39,3 +39,13 @@ static func leaves(id: int, s: int, view: SimView, st: AiState, needs_order: boo
 ## The pause memory ends with the stay.
 static func clear(st: AiState, s: int) -> void:
 	st.ov_flags[s] &= ~AiState.OV_SVC_PAUSED
+
+
+## R0 A-189 (appended; `leaves` is unchanged): a ship DOCKED on a `launch_pad` structure (the Shipyard, no service there: `launch_by_def`
+## from `PadTables.launch`) leaves at once, so a released Dart relaunches through the D13 hold and patrols and the socket is free
+## for the next ship. `needs_order` (the Bomber) keeps the `leaves` order rule.
+static func leaves_launch_pad(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float, launch_by_def: PackedByteArray) -> bool:
+	var d: int = view.def_id(view.link(id))
+	if not needs_order and d >= 0 and d < launch_by_def.size() and launch_by_def[d] != 0:
+		return true
+	return leaves(id, s, view, st, needs_order, auto_launch01)
