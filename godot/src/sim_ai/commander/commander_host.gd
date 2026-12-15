@@ -25,6 +25,8 @@ var st_by_code: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 
 var st_waits: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])   ## WAIT answers of `build` by cause: WAIT_FUNDS, WAIT_SITE, WAIT_CMDS, WAIT_PRESENCE
 var st_raids: int = 0                  ## `raid` steps handed to the military manager (AI-27)
 var military: MilitaryManager = null   ## AI-27: a book `raid` step's receiver (CommanderBrain.set_military)
+var power_low: float = 0.0             ## AI-25: EconomyParams.power_low / power_stop (CommanderBrain.set_economy); 0: no power rule
+var power_stop: float = 0.0
 
 var _c: ContentSet
 var _p: BookParams
@@ -49,6 +51,8 @@ var _last_rej_def: int = -1
 var _last_rej_cell: int = -1
 var _spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.MOVE)
 var _one: PackedInt32Array = PackedInt32Array([0])
+var _power: PackedFloat32Array = PackedFloat32Array()    ## structure def -> signed power (02 s8.4)
+var _team: int = 0
 
 
 func _init(content: ContentSet, params: BookParams, plan: BuildPlanner, tick_hz: int) -> void:
@@ -64,7 +68,10 @@ func _init(content: ContentSet, params: BookParams, plan: BuildPlanner, tick_hz:
 	_made_at.fill(-1)
 	for _i: int in n:
 		_requires.append(PackedInt32Array())
+	var _p2: int = _power.resize(n)
+	_power.fill(0.0)
 	for sd: StructureDef in content.structures:
+		_power[sd.def_id] = sd.power if sd.build_radius <= 0.0 else 0.0   # a node's (Core, Outpost) power is not a power build
 		_cost_ore[sd.def_id] = sd.cost_ore
 		_cost_ice[sd.def_id] = sd.cost_ice
 		_requires[sd.def_id] = _ids(content, sd.requires)
@@ -120,6 +127,7 @@ func bind_think(v: SimView, sink: CommandSink, perc: Perception, slot: int, tick
 	_cost_ore = _tbl_ore[slot]
 	_cost_ice = _tbl_ice[slot]
 	var team: int = v.player_state(slot).team
+	_team = team
 	var sp: Vector3 = v.stockpile(team)
 	var owed: Vector2 = v.team_owed(team)   # AI-52 (R0 B.34 A-169): the sim prices what it has not yet charged; never summed here
 	_ore = sp.x - owed.x
@@ -162,6 +170,25 @@ func _present_at(dir: Vector3) -> bool:
 	return false
 
 
+## AI-25 (05 s7.5 Power): with the power rule on, a power-producing `def_id` (Solar Array, Reactor) while the team's
+## projected supply / demand (finished + the planner's own sites) is at least `power_low` and would pass `power_stop`
+## with it (a Solar Array counted in full sun).
+func power_full(def_id: int) -> bool:
+	if power_stop <= 0.0 or def_id < 0 or def_id >= _power.size() or _power[def_id] <= 0.0:
+		return false
+	var pb: Vector2 = _v.power_balance(_team)
+	var sup: float = pb.x
+	var dem: float = pb.y
+	for i: int in planner.own_n:
+		if planner.own_done[i] == 0:
+			var pw: float = _power[planner.own_def[i]]
+			sup += maxf(pw, 0.0)
+			dem += maxf(-pw, 0.0)
+	if dem <= 0.0:
+		return sup > 0.0
+	return sup / dem >= power_low and (sup + _power[def_id]) / dem > power_stop
+
+
 ## The Ore and Ice of `n` of `def_id` against stockpile minus what the team's QUEUED sites and unstarted queue items still owe.
 func affordable(_kind: int, def_id: int, n: int) -> bool:
 	return float(_cost_ore[def_id] * n) <= _ore and float(_cost_ice[def_id] * n) <= _ice
@@ -197,6 +224,24 @@ func build(def_id: int, tok: SiteToken, k: int, issued: int) -> int:
 	if tok.kind != SiteToken.Kind.CORE and planner.is_outpost_def(def_id) and not _present_at(dir):
 		st_waits[WAIT_PRESENCE] += 1
 		return OpeningBook.Out.WAIT
+	return _place(def_id, dir)
+
+
+## AI-25 (05 s7.5): a reactive BUILD of `def_id` at the resolved unit direction `dir` (BuildPlanner.resolve_at, a
+## TowerPlacer candidate): the funds / tech pre-check, then the same submit and verdict as `build` (`next_k` from the
+## planner's `last_k`). Never an Outpost (presence is the Expansion job's, through `build`).
+func build_dir(def_id: int, dir: Vector3) -> int:
+	if not _can_try(def_id, 1):
+		st_waits[WAIT_FUNDS] += 1
+		return OpeningBook.Out.WAIT
+	if dir == Vector3.ZERO or cmds_left <= 0 or planner.is_outpost_def(def_id):
+		st_waits[WAIT_SITE if dir == Vector3.ZERO else WAIT_CMDS] += 1
+		return OpeningBook.Out.WAIT
+	return _place(def_id, dir)
+
+
+# One BUILD at `dir` and its verdict: ACCEPTED -> DONE (the site joins the planner's own list); geometry -> REJECT.
+func _place(def_id: int, dir: Vector3) -> int:
 	var cell: int = Sphere.cell_of(dir, Sphere.GRID_BUILD)
 	var r: CommandResult = _submit(Command.build(_slot, def_id, cell, 0))
 	next_k = planner.last_k + 1

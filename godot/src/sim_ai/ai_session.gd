@@ -3,7 +3,8 @@ class_name AiSession extends RefCounted
 ## class brain and its overlay from `autopilots.json` (the def's `autopilot` id picks the brain; a def whose autopilot has
 ## no brain yet, the Hauler, runs none), the per-team `TeamIntel` (`bot_profiles.json` `threat` + `perception.team`), the
 ## map terrain and the `CommanderBrain` on the compiled `build_orders.json` books and the `opening_book` block, with its
-## `MilitaryManager` on the `military` block (AI-27). Reads
+## `MilitaryManager` on the `military` block (AI-27) and its `EconomyManager` on the `economy` block (AI-25; fixed sun:
+## the caller sets a moving one with `EconomyManager.set_sun`). Reads
 ## nothing under `res://test`. The caller hooks it (`SimWorld.set_ai_hook`), registers units spawned before the hook and
 ## `schedule_bot`s the bot slots; a restore calls `make` again before `SimWorld.deserialize` (S4 session configuration).
 
@@ -174,8 +175,12 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 	var mp: MilitaryParams = MilitaryParams.from_dict(_block(c, "military"), c, c.rules.tick_hz)
 	if mp == null:
 		return _fail("bot_profiles.json: block `military` is missing, lacks a MilitaryParams key or names an unknown def")
+	var ep: EconomyParams = EconomyParams.from_dict(_block(c, "economy"), c, c.rules.tick_hz)
+	if ep == null:
+		return _fail("bot_profiles.json: block `economy` is missing, lacks an EconomyParams key or names an unknown def")
 	var cb: CommanderBrain = CommanderBrain.new(c, bp, sites, c.rules.tick_hz)
 	cb.set_books(books)
 	cb.set_military(MilitaryManager.new(mp, sites, bp.lock_s, c.rules.tick_hz, c.entity_index))
+	cb.set_economy(EconomyManager.new(ep, c, sites, cb.planner(), bp, c.rules.tick_hz))
 	d.set_brain(BOT_CLASS, cb, true)
 	return true

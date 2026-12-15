@@ -6,11 +6,12 @@ class_name CommanderBrain extends AiBrain
 ## The book of a slot is picked once, by weighted draw among its doctrine's books on the driver's AI RNG. S4 state: the
 ## slots, their book ids and runs (`serialize`).
 
-const FORMAT: int = 2                  ## AI-27: the military manager's section after the runs (FORMAT 1 bytes are refused)
+const FORMAT: int = 3                  ## AI-27: the military section after the runs; AI-25: the economy section after it (FORMAT 1, 2 refused)
 
 var st_thinks: int = 0
 var host: CommanderHost                ## the actions and their counters (`st_*`)
 var military: MilitaryManager = null   ## AI-27: squads, raids, sieges (05 s7.6); null: the book only
+var economy: EconomyManager = null     ## AI-25: the reactive economy after the hand-over (05 s7.5); null: none
 
 var _c: ContentSet
 var _p: BookParams
@@ -40,6 +41,21 @@ func _init(content: ContentSet, params: BookParams, sites: MapSites, tick_hz: in
 func set_military(m: MilitaryManager) -> void:
 	military = m
 	host.military = m
+
+
+## AI-25: the reactive economy every handed-over slot runs after its book (before the military manager); it also turns on
+## the planner's day-side rule for Solar Arrays (the book's too).
+func set_economy(e: EconomyManager) -> void:
+	economy = e
+	if e != null:
+		_planner.solar_min = e.prm.solar_min_factor
+	host.power_low = e.prm.power_low if e != null else 0.0
+	host.power_stop = e.prm.power_stop if e != null else 0.0
+
+
+## The planner the book and the reactive rules share (AI-25: the economy manager is built on it).
+func planner() -> BuildPlanner:
+	return _planner
 
 
 ## The books a doctrine's bots may open with (session configuration: from `ContentSet.build_orders` once compiled).
@@ -72,20 +88,24 @@ func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink
 	if i < 0:
 		i = _register(slot, view)
 	var run: BookRun = _runs[i]
-	if run == null or (run.done and military == null) or _intel == null:
+	var eco: bool = economy != null and run != null and run.book.reactive
+	if run == null or (run.done and military == null and not eco) or _intel == null:
 		return
 	var perc: Perception = _intel.perception(_teams[i])
 	if perc == null:
 		return
-	if not run.done:
+	if not run.done or eco:
 		_planner.load_view(perc, view)
 		_planner.enemy_hint = _enemy_hint(perc, view, slot, _teams[i])
+		_planner.sun_dir = economy.sun_at(tick) if economy != null else Vector3.ZERO
 	_fill(perc, view, _teams[i], tick)
 	var cap: int = _p.cmds_per_think[clampi(tier, 0, _p.cmds_per_think.size() - 1)]
 	host.bind_think(view, sink, perc, slot, tick, cap, _ctx.have_done)
 	if not run.done:
 		var _n: int = run.book.think(run, _ctx, host, tick, _hz, _p, cap)
 	var tmap: ThreatMap = _intel.threat_map(_teams[i])
+	if eco and run.done:
+		economy.think(slot, _teams[i], tick, view, perc, tmap, host, run, _ctx)
 	if military != null and tmap != null:
 		military.think(slot, _teams[i], tier, tick, view, perc, tmap, host, run.done)
 
@@ -187,6 +207,9 @@ func serialize() -> PackedByteArray:
 	var mb: PackedByteArray = military.serialize() if military != null else PackedByteArray()
 	b.put_u32(mb.size())
 	var _m: Error = b.put_data(mb)
+	var eb: PackedByteArray = economy.serialize() if economy != null else PackedByteArray()
+	b.put_u32(eb.size())
+	var _x: Error = b.put_data(eb)
 	return b.data_array
 
 
@@ -197,7 +220,8 @@ func deserialize(bytes: PackedByteArray) -> bool:
 	_teams.clear()
 	_runs.clear()
 	if bytes.is_empty():
-		return military == null or military.deserialize(bytes)
+		var ok_e: bool = economy == null or economy.deserialize(bytes)
+		return (military == null or military.deserialize(bytes)) and ok_e
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.data_array = bytes
 	if b.get_available_bytes() < 5 or b.get_u8() != FORMAT:
@@ -220,7 +244,7 @@ func deserialize(bytes: PackedByteArray) -> bool:
 		var _a: bool = _slots.push_back(slot)
 		var _t: bool = _teams.push_back(team)
 		_runs.append(run)
-	return _military_from(b)
+	return _military_from(b) and _economy_from(b)
 
 
 # AI-27: the military section (u32 length + bytes); a brain without a manager accepts only an empty section.
@@ -234,6 +258,19 @@ func _military_from(b: StreamPeerBuffer) -> bool:
 	if military == null:
 		return len_m == 0 or _fail()
 	return military.deserialize(mb) or _fail()
+
+
+# AI-25: the economy section (u32 length + bytes), the same rule.
+func _economy_from(b: StreamPeerBuffer) -> bool:
+	if b.get_available_bytes() < 4:
+		return _fail()
+	var len_e: int = b.get_u32()
+	if b.get_available_bytes() < len_e:
+		return _fail()
+	var eb: PackedByteArray = b.get_data(len_e)[1] if len_e > 0 else PackedByteArray()
+	if economy == null:
+		return len_e == 0 or _fail()
+	return economy.deserialize(eb) or _fail()
 
 
 # The run in `rb`: its book is the session book whose id the bytes name.
@@ -257,4 +294,6 @@ func _fail() -> bool:
 	_runs.clear()
 	if military != null:
 		var _r: bool = military.deserialize(PackedByteArray())
+	if economy != null:
+		var _e: bool = economy.deserialize(PackedByteArray())
 	return false

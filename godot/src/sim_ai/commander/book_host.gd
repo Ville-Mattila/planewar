@@ -49,3 +49,9 @@ func order(_kind: int, _classes: PackedInt32Array, _tok: SiteToken) -> int:
 ## `raid` step (military manager, AI-27): `target` / `with` as written in the book.
 func raid(_target: StringName, _with: StringName) -> int:
 	return OpeningBook.Out.FAIL
+
+
+## AI-25 (05 s7.5 Power "above 1.6 stop power builds"): a `build` of power-producing `def_id` would only add surplus:
+## the result of the step already exists, so the book skips it (SKIPPED_HAVE). The base never says so.
+func power_full(_def_id: int) -> bool:
+	return false

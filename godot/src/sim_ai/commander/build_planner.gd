@@ -9,7 +9,9 @@ class_name BuildPlanner extends RefCounted
 ## enemy radii; their candidates stay inside the presence radius of the anchor. Candidates are a deterministic spiral (8
 ## per ring; every radius test keeps one build cell of margin, because the sim snaps a footprint centre to its cell); the sim stays the judge (Build.can_place), a REJECTED_PLACEMENT moves the caller to the next index.
 ## Reads only what the caller loads (Perception lists); a pure function of them. 05 s10: one call examines at most
-## `scan_cap` candidates against the own / known structure lists (tens of entries).
+## `scan_cap` candidates against the own / known structure lists (tens of entries). AI-25 (05 s7.5): with `sun_dir` set, a
+## Solar Array candidate also needs `Economy.solar_factor` >= `solar_min` (the day side); `resolve_at` spirals around a
+## caller anchor (Reactor: optional Core exclusion); `radius_gap_m` / `supplied` answer the Ice rule's pylon questions.
 
 enum Status { OK, UNRESOLVED, BLOCKED }   ## UNRESOLVED: the map has no such site (skip the step); BLOCKED: no valid candidate now
 
@@ -28,6 +30,8 @@ var own_done: PackedByteArray = PackedByteArray()
 var foe_n: int = 0
 var foe_def: PackedInt32Array = PackedInt32Array()
 var foe_dir: PackedVector3Array = PackedVector3Array()
+var sun_dir: Vector3 = Vector3.ZERO      ## AI-25 day-side rule: a Solar Array site needs solar_factor >= solar_min under it (ZERO: off)
+var solar_min: float = 0.0
 
 var _p: BookParams
 var _sites: MapSites
@@ -35,6 +39,9 @@ var _is_struct: PackedByteArray = PackedByteArray()
 var _fp_r: PackedFloat32Array = PackedFloat32Array()      ## half diagonal of the footprint, m
 var _build_r: PackedFloat32Array = PackedFloat32Array()
 var _on_node: PackedByteArray = PackedByteArray()
+var _solar: PackedByteArray = PackedByteArray()
+var _band_deg: float = 0.0
+var _min_core_m: float = 0.0              ## resolve_at's Core exclusion for the call in progress (0: none)
 var _core: int = -1
 var _outpost: int = -1
 var _refinery: int = -1
@@ -51,7 +58,8 @@ func _init(content: ContentSet, params: BookParams, sites: MapSites) -> void:
 	_outpost = BookParams.def_of(content.entity_index, &"outpost")
 	_refinery = BookParams.def_of(content.entity_index, &"refinery")
 	var n: int = DefRanges.END
-	var _r: Array[int] = [_is_struct.resize(n), _fp_r.resize(n), _build_r.resize(n), _on_node.resize(n)]
+	var _r: Array[int] = [_is_struct.resize(n), _fp_r.resize(n), _build_r.resize(n), _on_node.resize(n), _solar.resize(n)]
+	_solar.fill(0)
 	_is_struct.fill(0)
 	_fp_r.fill(0.0)
 	_build_r.fill(0.0)
@@ -64,7 +72,9 @@ func _init(content: ContentSet, params: BookParams, sites: MapSites) -> void:
 		_fp_r[sd.def_id] = 0.5 * _cell_m * sqrt(float(sd.footprint[0] * sd.footprint[0] + sd.footprint[1] * sd.footprint[1]))
 		_build_r[sd.def_id] = sd.build_radius
 		_on_node[sd.def_id] = 1 if sd.on_node != &"" else 0
+		_solar[sd.def_id] = 1 if sd.solar else 0
 	var eco: EconomyDef = content.economy
+	_band_deg = eco.solar_band_deg if eco != null else 0.0
 	_spacing_friendly = eco.outpost_spacing_friendly_m if eco != null else 0.0
 	_spacing_enemy = eco.outpost_spacing_enemy_m if eco != null else 0.0
 	_presence = eco.outpost_presence_radius_m if eco != null else 0.0
@@ -175,6 +185,47 @@ func resolve_site(def_id: int, tok: SiteToken, slot: int, k: int, issued: int) -
 	return Vector3.ZERO
 
 
+## AI-25 (05 s7.5 reactive rules): the k-th (or a later) valid candidate for `def_id` around the caller's anchor `a` (unit
+## direction): the spiral of an open anchor (candidate 0 is `a`), the ADR-05 pull to the nearest radius edge for a
+## structure off a node, and, with `min_core_m` > 0, at least that far from every own Core (the Reactor rule). ZERO with
+## `status` BLOCKED when none passes; `last_k` as `resolve_site`.
+func resolve_at(def_id: int, a: Vector3, k: int, min_core_m: float) -> Vector3:
+	status = Status.BLOCKED
+	if a == Vector3.ZERO or not is_structure(def_id):
+		return Vector3.ZERO
+	var on_node: bool = _on_node[def_id] != 0
+	var is_outpost: bool = def_id == _outpost
+	if not is_outpost and not on_node and not _covered(a):
+		a = _pull_inside(a, def_id)
+		if a == Vector3.ZERO:
+			return Vector3.ZERO
+	_min_core_m = min_core_m
+	for i: int in range(k, k + _p.scan_cap):
+		var c: Vector3 = _candidate(a, i, true, on_node, is_outpost, 0)
+		if _valid(def_id, c, is_outpost):
+			_min_core_m = 0.0
+			last_k = i
+			status = Status.OK
+			return c
+	_min_core_m = 0.0
+	return Vector3.ZERO
+
+
+## AI-25: metres from `c` to the nearest finished own build radius (<= 0 inside one); INF without one.
+func radius_gap_m(c: Vector3) -> float:
+	var best: float = INF
+	for i: int in own_n:
+		var r: float = _build_r[own_def[i]]
+		if r > 0.0 and own_done[i] != 0:
+			best = minf(best, c.angle_to(own_dir[i]) * R - r)
+	return best
+
+
+## AI-25: whether `c` lies inside a finished own supply node's radius (Core, Outpost, Relay Pylon: the build radii, 02 s5.4).
+func supplied(c: Vector3) -> bool:
+	return _covered(c)
+
+
 # The anchor's target for map tokens (a trap, a field, the contested field).
 func _target_of(tok: SiteToken, slot: int, core: Vector3) -> Vector3:
 	match tok.kind:
@@ -274,10 +325,14 @@ func accepts(def_id: int, c: Vector3) -> bool:
 func _valid(def_id: int, c: Vector3, is_outpost: bool) -> bool:
 	if is_outpost:
 		return _valid_outpost(c)
+	if sun_dir != Vector3.ZERO and _solar[def_id] != 0 and Economy.solar_factor(c, sun_dir, false, _band_deg, 1.0) < solar_min:
+		return false
 	var covered: bool = false
 	for i: int in own_n:
 		var d: int = own_def[i]
 		if _within(c, own_dir[i], _fp_r[def_id] + _fp_r[d] + _p.gap_m):
+			return false
+		if _min_core_m > 0.0 and d == _core and _within(c, own_dir[i], _min_core_m + _cell_m):
 			return false
 		if not covered and own_done[i] != 0 and _build_r[d] > 0.0 and _within(c, own_dir[i], _build_r[d] - _cell_m):
 			covered = true
