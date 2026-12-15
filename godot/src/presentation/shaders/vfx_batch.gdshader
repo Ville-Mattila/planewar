@@ -12,6 +12,8 @@ render_mode blend_add, unshaded, cull_disabled, depth_draw_never, fog_disabled;
 uniform float clock = 0.0;                                   // seconds since the pool went live (set by `VfxPool.update`)
 uniform float shrink_fraction : hint_range(0.01, 1.0) = 0.33; // last fraction of the life the effect shrinks away over
 
+uniform float alpha_scale : hint_range(0.0, 1.0) = 1.0;      // global opacity (1 in game; the tint screenshot lowers it so stacked additive layers do not saturate)
+
 varying flat float v_intensity;
 
 void vertex() {
@@ -25,5 +27,5 @@ void vertex() {
 void fragment() {
 	vec3 c = ml_to_linear(COLOR.rgb) * v_intensity;
 	ALBEDO = ml_encode(clamp(c, vec3(0.0), vec3(1.0)));
-	ALPHA = clamp(COLOR.a, 0.0, 1.0);
+	ALPHA = clamp(COLOR.a * alpha_scale, 0.0, 1.0);
 }

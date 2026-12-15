@@ -10,6 +10,7 @@ extends Node3D
 const DEFAULT_CAPACITY: int = 64
 const SHRINK_FRACTION: float = 0.33
 const RING_TUBE: float = 0.08
+const REBASE_S: float = 1000.0   ## the clock is rebased past this many seconds (float precision)
 const MODE_SWELL: float = 0.0    ## custom data z: swell then shrink
 const MODE_STATIC: float = 1.0   ## reduced motion: constant size, fade only
 const MODE_SPAN: float = 2.0     ## stretched basis, no scaling
@@ -220,7 +221,11 @@ func clear() -> void:
 ## Advances every live effect by `delta` seconds: ages, retires the expired, uploads changed batches, sets the clock.
 func update(delta: float) -> void:
 	if _active == 0:
-		_clock = 0.0   # nothing alive: restart the clock so its float precision never degrades
+		_clock = 0.0   # nothing alive: restart the clock
+	elif _clock > REBASE_S:
+		for b: VfxBatch in _batches:   # long unbroken activity: shift clock and birth times together
+			b.rebase(REBASE_S)
+		_clock -= REBASE_S
 	_clock += delta
 	for i: int in _age.size():
 		if _live[i] == 0:

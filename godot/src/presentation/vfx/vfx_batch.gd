@@ -91,6 +91,13 @@ func upload() -> void:
 	multimesh.visible_instance_count = count
 
 
+## Shifts every live birth time back by `offset` seconds (the pool rebases its clock to keep float precision).
+func rebase(offset: float) -> void:
+	for i: int in count:
+		buffer[i * STRIDE + CUSTOM_AT] -= offset
+	dirty = true
+
+
 func clear() -> void:
 	count = 0
 	slots.fill(-1)

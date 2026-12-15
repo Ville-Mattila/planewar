@@ -174,3 +174,44 @@ func test_router_without_lights_or_with_a_zero_cap_draws_no_light() -> void:
 	r.lights.set_cap(0)
 	var _n: int = r.handle(_lost(SURFACE), view)
 	assert_int(r.lights.active_count()).is_equal(0)
+
+
+func test_every_catalog_tint_reaches_the_instance_colour_on_all_shapes() -> void:
+	var shapes: Dictionary = {}
+	for id: String in VfxCatalog.ids():
+		var sid: StringName = StringName(id)
+		var p: VfxPool = auto_free(VfxPool.new())
+		add_child(p)
+		p.setup(4)
+		assert_bool(p.spawn(sid, SURFACE)).is_true()
+		var sh: int = VfxCatalog.shape(sid)
+		shapes[sh] = true
+		var c: Color = (p.get_child(sh) as VfxBatch).color_of(0)
+		var want: Color = VfxCatalog.color(sid)
+		assert_float(c.r).is_equal_approx(want.r, 0.0001)
+		assert_float(c.g).is_equal_approx(want.g, 0.0001)
+		assert_float(c.b).is_equal_approx(want.b, 0.0001)
+		assert_float(c.a).is_equal_approx(want.a, 0.0001)
+	assert_int(shapes.size()).is_equal(VfxCatalog.Shape.size())
+	# non-1.0 channels: cyan scaffold (QUAD) and yellow muzzle flash (QUAD) are not white
+	var cyan: Color = VfxCatalog.color(&"vfx_build_scaffold")
+	assert_float(cyan.r).is_less(0.5)
+	assert_float(VfxCatalog.color(&"vfx_muzzle_flash").b).is_less(0.8)
+
+
+func test_clock_rebases_without_changing_any_effect_phase() -> void:
+	var id: StringName = &"vfx_alert_ring"
+	assert_bool(_pool.spawn_static(id, SURFACE, 5000.0)).is_true()
+	var m: ShaderMaterial = _pool.material_for(id)
+	var b: VfxBatch = _batch(VfxCatalog.shape(id))
+	for k: int in 3:
+		_pool.update(400.0)
+	assert_float(m.get_shader_parameter(&"clock") as float).is_equal_approx(1200.0, 0.01)
+	assert_float(b.custom_of(0).r).is_equal_approx(0.0, 0.0001)
+	var phase_before: float = 1200.0 - b.custom_of(0).r
+	_pool.update(1.0)   # past REBASE_S: clock and birth shift together
+	var clock: float = m.get_shader_parameter(&"clock") as float
+	assert_float(clock).is_equal_approx(201.0, 0.01)
+	assert_float(b.custom_of(0).r).is_equal_approx(-VfxPool.REBASE_S, 0.01)
+	assert_float(clock - b.custom_of(0).r).is_equal_approx(phase_before + 1.0, 0.01)   # phase advanced by the 1 s only
+	assert_int(_pool.active_count()).is_equal(1)

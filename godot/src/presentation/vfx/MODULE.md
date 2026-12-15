@@ -26,7 +26,7 @@ class_name VfxPool extends Node3D
 const DEFAULT_CAPACITY: int = 64
 const SHRINK_FRACTION: float = 0.33
 const RING_TUBE: float = 0.08
-const MODE_SWELL: float = 0.0; const MODE_STATIC: float = 1.0; const MODE_SPAN: float = 2.0
+const REBASE_S: float = 1000.0; const MODE_SWELL: float = 0.0; const MODE_STATIC: float = 1.0; const MODE_SPAN: float = 2.0
 var spawned_total: int = 0; var dropped: int = 0; var quad_cap: int = 2000; var last_id: StringName = &""; var counts: Dictionary = {}
 func setup(max_effects: int = DEFAULT_CAPACITY) -> void
 func capacity() -> int
@@ -47,7 +47,7 @@ var buffer: PackedFloat32Array; var slots: PackedInt32Array; var dirty: bool = f
 static func make_material() -> ShaderMaterial
 func setup_batch(mesh: Mesh, material: Material, p_capacity: int) -> void
 func add(slot: int, xf: Transform3D, color: Color, custom: Color) -> int;  func remove(i: int) -> int
-func upload() -> void;  func clear() -> void
+func upload() -> void;  func rebase(offset: float) -> void;  func clear() -> void
 func custom_of(i: int) -> Color;  func color_of(i: int) -> Color;  func transform_of(i: int) -> Transform3D
 
 class_name VfxBudget extends RefCounted
@@ -283,7 +283,7 @@ func update(view: SimView, ships: PackedInt32Array, structures: PackedInt32Array
 
 - V8: `VfxRouter.route` is a pure table over `SimEvent.Kind`; kinds without an effect route to the empty id. HIT adds smoke when hp01 is below `smoke_hp01` (0.75 / 0.5 / 0.25).
 - V9: Pools never allocate Nodes per frame; `VfxPool` recycles oldest-first when full.
-- V14 (ART-43): `VfxPool` owns one `VfxBatch` child per `VfxCatalog.Shape` (4 draw items, <= 8 at any live count; 07 s5.3), one shared material, no per-effect Node. Instances are written at spawn; `update` retires the expired (swap-remove), uploads changed batches and sets the shader `clock` (restarts while nothing is live). Swell, shrink over `SHRINK_FRACTION`, span / static modes run in the shader; `custom_aabb` hand-set. `VfxRouter.lights` flashes once per STRUCTURE_LOST.
+- V14 (ART-43): `VfxPool` owns one `VfxBatch` child per `VfxCatalog.Shape` (4 draw items, <= 8 at any live count; 07 s5.3), one shared material, no per-effect Node. Instances are written at spawn; `update` retires the expired (swap-remove), uploads changed batches and sets the shader `clock` (restarts while nothing is live, rebased past `REBASE_S`). Swell, shrink over `SHRINK_FRACTION`, span / static modes run in the shader; `custom_aabb` hand-set. `VfxRouter.lights` flashes once per STRUCTURE_LOST.
 - V11 (ART-16): `VfxPool` never holds more than `VfxBudget.cap(id)` live effects of one id (the oldest of that id is recycled) and never more than `quad_cap` live particle quads (`VfxBudget.quads` per effect; tier cap 500 / 1,000 / 2,000, 07 s6); a spawn the budget cannot take returns false and counts in `dropped`. `DebrisPool` holds <= 200 chunks (3 MultiMeshes), analytic gravity, no physics engine, fixed RNG seed.
 - V12 (ART-17): the shield dome shows front faces from outside and back faces only while the camera is inside it (`ShieldDomePool.is_inside`, 1 m hysteresis); alpha <= 0.25; <= 8 domes, 4 ripples each. The puff ring holds <= `puff_cap` puffs; spans <= 8; scaffold cages <= 60. Reduced motion (`reduced_motion` on router, domes, spans, sway, ease): static possess pulse / alert ring (0.3 s), no hex scroll, frozen ripples and beam scroll, no tether sway, no wreck ease. A wreck released from a tow is drawn from its last towed pose and eased to the sim rest pose over `WreckEase.EASE_S` (R0 A-179). Hover dust below `HoverDust.HOVER_ALT_M` (15 m).
 - V13 (ART-19): `FrameBudget.apply(tier.raw, pool, puffs, lights)` is the one place the art-side tier rows land: `quad_cap` 500 / 1,000 / 2,000, puff ring 100 (LOW) / 300 (every row carries `puff_cap`; a row without it is an error and leaves the ring size alone), `ExplosionLights.cap` 0 / 2 / 4 (never above the nodes allocated at match start; shadows off). The 07 s5.3 LOW scene sums <= 305 k triangles (`FrameBudget.triangle_sum`).
