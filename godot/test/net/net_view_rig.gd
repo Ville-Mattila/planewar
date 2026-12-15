@@ -175,14 +175,15 @@ func fill_frame() -> void:
 		if not roster.has(s) or roster.generation_of(s) != EntityId.gen(id):
 			var _a: bool = roster.add(s, EntityId.gen(id), local.def_id(id), local.owner(id) & 0xFF, local.team(id) & 0xFF)
 		var bits: int = Codec.FLAG_DOCKED if (local.flags(id) & EntityStore.F_DOCKED) != 0 else 0
-		bits |= ClassFlags.bit(defs, local.def_id(id), s, local.cargo(id), local.flags(id))     # NET-63: bit 6 per def class
+		bits |= ClassFlags.bit(defs, local.def_id(id), s, local.cargo(id), local.flags(id), local.shield01(id) > 0.0)   # bit 6 per def class (NET-63, NET-66)
 		var vis: int = 0
 		for t: int in 8:
 			vis |= (1 << t) if local.visible_to(t, id) else 0
 		frame.set_entity(r, s, local.pos(id), local.vel(id), local.basis(id).get_rotation_quaternion(), local.hp01(id),
 				Codec.make_flags(local.control_state(id), bits), local.team(id) & 0xFF, local.ai_tag(id), false, vis)
 		frame.gen[r] = EntityId.gen(id)
-		frame.set_barrel(r, defs.barrel_byte(local.def_id(id), local.barrel_elevation(id)))
+		var d: int = local.def_id(id)
+		frame.set_barrel(r, defs.barrel_byte(d, local.shield01(id) if defs.dome[d] != 0 else local.barrel_elevation(id)))
 	for k: int in proj.size():
 		_fill_projectile(ps, proj[k], ids.size() + k)
 
