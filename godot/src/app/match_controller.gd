@@ -11,6 +11,8 @@ class_name MatchController extends Node
 
 signal ticked(tick: int)
 signal possession_changed(id: int)
+signal possess_requested(id: int)                  ## UX-67: the local player asked for `id` (the camera starts the possess move on the intent, 06 s5.4)
+signal possess_rejected(id: int, result: CommandResult)   ## UX-67: the sim refused it (the camera plays the move back and shows the reason)
 signal paused_changed(on: bool)
 
 const MAX_CATCH_UP: int = 4   ## sim ticks per frame after a stall; the rest of the debt is dropped, never replayed
@@ -273,7 +275,11 @@ func _on_intent(kind: StringName, payload: Dictionary) -> void:
 
 ## Possess `id` as the local slot; the sim answers at once and the POSSESSED event lands with the next tick.
 func possess(id: int) -> CommandResult:
-	return submit(Command.possess(setup.local_slot, id))
+	possess_requested.emit(id)
+	var r: CommandResult = submit(Command.possess(setup.local_slot, id))
+	if r.code != CommandResult.Code.ACCEPTED:
+		possess_rejected.emit(id, r)
+	return r
 
 
 func release() -> CommandResult:

@@ -334,6 +334,12 @@ msgstr ""
 msgid "hud.threat.lock"
 msgstr ""
 
+msgid "hud.toast.cannot_possess"
+msgstr ""
+
+msgid "hud.toast.piloted_by"
+msgstr ""
+
 msgid "hud.toast.request"
 msgstr ""
 
