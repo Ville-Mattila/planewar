@@ -49,12 +49,13 @@ func poll() -> void
 
 - Protocol channel n is ENet channel n, 4 channels on both ends, `COMPRESS_NONE`. Packet flags come from `flags_for_channel`
   (= `Protocol.CHANNEL_MODE`); the `reliable` argument of `send` is advisory and ignored.
+- `send` flushes the host at once (`ENetConnection.flush()`): a packet leaves in the tick it was sent, not at the next `poll()`.
 - Signals fire only from `poll()`, in ENet service order; at most `MAX_EVENTS_PER_POLL` events per poll.
 - Conn ids come from `conn_allocator` (or the internal counter), never from ENet peer ids. A client transport's only conn is the first id.
 - Disconnect reasons: `LOCAL_CLOSE` (`close()`; emitted on the next `poll()`, `send` is dead at once), `REMOTE_CLOSE` (peer's ENet disconnect
   carried data >= 1), `TIMEOUT` (disconnect event with data 0: ENet gave up), `ERROR` (a connect attempt that never completed). Exactly one
   `disconnected` per conn; none for `shutdown()`.
-- `close(conn, reason)` sends `DISCONNECT_DATA_BASE + reason` as the ENet data word. Packets for a closing or unestablished peer are dropped.
+- `close(conn, reason)` uses `peer_disconnect_later` with `DISCONNECT_DATA_BASE + reason` as the data word: reliable packets queued before it are delivered first. Packets for a closing or unestablished peer are dropped.
 - Timeouts are applied when the connection is created (client) and again on connect (both ends): `set_timeout(limit, min, max)`.
 - Unreliable payloads over the ENet MTU are promoted to reliable fragments by ENet (R2 s5.4); the 1,200 B cap is the snapshot builder's job.
 - `send` to an unknown conn, a closed conn or a channel outside 0-3 is a silent no-op. No decoding happens here: bytes pass through untouched.

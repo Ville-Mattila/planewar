@@ -143,6 +143,7 @@ func send(conn: int, channel: int, bytes: PackedByteArray, _reliable: bool) -> v
 	if r == null or flags < 0 or not r.established or r.closing:
 		return
 	if r.peer.send(channel, bytes, flags) == OK:
+		_host.flush()                              # on the wire now, not at the next poll()
 		r.bytes_out += bytes.size()
 		r.packets_out += 1
 
@@ -154,7 +155,7 @@ func close(conn: int, reason: int) -> void:
 	if r == null or r.closing:
 		return
 	r.closing = true
-	r.peer.peer_disconnect(DISCONNECT_DATA_BASE + reason)
+	r.peer.peer_disconnect_later(DISCONNECT_DATA_BASE + reason)    # queued reliable packets go out first
 	_host.flush()
 	_closed_events.append(Vector2i(conn, DisconnectReason.LOCAL_CLOSE))
 

@@ -262,3 +262,28 @@ func test_invalid_sends_are_ignored() -> void:
 	_pump(func() -> bool: return false, 100)
 	assert_int((_rx[p[1]] as Array).size()).is_equal(0)
 	assert_bool(s.is_connected_to(1)).is_true()
+
+
+func test_send_reaches_the_wire_without_a_further_poll_on_the_sender() -> void:
+	var p: Array[ENetTransport] = _connected_pair()
+	var s: ENetTransport = p[0]
+	var c: ENetTransport = p[1]
+	s.send(1, 0, _payload(5), true)
+	s.send(1, 2, _payload(6), false)
+	var t0: int = Time.get_ticks_msec()
+	while (_rx[c] as Array).size() < 2 and Time.get_ticks_msec() - t0 < 2000:
+		c.poll()                                   # the sender is never polled again
+		OS.delay_msec(2)
+	assert_int((_rx[c] as Array).size()).is_equal(2)
+
+
+func test_close_delivers_packets_queued_before_it() -> void:
+	var p: Array[ENetTransport] = _connected_pair()
+	var s: ENetTransport = p[0]
+	var c: ENetTransport = p[1]
+	for i: int in 300:
+		s.send(1, 0, _payload(i, 1000), true)         # more than one ENet window: some stay queued
+	s.close(1, Transport.DisconnectReason.LOCAL_CLOSE)
+	assert_bool(_pump(func() -> bool: return _count(c, "disc") == 1)).is_true()
+	assert_int((_rx[c] as Array).size()).is_equal(300)
+	assert_str(_first(c, "disc")).is_equal("disc:1:%d" % Transport.DisconnectReason.REMOTE_CLOSE)
