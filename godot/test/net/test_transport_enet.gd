@@ -2,6 +2,7 @@ extends GdUnitTestSuite
 ## NET-12: ENetTransport over real UDP loopback: two clients connect, the four channels map to the right ENet modes
 ## and deliver on the right channel, disconnect reasons (REMOTE_CLOSE, LOCAL_CLOSE, TIMEOUT, ERROR), conn-id mapping,
 ## stats. Both ends live in this process and are polled alternately (no threads).
+## timing: runaway guards only (R0 B.17 A-97)
 
 const HOST: String = "127.0.0.1"
 const WAIT_MS: int = 6000
