@@ -264,18 +264,28 @@ func _hold(slot: int, id: int) -> void:
 	_w.step()
 
 
+## A REQUEST_POSSESS that passes the validator and is accepted by the sim (what ServerIngress does).
+func _request_accepted(slot: int, ship: int) -> void:
+	var cmd: Command = CommandPayload.simple(slot, Command.Kind.REQUEST_POSSESS, ship)
+	assert_int(_chk(cmd, slot, 0)).is_equal(C.ACCEPTED)
+	assert_int(_w.apply_command(cmd).code).is_equal(C.ACCEPTED)
+	_v.on_accepted(cmd, _w.tick())
+
+
 func test_req_request_and_handover_need_a_fresh_request() -> void:
 	var ship: int = _unit(&"dart", 0, 0)
 	_hold(0, ship)
 	var hz: int = WorldTestKit.content().rules.tick_hz
 	assert_int(_chk(Command.possess(2, ship), 2, 0)).is_equal(C.REJECTED_ALREADY_POSSESSED)
-	assert_int(_chk(CommandPayload.simple(2, Command.Kind.REQUEST_POSSESS, ship), 2, 0)).is_equal(C.ACCEPTED)
+	_request_accepted(2, ship)
 	assert_int(_chk(CommandPayload.simple(0, Command.Kind.REQUEST_POSSESS, ship))).is_equal(C.REJECTED_NO_RIGHTS)   # own unit
-	assert_int(_chk(CommandPayload.handover(0, ship, 2))).is_equal(C.ACCEPTED)                 # the requester asked
-	assert_int(_chk(CommandPayload.handover(0, ship, 2))).is_equal(C.REJECTED_NO_RIGHTS)       # consumed: now forged
-	assert_int(_v.strikes).is_equal(1)
+	var give: Command = CommandPayload.handover(0, ship, 2)
+	assert_int(_chk(give)).is_equal(C.ACCEPTED)                                                # the requester asked
+	_v.on_accepted(give, _w.tick())
+	assert_int(_chk(CommandPayload.handover(0, ship, 2))).is_equal(C.REJECTED_NO_RIGHTS)       # consumed: a repeat is a race
+	assert_int(_v.strikes).is_equal(0)
 	assert_int(_chk(CommandPayload.handover(2, ship, 0), 2, 0)).is_equal(C.REJECTED_NO_RIGHTS)  # not the pilot
-	assert_int(_chk(CommandPayload.simple(2, Command.Kind.REQUEST_POSSESS, ship), 2, 0)).is_equal(C.ACCEPTED)
+	_request_accepted(2, ship)
 	var late: int = _w.tick() + 10 * hz + 1
 	var cmd: Command = CommandPayload.handover(0, ship, 2)
 	cmd.tick = late
@@ -286,12 +296,31 @@ func test_req_request_and_handover_need_a_fresh_request() -> void:
 	assert_int(_v.check(edge, 0, 0, _w.tick() + 10 * hz, PLAYING)).is_equal(C.ACCEPTED)       # exactly 10 s still counts
 
 
+func test_req_a_rejected_request_leaves_no_record_and_a_released_pilot_clears_it() -> void:
+	var ship: int = _unit(&"dart", 0, 0)
+	_hold(0, ship)
+	var req: Command = CommandPayload.simple(2, Command.Kind.REQUEST_POSSESS, ship)
+	assert_int(_chk(req, 2, 0)).is_equal(C.ACCEPTED)                           # validator ok, but never reported accepted
+	assert_int(_chk(CommandPayload.handover(0, ship, 2))).is_equal(C.REJECTED_NO_RIGHTS)
+	assert_int(_v.strikes).is_equal(1)                                         # nothing was recorded: forged
+	_request_accepted(2, ship)
+	var rel: Command = Command.release(0)
+	assert_int(_w.apply_command(rel).code).is_equal(C.ACCEPTED)
+	_v.on_accepted(rel, _w.tick())
+	_w.step()
+	_hold(0, ship)                                                             # the pilot changed in between
+	assert_int(_chk(CommandPayload.handover(0, ship, 2))).is_equal(C.REJECTED_NO_RIGHTS)
+	assert_int(_v.strikes).is_equal(0)                                         # stale, not forged
+	_v.observe(_w.tick(), PackedInt32Array([0]))
+	assert_int(_v._req_from.size()).is_equal(0)                                # pruned
+
+
 func test_req_handover_to_a_stranger_or_the_enemy_is_refused() -> void:
 	var ship: int = _unit(&"dart", 0, 0)
 	_hold(0, ship)
 	var enemy: int = _unit(&"dart", 1, 1, 500.0, 100.0)
-	assert_int(_chk(CommandPayload.simple(0, Command.Kind.REQUEST_POSSESS, enemy))).is_equal(C.REJECTED_NOT_OWNER)
-	assert_int(_v.strikes).is_equal(1)
+	assert_int(_chk(CommandPayload.simple(2, Command.Kind.REQUEST_POSSESS, enemy), 2, 0)).is_equal(C.REJECTED_NO_RIGHTS)
+	assert_int(_v.strikes).is_equal(0)                                                          # 04 V-REQ: no strike
 	assert_int(_chk(CommandPayload.handover(0, ship, 1))).is_equal(C.REJECTED_NO_RIGHTS)       # slot 1 is the other team
 	assert_int(_chk(CommandPayload.handover(0, ship, 6))).is_equal(C.REJECTED_NO_RIGHTS)       # an open slot
 
@@ -368,6 +397,7 @@ func test_inp_reserved_bytes_cost_one_strike_per_100_bad_packets() -> void:
 	var b6: PackedByteArray = _input_packet(300, 0)
 	b6[InputCodec.HEADER_BYTES + 6] = 9                                    # byte 6
 	assert_int(buf.submit(b6, 0)).is_equal(-1)
-	assert_int(_v.input_strikes(-1, buf)).is_equal(0)
+	assert_int(_v.input_strikes(77, buf)).is_equal(1)                     # another connection on the slot counts from its own base
+	_v.forget_connection(77)
 
 # endregion

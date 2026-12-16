@@ -91,3 +91,30 @@ func test_reserved_input_bytes_strike_the_link_once_per_100_packets() -> void:
 		rig.endpoints[0].send(LocalTransport.CLIENT_CONN, Protocol.CH_INPUT, b, false)
 		rig.step()
 	assert_int(_link(rig).strikes).is_equal(1)
+
+
+func test_competing_requests_do_not_make_an_honest_handover_forged() -> void:
+	var w: SimWorld = WorldTestKit.world()
+	w.add_player(4, 0, &"", PlayerTable.KIND_HUMAN)
+	w.add_player(3, 0, &"", PlayerTable.KIND_HUMAN)
+	var ship: int = WorldTestKit.spawn(w, &"dart", 0, 0, WorldTestKit.at(500.0))
+	var rig: ServerRig = ServerRig.new(w, WorldTestKit.content())
+	var _p: ClientSession = rig.add_client(0, 0)       # P pilots
+	var _a: ClientSession = rig.add_client(3, 0)       # A and B request
+	var _b: ClientSession = rig.add_client(4, 0)
+	var ep: int = rig.endpoints[0].packet.connect(_on_packet)
+	rig.join_all()
+	assert_int(w.apply_command(Command.possess(0, ship)).code).is_equal(C.ACCEPTED)
+	rig.step(2)
+	rig.clients[1].send_command(CommandPayload.simple(3, Command.Kind.REQUEST_POSSESS, ship))
+	rig.step(2)
+	rig.clients[2].send_command(CommandPayload.simple(4, Command.Kind.REQUEST_POSSESS, ship))   # the sim refuses: A holds it
+	rig.step(2)
+	var link: ClientLink = rig.session.peer_of_slot(0).link
+	rig.clients[0].send_command(CommandPayload.handover(0, ship, 3))
+	rig.step(3)
+	assert_int(link.strikes).is_equal(0)
+	assert_int(w.view().possessor(ship)).is_equal(3)
+	assert_int(ep).is_equal(OK)
+	for r: PackedByteArray in _results:
+		assert_int(r[3]).is_not_equal(C.REJECTED_NO_RIGHTS)

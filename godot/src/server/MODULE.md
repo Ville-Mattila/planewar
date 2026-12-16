@@ -143,7 +143,9 @@ var ghosts: GhostMemory; var order_rules: OrderRules                          # 
 var strikes: int; var detail: int; var checked: int; var rejected: int; var struck: int   # strikes / detail: of the latest check
 func _init(world: SimWorld, content: ContentSet) -> void
 func check(cmd: Command, slot: int, team: int, server_tick: int, phase: int, local: bool = false) -> int   # CommandResult.Code; ACCEPTED -> sim
-func input_strikes(slot: int, buffer: InputBuffer) -> int    # V-INP: new strikes (1 per 100 bad INPUT packets) since the last call
+func input_strikes(conn_key: int, buffer: InputBuffer) -> int   # V-INP: new strikes (1 per 100 bad INPUT packets), per ServerPeer.key
+func on_accepted(cmd: Command, server_tick: int) -> void   # after the sim accepted it: files REQUEST_POSSESS, clears HANDOVER / POSSESS / RELEASE
+func forget_connection(conn_key: int) -> void
 func observe(server_tick: int, teams: PackedInt32Array) -> void   # ghost sampling, every GhostMemory.PERIOD_TICKS
 
 class_name GhostMemory extends RefCounted             # server/ghost_memory.gd: last-known enemy contacts per team (V-ORD ghost rule)
@@ -212,14 +214,14 @@ ProtocolValidator (NET-16; `test_protocol_validator.gd`, `test_protocol_validato
 1. V1: `check` runs in `ServerIngress._command` before `apply_command`; only ACCEPTED reaches the sim, its `strikes` go to
    `ClientLink.add_strike`, and a REJECTED_PLACEMENT from the sim still carries `Build.Reject` in COMMAND_RESULT.detail (no strike).
 2. V2: strike rows: V-ANY (wrong player, tick outside [tick - 90, tick + 30], PILOT_INPUT as COMMAND, payload > 256 B), layout
-   errors of ORDER / BUILD / SET_ADJUTANT / SURRENDER, a foreign-team target (V-OWN, V-POS, V-REQ), a foreign unit in an ORDER,
-   a class-illegal or reserved order kind, a point outside [RELIEF_MIN, CEILING_HARD], a forged HANDOVER, DEBUG on a remote link.
-   Never struck: wrong phase, dead ids, teammate cancel of a connected owner's item, stale ghosts, queue overflow, placement
+   errors of ORDER / BUILD / SET_ADJUTANT / SURRENDER, a foreign-team target (V-OWN, V-POS), a foreign unit in an ORDER,
+   a class-illegal or reserved order kind, a point outside [RELIEF_MIN, CEILING_HARD], a HANDOVER to a slot with no accepted request on that entity, DEBUG on a remote link.
+   Never struck: a REQUEST_POSSESS / HANDOVER on an enemy unit (NO_RIGHTS), a stale (expired or pilot-changed) request, wrong phase, dead ids, teammate cancel of a connected owner's item, stale ghosts, queue overflow, placement
    rejections, V-ADJ policy refusals, an expired request.
 3. V3: owner-only cancel: CANCEL_BUILD by `SimView.owner`, CANCEL_PRODUCE by `Production.queuer`; a teammate only when that
    player is disconnected, eliminated or a bot (R0 C3-08). V-ORD kinds come from `order_rules.json` through `OrderRules`
    (towers ATTACK / HOLD / GUARD); ATTACK needs a visible target or a `GhostMemory` contact < `ghost_timeout_s` old.
-4. V4: the queue bound is `economy.queue_max` (5) after adding; the request TTL is `rules.request_ttl_s` (10 s); both from defs.
+4. V4: V-REQ records come only from sim-accepted requests (`on_accepted`) and are pruned on death, pilot change and expiry; the queue bound is `economy.queue_max` (5) after adding; the request TTL is `rules.request_ttl_s` (10 s); both from defs.
 5. V5: V-INP: reserved bytes 5-6 / `tick_lo` / epoch faults are `InputBuffer` rejections; `input_strikes` forwards one strike per
    100 of them to the link. Possessable class, spectator status, caps, cost and tech stay with the sim.
 

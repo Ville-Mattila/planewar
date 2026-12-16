@@ -215,6 +215,7 @@ func _housekeeping(now: int) -> void:
 		p.link.update(now)
 		if p.link.is_closed():
 			_release_seat(p)
+			validator().forget_connection(p.key)
 			var _e: bool = _by_key.erase(p.key)
 			_peers.remove_at(k)
 		else:

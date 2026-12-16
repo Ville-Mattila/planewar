@@ -11,6 +11,7 @@ const TICK_FUTURE: int = 30
 const PAYLOAD_MAX: int = 256
 const BUILD_BYTES: int = 7
 const SLOTS: int = 8
+const STALE: int = -2                       ## _req_pilot marker of a request the sim cleared
 const NO_ENTITY: int = EntityId.NULL_ID
 const POLICY_OFF: StringName = &"off"
 const POLICY_ECONOMY: StringName = &"economy"
@@ -36,9 +37,10 @@ var _ttl_ticks: int
 var _uplink_alt_m: float
 var _req_from: Dictionary[int, int] = {}              ## EntityId -> requesting slot (V-REQ)
 var _req_tick: Dictionary[int, int] = {}              ## EntityId -> tick the request was filed
+var _req_pilot: Dictionary[int, int] = {}             ## EntityId -> the pilot asked at that time
 var _spec: OrderSpec = OrderSpec.new()
 var _ids: PackedInt32Array = PackedInt32Array()
-var _input_seen: PackedInt32Array = PackedInt32Array()
+var _input_seen: Dictionary[int, int] = {}
 
 
 func _init(world: SimWorld, content: ContentSet) -> void:
@@ -53,8 +55,6 @@ func _init(world: SimWorld, content: ContentSet) -> void:
 	order_rules = OrderRules.from_def(content.order_rules)
 	order_rules.bind(content.ships, content.ground_units, content.structures)
 	ghosts = GhostMemory.new(order_rules.ghost_timeout_s, _hz)
-	var _e: int = _input_seen.resize(SLOTS)
-	_input_seen.fill(0)
 
 
 ## Verdict for `cmd` from the link seated at `slot` / `team`, `server_tick` = the sim tick, `phase` = Protocol.SessionPhase,
@@ -70,20 +70,26 @@ func check(cmd: Command, slot: int, team: int, server_tick: int, phase: int, loc
 	return code
 
 
-## Strikes to add for INPUT packets the link's `InputBuffer` rejected (V-INP: one per 100 bad packets; reserved bytes 5-6,
-## tick_lo, epoch and size faults all count). Monotonic per slot: call once per tick per peer.
-func input_strikes(slot: int, buffer: InputBuffer) -> int:
-	if slot < 0 or slot >= SLOTS:
-		return 0
-	var fresh: int = maxi(buffer.strikes - _input_seen[slot], 0)
-	_input_seen[slot] = buffer.strikes
+## Strikes to add for INPUT packets the connection's `InputBuffer` rejected (V-INP: one per 100 bad packets; reserved bytes
+## 5-6, tick_lo, epoch and size faults all count). Monotonic per connection key (`ServerPeer.key`, so a reconnect that
+## reuses a slot starts clean); call once per tick per peer.
+func input_strikes(conn_key: int, buffer: InputBuffer) -> int:
+	var seen: int = _input_seen.get(conn_key, 0)
+	var fresh: int = maxi(buffer.strikes - seen, 0)
+	_input_seen[conn_key] = buffer.strikes
 	struck += fresh
 	return fresh
+
+
+## A connection is gone: drops its V-INP counter.
+func forget_connection(conn_key: int) -> void:
+	var _e: bool = _input_seen.erase(conn_key)
 
 
 ## Once per tick: samples what each team sees for the ghost rule of V-ORD.
 func observe(server_tick: int, teams: PackedInt32Array) -> void:
 	ghosts.observe(_view, teams, server_tick)
+	_prune_requests(server_tick)
 
 
 func _route(cmd: Command, slot: int, team: int, tick: int, phase: int, local: bool) -> int:
@@ -240,33 +246,61 @@ func _possess(cmd: Command, slot: int, team: int) -> int:
 	return CommandResult.Code.ACCEPTED
 
 
-## V-REQ: a request must target a teammate's possessed unit; a hand-over needs `to_slot`'s request <= request_ttl_s old.
+## V-REQ: a request must target a teammate's possessed unit (an enemy or foreign target is NO_RIGHTS, no strike); a hand-over
+## needs `to_slot`'s request <= request_ttl_s old. Requests are recorded only once the sim accepted them (`on_accepted`), and a
+## record dies with its entity or its pilot, so the table cannot drift from the sim's: only a hand-over to a slot that has
+## never had an accepted request on this entity is "forged".
 func _request(cmd: Command, slot: int, team: int, tick: int) -> int:
 	var t: int = cmd.target
 	if not _view.alive(t) or EntityId.is_wreck(t):
 		return CommandResult.Code.REJECTED_DEAD
 	if _view.team(t) != team:
-		return _strike(CommandResult.Code.REJECTED_NOT_OWNER)
+		return CommandResult.Code.REJECTED_NO_RIGHTS
 	var who: int = _view.possessor(t)
 	if cmd.kind == Command.Kind.REQUEST_POSSESS:
-		if who < 0 or who == slot:
-			return CommandResult.Code.REJECTED_NO_RIGHTS
-		_req_from[t] = slot
-		_req_tick[t] = tick
-		return CommandResult.Code.ACCEPTED
+		return CommandResult.Code.REJECTED_NO_RIGHTS if who < 0 or who == slot else CommandResult.Code.ACCEPTED
 	if cmd.payload.size() != 1 or who != slot:
 		return CommandResult.Code.REJECTED_NO_RIGHTS
 	var to: int = cmd.payload[0]
 	var ps: PlayerStateView = _view.player_state(to) if to < SLOTS else null
 	if ps == null or ps.unknown or not ps.connected or ps.team != team:
 		return CommandResult.Code.REJECTED_NO_RIGHTS
-	if not _req_from.has(t) or _req_from[t] != to:
-		return _strike(CommandResult.Code.REJECTED_NO_RIGHTS)           # forged: nobody asked
-	if tick - _req_tick[t] > _ttl_ticks:
-		return CommandResult.Code.REJECTED_NO_RIGHTS                    # expired: a UI race
+	if not _req_from.has(t):
+		return _strike(CommandResult.Code.REJECTED_NO_RIGHTS)           # forged: nobody ever asked
+	if _req_from[t] != to:
+		return _strike(CommandResult.Code.REJECTED_NO_RIGHTS)
+	if _req_pilot[t] != who or tick - _req_tick[t] > _ttl_ticks:
+		return CommandResult.Code.REJECTED_NO_RIGHTS                    # stale (expired or the pilot changed): a race
+	return CommandResult.Code.ACCEPTED
+
+
+## Call after `SimWorld.apply_command` accepted `cmd`: files a REQUEST_POSSESS and clears the record of an accepted
+## HANDOVER / POSSESS / RELEASE on that entity.
+func on_accepted(cmd: Command, server_tick: int) -> void:
+	var t: int = cmd.target
+	if cmd.kind == Command.Kind.REQUEST_POSSESS:
+		_req_from[t] = cmd.player
+		_req_tick[t] = server_tick
+		_req_pilot[t] = _view.possessor(t)
+	elif cmd.kind == Command.Kind.RELEASE:
+		for e: int in _req_pilot.keys():                              # RELEASE names no entity: every unit this slot piloted
+			if _req_pilot[e] == cmd.player:
+				_req_pilot[e] = STALE
+	elif (cmd.kind == Command.Kind.HANDOVER or cmd.kind == Command.Kind.POSSESS) and _req_pilot.has(t):
+		_req_pilot[t] = STALE                                         # a tombstone: a late hand-over is a race, not forged
+
+
+func _forget_request(t: int) -> void:
 	var _a: bool = _req_from.erase(t)
 	var _b: bool = _req_tick.erase(t)
-	return CommandResult.Code.ACCEPTED
+	var _c: bool = _req_pilot.erase(t)
+
+
+## Drops request records of dead entities, expired requests and entities whose pilot changed (release, death, hand-over).
+func _prune_requests(server_tick: int) -> void:
+	for t: int in _req_from.keys():
+		if not _view.alive(t) or _view.possessor(t) != _req_pilot[t] or server_tick - _req_tick[t] > _ttl_ticks:
+			_forget_request(t)
 
 
 ## V-TEAM: a connected human, not before surrender_min_s (180 s in 1v1). The vote itself is the sim's (MatchJudge).

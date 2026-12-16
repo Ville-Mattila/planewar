@@ -110,6 +110,8 @@ static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, no
 			var res: CommandResult = s.world().apply_command(cmd)
 			code = res.code
 			detail = res.reject if code == CommandResult.Code.REJECTED_PLACEMENT else 0
+			if code == CommandResult.Code.ACCEPTED:
+				v.on_accepted(cmd, s.world().tick())
 	if code == CommandResult.Code.ACCEPTED:
 		s.commands_applied += 1
 	else:
@@ -137,6 +139,6 @@ static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: 
 	if playing and own != EntityId.NULL_ID and s.phase == Protocol.SessionPhase.PLAYING:
 		var input: PilotInput = p.inputs.take(sim_tick)
 		var _r: CommandResult = s.world().apply_command(Command.pilot(p.link.slot, sim_tick, input))
-	var bad: int = s.validator().input_strikes(p.link.slot, p.inputs)
+	var bad: int = s.validator().input_strikes(p.key, p.inputs)
 	if bad > 0:
 		p.link.add_strike(bad, now_ms)
