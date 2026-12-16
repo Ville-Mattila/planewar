@@ -1,0 +1,1422 @@
+{
+ "boulder_props": [
+  {
+   "density": 0.4,
+   "dir": [
+    0.763129413,
+    0.640341609,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    0.086824089,
+    0.992403877,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.640341609,
+    0.763129413,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.992403877,
+    0.086824089,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.763129413,
+    -0.640341609,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.086824089,
+    -0.992403877,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    0.640341609,
+    -0.763129413,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    0.992403877,
+    -0.086824089,
+    -0.087155743
+   ],
+   "radius_m": 800
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    0.561042415,
+    0.801251607,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.169853548,
+    0.963287341,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.801251607,
+    0.561042415,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.963287341,
+    -0.169853548,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    -0.561042415,
+    -0.801251607,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    0.169853548,
+    -0.963287341,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    0.801251607,
+    -0.561042415,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.4,
+   "dir": [
+    0.963287341,
+    0.169853548,
+    0.207911691
+   ],
+   "radius_m": 700
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    0.587215701,
+    0.699816421,
+    0.406736643
+   ],
+   "radius_m": 600
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    -0.079620733,
+    0.910069141,
+    0.406736643
+   ],
+   "radius_m": 600
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    -0.699816421,
+    0.587215701,
+    0.406736643
+   ],
+   "radius_m": 600
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    -0.910069141,
+    -0.079620733,
+    0.406736643
+   ],
+   "radius_m": 600
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    -0.587215701,
+    -0.699816421,
+    0.406736643
+   ],
+   "radius_m": 600
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    0.079620733,
+    -0.910069141,
+    0.406736643
+   ],
+   "radius_m": 600
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    0.699816421,
+    -0.587215701,
+    0.406736643
+   ],
+   "radius_m": 600
+  },
+  {
+   "density": 0.3,
+   "dir": [
+    0.910069141,
+    0.079620733,
+    0.406736643
+   ],
+   "radius_m": 600
+  }
+ ],
+ "grid": 1024,
+ "named_features": [
+  {
+   "dir": [
+    0.667934145,
+    0.601410605,
+    0.438371147
+   ],
+   "id": "crater_0_w0",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.047039246,
+    0.89756228,
+    0.438371147
+   ],
+   "id": "crater_0_w1",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.601410605,
+    0.667934145,
+    0.438371147
+   ],
+   "id": "crater_0_w2",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.89756228,
+    0.047039246,
+    0.438371147
+   ],
+   "id": "crater_0_w3",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.667934145,
+    -0.601410605,
+    0.438371147
+   ],
+   "id": "crater_0_w4",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.047039246,
+    -0.89756228,
+    0.438371147
+   ],
+   "id": "crater_0_w5",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.601410605,
+    -0.667934145,
+    0.438371147
+   ],
+   "id": "crater_0_w6",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.89756228,
+    -0.047039246,
+    0.438371147
+   ],
+   "id": "crater_0_w7",
+   "radius_m": 1000.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.491332586,
+    0.786296503,
+    -0.374606593
+   ],
+   "id": "crater_1_w0",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.208570986,
+    0.903420192,
+    -0.374606593
+   ],
+   "id": "crater_1_w1",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.786296503,
+    0.491332586,
+    -0.374606593
+   ],
+   "id": "crater_1_w2",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.903420192,
+    -0.208570986,
+    -0.374606593
+   ],
+   "id": "crater_1_w3",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.491332586,
+    -0.786296503,
+    -0.374606593
+   ],
+   "id": "crater_1_w4",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.208570986,
+    -0.903420192,
+    -0.374606593
+   ],
+   "id": "crater_1_w5",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.786296503,
+    -0.491332586,
+    -0.374606593
+   ],
+   "id": "crater_1_w6",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.903420192,
+    0.208570986,
+    -0.374606593
+   ],
+   "id": "crater_1_w7",
+   "radius_m": 750.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.813758468,
+    0.528460928,
+    0.241921896
+   ],
+   "id": "crater_2_w0",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.201735825,
+    0.949092437,
+    0.241921896
+   ],
+   "id": "crater_2_w1",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.528460928,
+    0.813758468,
+    0.241921896
+   ],
+   "id": "crater_2_w2",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.949092437,
+    0.201735825,
+    0.241921896
+   ],
+   "id": "crater_2_w3",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.813758468,
+    -0.528460928,
+    0.241921896
+   ],
+   "id": "crater_2_w4",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.201735825,
+    -0.949092437,
+    0.241921896
+   ],
+   "id": "crater_2_w5",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.528460928,
+    -0.813758468,
+    0.241921896
+   ],
+   "id": "crater_2_w6",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.949092437,
+    -0.201735825,
+    0.241921896
+   ],
+   "id": "crater_2_w7",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.791338032,
+    0.574940734,
+    -0.207911691
+   ],
+   "id": "crater_3_w0",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.153015997,
+    0.966104981,
+    -0.207911691
+   ],
+   "id": "crater_3_w1",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.574940734,
+    0.791338032,
+    -0.207911691
+   ],
+   "id": "crater_3_w2",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.966104981,
+    0.153015997,
+    -0.207911691
+   ],
+   "id": "crater_3_w3",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.791338032,
+    -0.574940734,
+    -0.207911691
+   ],
+   "id": "crater_3_w4",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    -0.153015997,
+    -0.966104981,
+    -0.207911691
+   ],
+   "id": "crater_3_w5",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.574940734,
+    -0.791338032,
+    -0.207911691
+   ],
+   "id": "crater_3_w6",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.966104981,
+    -0.153015997,
+    -0.207911691
+   ],
+   "id": "crater_3_w7",
+   "radius_m": 450.0,
+   "type": "crater"
+  },
+  {
+   "dir": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "id": "midnight_ice_ring",
+   "radius_m": 800.0,
+   "type": "ice_ring"
+  },
+  {
+   "dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "id": "noon_plateau",
+   "radius_m": 1000,
+   "type": "plateau"
+  }
+ ],
+ "neutral_structures": [],
+ "nodes": [
+  {
+   "capacity": 6000,
+   "cell": 552832,
+   "dir": [
+    0.830591018,
+    0.555813286,
+    0.034498567
+   ],
+   "id": "home_field_a_s0",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 0
+  },
+  {
+   "capacity": 6000,
+   "cell": 547455,
+   "dir": [
+    0.980335885,
+    0.194297198,
+    0.034498567
+   ],
+   "id": "home_field_b_s0",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 0
+  },
+  {
+   "capacity": 3000,
+   "cell": 344832,
+   "dir": [
+    0.895158355,
+    0.370786731,
+    -0.247403959
+   ],
+   "id": "home_trap_s0",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 0
+  },
+  {
+   "cell": 535349,
+   "dir": [
+    0.889304009,
+    0.457088025,
+    0.014453939
+   ],
+   "id": "start_refinery_s0",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 0
+  },
+  {
+   "capacity": 8000,
+   "cell": 558079,
+   "dir": [
+    0.706676031,
+    0.706676031,
+    0.034899497
+   ],
+   "id": "contested_r0",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 4095,
+   "dir": [
+    0.579227965,
+    0.579227965,
+    -0.573576436
+   ],
+   "id": "mid_trap_r0",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 2752022,
+   "dir": [
+    0.194297198,
+    0.980335885,
+    0.034498567
+   ],
+   "id": "home_field_a_s1",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 1
+  },
+  {
+   "capacity": 6000,
+   "cell": 3015195,
+   "dir": [
+    0.555813286,
+    0.830591018,
+    0.034498567
+   ],
+   "id": "home_field_b_s1",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 1
+  },
+  {
+   "capacity": 3000,
+   "cell": 2883920,
+   "dir": [
+    0.370786731,
+    0.895158355,
+    -0.247403959
+   ],
+   "id": "home_trap_s1",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 1
+  },
+  {
+   "cell": 2828809,
+   "dir": [
+    0.305622853,
+    0.952042938,
+    0.014453939
+   ],
+   "id": "start_refinery_s1",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 1
+  },
+  {
+   "capacity": 8000,
+   "cell": 2621974,
+   "dir": [
+    0.0,
+    0.999390827,
+    0.034899497
+   ],
+   "id": "contested_r1",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 2621553,
+   "dir": [
+    0.0,
+    0.819152044,
+    -0.573576436
+   ],
+   "id": "mid_trap_r1",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 2227739,
+   "dir": [
+    -0.555813286,
+    0.830591018,
+    0.034498567
+   ],
+   "id": "home_field_a_s2",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 2
+  },
+  {
+   "capacity": 6000,
+   "cell": 2490902,
+   "dir": [
+    -0.194297198,
+    0.980335885,
+    0.034498567
+   ],
+   "id": "home_field_b_s2",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 2
+  },
+  {
+   "capacity": 3000,
+   "cell": 2359632,
+   "dir": [
+    -0.370786731,
+    0.895158355,
+    -0.247403959
+   ],
+   "id": "home_trap_s2",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 2
+  },
+  {
+   "cell": 2304522,
+   "dir": [
+    -0.457088025,
+    0.889304009,
+    0.014453939
+   ],
+   "id": "start_refinery_s2",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 2
+  },
+  {
+   "capacity": 8000,
+   "cell": 2097696,
+   "dir": [
+    -0.706676031,
+    0.706676031,
+    0.034899497
+   ],
+   "id": "contested_r2",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 2097155,
+   "dir": [
+    -0.579227965,
+    0.579227965,
+    -0.573576436
+   ],
+   "id": "mid_trap_r2",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 1703446,
+   "dir": [
+    -0.980335885,
+    0.194297198,
+    0.034498567
+   ],
+   "id": "home_field_a_s3",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 3
+  },
+  {
+   "capacity": 6000,
+   "cell": 1966619,
+   "dir": [
+    -0.830591018,
+    0.555813286,
+    0.034498567
+   ],
+   "id": "home_field_b_s3",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 3
+  },
+  {
+   "capacity": 3000,
+   "cell": 1835344,
+   "dir": [
+    -0.895158355,
+    0.370786731,
+    -0.247403959
+   ],
+   "id": "home_trap_s3",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 3
+  },
+  {
+   "cell": 1780233,
+   "dir": [
+    -0.952042938,
+    0.305622853,
+    0.014453939
+   ],
+   "id": "start_refinery_s3",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 3
+  },
+  {
+   "capacity": 8000,
+   "cell": 1573398,
+   "dir": [
+    -0.999390827,
+    0.0,
+    0.034899497
+   ],
+   "id": "contested_r3",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 1572977,
+   "dir": [
+    -0.819152044,
+    0.0,
+    -0.573576436
+   ],
+   "id": "mid_trap_r3",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 1179163,
+   "dir": [
+    -0.830591018,
+    -0.555813286,
+    0.034498567
+   ],
+   "id": "home_field_a_s4",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 4
+  },
+  {
+   "capacity": 6000,
+   "cell": 1442326,
+   "dir": [
+    -0.980335885,
+    -0.194297198,
+    0.034498567
+   ],
+   "id": "home_field_b_s4",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 4
+  },
+  {
+   "capacity": 3000,
+   "cell": 1311056,
+   "dir": [
+    -0.895158355,
+    -0.370786731,
+    -0.247403959
+   ],
+   "id": "home_trap_s4",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 4
+  },
+  {
+   "cell": 1255946,
+   "dir": [
+    -0.889304009,
+    -0.457088025,
+    0.014453939
+   ],
+   "id": "start_refinery_s4",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 4
+  },
+  {
+   "capacity": 8000,
+   "cell": 1049120,
+   "dir": [
+    -0.706676031,
+    -0.706676031,
+    0.034899497
+   ],
+   "id": "contested_r4",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 1048579,
+   "dir": [
+    -0.579227965,
+    -0.579227965,
+    -0.573576436
+   ],
+   "id": "mid_trap_r4",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 3692928,
+   "dir": [
+    -0.194297198,
+    -0.980335885,
+    0.034498567
+   ],
+   "id": "home_field_a_s5",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 5
+  },
+  {
+   "capacity": 6000,
+   "cell": 3697791,
+   "dir": [
+    -0.555813286,
+    -0.830591018,
+    0.034498567
+   ],
+   "id": "home_field_b_s5",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 5
+  },
+  {
+   "capacity": 3000,
+   "cell": 3490048,
+   "dir": [
+    -0.370786731,
+    -0.895158355,
+    -0.247403959
+   ],
+   "id": "home_trap_s5",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 5
+  },
+  {
+   "cell": 3679541,
+   "dir": [
+    -0.305622853,
+    -0.952042938,
+    0.014453939
+   ],
+   "id": "start_refinery_s5",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 5
+  },
+  {
+   "capacity": 8000,
+   "cell": 3693056,
+   "dir": [
+    0.0,
+    -0.999390827,
+    0.034899497
+   ],
+   "id": "contested_r5",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 3261952,
+   "dir": [
+    0.0,
+    -0.819152044,
+    -0.573576436
+   ],
+   "id": "mid_trap_r5",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 3698560,
+   "dir": [
+    0.555813286,
+    -0.830591018,
+    0.034498567
+   ],
+   "id": "home_field_a_s6",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 6
+  },
+  {
+   "capacity": 6000,
+   "cell": 3693183,
+   "dir": [
+    0.194297198,
+    -0.980335885,
+    0.034498567
+   ],
+   "id": "home_field_b_s6",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 6
+  },
+  {
+   "capacity": 3000,
+   "cell": 3490560,
+   "dir": [
+    0.370786731,
+    -0.895158355,
+    -0.247403959
+   ],
+   "id": "home_trap_s6",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 6
+  },
+  {
+   "cell": 3681077,
+   "dir": [
+    0.457088025,
+    -0.889304009,
+    0.014453939
+   ],
+   "id": "start_refinery_s6",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 6
+  },
+  {
+   "capacity": 8000,
+   "cell": 3703807,
+   "dir": [
+    0.706676031,
+    -0.706676031,
+    0.034899497
+   ],
+   "id": "contested_r6",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 3149823,
+   "dir": [
+    0.579227965,
+    -0.579227965,
+    -0.573576436
+   ],
+   "id": "mid_trap_r6",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 547200,
+   "dir": [
+    0.980335885,
+    -0.194297198,
+    0.034498567
+   ],
+   "id": "home_field_a_s7",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 7
+  },
+  {
+   "capacity": 6000,
+   "cell": 552063,
+   "dir": [
+    0.830591018,
+    -0.555813286,
+    0.034498567
+   ],
+   "id": "home_field_b_s7",
+   "kind": "ore_field",
+   "max_miners": 4,
+   "radius_m": 150.0,
+   "regen_per_s": 2.0,
+   "slot": 7
+  },
+  {
+   "capacity": 3000,
+   "cell": 344320,
+   "dir": [
+    0.895158355,
+    -0.370786731,
+    -0.247403959
+   ],
+   "id": "home_trap_s7",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 1.0,
+   "slot": 7
+  },
+  {
+   "cell": 533813,
+   "dir": [
+    0.952042938,
+    -0.305622853,
+    0.014453939
+   ],
+   "id": "start_refinery_s7",
+   "kind": "start_refinery",
+   "radius_m": 40.0,
+   "slot": 7
+  },
+  {
+   "capacity": 8000,
+   "cell": 547328,
+   "dir": [
+    0.999390827,
+    0.0,
+    0.034899497
+   ],
+   "id": "contested_r7",
+   "kind": "ore_field",
+   "max_miners": 6,
+   "radius_m": 200.0,
+   "regen_per_s": 2.5,
+   "slot": -1
+  },
+  {
+   "capacity": 8000,
+   "cell": 116224,
+   "dir": [
+    0.819152044,
+    0.0,
+    -0.573576436
+   ],
+   "id": "mid_trap_r7",
+   "kind": "cold_trap",
+   "radius_m": 150.0,
+   "rate_per_s": 1.8,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 5811712,
+   "dir": [
+    0.066617295,
+    0.0,
+    -0.997778601
+   ],
+   "id": "midnight_n",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 0.9,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 5767636,
+   "dir": [
+    0.0,
+    -0.066617295,
+    -0.997778601
+   ],
+   "id": "midnight_e",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 0.9,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 5722624,
+   "dir": [
+    -0.066617295,
+    0.0,
+    -0.997778601
+   ],
+   "id": "midnight_s",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 0.9,
+   "slot": -1
+  },
+  {
+   "capacity": 6000,
+   "cell": 5767723,
+   "dir": [
+    0.0,
+    0.066617295,
+    -0.997778601
+   ],
+   "id": "midnight_w",
+   "kind": "cold_trap",
+   "radius_m": 100.0,
+   "rate_per_s": 0.9,
+   "slot": -1
+  },
+  {
+   "cell": 4719104,
+   "dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "id": "noon_relay",
+   "kind": "relay_station",
+   "radius_m": 40.0,
+   "slot": -1
+  }
+ ],
+ "rules_overrides": {},
+ "start_slots": [
+  {
+   "dir": [
+    0.923879533,
+    0.382683432,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 0
+  },
+  {
+   "dir": [
+    0.382683432,
+    0.923879533,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 1
+  },
+  {
+   "dir": [
+    -0.382683432,
+    0.923879533,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 2
+  },
+  {
+   "dir": [
+    -0.923879533,
+    0.382683432,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 3
+  },
+  {
+   "dir": [
+    -0.923879533,
+    -0.382683432,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 4
+  },
+  {
+   "dir": [
+    -0.382683432,
+    -0.923879533,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 5
+  },
+  {
+   "dir": [
+    0.382683432,
+    -0.923879533,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 6
+  },
+  {
+   "dir": [
+    0.923879533,
+    -0.382683432,
+    0.0
+   ],
+   "facing_dir": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "slot": 7
+  }
+ ],
+ "unused_slot_yield": 0.5
+}
