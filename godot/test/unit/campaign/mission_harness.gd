@@ -9,7 +9,7 @@ const RELAY: int = 530
 
 var view: ScriptedSimView = ScriptedSimView.new()
 var runtime: MissionRuntime = null
-var sink: RecordingSink = RecordingSink.new()
+var sink: MissionSinkSpy = MissionSinkSpy.new()
 var mission: MissionDef = null
 
 

@@ -44,7 +44,7 @@ func test_sun_axis_absent_or_x_is_accepted() -> void:
 
 func test_runtime_refuses_a_mission_with_a_bad_sun_axis() -> void:
 	var m: MissionDef = MissionDef.from_dict(_base({"rules": {"sun_axis": "y"}}))
-	var rt: MissionRuntime = MissionRuntime.new(m, RecordingSink.new())
+	var rt: MissionRuntime = MissionRuntime.new(m, MissionSinkSpy.new())
 	assert_int(rt.result()).is_equal(MissionRuntime.Result.LOST)
 	assert_str(rt.load_error()).starts_with(MissionDef.ERR_SUN_AXIS)
 

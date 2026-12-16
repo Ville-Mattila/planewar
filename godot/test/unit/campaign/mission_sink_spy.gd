@@ -1,4 +1,4 @@
-class_name RecordingSink extends CommandSinkBase
+class_name MissionSinkSpy extends CommandSinkBase
 ## Remembers every submitted Command (GD-29 tests).
 
 var submitted: Array[Command] = []

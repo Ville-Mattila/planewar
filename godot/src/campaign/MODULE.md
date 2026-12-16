@@ -97,7 +97,7 @@ Not on a hot path: one call per tick on the host; O(live entities) for the snaps
 
 `godot/test/unit/campaign/test_mission_def.gd`, `godot/test/unit/campaign/test_objective_events.gd`,
 `godot/test/unit/campaign/test_objective_states.gd`, `godot/test/unit/campaign/test_mission_fails.gd`
-(helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `recording_sink.gd`).
+(helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
 
 ## How to add X (recipes for the cheapest tier)
 
