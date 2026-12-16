@@ -102,6 +102,32 @@ class Rimewater(unittest.TestCase):
             bearing = math.degrees(math.atan2(float(t @ east), float(t @ north))) % 360.0
             self.assertAlmostEqual(bearing, 80.0, delta=0.5)
 
+    def test_contested_ore_at_lat_2_lon_offset_22_5(self) -> None:
+        """R0 A-187.1: Contested Ore is baked at lat +2, lon +22.5 from each slot (02 s9.2), 8,000 / 2.5."""
+        f = json.loads((RIME / "features.json").read_text(encoding="utf-8"))
+        nodes = [n for n in f["nodes"] if n["id"].startswith("contested_")]
+        self.assertEqual(len(nodes), 8)
+        lons = []
+        for n in nodes:
+            x, y, z = (float(v) for v in n["dir"])
+            lat = math.degrees(math.asin(z / math.sqrt(x * x + y * y + z * z)))
+            self.assertAlmostEqual(lat, 2.0, delta=0.01)
+            lons.append(math.degrees(math.atan2(y, x)) % 45.0)
+            self.assertEqual((n["capacity"], n["regen_per_s"], n["radius_m"], n["slot"]), (8000, 2.5, 200.0, -1))
+        for lon in lons:
+            self.assertAlmostEqual(lon, 0.0, delta=0.01)    # 22.5 + 22.5 = 45 k: the equatorial midpoints
+
+    def test_noon_relay_pad_is_flat(self) -> None:
+        """R0 A-157/A-158: the relay pad (pad_radius_m 12) lies on ground within build_max_slope_deg (15)."""
+        pole = np.array([0.0, 0.0, 1.0])
+        worst = 0.0
+        for face in range(6):
+            d = sphere.face_grid(face, self.recipe["face_resolution"]).reshape(-1, 3)
+            near = sphere.great_circle_m(d, pole) <= 12.0
+            if near.any():
+                worst = max(worst, float(self.baked.slope[face].reshape(-1)[near].max()) * 0.5)
+        self.assertLessEqual(worst, 15.0)
+
     def test_deck_cover_is_above_cradle(self) -> None:
         """07 s9.5 (R0 A-187.3): a comparison between maps, not an M-check."""
         cradle = bake(load_recipe(CRADLE / "recipe.json"))
