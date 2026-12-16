@@ -196,7 +196,7 @@ def main() -> int:
     manifest = load_manifest(a.manifest)
     shots, adapter, failures = a.shots, a.adapter, []
     if a.cmd == "run":
-        shots = a.out / "shots"
+        shots = a.out.resolve() / "shots"
         adapter, failures = render(manifest, a.godot, shots, a.only)
         if not adapter:
             print("::error::no Z_RESULT adapter line; the scenes did not render")
