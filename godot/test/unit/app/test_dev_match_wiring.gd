@@ -265,6 +265,25 @@ func test_roster_opens_from_the_pause_players_item() -> void:
 	assert_bool(_dev.ui_host.on_pause_item(&"resume")).is_false()
 
 
+func test_pause_screen_players_item_opens_the_roster_through_the_flow() -> void:
+	var host: Control = auto_free(Control.new()) as Control
+	add_child(host)
+	var flow: ScreenFlow = auto_free(ScreenFlow.new()) as ScreenFlow
+	add_child(flow)
+	flow.setup(host)
+	var boot: BootFlow = auto_free(BootFlow.new()) as BootFlow
+	add_child(boot)
+	boot.pause_host = _dev.ui_host
+	ScreenRoutes.register_all(flow, boot)
+	flow.register(ScreenId.MATCH, func() -> FlowScreen: return FlowScreen.new())
+	assert_bool(flow.start(ScreenId.MATCH)).is_true()
+	assert_bool(flow.go(ScreenId.PAUSE)).is_true()
+	var pause: PauseScreen = (flow.current as ScreenHost).inner as PauseScreen
+	pause.button_of(&"players").pressed.emit()
+	assert_that(flow.current_id).is_equal(ScreenId.MATCH)
+	assert_bool(_dev.ui_host.roster_panel.is_open).is_true()
+
+
 func test_roster_opens_from_the_choosers_roster_choice_and_closing_falls_back_to_tactical() -> void:
 	var id: int = _spawn_dart(0, 0, _core_dir(), 400.0)
 	assert_int(_dev.controller.possess(id).code).is_equal(CommandResult.Code.ACCEPTED)
