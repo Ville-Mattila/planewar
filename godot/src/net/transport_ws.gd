@@ -11,12 +11,13 @@ class_name WebSocketTransport extends Transport
 
 signal congestion_changed(conn: int, congested: bool)
 
-const CLIENT_CONN: int = 1
+const DEFAULT_BIND: String = "127.0.0.1"           # 04 s6.2: loopback only, Caddy terminates wss
+const CLIENT_CONN: int = 1                      # a client's conn id when no conn_allocator is set
 const KEEPALIVE_CHANNEL: int = 0xFE
-const KEEPALIVE_INTERVAL_MS: int = 10000
-const TIMEOUT_WEB_MS: int = 60000
-const TIMEOUT_NATIVE_MS: int = 15000
-const CONGESTION_ON_BYTES: int = 65536
+const KEEPALIVE_INTERVAL_MS: int = 10000        # 04 s6.2: ping every 10 s whatever the traffic
+const TIMEOUT_WEB_MS: int = 60000               # 04 s6.2
+const TIMEOUT_NATIVE_MS: int = 15000            # 04 s6.2
+const CONGESTION_ON_BYTES: int = 65536          # 04 s6.2: 64 KB backlog
 const CONGESTION_OFF_BYTES: int = 32768
 const BUFFER_BYTES: int = 262144                # peer buffers: large enough that 64 KB of backlog is measurable
 const _PING: int = 0
@@ -28,7 +29,8 @@ class _Conn extends RefCounted:
 	var peer_id: int = 0
 	var platform: int = Protocol.Platform.WEB
 	var last_rx_ms: int = 0
-	var last_tx_ms: int = 0
+	var last_ping_ms: int = 0
+	var ping_stamp: int = -1                  # outstanding ping's stamp, -1 = none
 	var rtt: int = 0
 	var congested: bool = false
 	var bytes_in: int = 0
@@ -36,6 +38,9 @@ class _Conn extends RefCounted:
 	var packets_in: int = 0
 	var packets_out: int = 0
 
+## Optional session-wide id source: `func() -> int` (04 s6.1, as ENetTransport). Unset: 1, 2, 3 ... per transport;
+## a client transport's only conn is CLIENT_CONN.
+var conn_allocator: Callable = Callable()
 ## Test hook: added to the monotonic clock so timeout tests do not sleep.
 var time_offset_ms: int = 0
 var _peer: WebSocketMultiplayerPeer = null
@@ -46,10 +51,11 @@ var _next_conn: int = 1
 var _closed_events: Array[Vector2i] = []
 var _client_up: bool = false
 var _client_started: bool = false
+var _client_conn: int = CLIENT_CONN
 
 
 ## Server side: listens on `port`. `bind_address` "127.0.0.1" (default, behind Caddy) or "*" (LAN, plain ws://).
-func listen(port: int, bind_address: String = "127.0.0.1", tls: TLSOptions = null) -> Error:
+func listen(port: int, bind_address: String = DEFAULT_BIND, tls: TLSOptions = null) -> Error:
 	_peer = _new_peer()
 	_is_server = true
 	var err: Error = _peer.create_server(port, bind_address, tls)
@@ -124,7 +130,7 @@ func send(conn: int, channel: int, bytes: PackedByteArray, _reliable: bool) -> v
 	frame.append_array(bytes)
 	c.bytes_out += bytes.size()
 	c.packets_out += 1
-	_put(c, frame)
+	_put(c, frame, channel)
 
 
 func close(conn: int, _reason: int) -> void:
@@ -183,13 +189,21 @@ func _now() -> int:
 	return Time.get_ticks_msec() + time_offset_ms
 
 
+func _alloc() -> int:
+	if conn_allocator.is_valid():
+		return conn_allocator.call()
+	var id: int = _next_conn
+	_next_conn += 1
+	return id
+
+
 func _add_conn(peer_id: int, conn_id: int) -> _Conn:
 	var c: _Conn = _Conn.new()
 	c.id = conn_id
 	c.peer_id = peer_id
-	c.platform = Protocol.Platform.WEB if _is_server else Protocol.Platform.SERVER_BOT
+	c.platform = Protocol.Platform.WEB if _is_server else Protocol.Platform.LINUX
 	c.last_rx_ms = _now()
-	c.last_tx_ms = c.last_rx_ms
+	c.last_ping_ms = c.last_rx_ms
 	_conns[conn_id] = c
 	_by_peer[peer_id] = conn_id
 	return c
@@ -203,8 +217,7 @@ func _drop(c: _Conn) -> void:
 func _on_peer_connected(peer_id: int) -> void:
 	if not _is_server:
 		return
-	var c: _Conn = _add_conn(peer_id, _next_conn)
-	_next_conn += 1
+	var c: _Conn = _add_conn(peer_id, _alloc())
 	_emit_connected(c.id)
 
 
@@ -221,16 +234,18 @@ func _poll_client_state() -> void:
 	var status: MultiplayerPeer.ConnectionStatus = _peer.get_connection_status()
 	if status == MultiplayerPeer.CONNECTION_CONNECTED and not _client_up:
 		_client_up = true
-		var _c: _Conn = _add_conn(1, CLIENT_CONN)
-		_emit_connected(CLIENT_CONN)
+		_client_conn = _alloc() if conn_allocator.is_valid() else CLIENT_CONN
+		var cc: _Conn = _add_conn(1, _client_conn)
+		_emit_connected(cc.id)
 	elif status == MultiplayerPeer.CONNECTION_DISCONNECTED and _client_started:
 		var was_up: bool = _client_up
+		var client_id: int = _client_conn
 		_client_up = false
 		_client_started = false
 		_conns.clear()
 		_by_peer.clear()
 		_peer = null
-		_emit_disconnected(CLIENT_CONN, DisconnectReason.REMOTE_CLOSE if was_up else DisconnectReason.ERROR)
+		_emit_disconnected(client_id, DisconnectReason.REMOTE_CLOSE if was_up else DisconnectReason.ERROR)
 
 
 func _drain() -> void:
@@ -263,7 +278,8 @@ func _on_keepalive(c: _Conn, frame: PackedByteArray) -> void:
 	var stamp: int = frame.decode_u32(2)
 	if frame[1] == _PING:
 		_send_keepalive(c, _PONG, stamp)
-	elif frame[1] == _PONG:
+	elif frame[1] == _PONG and c.ping_stamp == stamp:
+		c.ping_stamp = -1
 		var sample: int = (_now() - stamp) & 0xFFFFFFFF
 		c.rtt = sample if c.rtt == 0 else roundi((c.rtt * 3 + sample) * 0.25)
 
@@ -295,19 +311,41 @@ func _housekeeping() -> void:
 			_drop(c)
 			_emit_disconnected(id, DisconnectReason.TIMEOUT)
 			continue
-		if now - c.last_tx_ms >= KEEPALIVE_INTERVAL_MS:
-			_send_keepalive(c, _PING, now)
+		if now - c.last_ping_ms >= KEEPALIVE_INTERVAL_MS:
+			c.last_ping_ms = now
+			c.ping_stamp = now & 0xFFFFFFFF
+			_send_keepalive(c, _PING, c.ping_stamp)
 		_update_congestion(c)
 
 
-func _put(c: _Conn, frame: PackedByteArray) -> void:
+func _put(c: _Conn, frame: PackedByteArray, channel: int = -1) -> void:
 	if _is_server:
 		_peer.set_target_peer(c.peer_id)
 	else:
 		_peer.set_target_peer(MultiplayerPeer.TARGET_PEER_SERVER)
-	c.last_tx_ms = _now()
-	var err: Error = _peer.put_packet(frame)
-	_update_congestion(c, err != OK)
+	# WebSocketMultiplayerPeer.put_packet reports OK even when the peer's outbound ring refuses the frame, so the
+	# room is checked here against the same limit (outbound_buffer_size) before sending.
+	var ws: WebSocketPeer = _peer.get_peer(c.peer_id)
+	var queued: int = 0 if ws == null else ws.get_current_outbound_buffered_amount()
+	var refused: bool = queued + frame.size() > BUFFER_BYTES
+	if not refused:
+		refused = _peer.put_packet(frame) != OK
+	_update_congestion(c, refused)
+	if refused and (channel == Protocol.CH_CONTROL or channel == Protocol.CH_EVENTS):
+		_fail_reliable(c)
+
+
+## A refused frame on a reliable channel would leave a hole in an ordered stream: close with ERROR so the session
+## takes the reconnect / keyframe path (invariant W6). The event fires from the next poll().
+func _fail_reliable(c: _Conn) -> void:
+	if _is_server:
+		_peer.disconnect_peer(c.peer_id)
+	else:
+		_peer.close()
+		_client_up = false
+		_client_started = false
+	_drop(c)
+	_closed_events.append(Vector2i(c.id, DisconnectReason.ERROR))
 
 
 func _update_congestion(c: _Conn, refused: bool = false) -> void:

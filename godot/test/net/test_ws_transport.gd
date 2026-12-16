@@ -62,9 +62,10 @@ func _pump(done: Callable, max_ms: int = 5000) -> bool:
 func test_kind_and_connect() -> void:
 	_open()
 	assert_str(String(_server.kind())).is_equal("ws")
+	assert_str(WebSocketTransport.DEFAULT_BIND).is_equal("127.0.0.1")
 	assert_int(_s_conn).is_equal(1)
 	assert_int(_server.connection_count()).is_equal(1)
-	assert_int(_client.platform_hint(WebSocketTransport.CLIENT_CONN)).is_equal(Protocol.Platform.SERVER_BOT)
+	assert_int(_client.platform_hint(WebSocketTransport.CLIENT_CONN)).is_equal(Protocol.Platform.LINUX)
 	assert_int(_server.platform_hint(_s_conn)).is_equal(Protocol.Platform.WEB)
 
 
@@ -222,7 +223,77 @@ func test_fuzz_feed_frame_never_throws() -> void:
 		PackedByteArray([WebSocketTransport.KEEPALIVE_CHANNEL, 0, 1, 0, 0, 0]),
 		PackedByteArray([WebSocketTransport.KEEPALIVE_CHANNEL, 1, 9, 9, 9, 9]),
 	]
+	for s: PackedByteArray in seeds:
+		_client.feed_frame(WebSocketTransport.CLIENT_CONN, s)
 	for i: int in NetFuzz.MUTATIONS:
 		_client.feed_frame(WebSocketTransport.CLIENT_CONN, NetFuzz.mutate(rng, seeds[i % seeds.size()], 6))
+	assert_int(_c_rx.size()).is_greater(0)           # well-formed seeds were delivered, not ignored
 	assert_int(_client.connection_count()).is_equal(1)
 	assert_int(_client.rtt_ms(WebSocketTransport.CLIENT_CONN)).is_greater_equal(0)
+
+
+func test_conn_allocator_supplies_session_wide_ids() -> void:
+	var counter: Array[int] = [100]
+	var port: int = 20000 + (randi() % 20000)
+	_server = WebSocketTransport.new()
+	_server.conn_allocator = func() -> int:
+		counter[0] += 1
+		return counter[0]
+	assert_int(_server.listen(port)).is_equal(OK)
+	_server.connected.connect(func(c: int) -> void: _s_events.append("connected:%d" % c))
+	_client = WebSocketTransport.new()
+	_client.conn_allocator = func() -> int:
+		counter[0] += 1
+		return counter[0]
+	assert_int(_client.connect_to_url("ws://127.0.0.1:%d" % port)).is_equal(OK)
+	var c_conn: Array[int] = [0]
+	_client.connected.connect(func(c: int) -> void: c_conn[0] = c)
+	assert_bool(_pump(func() -> bool: return _s_events.size() == 1 and c_conn[0] != 0)).is_true()
+	var ids: Array[int] = [c_conn[0], int(_s_events[0].split(":")[1])]
+	ids.sort()
+	assert_array(ids).is_equal([101, 102])
+
+
+func test_ping_every_10s_on_a_busy_link_updates_rtt() -> void:
+	_open()
+	var payload: PackedByteArray = PackedByteArray([1, 2, 3])
+	for i: int in 110:                              # 11 s of virtual time, the server sends on every step
+		_server.time_offset_ms += 100
+		_server.send(_s_conn, Protocol.CH_SNAPSHOT, payload, false)
+		_server.poll()
+		_client.poll()
+		OS.delay_msec(2)
+	_server.poll()
+	assert_int(_server.rtt_ms(_s_conn)).is_between(1, 1000)
+
+
+func test_unsolicited_or_mismatched_pong_is_ignored() -> void:
+	_open()
+	var pong: PackedByteArray = PackedByteArray([WebSocketTransport.KEEPALIVE_CHANNEL, 1, 0, 0, 0, 0])
+	pong.encode_u32(2, 7)
+	_server.feed_frame(_s_conn, pong)               # nothing outstanding
+	assert_int(_server.rtt_ms(_s_conn)).is_equal(0)
+	_server.time_offset_ms += WebSocketTransport.KEEPALIVE_INTERVAL_MS + 1
+	_server.poll()                                  # ping outstanding now, with its own stamp
+	_server.feed_frame(_s_conn, pong)               # wrong stamp
+	assert_int(_server.rtt_ms(_s_conn)).is_equal(0)
+
+
+func test_refused_reliable_frame_closes_with_error_never_a_silent_gap() -> void:
+	_open()
+	var payload: PackedByteArray = PackedByteArray()
+	var _r: int = payload.resize(60000)
+	var sent: int = 0
+	# the client stops polling; the server keeps sending on reliable CH_EVENTS until the outbound buffer refuses
+	while _server.connection_count() > 0 and sent < 5000:
+		payload.encode_u32(0, sent)
+		_server.send(_s_conn, Protocol.CH_EVENTS, payload, true)
+		_server.poll()
+		sent += 1
+		_server.feed_frame(_s_conn, PackedByteArray([Protocol.CH_SNAPSHOT]))   # the stalled client is still alive: no TIMEOUT
+	assert_int(_server.connection_count()).is_equal(0)
+	_server.poll()
+	assert_array(_s_events).is_equal(["connected", "disc%d" % Transport.DisconnectReason.ERROR])
+	# frames sent after the failure are no-ops: the conn is gone, nothing can be delivered out of order
+	_server.send(_s_conn, Protocol.CH_EVENTS, payload, true)
+	assert_int(_server.connection_count()).is_equal(0)

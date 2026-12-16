@@ -21,8 +21,10 @@ class_name WebSocketTransport extends Transport       # net/transport_ws.gd (04 
 signal congestion_changed(conn: int, congested: bool)   # outbound backlog crossed 64 KB (on) or fell below 32 KB (off)
 const CLIENT_CONN: int; const KEEPALIVE_CHANNEL: int; const KEEPALIVE_INTERVAL_MS: int; const TIMEOUT_WEB_MS: int; const TIMEOUT_NATIVE_MS: int   # 1, 0xFE, 10000, 60000, 15000
 const CONGESTION_ON_BYTES: int; const CONGESTION_OFF_BYTES: int; const BUFFER_BYTES: int   # 65536, 32768, 262144
+var conn_allocator: Callable                            # optional `func() -> int`: the ServerSession's session-wide counter (04 s6.1); unset = 1, 2, ...; a client's conn is CLIENT_CONN
+const DEFAULT_BIND: String                              # "127.0.0.1"
 var time_offset_ms: int                                 # test hook: virtual time added to the monotonic clock
-func listen(port: int, bind_address: String = "127.0.0.1", tls: TLSOptions = null) -> Error   # server; "*" for LAN
+func listen(port: int, bind_address: String = DEFAULT_BIND, tls: TLSOptions = null) -> Error   # server; "*" for LAN
 func connect_to_url(url: String, tls: TLSOptions = null) -> Error   # client; connected(CLIENT_CONN) arrives from poll()
 func shutdown() -> void                                 # drops everything, no events
 func is_congested(conn: int) -> bool;  func connection_count() -> int
@@ -47,11 +49,12 @@ snapshot channel keeps its 1,200 B cap upstream.
 ## Invariants
 
 - W1: any received frame (including keep-alive) resets the conn's silence timer; > 60 s (WEB) or > 15 s (native) of silence closes it with `DisconnectReason.TIMEOUT`.
-- W2: a ping is sent when nothing was sent for 10 s, so an idle but healthy link never trips W1.
+- W2: a ping goes out every 10 s whatever the send traffic, so `rtt_ms` stays live on a busy link. A pong counts only if its stamp equals the outstanding ping's; anything else is ignored.
 - W3: congestion has hysteresis (on above 64 KB or a refused `put_packet`, off below 32 KB); `congestion_changed` fires only on a flip.
-- W4: connection ids are per transport (server 1, 2, ...; client conn 1); `close()` reports `LOCAL_CLOSE` from the next `poll()`, the peer sees `REMOTE_CLOSE`; a failed connect reports `ERROR`.
-- W5: the server binds `127.0.0.1` unless told otherwise; TLS is never terminated here in production.
+- W4: conn ids come from `conn_allocator` (or the internal counter, 1, 2, ...), never from WebSocket peer ids; a client transport's only conn is `CLIENT_CONN` when no allocator is set. `close()` reports `LOCAL_CLOSE` from the next `poll()`, the peer sees `REMOTE_CLOSE`; a failed connect reports `ERROR`.
+- W5: the server binds `DEFAULT_BIND` (loopback) unless told otherwise; TLS is never terminated here in production.
+- W6: a refused `put_packet` on reliable channel 0 or 3 closes the conn with `ERROR` (reported from the next `poll()`) instead of leaving a hole in an ordered stream; on channels 1 and 2 the frame is dropped and the conn flagged congested.
 
 ## Test entry points
 
-`godot/test/net/test_ws_transport.gd` (NET-13): real loopback socket (ws on 127.0.0.1); framing both ways, large message, keep-alive RTT, 15 s / 60 s timeouts, traffic resets the timer, stalled receiver flips and clears the congestion flag, close in both directions, connect failure, two clients, fuzz of `feed_frame`.
+`godot/test/net/test_ws_transport.gd` (NET-13): real loopback socket (ws on 127.0.0.1); framing both ways, large message, keep-alive RTT, 15 s / 60 s timeouts, traffic resets the timer, stalled receiver flips and clears the congestion flag, `conn_allocator` ids, 10 s ping on a busy link, forged / unsolicited pong ignored, refused reliable frame closes with ERROR, close in both directions, connect failure, two clients, fuzz of `feed_frame`.
