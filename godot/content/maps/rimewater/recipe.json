@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "id": "rimewater",
+  "display_key": "map.rimewater.name",
+  "seed": 73461,
+  "radius_m": 6000,
+  "face_resolution": 1024,
+  "relief": {
+    "min_m": -500,
+    "max_m": 700
+  },
+  "symmetry": {
+    "rotational": 8,
+    "wedge_start_deg": 22.5
+  },
+  "base_noise": {
+    "octaves": 4,
+    "freq_per_circumference": 5,
+    "amp_m": 130
+  },
+  "regions": [
+    {
+      "kind": "mare",
+      "lat": 0,
+      "lon": 22.5,
+      "radius_m": 1300,
+      "floor_m": -240,
+      "edge_m": 400
+    },
+    {
+      "kind": "mare",
+      "lat": 0,
+      "lon": 45,
+      "radius_m": 1000,
+      "floor_m": -280,
+      "edge_m": 600
+    },
+    {
+      "kind": "highland",
+      "lat": 45,
+      "lon": 45,
+      "radius_m": 1000,
+      "height_m": 250,
+      "edge_m": 800
+    },
+    {
+      "kind": "highland",
+      "lat": -52,
+      "lon": 45,
+      "radius_m": 900,
+      "height_m": 250,
+      "edge_m": 800
+    }
+  ],
+  "craters": {
+    "explicit": [
+      {
+        "lat": 26,
+        "lon": 42,
+        "diam_m": 2000,
+        "depth_m": 240,
+        "rim_m": 180,
+        "ejecta_m": 1300
+      },
+      {
+        "lat": -22,
+        "lon": 58,
+        "diam_m": 1500,
+        "depth_m": 200,
+        "rim_m": 150,
+        "ejecta_m": 975
+      },
+      {
+        "lat": 14,
+        "lon": 33,
+        "diam_m": 900,
+        "depth_m": 100,
+        "rim_m": 60,
+        "ejecta_m": 450
+      },
+      {
+        "lat": -12,
+        "lon": 36,
+        "diam_m": 900,
+        "depth_m": 100,
+        "rim_m": 60,
+        "ejecta_m": 450
+      }
+    ],
+    "scatter": {
+      "per_wedge": 90,
+      "diam_m": [
+        80.0,
+        300.0
+      ],
+      "power": 2.2,
+      "seed_offset": 3
+    }
+  },
+  "rilles": [
+    {
+      "path": [
+        [
+          4,
+          27
+        ],
+        [
+          8,
+          33
+        ],
+        [
+          12,
+          40
+        ]
+      ],
+      "width_m": 140,
+      "depth_m": 60
+    }
+  ],
+  "slots": {
+    "count": 8,
+    "lon0_deg": 22.5,
+    "spacing_deg": 45,
+    "flatten_radius_m": 300,
+    "flatten_edge_m": 150,
+    "flatten_slope_deg": 5,
+    "facing_deg": 0
+  },
+  "poles": {
+    "noon_plateau_radius_m": 1000,
+    "noon_plateau_height_m": 150,
+    "midnight_ice_ring": true
+  },
+  "boulder_fields": [
+    {
+      "lat": -5,
+      "lon": 40,
+      "radius_m": 800,
+      "density": 0.4
+    },
+    {
+      "lat": 12,
+      "lon": 55,
+      "radius_m": 700,
+      "density": 0.4
+    },
+    {
+      "lat": 24,
+      "lon": 50,
+      "radius_m": 600,
+      "density": 0.3
+    }
+  ],
+  "biome_rules": "default",
+  "resources": {
+    "slot_features": [
+      {
+        "id": "home_field_a",
+        "kind": "ore_field",
+        "bearing_deg": 80,
+        "distance_m": 1200,
+        "capacity": 6000,
+        "regen_per_s": 2.0,
+        "radius_m": 150,
+        "max_miners": 4
+      },
+      {
+        "id": "home_field_b",
+        "kind": "ore_field",
+        "bearing_deg": 280,
+        "distance_m": 1200,
+        "capacity": 6000,
+        "regen_per_s": 2.0,
+        "radius_m": 150,
+        "max_miners": 4
+      },
+      {
+        "id": "home_trap",
+        "kind": "cold_trap",
+        "bearing_deg": 180,
+        "distance_m": 1500,
+        "capacity": 3000,
+        "rate_per_s": 1.0,
+        "radius_m": 100
+      },
+      {
+        "id": "start_refinery",
+        "kind": "start_refinery",
+        "bearing_deg": 80,
+        "distance_m": 500
+      }
+    ],
+    "ring_features": [
+      {
+        "id": "contested",
+        "kind": "ore_field",
+        "lat_deg": 2,
+        "lon_offset_deg": 22.5,
+        "capacity": 8000,
+        "regen_per_s": 2.5,
+        "radius_m": 200,
+        "max_miners": 6
+      },
+      {
+        "id": "mid_trap",
+        "kind": "cold_trap",
+        "lat_deg": -35,
+        "lon_offset_deg": 22.5,
+        "capacity": 8000,
+        "rate_per_s": 1.8,
+        "radius_m": 150
+      }
+    ],
+    "pole_features": [
+      {
+        "id": "midnight_n",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 0,
+        "distance_m": 400,
+        "capacity": 6000,
+        "rate_per_s": 0.9,
+        "radius_m": 100
+      },
+      {
+        "id": "midnight_e",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 90,
+        "distance_m": 400,
+        "capacity": 6000,
+        "rate_per_s": 0.9,
+        "radius_m": 100
+      },
+      {
+        "id": "midnight_s",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 180,
+        "distance_m": 400,
+        "capacity": 6000,
+        "rate_per_s": 0.9,
+        "radius_m": 100
+      },
+      {
+        "id": "midnight_w",
+        "kind": "cold_trap",
+        "pole": "midnight",
+        "bearing_deg": 270,
+        "distance_m": 400,
+        "capacity": 6000,
+        "rate_per_s": 0.9,
+        "radius_m": 100
+      },
+      {
+        "id": "noon_relay",
+        "kind": "relay_station",
+        "pole": "noon",
+        "bearing_deg": 0,
+        "distance_m": 0
+      }
+    ],
+    "unused_slot_yield": 0.5
+  },
+  "notes": "Rimewater: highlands everywhere except a narrow equatorial mare strip (a mare disc per slot that carries both home Ore Fields, and one at the contested midpoint); Ore leaner, Ice richer (07 s9.4, 02 s9.2: Home Cold Trap 3,000 / 1.0, Contested Ore 8,000 / 2.5 at lat +2 lon +22.5 per R0 A-187.1, mid-latitude trap lat -35 8,000 / 1.8, Midnight nodes 6,000 / 0.9). Terrain blocks and resources block by ART-30. The 02 text puts the home Ore Fields on an 8-12 degree slope; M3 caps ore cells at 10 degrees, so they sit on the flat mare disc beside the slot. Scatter is 90 per wedge, the 07 s9.4 ceiling, and passes M10 (3.92 MB on the zlib estimate); base noise 4 octaves, frequency 5, amp 130. Deck-cover score 0.252 vs cradle 0.246 and anvil 0.279."
+}
