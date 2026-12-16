@@ -53,6 +53,7 @@ func test_think_slice_within_the_commander_row() -> void:
 	print("AI-23 perf: %d thinks per run, mean %.0f us (best of 3), p95 %.0f us, max %d us (budget 700 us)" % [n, best_mean, worst_p95, worst_max])
 	assert_int(n).is_greater(500)
 	assert_bool(PerfGate.check("test_commander_perf.think_mean", best_mean, 700.0, "05 s10 Commander row, 0.7 ms per slice")).is_true()
+	assert_bool(PerfGate.check("test_commander_perf.think_p95", worst_p95, 700.0, "05 s10 Commander row, p95 per slice (AI-28)")).is_true()
 
 
 # AI-55 worst case: an Outpost stamped on each slot's home-trap anchor blocks every Outpost candidate (they all lie within
