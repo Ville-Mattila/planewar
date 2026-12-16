@@ -3,7 +3,7 @@ class_name DevMatch extends Node
 ## `DevMatchOptions` without the menu flow (boot.tscn and ScreenFlow untouched), mounts `MatchView` with the UX-60
 ## `ChaseCameraDriver` as its camera hook, the ChaseHud (UX-54) and `FlightInstruments` under one HudRoot, and queues the
 ## PRODUCE list of `content/ui/dev_match.json`. Dev keys: P possess the entity under the cursor, F1 nearest own Dart,
-## F2 nearest own Siege Crawler, F3 release, F4 Quick Fly (UX-23), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
+## F2 nearest own Siege Crawler, F3 release, F4 Quick Fly (UX-23), F5 Roster (UX-70), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
 
 const MOUNT_SCENE: String = "res://scenes/app/match.tscn"
 const CAPTURE_DIR: String = "user://captures"
@@ -13,6 +13,7 @@ const KEY_DART: Key = KEY_F1
 const KEY_CRAWLER: Key = KEY_F2
 const KEY_RELEASE: Key = KEY_F3
 const KEY_QUICK_FLY: Key = KEY_F4
+const KEY_ROSTER: Key = KEY_F5   ## UX-70: the ROSTER intent until the input lane maps P (needs input)
 const KEY_CAPTURE: Key = KEY_F9
 const KEY_HUD: Key = KEY_F10
 
@@ -212,6 +213,8 @@ func on_key(code: Key) -> void:
 			controller.router.intent.emit(Intents.RELEASE, {})
 		KEY_QUICK_FLY:
 			controller.router.intent.emit(Intents.QUICK_FLY, {})
+		KEY_ROSTER:
+			controller.router.intent.emit(Intents.ROSTER, {})
 		KEY_CAPTURE:
 			var _w: String = ai_capture(entity_under_cursor())
 		KEY_HUD:
