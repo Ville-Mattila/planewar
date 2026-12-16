@@ -127,11 +127,11 @@ def compare_images(a: np.ndarray, b: np.ndarray, cfg: dict) -> dict:
 
 
 def compare_all(manifest: dict, shots: Path, adapter: str, baselines: Path = BASELINES) -> list:
-    cfg = manifest["compare"]
     base_dir = baselines / adapter_slug(adapter)
     results = []
     for s in manifest["scenes"]:
         sid = s["id"]
+        cfg = {**manifest["compare"], **s.get("compare", {})}   # per-scene override (low tier)
         shot, base = shots / f"{sid}.png", base_dir / f"{sid}.png"
         if not shot.is_file():
             results.append({"id": sid, "status": "FAIL", "reason": "no PNG rendered"})

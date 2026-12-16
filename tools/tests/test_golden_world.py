@@ -66,6 +66,18 @@ class CompareTest(unittest.TestCase):
         b[360, :] = (160, 90, 90)
         self.assertFalse(gw.compare_images(a, b, CFG)["ok"])
 
+    def test_low_tier_override_is_looser_but_still_fails_a_line(self) -> None:
+        low = [x for x in gw.load_manifest()["scenes"] if x["tier"] == "low"]
+        self.assertEqual(len(low), 3)
+        cfg = {**CFG, **low[0]["compare"]}
+        a = np.zeros((720, 1280, 3), np.uint8) + 90
+        b = a.copy()
+        b[360, :] = (160, 90, 90)
+        self.assertFalse(gw.compare_images(a, b, cfg)["ok"])
+        c = a.copy()
+        c[100:300:2, 100:200] = 200                           # 5000 px: over the limit
+        self.assertFalse(gw.compare_images(a, c, cfg)["ok"])
+
     def test_calibrated_thresholds(self) -> None:
         self.assertLessEqual(CFG["max_changed_fraction"], 1e-4)
         self.assertLessEqual(CFG["max_mean_de"], 0.05)
