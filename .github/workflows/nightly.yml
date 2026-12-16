@@ -73,7 +73,7 @@ jobs:
       - name: World goldens (12 scenes) + diff report
         run: |
           export XDG_RUNTIME_DIR=/tmp
-          xvfb-run -a -s "-screen 0 1280x720x24" python tools/golden_world.py run --godot "$(command -v godot)" --out golden-out | tee golden-out.log
+          xvfb-run -a -s "-screen 0 1280x720x24" python tools/golden_world.py run --godot "$(command -v godot)" --out golden-out --inject-tint w03_z3_high | tee golden-out.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
