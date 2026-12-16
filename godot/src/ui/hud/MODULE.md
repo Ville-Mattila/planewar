@@ -198,6 +198,23 @@ var profile: UiScale.Profile
 func set_threats(d: ThreatData) -> void; func set_hints(h: Array[TowerHint]) -> void; func set_pending(p: PendingLine) -> void
 func set_toast(t: HandoverToast) -> void; func set_beacons(p: Array[BeaconPip]) -> void; func set_badges(b: Array[PilotBadge], screen: PackedVector2Array) -> void
 func lines() -> PackedStringArray; func font_size() -> int
+class_name PipMath extends RefCounted     # UX-15; pure statics for the 2D PiP
+const PATCH_N: int; const SHADE_LO: float; const SHADE_HI: float; const REACH: float; const KIND_SHIP: int; const DOT_MASK: int; const HILL_GAIN: float; const HILL_LIMIT: float
+static func offset(focus: Vector3, p: Vector3, radius_m: float, half_px: float) -> Vector2      # north-up, +y south
+static func in_panel(off: Vector2, half: Vector2) -> bool
+static func patch_dir(focus: Vector3, x: int, y: int, n: int, radius_m: float, aspect: float = 1.0) -> Vector3; static func patch_width(n: int, aspect: float) -> int
+static func patch_image(terrain: Terrain, focus: Vector3, radius_m: float, n: int = PATCH_N, aspect: float = 1.0) -> Image   # cached terrain patch
+static func label_key(target: int) -> StringName                                                 # hud.pip.home / alert / pinned
+class_name PipSchematic extends Control   # UX-15; terrain patch + one dot per visible ship / structure, redrawn at schematic_hz
+const DOT_DU: float; const STRUCT_DU: float
+var radius_m: float; var focus: Vector3; var terrain: Terrain; var dots: int
+func set_focus(dir: Vector3) -> void; func refresh(v: SimView, team: int) -> void; func patch_size() -> Vector2i
+class_name PipView extends Control        # UX-15; 06 s5.6: the PiP panel, a SubViewport on the shared World3D or the PipSchematic
+signal tapped();  signal mode_changed(mode: int)
+const VFX_LAYER_BIT: int; const LAYERS_ALL: int; const NEAR_FLOOR_M: float
+var cam: PipCamera; var policy: PipPolicy; var terrain: Terrain; var team: int; var target_fps: int; var view_source: Callable; var fov_deg: float
+var renders: int; var last_draw_calls: int; var peak_draw_calls: int; var compact: bool; var viewport: SubViewport; var camera3d: Camera3D; var schematic: PipSchematic
+func bind(p_cam: PipCamera, p_policy: PipPolicy, p_terrain: Terrain, p_team: int) -> void;  func set_profile(p: UiScale.Profile) -> void;  func apply_policy() -> void
 ```
 
 ## Invariants
@@ -206,6 +223,7 @@ func lines() -> PackedStringArray; func font_size() -> int
 - U14: a tower hint derives from the tower def envelope in `ContentDB` (`h_rel_min`, `h_rel_max`, `target_agl_min`), never from literals: `target_agl_min > 0` -> "stay below" that AGL, else `h_rel_min > 0` -> "stay below" it, else "climb above" `h_rel_max`. `inside` is true when the ship's height above the tower is within the envelope and its AGL is at least the floor.
 - U15: badges are shown for own-team ships with `control_state == POSSESSED` flown by another player; names come from the roster the host passes, never from literals. The pending line reads `pending_order`; the toast opens only for a `POSSESS_REQUESTED` whose entity the local player pilots, lasts `toast_s` (8 s, 01 s4.4) and `accept` yields the `HANDOVER` Command (`target` entity, payload u8 requester slot, as `ControlMachine`).
 - U16: beacons come from CANISTER_DEPLOYED events of the local team only and end on CANISTER_COLLECTED; the compass pip uses `HudMath.heading_deg` and `HudMath.tape_x`. All text is a locale key (`hud.threat.*`, `hud.tower.*`, `hud.pending.*`, `hud.toast.*`, `hud.badge.*`, `hud.beacon.*`); text never below `font_du_min` (9).
+- U18: the PiP (UX-15) is a `SubViewport` of `PipPolicy.px` on the match's own `World3D` (no second world), without MSAA or positional shadows, at `lod_bias` x the main mesh LOD threshold, with a camera mask that drops layer 20 (`VFX_LAYER_BIT`: particles, trails, decals); it refreshes only when `PipPolicy.render_due`. In SCHEMATIC no 3D render is requested (`renders` stays 0). The PiP viewport's `VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME` is fed to the policy after each refresh; over `budget()` (150 PC, 60 mobile) for 30 frames in a row, the panel switches to the schematic by itself (test-enforced). The border flashes via `PipCamera.flash_lit`; a tap emits `tapped`; labels are `hud.pip.*` keys.
 
 ## Data owned
 
@@ -215,6 +233,8 @@ func lines() -> PackedStringArray; func font_size() -> int
 
 `godot/test/unit/ui/hud/test_chase_hud.gd` (UX-51: Crawler vs Dart in a LocalSimView world), `godot/test/unit/ui/test_threat_hud.gd` (U13, U14), `test_hud_social.gd` (U15, U16), `test_threat_overlay_scene.gd`; scripted views in `hud_scenario_view.gd`.
 
+`godot/test/unit/ui/hud/test_pip_view.gd` (U18: schematic maths and dots, viewport set-up, 2D fallback by draw calls and by a slow main view, tap, profile size; double `pip_mock_view.gd`).
+
 ## Open items
 - The status cluster is shown for any possessed entity (its fields read 0 for units without them).
 - `StatusMath.boost_fill(state)` deprecated by GD-46 (no caller); delete at a major version, by ADR (10 s4.1).
@@ -222,3 +242,6 @@ func lines() -> PackedStringArray; func font_size() -> int
 needs app: refresh `ThreatData`, `TowerHint.from_view` (agl from terrain), `PilotedBadges` and the pip list at their rates, feed `SimEvent`s to `HandoverToast` / `BeaconTracker`, project badge positions through the camera, submit `HandoverToast.accept`; the roster names come from the lobby.
 needs sim: `Command.handover(player, entity, to_slot)` builder (UX-19 builds the Command by hand); the `ids_near` mask for hostiles is a kind bitmask, there is no HOSTILE team mask.
 needs presentation: the world marker for a beacon (`BeaconTracker.positions`).
+
+needs presentation (UX-15): put particle, trail and decal instances on `VisualInstance3D` layer 20 (`PipView.VFX_LAYER_BIT`) so the PiP camera culls them; until then only the viewport-level savings apply.
+needs app (UX-15): `MatchUiHost` now reads `App.settings` itself; `MatchUiHost.quality` is set by `DevMatch` only (the real match scene, UX-60 / UX-54, does the same).

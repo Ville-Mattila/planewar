@@ -63,3 +63,6 @@ hud.cd.flip,FLIP,VOLTTI,6,"Cooldown ring: flip ready timer (UX-18, 06 s6.4)",Hai
 hud.cd.boost,BOOST,VAUHTI,,"Cooldown ring: boost ready timer (UX-18, 06 s6.4)",Haiku draft for owner review (06 s11).
 hud.shield,SHIELD,SUOJA,,"Core shield timer label (UX-18, GD-38 TeamStateView.CORE_SHIELD_UP)",Haiku draft for owner review (06 s11).
 hud.wreck_hook,{key}: hook wreck,{key}: kiinnitä hylky,,"Chase HUD prompt: free tow slot and a free wreck within salvage_hook_m; {key} = the DOCK binding label (UX-52, 02 s13, 06 s3.2)",Haiku draft for owner review (06 s11).
+hud.pip.home,HOME,KOTI,12,"Picture-in-picture label: the own Core is shown (UX-15, 06 s5.6)",Haiku draft for owner review (06 s11).
+hud.pip.alert,ALERT,HÄLYTYS,12,"Picture-in-picture label: the tapped alert is shown for 10 s, followed by the seconds left (UX-15)",Haiku draft for owner review (06 s11).
+hud.pip.pinned,PINNED,KIINNITETTY,12,"Picture-in-picture label: the target pinned from the selection bar is shown (UX-15)",Haiku draft for owner review (06 s11).

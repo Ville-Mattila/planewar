@@ -160,6 +160,86 @@ func test_quick_fly_without_a_ship_toasts() -> void:
 	assert_int(texts.size()).is_equal(1)
 
 
+func _alert(kind: int, p: Vector3) -> AlertItem:
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.ALERT
+	ev.a = kind
+	ev.pos = p
+	_inject(ev)
+	return _dev.ui_host.feed_view.feed.items[_dev.ui_host.feed_view.feed.items.size() - 1]
+
+
+func test_pip_hangs_top_left_over_the_feed_and_follows_the_quality_tier() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	assert_object(h.pip).is_not_null()
+	assert_vector(h.pip.position).is_equal(MatchUiHost.PIP_POS)
+	assert_float(h.feed_view.position.y).is_greater_equal(h.pip.position.y + h.pip.size.y)
+	assert_int(h.pip_policy.mode()).is_equal(PipPolicy.Mode.SCHEMATIC if _dev.quality.current.id == &"low" else PipPolicy.Mode.RENDER_3D)
+	assert_int(h.pip.target_fps).is_equal(roundi(Def.num(_dev.quality.current.raw.get("target_fps", 60))))
+	h.apply_prefs({"pip_2d": true})
+	assert_int(h.pip_policy.mode()).is_equal(PipPolicy.Mode.SCHEMATIC)
+	h.apply_prefs({"battery_saver": false, "pip_2d": false})
+	assert_bool(h.pip_policy.force_2d).is_false()
+
+
+func test_settings_pip_2d_and_battery_saver_force_the_2d_pip() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var store: SettingsStore = SettingsStore.new("user://ux15_test_settings.cfg")
+	var old: SettingsStore = App.settings
+	App.settings = store
+	assert_bool(store.set_value(&"pip_2d", true)).is_true()
+	h._on_setting(&"pip_2d")
+	assert_bool(h.pip_policy.force_2d).is_true()
+	assert_bool(store.set_value(&"pip_2d", false)).is_true()
+	assert_bool(store.set_value(&"battery_saver", true)).is_true()
+	h._on_setting(&"battery_saver")
+	assert_bool(h.pip_policy.force_2d).is_true()
+	assert_bool(store.set_value(&"battery_saver", false)).is_true()
+	h._on_setting(&"battery_saver")
+	assert_bool(h.pip_policy.force_2d).is_false()
+	App.settings = old
+	DirAccess.remove_absolute("user://ux15_test_settings.cfg")
+
+
+func test_a_chase_alert_row_opens_the_pip_on_the_alert_for_ten_seconds() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var far: Vector3 = (_core_dir() + Vector3.UP * 0.3).normalized() * Sphere.PLANET_RADIUS
+	var item: AlertItem = _alert(AlertKind.Kind.BASE_UNDER_ATTACK, far)
+	_dev.rig.tier = CameraRig.Tier.CHASE
+	var asked: Array[float] = []
+	var _c1: int = h.pip_requested.connect(func(_p: Vector3, s: float) -> void: asked.append(s))
+	h.on_jump(item)
+	assert_array(asked).is_equal([10.0])
+	assert_int(h.pip_cam.target).is_equal(PipCamera.Target.LAST_ALERT)
+	assert_float(h.pip_cam.focus_dir().distance_to(far.normalized())).is_less(0.001)
+	h.pip._process(10.5)
+	assert_int(h.pip_cam.target).is_equal(PipCamera.Target.HOME)
+
+
+func test_pip_tap_cycles_in_chase_and_jumps_the_camera_in_tactical() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var spot: Vector3 = (_core_dir() + Vector3.UP * 0.3).normalized()
+	h.pip_cam.pin(spot * Sphere.PLANET_RADIUS)
+	h.pip_cam.target = PipCamera.Target.HOME
+	_dev.rig.tier = CameraRig.Tier.CHASE
+	h.pip.tapped.emit()
+	assert_int(h.pip_cam.target).is_equal(PipCamera.Target.PINNED)
+	_dev.rig.tier = CameraRig.Tier.TACTICAL
+	h.pip.tapped.emit()
+	assert_bool(_dev.rig.is_moving()).is_true()
+	assert_float(_dev.rig.orbit.controller.d_f.distance_to(spot)).is_less(0.01)
+
+
+func test_a_p0_alert_in_the_pip_cell_flashes_its_border_and_one_elsewhere_does_not() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var home: Vector3 = _core_dir() * Sphere.PLANET_RADIUS
+	var _a: AlertItem = _alert(AlertKind.Kind.BASE_UNDER_ATTACK, (_core_dir() + Vector3.UP * 0.5).normalized() * Sphere.PLANET_RADIUS)
+	assert_bool(h.pip_cam.is_flashing()).is_false()
+	var near: AlertItem = _alert(AlertKind.Kind.BASE_UNDER_ATTACK, home)
+	assert_int(near.priority).is_less_equal(1)
+	assert_bool(h.pip_cam.is_flashing()).is_true()
+
+
 func test_moving_sun_reaches_the_bots_economy_and_the_sky_through_the_match_view() -> void:
 	var sun: DevMatch = auto_free(DevMatch.new()) as DevMatch
 	sun.auto_start = false
