@@ -63,8 +63,8 @@ const CH_EVENTS: int = 3                    # reliable, ordered
 const CHANNEL_COUNT: int = 4
 
 enum ChannelMode { RELIABLE_ORDERED, UNRELIABLE, UNRELIABLE_SEQUENCED }
-## Indexed by channel. ENet maps RELIABLE_ORDERED -> TRANSFER_MODE_RELIABLE, UNRELIABLE ->
-## TRANSFER_MODE_UNRELIABLE, UNRELIABLE_SEQUENCED -> TRANSFER_MODE_UNRELIABLE_ORDERED (04 s2.1).
+## Indexed by channel. ENetTransport (an ENetConnection host) maps RELIABLE_ORDERED -> FLAG_RELIABLE, UNRELIABLE ->
+## FLAG_UNSEQUENCED, UNRELIABLE_SEQUENCED -> no flag, i.e. unreliable sequenced (04 s2.1).
 const CHANNEL_MODE: PackedInt32Array = [0, 1, 2, 0]
 # endregion
 
