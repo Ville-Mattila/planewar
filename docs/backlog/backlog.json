@@ -4230,7 +4230,8 @@
       " R0 C1-13",
       " R0 OQ-R0-6"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; doc errata to settle in this review (folded 2026-12-16): (a) 02 s9.2 asks for home Ore Fields on an 8-12 degree slope while 07 s9 M3 caps ore cells at 10 degrees; rimewater (ART-30, #311) put them on flat mare beside the slot; pick one wording; (b) 05 s7.8 says tiers differ only in cadence, information and command rate, but R0 B.8 A-5 and 05:900 give one roster per tier (AI-26 #306, AI-28); align 05 s7.8; (c) 04 s6.2 names ENetMultiplayerPeer, NET-12 (#309) uses ENetConnection (channel numbering and the disconnect data word); align 04 s6.2"
   },
   {
     "id": "OPS-02",
@@ -4675,7 +4676,8 @@
       " R0 C1-12",
       " 04 NET-31"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here"
   },
   {
     "id": "NET-32",
@@ -5554,8 +5556,11 @@
       "R0 B.2",
       " 07 ART-30"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-187: Contested Ore is baked at lat +2, lon +22.5 (02 s9.2 as patched by ART-29; patch the rimewater cell here if PR #286 has not merged); M6 is the nearest-field rule; 07 s9.4 scatter 90 is a ceiling, ship the count that passes M10 on the estimator in force and state it in the PR; run `moonbake cover` (rise 40 m, |lat| <= 45): tools/tests/test_rimewater.py asserts rimewater > cradle, the PR reports the score against anvil's (not gated; if it exceeds anvil say so, do not re-author for it) and fills the rimewater cell of the 07 s9.4 deck-cover score row"
+    "status": "done",
+    "acceptance_append": "; R0 A-187: Contested Ore is baked at lat +2, lon +22.5 (02 s9.2 as patched by ART-29; patch the rimewater cell here if PR #286 has not merged); M6 is the nearest-field rule; 07 s9.4 scatter 90 is a ceiling, ship the count that passes M10 on the estimator in force and state it in the PR; run `moonbake cover` (rise 40 m, |lat| <= 45): tools/tests/test_rimewater.py asserts rimewater > cradle, the PR reports the score against anvil's (not gated; if it exceeds anvil say so, do not re-author for it) and fills the rimewater cell of the 07 s9.4 deck-cover score row",
+    "merged": "2026-12-16",
+    "pr": 311,
+    "notes": "rimewater map recipe and bake"
   },
   {
     "id": "ART-33",

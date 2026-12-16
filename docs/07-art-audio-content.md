@@ -670,7 +670,7 @@ Ids and characters follow 02 (R0 C3-11, Part B.2); display names Cradle / Anvil 
 | Home Ore Fields, home Cold Trap, contested field, mid traps, poles | s5.6 template | template; Ore fields in crater floors; two contested half-fields (02 s9.2), each in a crater bowl, the nearer one is the M6 midpoint field | 02 values: mid traps at lat -35 (8,000 Ice / 1.8), Midnight nodes 6,000 / 0.9, leaner Ore fields |
 | Boulder fields per wedge | 2 | 4 | 3 |
 | Intended deck-flyer cover | moderate | high | moderate-high |
-| Deck-cover score (9.5), measured | 0.246 | 0.279, >= 1.10 x Cradle | ART-30 fills; > Cradle |
+| Deck-cover score (9.5), measured | 0.246 | 0.279, >= 1.10 x Cradle | 0.252, > Cradle (anvil 0.279) |
 | Campaign use | M1, M2, M3 | M4a, M4b, M6 | M5, M8 (moving-sun rule via `rules_overrides` in M5) |
 
 `glassfield` (huge flat maria, long sight lines) is dropped from v1 and is a v1.x candidate (open question Q-ART8).
