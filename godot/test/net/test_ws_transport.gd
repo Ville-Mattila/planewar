@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
 ## NET-13: WebSocketTransport over a real ws:// loopback socket: connect, channel-byte framing, keep-alive and rtt,
+## timing: runaway guards only (R0 B.17 A-97)
 ## the 60 s / 15 s silence policy (virtual time offset), the congestion flag with a stalled receiver, close events.
 
 var _server: WebSocketTransport = null
