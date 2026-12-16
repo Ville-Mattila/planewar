@@ -3,7 +3,7 @@ extends Node3D
 ## TA-24 harness for the S-WORLD-1 z-fighting plan (03 s7.7): scenes Z1-Z5 and Z8 on the real planet renderer,
 ## moon_terrain, sky_moon, flatten sites and the near-plane schedule. Not shipped (export filters exclude test/**).
 ## User args after `--`: `--z=1|2|3|4|5|8`, `--tier=low|medium|high` (default high), `--poses=N` (poses per scene),
-## `--shot=<png>` (saves the middle pose), `--map=<id>`, `--control` (adds two coplanar plates 20 m above the
+## `--shot=<png>` (saves the middle pose, or `--shot-pose=N`), `--map=<id>`, `--control` (adds two coplanar plates 20 m above the
 ## cluster: a deliberate z-fight that the metric must flag; proves the detector, exits non-zero).
 ## Method (the pass metric of 03 s7.7, made deterministic): at each pose the renderer settles (no chunk build for
 ## SETTLE_QUIET frames), image A is captured, the camera moves PROBE_SHIFT_M sideways, image B is captured, and
@@ -28,6 +28,7 @@ var _tier: String = "high"
 var _map: String = "s_world1_r6000"
 var _poses_n: int = 6
 var _shot: String = ""
+var _shot_pose: int = -1                      ## pose index saved by --shot; -1 = the middle pose
 var _poses: Array[Transform3D] = []
 var _pose: int = 0
 var _phase: int = 0                           ## 0 settle, 1 capture A, 2 wait B, 3 capture B
@@ -95,6 +96,8 @@ func _parse_args() -> void:
 			_control = true
 		elif arg.begins_with("--shot="):
 			_shot = arg.substr(7)
+		elif arg.begins_with("--shot-pose="):
+			_shot_pose = int(arg.substr(12))
 
 
 func _config() -> PlanetTierConfig:
@@ -273,7 +276,7 @@ func _process(_delta: float) -> void:
 				_phase = 1
 		1:
 			_img_a = _grab()
-			if _pose == _poses.size() >> 1 and not _shot.is_empty():
+			if _pose == (_poses.size() >> 1 if _shot_pose < 0 else _shot_pose) and not _shot.is_empty():
 				var _e: Error = _img_a.save_png(_shot)
 			cam.global_position += cam.global_basis.x * PROBE_SHIFT_M
 			_phase = 2
