@@ -297,3 +297,25 @@ func test_refused_reliable_frame_closes_with_error_never_a_silent_gap() -> void:
 	# frames sent after the failure are no-ops: the conn is gone, nothing can be delivered out of order
 	_server.send(_s_conn, Protocol.CH_EVENTS, payload, true)
 	assert_int(_server.connection_count()).is_equal(0)
+
+
+func test_many_small_reliable_frames_close_with_error_never_a_silent_gap() -> void:
+	_open()
+	var big: PackedByteArray = PackedByteArray()
+	var _r: int = big.resize(60000)
+	var small: PackedByteArray = PackedByteArray([1, 2])
+	var sent: int = 0
+	# fill the kernel socket with large frames while the client does not poll, then send tiny CH_EVENTS frames
+	while _server.connection_count() > 0 and sent < 400:
+		_server.send(_s_conn, Protocol.CH_SNAPSHOT, big, false)
+		_server.poll()
+		_server.feed_frame(_s_conn, PackedByteArray([Protocol.CH_SNAPSHOT]))
+		sent += 1
+	var small_sent: int = 0
+	while _server.connection_count() > 0 and small_sent < 20000:
+		_server.send(_s_conn, Protocol.CH_EVENTS, small, true)
+		_server.poll()
+		_server.feed_frame(_s_conn, PackedByteArray([Protocol.CH_SNAPSHOT]))
+		small_sent += 1
+	assert_int(_server.connection_count()).is_equal(0)
+	assert_array(_s_events).is_equal(["connected", "disc%d" % Transport.DisconnectReason.ERROR])

@@ -182,6 +182,9 @@ func _new_peer() -> WebSocketMultiplayerPeer:
 	var p: WebSocketMultiplayerPeer = WebSocketMultiplayerPeer.new()
 	p.outbound_buffer_size = BUFFER_BYTES
 	p.inbound_buffer_size = BUFFER_BYTES
+	# Godot also refuses frames once the queued message COUNT reaches max_queued_packets (default 4,096), and put_packet
+	# still reports OK. Every frame is >= 1 B, so with count cap == byte cap the byte pre-check in _put is the only limit.
+	p.max_queued_packets = BUFFER_BYTES
 	return p
 
 

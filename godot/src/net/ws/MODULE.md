@@ -53,7 +53,7 @@ snapshot channel keeps its 1,200 B cap upstream.
 - W3: congestion has hysteresis (on above 64 KB or a refused `put_packet`, off below 32 KB); `congestion_changed` fires only on a flip.
 - W4: conn ids come from `conn_allocator` (or the internal counter, 1, 2, ...), never from WebSocket peer ids; a client transport's only conn is `CLIENT_CONN` when no allocator is set. `close()` reports `LOCAL_CLOSE` from the next `poll()`, the peer sees `REMOTE_CLOSE`; a failed connect reports `ERROR`.
 - W5: the server binds `DEFAULT_BIND` (loopback) unless told otherwise; TLS is never terminated here in production.
-- W6: a refused `put_packet` on reliable channel 0 or 3 closes the conn with `ERROR` (reported from the next `poll()`) instead of leaving a hole in an ordered stream; on channels 1 and 2 the frame is dropped and the conn flagged congested.
+- W6: a refused `put_packet` on reliable channel 0 or 3 closes the conn with `ERROR` (reported from the next `poll()`) instead of leaving a hole in an ordered stream (`max_queued_packets` is set to `BUFFER_BYTES` so the byte limit is the only limit: Godot's count cap refuses silently); on channels 1 and 2 the frame is dropped and the conn flagged congested.
 
 ## Test entry points
 
