@@ -182,6 +182,25 @@ func test_pip_hangs_top_left_over_the_feed_and_follows_the_quality_tier() -> voi
 	assert_bool(h.pip_policy.force_2d).is_false()
 
 
+func test_settings_pip_2d_and_battery_saver_force_the_2d_pip() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var store: SettingsStore = SettingsStore.new("user://ux15_test_settings.cfg")
+	var old: SettingsStore = App.settings
+	App.settings = store
+	assert_bool(store.set_value(&"pip_2d", true)).is_true()
+	h._on_setting(&"pip_2d")
+	assert_bool(h.pip_policy.force_2d).is_true()
+	assert_bool(store.set_value(&"pip_2d", false)).is_true()
+	assert_bool(store.set_value(&"battery_saver", true)).is_true()
+	h._on_setting(&"battery_saver")
+	assert_bool(h.pip_policy.force_2d).is_true()
+	assert_bool(store.set_value(&"battery_saver", false)).is_true()
+	h._on_setting(&"battery_saver")
+	assert_bool(h.pip_policy.force_2d).is_false()
+	App.settings = old
+	DirAccess.remove_absolute("user://ux15_test_settings.cfg")
+
+
 func test_a_chase_alert_row_opens_the_pip_on_the_alert_for_ten_seconds() -> void:
 	var h: MatchUiHost = _dev.ui_host
 	var far: Vector3 = (_core_dir() + Vector3.UP * 0.3).normalized() * Sphere.PLANET_RADIUS

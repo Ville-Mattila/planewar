@@ -3,11 +3,14 @@ class_name PipMath extends RefCounted
 ## The panel is a north-up azimuthal patch about the focus: screen +x is east, screen +y is south; `radius_m` of ground
 ## maps to half the panel height.
 
-const PATCH_N: int = 24                  ## texels per side of the cached terrain patch
+const PATCH_N: int = 40                  ## texels tall of the cached terrain patch
 const SHADE_LO: float = 0.18             ## darkest and brightest grey of the patch
 const SHADE_HI: float = 0.42
 const REACH: float = 2.1                 ## corner of a 16:9 panel in radii: the `ids_near` search reach
 const KIND_SHIP: int = 1                 ## EntityStore.K_SHIP (SimView.def_kind)
+const DOT_MASK: int = 7                  ## `ids_near` kind mask: structures (0), ships (1), ground units (2)
+const HILL_GAIN: float = 0.03            ## grey added per metre of height step toward the light (hillshade)
+const HILL_LIMIT: float = 0.2
 
 
 ## Offset in panel pixels from the panel centre of the point `p` (any length) around the unit `focus`.
@@ -56,7 +59,10 @@ static func patch_image(terrain: Terrain, focus: Vector3, radius_m: float, n: in
 	var span: float = maxf(hi - lo, 1.0)
 	for y: int in n:
 		for x: int in w:
-			var g: float = lerpf(SHADE_LO, SHADE_HI, (hs[y * w + x] - lo) / span)
+			var h: float = hs[y * w + x]
+			var lit: float = hs[maxi(y - 1, 0) * w + maxi(x - 1, 0)]   # light from the north-west
+			var g: float = lerpf(SHADE_LO, SHADE_HI, (h - lo) / span) + clampf((h - lit) * HILL_GAIN, -HILL_LIMIT, HILL_LIMIT)
+			g = clampf(g, 0.0, 1.0)
 			img.set_pixel(x, y, Color(g, g, g * 1.1, 1.0))
 	return img
 

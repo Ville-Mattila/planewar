@@ -190,6 +190,13 @@ func _build_pip(hud_root: Control) -> void:
 	if quality != null:
 		var _q: int = quality.tier_changed.connect(_on_quality)
 	_apply_pip_tier()
+	if App.settings != null:   # 06 s9.3: pip_2d / battery_saver, now and on every change
+		apply_prefs(App.settings.snapshot())
+		var _s: int = App.settings.changed.connect(_on_setting)
+
+
+func _on_setting(_key: StringName) -> void:
+	apply_prefs(App.settings.snapshot())
 
 
 func _configure_pip(tuning: CameraTuning) -> void:

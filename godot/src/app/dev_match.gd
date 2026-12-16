@@ -120,7 +120,8 @@ func _build_view() -> void:
 	orbit.core_dir = core_dir
 	add_child(orbit)
 	orbit.bind(controller.router)
-	orbit.controller.set_focus(core_dir, _tangent(core_dir), opts.altitude_m)
+	var at: Vector3 = core_dir.rotated(Vector3.UP, deg_to_rad(opts.focus_deg))
+	orbit.controller.set_focus(at, _tangent(at), opts.altitude_m)
 	rig = CameraRig.new()
 	add_child(rig)
 	rig.bind(controller, orbit, camera, _content)   # owns the Chase driver and the UX-14 player; stepped by MatchView's camera_hook (03 s10.2 order)

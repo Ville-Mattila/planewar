@@ -199,7 +199,7 @@ func set_threats(d: ThreatData) -> void; func set_hints(h: Array[TowerHint]) -> 
 func set_toast(t: HandoverToast) -> void; func set_beacons(p: Array[BeaconPip]) -> void; func set_badges(b: Array[PilotBadge], screen: PackedVector2Array) -> void
 func lines() -> PackedStringArray; func font_size() -> int
 class_name PipMath extends RefCounted     # UX-15; pure statics for the 2D PiP
-const PATCH_N: int; const SHADE_LO: float; const SHADE_HI: float; const REACH: float; const KIND_SHIP: int
+const PATCH_N: int; const SHADE_LO: float; const SHADE_HI: float; const REACH: float; const KIND_SHIP: int; const DOT_MASK: int; const HILL_GAIN: float; const HILL_LIMIT: float
 static func offset(focus: Vector3, p: Vector3, radius_m: float, half_px: float) -> Vector2      # north-up, +y south
 static func in_panel(off: Vector2, half: Vector2) -> bool
 static func patch_dir(focus: Vector3, x: int, y: int, n: int, radius_m: float, aspect: float = 1.0) -> Vector3; static func patch_width(n: int, aspect: float) -> int
@@ -208,7 +208,7 @@ static func label_key(target: int) -> StringName                                
 class_name PipSchematic extends Control   # UX-15; terrain patch + one dot per visible ship / structure, redrawn at schematic_hz
 const DOT_DU: float; const STRUCT_DU: float
 var radius_m: float; var focus: Vector3; var terrain: Terrain; var dots: int
-func set_focus(dir: Vector3) -> void; func refresh(v: SimView, team: int) -> void
+func set_focus(dir: Vector3) -> void; func refresh(v: SimView, team: int) -> void; func patch_size() -> Vector2i
 class_name PipView extends Control        # UX-15; 06 s5.6: the PiP panel, a SubViewport on the shared World3D or the PipSchematic
 signal tapped();  signal mode_changed(mode: int)
 const VFX_LAYER_BIT: int; const LAYERS_ALL: int; const NEAR_FLOOR_M: float
@@ -244,4 +244,4 @@ needs sim: `Command.handover(player, entity, to_slot)` builder (UX-19 builds the
 needs presentation: the world marker for a beacon (`BeaconTracker.positions`).
 
 needs presentation (UX-15): put particle, trail and decal instances on `VisualInstance3D` layer 20 (`PipView.VFX_LAYER_BIT`) so the PiP camera culls them; until then only the viewport-level savings apply.
-needs app (UX-15): feed `pip_2d` / `battery_saver` from the settings snapshot into `MatchUiHost.apply_prefs`; `MatchUiHost.quality` is set by `DevMatch` only (the real match scene, UX-60 / UX-54, does the same).
+needs app (UX-15): `MatchUiHost` now reads `App.settings` itself; `MatchUiHost.quality` is set by `DevMatch` only (the real match scene, UX-60 / UX-54, does the same).

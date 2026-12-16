@@ -4,7 +4,7 @@ class_name PipSchematic extends Control
 ## render. Ally dots use `UiTokens.RELATION_ALLY`, others `RELATION_ENEMY`, structures draw larger; read through `SimView`.
 
 const DOT_DU: float = 2.0
-const STRUCT_DU: float = 3.0
+const STRUCT_DU: float = 3.0              ## half side of a structure square
 
 var radius_m: float = 1500.0
 var focus: Vector3 = Vector3.RIGHT
@@ -35,16 +35,20 @@ func set_focus(dir: Vector3) -> void:
 	queue_redraw()
 
 
+## Size in texels of the cached terrain patch (0 x 0 before the first `set_focus`); `_draw` stretches it over the whole panel.
+func patch_size() -> Vector2i:
+	return Vector2i(_tex.get_width(), _tex.get_height()) if _tex != null else Vector2i.ZERO
+
+
 ## Re-collects the dots for `team` (the viewer's team) from `v` and redraws.
 func refresh(v: SimView, team: int) -> void:
 	_xy.clear()
 	_col.clear()
 	_big.clear()
 	if v != null:
-		var mask: int = int(HudMath.param("threat_mask")) | int(HudMath.param("tower_mask"))
 		var half: Vector2 = size * 0.5
 		var p: Vector3 = focus * Sphere.PLANET_RADIUS
-		for id: int in v.ids_near(p, radius_m * PipMath.REACH, mask):
+		for id: int in v.ids_near(p, radius_m * PipMath.REACH, PipMath.DOT_MASK):
 			if not v.alive(id) or not v.visible_to(team, id):
 				continue
 			var off: Vector2 = PipMath.offset(focus, v.pos(id), radius_m, half.y)
@@ -65,6 +69,9 @@ func _draw() -> void:
 		draw_rect(rect, UiTokens.UI_BG_1)
 	var c: Vector2 = size * 0.5
 	for i: int in _xy.size():
-		draw_circle(c + _xy[i], STRUCT_DU if _big[i] != 0 else DOT_DU, _col[i])
+		if _big[i] != 0:
+			draw_rect(Rect2(c + _xy[i] - Vector2.ONE * STRUCT_DU, Vector2.ONE * STRUCT_DU * 2.0), _col[i])   # structures: squares
+		else:
+			draw_circle(c + _xy[i], DOT_DU, _col[i])
 	draw_line(c - Vector2(4.0, 0.0), c + Vector2(4.0, 0.0), UiTokens.UI_TEXT_DIM, 1.0)
 	draw_line(c - Vector2(0.0, 4.0), c + Vector2(0.0, 4.0), UiTokens.UI_TEXT_DIM, 1.0)

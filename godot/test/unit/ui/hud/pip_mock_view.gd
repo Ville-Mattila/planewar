@@ -5,6 +5,7 @@ var _pos: Dictionary = {}
 var _team: Dictionary = {}
 var _kind: Dictionary = {}
 var hidden: Dictionary = {}
+var last_mask: int = 0
 
 
 func add(id: int, team_id: int, kind: int, p: Vector3) -> void:
@@ -33,7 +34,8 @@ func visible_to(_team_id: int, id: int) -> bool:
 	return not hidden.has(id)
 
 
-func ids_near(p: Vector3, radius: float, _mask: int) -> PackedInt32Array:
+func ids_near(p: Vector3, radius: float, mask: int) -> PackedInt32Array:
+	last_mask = mask
 	var out: PackedInt32Array = PackedInt32Array()
 	for id: int in _pos:
 		if (_pos[id] as Vector3).distance_to(p) <= radius:

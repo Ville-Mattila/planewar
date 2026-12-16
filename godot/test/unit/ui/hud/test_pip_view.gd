@@ -151,3 +151,25 @@ func test_schematic_draws_a_dot_per_visible_ship_and_structure_in_the_panel() ->
 	mv.hidden[2] = true                                                                                # not visible to team 0
 	v.schematic.refresh(mv, 0)
 	assert_int(v.schematic.dots).is_equal(2)
+	assert_int(mv.last_mask & (1 << 0)).is_not_equal(0)   # structures (EntityStore kind 0) are asked for
+	assert_int(mv.last_mask & (1 << PipMath.KIND_SHIP)).is_not_equal(0)
+
+
+func test_schematic_patch_fills_the_whole_panel_with_the_panel_aspect_and_shows_relief() -> void:
+	var v: PipView = _view(&"low")
+	v.size = Vector2(320.0, 180.0)
+	v.schematic.size = Vector2(320.0, 180.0)
+	v.schematic.set_focus(Vector3.RIGHT)
+	var ps: Vector2i = v.schematic.patch_size()
+	assert_float(float(ps.x) / float(ps.y)).is_equal_approx(320.0 / 180.0, 0.03)
+	var terrain: Terrain = Terrain.new()
+	assert_int(terrain.load_map("res://content/maps/cradle")).is_equal(OK)
+	var img: Image = PipMath.patch_image(terrain, Vector3.RIGHT, 1500.0, PipMath.PATCH_N, 320.0 / 180.0)
+	assert_int(img.get_width()).is_equal(PipMath.patch_width(PipMath.PATCH_N, 320.0 / 180.0))
+	var lo: float = 1.0
+	var hi: float = 0.0
+	for y: int in img.get_height():
+		for x: int in img.get_width():
+			lo = minf(lo, img.get_pixel(x, y).r)
+			hi = maxf(hi, img.get_pixel(x, y).r)
+	assert_float(hi - lo).is_greater(0.05)   # relief shows, the patch is not one flat grey

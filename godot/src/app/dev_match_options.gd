@@ -3,7 +3,7 @@ class_name DevMatchOptions extends RefCounted
 ## --bots=3 --difficulty=normal --seed=7`). Flags: `--map`, `--bots` (0..7, slots spread over the map's start slots),
 ## `--difficulty` (bot_profiles tier id), `--seed`, `--hud=0` (clean footage: HudRoot hidden), `--warp=<ticks>` (sim ticks
 ## run before the first frame), `--possess=dart|crawler` (possess the first own one as soon as it exists), `--alt=<m>`
-## (orbit altitude), `--sun=<s>` (moving sun), `--stage=1` (screenshot staging), `--reduced=1` (06 s10 reduced motion: view effects and camera), `--frames=<n>` / `--seconds=<s>` (print the frame p50 / p95 and quit), `--pip2d=1` (2D PiP), `--shot=<png>` (saved at the end).
+## (orbit altitude), `--sun=<s>` (moving sun), `--stage=1` (screenshot staging), `--reduced=1` (06 s10 reduced motion: view effects and camera), `--frames=<n>` / `--seconds=<s>` (print the frame p50 / p95 and quit), `--focus=<deg>` (camera away from the Core), `--pip2d=1` (2D PiP), `--shot=<png>` (saved at the end).
 
 const BOT_SLOTS: Array[int] = [4, 2, 6, 1, 5, 3, 7]   ## spread around the cradle ring, opposite of slot 0 first
 const LOCAL_SLOT: int = 0
@@ -23,6 +23,7 @@ var altitude_m: float = OrbitController.HOME_ALTITUDE
 var frames: int = 0
 var seconds: float = 0.0
 var shot_path: String = ""
+var focus_deg: float = 0.0   ## `--focus=<deg>`: the orbit camera starts this many degrees of longitude away from the Core (PiP screenshots)
 var pip_2d: bool = false   ## `--pip2d=1`: the 2D schematic PiP (the `pip_2d` setting, UX-15)
 
 
@@ -58,6 +59,8 @@ static func parse(args: PackedStringArray) -> DevMatchOptions:
 				o.frames = maxi(0, int(v))
 			"seconds":
 				o.seconds = maxf(0.0, float(v))
+			"focus":
+				o.focus_deg = float(v)
 			"pip2d":
 				o.pip_2d = v != "0"
 			"shot":
