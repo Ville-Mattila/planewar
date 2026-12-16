@@ -189,5 +189,10 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 	var em: EconomyManager = EconomyManager.new(ep, c, sites, cb.planner(), bp, c.rules.tick_hz)
 	em.set_production(ProductionManager.new(pp, ep.roster_queue_max, ep.reject_cool_ticks))
 	cb.set_economy(em)
+	var gp: GovernorParams = GovernorParams.from_content(c, bp)
+	if gp == null:
+		return _fail("bot_profiles.json: a tier row lacks max_commands_per_min / max_commands_per_think, or opening_book.dedupe_s is not positive")
+	cb.set_governor(CommandGovernor.new(gp))
+	d.bind_profiles(c)
 	d.set_brain(BOT_CLASS, cb, true)
 	return true

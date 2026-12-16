@@ -2,16 +2,18 @@ class_name CommanderBrain extends AiBrain
 ## The Commander bot's think (05 s7.2-7.3; AI-23: the opening book; the reactive managers follow in AI-25..AI-27): one
 ## instance serves every bot slot of a session (`AiDriver.set_brain(cls, brain, true)` + `schedule_bot`). On the slot's
 ## staggered tick it reads the team's `Perception` (never an entity the team does not see), fills a `BookContext`, and runs
-## the slot's `BookRun` for at most the tier's command cap (05 s7.8; `CommandGovernor`, AI-28, replaces the stand-in).
+## the slot's `BookRun` for at most the tier's command cap (05 s7.8: the `CommandGovernor`'s grant, AI-28; without one the
+## `opening_book` block's `cmds_per_think` stands in, the unit tests' kits).
 ## The book of a slot is picked once, by weighted draw among its doctrine's books on the driver's AI RNG. S4 state: the
 ## slots, their book ids and runs (`serialize`).
 
-const FORMAT: int = 3                  ## AI-27: the military section after the runs; AI-25: the economy section after it (FORMAT 1, 2 refused)
+const FORMAT: int = 4                  ## AI-27: the military section after the runs; AI-25: the economy section after it; AI-28: the governor section last (FORMAT 1-3 refused)
 
 var st_thinks: int = 0
 var host: CommanderHost                ## the actions and their counters (`st_*`)
 var military: MilitaryManager = null   ## AI-27: squads, raids, sieges (05 s7.6); null: the book only
 var economy: EconomyManager = null     ## AI-25: the reactive economy after the hand-over (05 s7.5); null: none
+var governor: CommandGovernor = null   ## AI-28: the command gate (05 s7.8); null: the stand-in cap per think, no rate cap
 
 var _c: ContentSet
 var _p: BookParams
@@ -51,6 +53,12 @@ func set_economy(e: EconomyManager) -> void:
 		_planner.solar_min = e.prm.solar_min_factor
 	host.power_low = e.prm.power_low if e != null else 0.0
 	host.power_stop = e.prm.power_stop if e != null else 0.0
+
+
+## AI-28: the gate every command of every slot passes (rate, dedupe, human lock); `host.governor` is the same object.
+func set_governor(g: CommandGovernor) -> void:
+	governor = g
+	host.governor = g
 
 
 ## The planner the book and the reactive rules share (AI-25: the economy manager is built on it).
@@ -99,7 +107,8 @@ func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink
 		_planner.enemy_hint = _enemy_hint(perc, view, slot, _teams[i])
 		_planner.sun_dir = economy.sun_at(tick) if economy != null else Vector3.ZERO
 	_fill(perc, view, _teams[i], tick)
-	var cap: int = _p.cmds_per_think[clampi(tier, 0, _p.cmds_per_think.size() - 1)]
+	var cap: int = governor.grant(slot, tier, tick) if governor != null else _p.cmds_per_think[clampi(tier, 0, _p.cmds_per_think.size() - 1)]
+	host.tier = tier
 	host.bind_think(view, sink, perc, slot, tick, cap, _ctx.have_done)
 	if not run.done:
 		var _n: int = run.book.think(run, _ctx, host, tick, _hz, _p, cap)
@@ -210,6 +219,9 @@ func serialize() -> PackedByteArray:
 	var eb: PackedByteArray = economy.serialize() if economy != null else PackedByteArray()
 	b.put_u32(eb.size())
 	var _x: Error = b.put_data(eb)
+	var gb: PackedByteArray = governor.serialize() if governor != null else PackedByteArray()
+	b.put_u32(gb.size())
+	var _g: Error = b.put_data(gb)
 	return b.data_array
 
 
@@ -221,7 +233,8 @@ func deserialize(bytes: PackedByteArray) -> bool:
 	_runs.clear()
 	if bytes.is_empty():
 		var ok_e: bool = economy == null or economy.deserialize(bytes)
-		return (military == null or military.deserialize(bytes)) and ok_e
+		var ok_g: bool = governor == null or governor.deserialize(bytes)
+		return (military == null or military.deserialize(bytes)) and ok_e and ok_g
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.data_array = bytes
 	if b.get_available_bytes() < 5 or b.get_u8() != FORMAT:
@@ -244,7 +257,7 @@ func deserialize(bytes: PackedByteArray) -> bool:
 		var _a: bool = _slots.push_back(slot)
 		var _t: bool = _teams.push_back(team)
 		_runs.append(run)
-	return _military_from(b) and _economy_from(b)
+	return _military_from(b) and _economy_from(b) and _governor_from(b)
 
 
 # AI-27: the military section (u32 length + bytes); a brain without a manager accepts only an empty section.
@@ -273,6 +286,19 @@ func _economy_from(b: StreamPeerBuffer) -> bool:
 	return economy.deserialize(eb) or _fail()
 
 
+# AI-28: the governor section (u32 length + bytes), the same rule.
+func _governor_from(b: StreamPeerBuffer) -> bool:
+	if b.get_available_bytes() < 4:
+		return _fail()
+	var len_g: int = b.get_u32()
+	if b.get_available_bytes() != len_g:
+		return _fail()
+	var gb: PackedByteArray = b.get_data(len_g)[1] if len_g > 0 else PackedByteArray()
+	if governor == null:
+		return len_g == 0 or _fail()
+	return governor.deserialize(gb) or _fail()
+
+
 # The run in `rb`: its book is the session book whose id the bytes name.
 func _run_from(rb: PackedByteArray) -> BookRun:
 	if rb.size() < 8:
@@ -296,4 +322,6 @@ func _fail() -> bool:
 		var _r: bool = military.deserialize(PackedByteArray())
 	if economy != null:
 		var _e: bool = economy.deserialize(PackedByteArray())
+	if governor != null:
+		var _g: bool = governor.deserialize(PackedByteArray())
 	return false

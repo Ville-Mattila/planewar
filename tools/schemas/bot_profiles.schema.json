@@ -129,6 +129,11 @@
           "minItems": 4,
           "maxItems": 4
         },
+        "dedupe_s": {
+          "$comment": "AI-28 (05 s7.8 CommandGovernor): a repeat of an accepted ORDER / BUILD / SET_RALLY inside this long is dropped",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "book_end_s": {
           "type": "number",
           "minimum": 0
@@ -216,7 +221,8 @@
         "move_agl_m",
         "presence_slack_cells",
         "scan_cap",
-        "cmds_per_think"
+        "cmds_per_think",
+        "dedupe_s"
       ],
       "$comment": "05 s7.3 / s7.8: BookParams keys (sim_ai/commander/book_params.gd)"
     },
