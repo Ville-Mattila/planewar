@@ -1,17 +1,17 @@
 # server - MODULE.md
 
-Contract for `godot/src/server/**`, v0.2 (NET-14 `ClientLink`, NET-15 `ServerSession`). Source of truth: 04 s2.2, s7, s8, s11
+Contract for `godot/src/server/**`, v0.2 (NET-14 `ClientLink`, NET-15 `ServerSession`, NET-16 `ProtocolValidator`). Source of truth: 04 s2.2, s7, s8, s11
 and R0 C2-04 / C2-12 / C2-27, B.19 A-101, B.32 A-156. NET-38 writes the final contract and appends to this file. A change to "Public API" or
 "Invariants" is a contract change: contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines.
 
 | Field | Value |
 |---|---|
-| Responsibility | The authoritative match process: per-client links (handshake, state machine, queues, rate limits, strikes), the `ServerSession.tick()` loop of 04 s7 with its `TickBudget`, the `SimView` -> `SnapshotFrame` adapter, the headless entry `main.gd` and its flags; later `ProtocolValidator`, `MatchConfig`, FleetAgent. It owns no sim rules: game legality stays in `SimWorld.apply_command`. |
+| Responsibility | The authoritative match process: per-client links (handshake, state machine, queues, rate limits, strikes), the `ServerSession.tick()` loop of 04 s7 with its `TickBudget`, the `SimView` -> `SnapshotFrame` adapter, the headless entry `main.gd` and its flags; `ProtocolValidator` (NET-16); later `MatchConfig`, FleetAgent. It owns no sim rules: game legality stays in `SimWorld.apply_command`. |
 | Lane owner tier | Sonnet for links and validators; Opus for `ServerSession.tick()` and handoff flows (NET-15, NET-19) |
 | May depend on | `core`, `content`, `sim`, `sim_ai`, `net`, `platform` (`tools/deps.json`) |
 | Must never touch | `presentation`, `ui`, `input`, `camera`, `app`; Nodes anywhere but `main.gd`; `await`; `Thread` (web is single-threaded, 03 s11; only `app/offline_host.gd` may tick a session on a Thread) |
 | Autoloads used | None in link code; `Log` in `ServerSession.add_bot`, `ServerFeed` (a refused KEYFRAME) and `main.gd`, never per packet or entity |
-| Status | `ClientLink`, `TokenBucket`, `LinkLimits`, `HelloMsg` (NET-14); `ServerSession`, `ServerIngress`, `ServerFeed`, `ServerPeer`, `FrameFiller`, `ShotHarvest`, `TickBudget`, `ServerFlags`, `ServerMain` (NET-15); everything else planned |
+| Status | `ClientLink`, `TokenBucket`, `LinkLimits`, `HelloMsg` (NET-14); `ServerSession`, `ServerIngress`, `ServerFeed`, `ServerPeer`, `FrameFiller`, `ShotHarvest`, `TickBudget`, `ServerFlags`, `ServerMain` (NET-15); `ProtocolValidator`, `GhostMemory` (NET-16); everything else planned |
 
 ## Public API
 
@@ -93,6 +93,7 @@ func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: 
 func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.schedule_bot until AiDriver.add_bot exists (R0 A-181); bad slot / difficulty: Log.error, no change
 func claim_seat(p: ServerPeer) -> int                 # first free human seat or NO_SEAT (ServerIngress)
 func tick() -> void
+func validator() -> ProtocolValidator                 # built on first use (NET-16)
 # `_init` / `add_transport` supersede 01 s9.4 (R0 A-180)
 
 class_name ServerIngress extends RefCounted           # server/server_ingress.gd: steps 2-3, static
@@ -133,6 +134,24 @@ class_name ShotHarvest extends RefCounted             # server/shot_harvest.gd: 
 const KIND_BITS: int; const STRAIGHT_KINDS: int
 var buffer: ShotBuffer
 func harvest(world: SimWorld, tick: int) -> void
+
+class_name ProtocolValidator extends RefCounted       # server/protocol_validator.gd: the 04 s11.3 table, before apply_command (NET-16)
+const TICK_PAST: int; const TICK_FUTURE: int; const PAYLOAD_MAX: int; const BUILD_BYTES: int; const SLOTS: int   # 90; 30; 256; 7; 8
+const NO_ENTITY: int; const POLICY_OFF: StringName; const POLICY_ECONOMY: StringName
+var adjutant_policy: StringName; var ranked: bool; var debug_commands: bool   # V-ADJ / V-DBG inputs; NET-22 sets them from MatchConfig
+var ghosts: GhostMemory; var order_rules: OrderRules                          # V-ORD: ghost contacts; order_rules.json classes
+var strikes: int; var detail: int; var checked: int; var rejected: int; var struck: int   # strikes / detail: of the latest check
+func _init(world: SimWorld, content: ContentSet) -> void
+func check(cmd: Command, slot: int, team: int, server_tick: int, phase: int, local: bool = false) -> int   # CommandResult.Code; ACCEPTED -> sim
+func input_strikes(slot: int, buffer: InputBuffer) -> int    # V-INP: new strikes (1 per 100 bad INPUT packets) since the last call
+func observe(server_tick: int, teams: PackedInt32Array) -> void   # ghost sampling, every GhostMemory.PERIOD_TICKS
+
+class_name GhostMemory extends RefCounted             # server/ghost_memory.gd: last-known enemy contacts per team (V-ORD ghost rule)
+const PERIOD_TICKS: int; const TEAMS: int             # 15; 8
+var timeout_ticks: int; var period: int              # order_rules.json ghost_timeout_s * tick_hz
+func _init(ghost_timeout_s: float, tick_hz: int) -> void
+func observe(view: SimView, teams: PackedInt32Array, tick: int) -> void;  func note(team: int, id: int, tick: int) -> void
+func is_fresh(team: int, id: int, tick: int) -> bool
 ```
 
 ## Invariants
@@ -189,6 +208,21 @@ ServerSession (NET-15; tests in parentheses):
    CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; a non-PLAYER role or no free seat -> MATCH_FULL; else WELCOME with the
    first free human seat.
 
+ProtocolValidator (NET-16; `test_protocol_validator.gd`, `test_protocol_validator_link.gd`):
+1. V1: `check` runs in `ServerIngress._command` before `apply_command`; only ACCEPTED reaches the sim, its `strikes` go to
+   `ClientLink.add_strike`, and a REJECTED_PLACEMENT from the sim still carries `Build.Reject` in COMMAND_RESULT.detail (no strike).
+2. V2: strike rows: V-ANY (wrong player, tick outside [tick - 90, tick + 30], PILOT_INPUT as COMMAND, payload > 256 B), layout
+   errors of ORDER / BUILD / SET_ADJUTANT / SURRENDER, a foreign-team target (V-OWN, V-POS, V-REQ), a foreign unit in an ORDER,
+   a class-illegal or reserved order kind, a point outside [RELIEF_MIN, CEILING_HARD], a forged HANDOVER, DEBUG on a remote link.
+   Never struck: wrong phase, dead ids, teammate cancel of a connected owner's item, stale ghosts, queue overflow, placement
+   rejections, V-ADJ policy refusals, an expired request.
+3. V3: owner-only cancel: CANCEL_BUILD by `SimView.owner`, CANCEL_PRODUCE by `Production.queuer`; a teammate only when that
+   player is disconnected, eliminated or a bot (R0 C3-08). V-ORD kinds come from `order_rules.json` through `OrderRules`
+   (towers ATTACK / HOLD / GUARD); ATTACK needs a visible target or a `GhostMemory` contact < `ghost_timeout_s` old.
+4. V4: the queue bound is `economy.queue_max` (5) after adding; the request TTL is `rules.request_ttl_s` (10 s); both from defs.
+5. V5: V-INP: reserved bytes 5-6 / `tick_lo` / epoch faults are `InputBuffer` rejections; `input_strikes` forwards one strike per
+   100 of them to the link. Possessable class, spectator status, caps, cost and tech stay with the sim.
+
 ## Data owned
 
 Per-link token buckets, the 60 s strike journal, and the command / control / input queues (bounded: `control_queue_max`
@@ -225,7 +259,8 @@ with the same bytes (5.3 ms with the S5 barrel call on every row).
 NET-15: `test_server_session.gd` (join order META -> KEYFRAME -> TEAM_DETAIL(FULL) with no hold, ROSTER_REPAIR, AI only in
 step + add_bot, phase timings, refusals, replay PROJECTILES), `test_server_session_join.gd` (anchored late joiner at every
 join phase: A-101 order, single META / POSSESSED, rosters in step, hint kept), `test_server_session_pilot.gd` (slewed Crawler, boost cycle),
-`test_server_session_canonical.gd` (8 clients, canonical scene, bytes), `test_tick_budget.gd`, `test_server_flags.gd`
+`test_server_session_canonical.gd` (8 clients, canonical scene, bytes), `test_tick_budget.gd`, `test_server_flags.gd`, NET-16: `test_protocol_validator.gd` (a positive and a negative case per row),
+`test_protocol_validator_link.gd` (placement detail, 20-strike kick, INPUT strikes)
 (+ main.tscn); helpers `server_rig.gd` (ServerRig), `server_canon.gd` (ServerCanon); bench `test/perf/bench_server_session.tscn`.
 
 ## How to add X (recipes for the cheapest tier)
@@ -240,7 +275,7 @@ extend the S4 order test if it is on channel 3.
 
 - needs AI-28: `AiDriver.add_bot(slot, profile_id)` (05:106, R0 A-181). needs NET-22: forward `add_bot` to it and delete
   `_BOT_TIERS`. needs NET-20: `LinkLimits.kick_ban_ms` (REFUSE(RATE_LIMIT) for a kicked peer reconnecting, server I6).
-- needs NET-16: `ProtocolValidator.check` before `apply_command` in `ServerIngress._command`. needs NET-19: POSSESS_ACK
+- needs NET-22: set `validator().adjutant_policy` / `ranked` from MatchConfig (defaults are permissive: the sim still refuses). needs NET-19: POSSESS_ACK
   (carries the epoch; tests read `epoch_of`), RELEASED, LINK_BRIDGE from `InputBuffer.bridge`. needs NET-20: reconnect
   (the WELCOME secret is random and unused). needs NET-22: SessionPhase lifecycle, MatchConfig seats, content / map hash,
   names. needs NET-26: spectators (refused MATCH_FULL today). needs NET-39: TEAM_DETAIL factory / order / pad / supply /

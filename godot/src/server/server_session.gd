@@ -51,6 +51,7 @@ var _by_key: Dictionary[int, ServerPeer] = {}
 var _clock: LocalClock = null
 var _last_tick: int = -1
 var _match_slots: PackedInt32Array = PackedInt32Array()
+var _validator: ProtocolValidator = null
 
 
 ## `ai` (null: a bare AiDriver) is attached to `world` here, once (04 s7, R0 C2-04).
@@ -68,6 +69,13 @@ func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, de
 
 func world() -> SimWorld:
 	return _world
+
+
+## The 04 s11.3 ProtocolValidator (built on first use: the world's map is loaded by then).
+func validator() -> ProtocolValidator:
+	if _validator == null:
+		_validator = ProtocolValidator.new(_world, _content)
+	return _validator
 
 
 func ai() -> AiDriver:
@@ -199,6 +207,8 @@ func _lifecycle(events: Array[SimEvent]) -> void:
 
 
 func _housekeeping(now: int) -> void:
+	if _last_tick % GhostMemory.PERIOD_TICKS == 0:
+		_validator_observe()
 	var k: int = 0
 	while k < _peers.size():
 		var p: ServerPeer = _peers[k]
@@ -256,3 +266,14 @@ func _on_packet(conn: int, channel: int, bytes: PackedByteArray, ti: int) -> voi
 	var p: ServerPeer = _by_key.get((ti << TRANSPORT_SHIFT) | conn)
 	if p != null:
 		var _v: ClientLink.Verdict = p.link.on_packet(channel, bytes, now_ms())
+
+
+## Ghost memory (V-ORD): what every seated team sees, sampled every GhostMemory.PERIOD_TICKS.
+func _validator_observe() -> void:
+	var teams: PackedInt32Array = PackedInt32Array()
+	var view: SimView = _world.view()
+	for slot: int in _match_slots:
+		var ps: PlayerStateView = view.player_state(slot)
+		if ps != null and not ps.unknown and not teams.has(ps.team):
+			var _a: bool = teams.push_back(ps.team)
+	validator().observe(_last_tick, teams)

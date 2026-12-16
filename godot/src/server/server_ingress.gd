@@ -23,7 +23,7 @@ static func pump_link(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -
 	var cmds: Array[Command] = link.take_commands()
 	var seqs: PackedInt32Array = link.taken_seqs
 	for i: int in cmds.size():
-		_command(s, p, cmds[i], seqs[i])
+		_command(s, p, cmds[i], seqs[i], now_ms)
 
 
 static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> void:
@@ -92,19 +92,24 @@ static func _control(p: ServerPeer, b: PackedByteArray, tick: int) -> void:
 				p.link.on_transport_closed()
 
 
-## One COMMAND: PILOT_INPUT never travels as a COMMAND (INPUT only) and nothing applies before the peer plays. Replies
-## COMMAND_RESULT for POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER and for every rejection (04 s7 step 2).
-static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int) -> void:
+## One COMMAND: PILOT_INPUT never travels as a COMMAND (INPUT only) and nothing applies before the peer plays. The
+## ProtocolValidator (04 s11.3) runs first and adds its strikes to the link; only an ACCEPTED verdict reaches
+## `SimWorld.apply_command`. Replies COMMAND_RESULT for POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER and for every rejection
+## (04 s7 step 2); a placement rejection carries the `Build.Reject` in `detail`.
+static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, now_ms: int) -> void:
 	var code: int = CommandResult.Code.ACCEPTED
 	var detail: int = 0
-	if p.link.state != ClientLink.State.PLAYING or s.phase != Protocol.SessionPhase.PLAYING:
+	if p.link.state != ClientLink.State.PLAYING:
 		code = CommandResult.Code.REJECTED_PHASE
-	elif cmd.kind == Command.Kind.PILOT_INPUT:
-		code = CommandResult.Code.REJECTED_MALFORMED
 	else:
-		var res: CommandResult = s.world().apply_command(cmd)
-		code = res.code
-		detail = res.reject if code == CommandResult.Code.REJECTED_PLACEMENT else 0
+		var v: ProtocolValidator = s.validator()
+		code = v.check(cmd, p.link.slot, p.link.team, s.world().tick(), s.phase, p.link.direct_view)
+		if v.strikes > 0:
+			p.link.add_strike(v.strikes, now_ms)
+		if code == CommandResult.Code.ACCEPTED:
+			var res: CommandResult = s.world().apply_command(cmd)
+			code = res.code
+			detail = res.reject if code == CommandResult.Code.REJECTED_PLACEMENT else 0
 	if code == CommandResult.Code.ACCEPTED:
 		s.commands_applied += 1
 	else:
@@ -132,3 +137,6 @@ static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: 
 	if playing and own != EntityId.NULL_ID and s.phase == Protocol.SessionPhase.PLAYING:
 		var input: PilotInput = p.inputs.take(sim_tick)
 		var _r: CommandResult = s.world().apply_command(Command.pilot(p.link.slot, sim_tick, input))
+	var bad: int = s.validator().input_strikes(p.link.slot, p.inputs)
+	if bad > 0:
+		p.link.add_strike(bad, now_ms)
