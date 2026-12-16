@@ -190,6 +190,7 @@ def main() -> int:
     ap.add_argument("--shots", type=Path)
     ap.add_argument("--adapter", default="")
     ap.add_argument("--only", nargs="*", default=[])
+    ap.add_argument("--inject-tint", default="", help="CI proof of the gate: raise the red channel of this scene's PNG by 12 before comparing")
     ap.add_argument("--manifest", type=Path, default=MANIFEST)
     ap.add_argument("--baselines", type=Path, default=BASELINES)
     a = ap.parse_args()
@@ -211,6 +212,11 @@ def main() -> int:
             shutil.copy(shots / f"{s['id']}.png", dest / f"{s['id']}.png")
         print(f"baselines written to {dest}")
         return 0
+    if a.inject_tint:
+        png = shots / f"{a.inject_tint}.png"
+        img = read_png(png).astype(np.int32)
+        img[..., 0] = np.clip(img[..., 0] + 12, 0, 255)
+        write_png(png, img.astype(np.uint8))
     results = compare_all(manifest, shots, adapter, a.baselines)
     if a.only:
         results = [r for r in results if r["id"] in a.only]
