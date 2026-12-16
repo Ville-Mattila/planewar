@@ -6,11 +6,11 @@
   golden_world.py update  --shots DIR --adapter NAME                  copy PNGs in as the baselines of that adapter
 
 Baselines live in godot/test/golden/world/baselines/<adapter slug>/<id>.png (Git LFS), keyed by the adapter string
-the scenes print in `Z_RESULT ... adapter=<name>`. An adapter without baselines reports NEW (exit 0, loud) so the
+the scenes print in `Z_RESULT ... adapter=<name>`. An adapter without baselines reports NEW (exit 0 unless --require-baselines) so the
 first nightly on a new runner image yields the artifacts to commit; a baseline that exists must match.
 Perceptual metric: per-pixel CIE76 dE (sRGB -> Lab D65). A scene fails when more than max_changed_fraction of its
 pixels differ by more than de_pixel, or the mean dE exceeds max_mean_de, or the size differs, or the PNG is missing.
-Exit codes: 0 pass, 1 compare failure, 2 render failure / usage.
+With --require-baselines (nightly) a NEW scene fails too. Exit codes: 0 pass, 1 compare failure, 2 render failure / usage.
 """
 import argparse
 import json
@@ -30,6 +30,7 @@ WORLD = ROOT / "godot" / "test" / "golden" / "world"
 MANIFEST = WORLD / "world12.json"
 BASELINES = WORLD / "baselines"
 SCENE = "res://test/golden/world/z_scene.tscn"
+SCENE_TIMEOUT_S = 90   # 12 x 90 s = 18 min, inside the 30-minute nightly job with import and setup
 
 
 def load_manifest(path: Path = MANIFEST) -> dict:
@@ -157,8 +158,10 @@ def write_report(results: list, adapter: str, out: Path) -> str:
     return text
 
 
-def exit_code(results: list) -> int:
-    return 1 if any(r["status"] == "FAIL" for r in results) else 0
+def exit_code(results: list, require_baselines: bool = False) -> int:
+    """FAIL always fails; NEW fails only with require_baselines (nightly, so an image bump cannot pass silently)."""
+    bad = ("FAIL", "NEW") if require_baselines else ("FAIL",)
+    return 1 if any(r["status"] in bad for r in results) else 0
 
 
 def render(manifest: dict, godot: str, out: Path, only: list) -> tuple:
@@ -171,7 +174,9 @@ def render(manifest: dict, godot: str, out: Path, only: list) -> tuple:
         png = out / f"{s['id']}.png"
         cmd = [godot, "--path", str(ROOT / "godot"), "--rendering-driver", "opengl3", SCENE, "--",
                f"--z={s['z']}", f"--tier={s['tier']}", f"--poses={s['poses']}", f"--shot={png}"]
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        if "shot_pose" in s:
+            cmd.append(f"--shot-pose={s['shot_pose']}")
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=SCENE_TIMEOUT_S)
         m = re.search(r"Z_RESULT .*adapter=(.*?) driver=", p.stdout)
         if m and not adapter:
             adapter = m.group(1)
@@ -191,6 +196,7 @@ def main() -> int:
     ap.add_argument("--adapter", default="")
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--inject-tint", default="", help="CI proof of the gate: raise the red channel of this scene's PNG by 12 before comparing")
+    ap.add_argument("--require-baselines", action="store_true", help="exit 1 when any scene has no baseline (NEW)")
     ap.add_argument("--manifest", type=Path, default=MANIFEST)
     ap.add_argument("--baselines", type=Path, default=BASELINES)
     a = ap.parse_args()
@@ -223,13 +229,13 @@ def main() -> int:
     print(write_report(results, adapter, a.out))
     for r in results:
         if r["status"] == "NEW":
-            print(f"::warning::{r['id']}: {r['reason']}; commit the nightly artifact as the baseline")
+            print(f"::{'error' if a.require_baselines else 'warning'}::{r['id']}: {r['reason']}; commit the nightly artifact as the baseline")
         elif r["status"] == "FAIL":
             print(f"::error::{r['id']}: {r.get('reason')}")
     if failures:
         print(f"::error::render failed: {', '.join(failures)}")
         return 2
-    return exit_code(results)
+    return exit_code(results, a.require_baselines)
 
 
 if __name__ == "__main__":

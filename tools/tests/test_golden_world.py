@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import golden_world as gw  # noqa: E402
 
-CFG = {"de_pixel": 4.0, "max_changed_fraction": 0.005, "max_mean_de": 0.5}
+CFG = gw.load_manifest()["compare"]
 
 
 def scene(seed: int = 1) -> np.ndarray:
@@ -54,10 +54,21 @@ class CompareTest(unittest.TestCase):
         b[10:40, 10:60] = (255, 0, 255)
         self.assertFalse(gw.compare_images(a, b, CFG)["ok"])
 
-    def test_sub_threshold_noise_passes(self) -> None:
-        a = scene()
-        b = np.clip(a.astype(np.int32) + 1, 0, 255).astype(np.uint8)
+    def test_measured_noise_passes(self) -> None:
+        a = np.zeros((720, 1280, 3), np.uint8) + 90
+        b = a.copy()
+        b[10, 10:13] = 200                                   # 3 px, the largest measured nightly noise
         self.assertTrue(gw.compare_images(a, b, CFG)["ok"])
+
+    def test_one_pixel_line_across_the_frame_fails(self) -> None:
+        a = np.zeros((720, 1280, 3), np.uint8) + 90
+        b = a.copy()
+        b[360, :] = (160, 90, 90)
+        self.assertFalse(gw.compare_images(a, b, CFG)["ok"])
+
+    def test_calibrated_thresholds(self) -> None:
+        self.assertLessEqual(CFG["max_changed_fraction"], 1e-4)
+        self.assertLessEqual(CFG["max_mean_de"], 0.05)
 
     def test_size_mismatch_fails(self) -> None:
         self.assertFalse(gw.compare_images(scene(), scene()[:70], CFG)["ok"])
@@ -86,10 +97,11 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(gw.adapter_slug("llvmpipe (LLVM 15.0.7, 256 bits)"), "llvmpipe_llvm_15_0_7_256_bits")
         self.assertEqual(gw.adapter_slug(""), "unknown")
 
-    def test_unknown_adapter_is_new_not_failure(self) -> None:
+    def test_unknown_adapter_is_new_and_fails_only_when_baselines_required(self) -> None:
         res = gw.compare_all(self.m, self.shots, "llvmpipe", self.base)
         self.assertTrue(all(r["status"] == "NEW" for r in res))
         self.assertEqual(gw.exit_code(res), 0)
+        self.assertEqual(gw.exit_code(res, require_baselines=True), 1)
 
     def test_baselines_are_keyed_by_adapter(self) -> None:
         d = self.base / gw.adapter_slug("A")

@@ -1,22 +1,96 @@
 {
-  "_doc": "TA-35 (01 ADR-11, R0 C2-30, 03 s7.7): the 12 fixed world golden scenes. Each entry renders one PNG (the middle of --poses camera poses) through z_scene.tscn on the Compatibility renderer under Xvfb + Mesa llvmpipe: godot --path godot --rendering-driver opengl3 res://test/golden/world/z_scene.tscn -- --z=<z> --tier=<tier> --poses=<poses> --shot=<png>. Z1-Z5 and Z8 are the 03 s7.7 plan scenes; high renders all six, medium and low render three each, so all three quality tiers are covered. tools/golden_world.py runs the list, compares each PNG against golden/world/baselines/<adapter slug>/<id>.png (baselines are keyed by RenderingServer.get_video_adapter_name(), printed in Z_RESULT) and writes a diff report. Defaults for the perceptual gate live in the compare block.",
-  "compare": {
-    "de_pixel": 4.0,
-    "max_changed_fraction": 0.005,
-    "max_mean_de": 0.5
+ "_doc": "TA-35 (01 ADR-11, R0 C2-30, 03 s7.7): the 12 fixed world golden scenes. Each entry renders one PNG (the middle of --poses camera poses) through z_scene.tscn on the Compatibility renderer under Xvfb + Mesa llvmpipe: godot --path godot --rendering-driver opengl3 res://test/golden/world/z_scene.tscn -- --z=<z> --tier=<tier> --poses=<poses> --shot=<png>. Z1-Z5 and Z8 are the 03 s7.7 plan scenes; high renders all six, medium and low render three each, so all three quality tiers are covered. tools/golden_world.py runs the list, compares each PNG against golden/world/baselines/<adapter slug>/<id>.png (baselines are keyed by RenderingServer.get_video_adapter_name(), printed in Z_RESULT) and writes a diff report. The compare block is calibrated from measured noise: nightly runs 49740699182 (11 untinted scenes) and 49741501912 (12/12) re-rendered every scene against the committed baselines on the same runner image with at most 3 changed pixels (3.3e-6 of 1280x720) and mean dE 4.6e-5, so max_changed_fraction 1e-4 (92 px) and max_mean_de 0.05 leave about 30x headroom while a 1-px line across the frame (1.4e-3, mean dE ~0.1) fails. A runner image or LLVM bump changes the adapter string (new baseline dir) or the pixels: nightly passes --require-baselines, so NEW scenes fail until the new baselines are committed. z8 entries set shot_pose 0 (the 60 m Chase orbit pose on the cube edge); the others save the middle pose. Z5 high and medium are byte-identical by design: both tiers use planet_max_depth 6 and the Z5 pad close-up (10 m to 0.3 m AGL) only sees depth-6 chunks, split_k differs far away only.",
+ "compare": {
+  "de_pixel": 4.0,
+  "max_changed_fraction": 0.0001,
+  "max_mean_de": 0.05
+ },
+ "scenes": [
+  {
+   "id": "w01_z1_high",
+   "z": 1,
+   "tier": "high",
+   "poses": 3,
+   "checks": "Z1 Core cluster orbit at 60 m AGL"
   },
-  "scenes": [
-    {"id": "w01_z1_high", "z": 1, "tier": "high", "poses": 3, "checks": "Z1 Core cluster orbit at 60 m AGL"},
-    {"id": "w02_z2_high", "z": 2, "tier": "high", "poses": 3, "checks": "Z2 climb 300 m to 2.5 km over the cluster"},
-    {"id": "w03_z3_high", "z": 3, "tier": "high", "poses": 3, "checks": "Z3 crater-rim skim at 20 m AGL, chunk depth seams"},
-    {"id": "w04_z4_high", "z": 4, "tier": "high", "poses": 3, "checks": "Z4 orbital view from 8 km"},
-    {"id": "w05_z5_high", "z": 5, "tier": "high", "poses": 3, "checks": "Z5 landing approach to a pad, 10 m to 0.3 m AGL"},
-    {"id": "w06_z8_high", "z": 8, "tier": "high", "poses": 3, "checks": "Z8 cluster on the cube-face edge"},
-    {"id": "w07_z1_medium", "z": 1, "tier": "medium", "poses": 3, "checks": "Z1 on the medium tier"},
-    {"id": "w08_z3_medium", "z": 3, "tier": "medium", "poses": 3, "checks": "Z3 on the medium tier"},
-    {"id": "w09_z5_medium", "z": 5, "tier": "medium", "poses": 3, "checks": "Z5 on the medium tier"},
-    {"id": "w10_z1_low", "z": 1, "tier": "low", "poses": 3, "checks": "Z1 on the low tier"},
-    {"id": "w11_z5_low", "z": 5, "tier": "low", "poses": 3, "checks": "Z5 on the low tier"},
-    {"id": "w12_z8_low", "z": 8, "tier": "low", "poses": 3, "checks": "Z8 on the low tier"}
-  ]
+  {
+   "id": "w02_z2_high",
+   "z": 2,
+   "tier": "high",
+   "poses": 3,
+   "checks": "Z2 climb 300 m to 2.5 km over the cluster"
+  },
+  {
+   "id": "w03_z3_high",
+   "z": 3,
+   "tier": "high",
+   "poses": 3,
+   "checks": "Z3 crater-rim skim at 20 m AGL, chunk depth seams"
+  },
+  {
+   "id": "w04_z4_high",
+   "z": 4,
+   "tier": "high",
+   "poses": 3,
+   "checks": "Z4 orbital view from 8 km"
+  },
+  {
+   "id": "w05_z5_high",
+   "z": 5,
+   "tier": "high",
+   "poses": 3,
+   "checks": "Z5 landing approach to a pad, 10 m to 0.3 m AGL"
+  },
+  {
+   "id": "w06_z8_high",
+   "z": 8,
+   "tier": "high",
+   "poses": 3,
+   "checks": "Z8 cluster on the cube-face edge",
+   "shot_pose": 0
+  },
+  {
+   "id": "w07_z1_medium",
+   "z": 1,
+   "tier": "medium",
+   "poses": 3,
+   "checks": "Z1 on the medium tier"
+  },
+  {
+   "id": "w08_z3_medium",
+   "z": 3,
+   "tier": "medium",
+   "poses": 3,
+   "checks": "Z3 on the medium tier"
+  },
+  {
+   "id": "w09_z5_medium",
+   "z": 5,
+   "tier": "medium",
+   "poses": 3,
+   "checks": "Z5 on the medium tier"
+  },
+  {
+   "id": "w10_z1_low",
+   "z": 1,
+   "tier": "low",
+   "poses": 3,
+   "checks": "Z1 on the low tier"
+  },
+  {
+   "id": "w11_z5_low",
+   "z": 5,
+   "tier": "low",
+   "poses": 3,
+   "checks": "Z5 on the low tier"
+  },
+  {
+   "id": "w12_z8_low",
+   "z": 8,
+   "tier": "low",
+   "poses": 3,
+   "checks": "Z8 on the low tier",
+   "shot_pose": 0
+  }
+ ]
 }
