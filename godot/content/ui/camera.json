@@ -109,5 +109,28 @@
     "shake_max_m": 0.3,
     "shake_decay_s": 0.3,
     "bomb_shake_radius_m": 150.0
+  },
+  "pip": {
+    "_doc": "06 s5.6 picture-in-picture (UX-15). Orbit pose A altitude_m / theta_deg over the target; an alert target lasts alert_s then returns; the border flashes flash_hz for flash_s on a P0/P1 alert within cell_radius_m of the focus (static in reduced motion, A11Y-09). tiers: HIGH renders its SubViewport every every_frames-th frame, MEDIUM at render_hz, LOW and web-mobile draw the 2D schematic (cached terrain patch + icon dots at schematic_hz, radius cell_radius_m). Any tier falls back to the schematic when the main view misses its frame target (frame time > miss_factor / target fps) for slow_s, or when the PiP viewport exceeds its draw-call budget (draw_calls_pc, draw_calls_mobile) for over_budget_frames in a row. lod_bias multiplies the viewport mesh LOD threshold. Panel sizes in du per UI profile (06 s4.4, s4.5); texture px per tier.",
+    "altitude_m": 700.0,
+    "theta_deg": 55.0,
+    "alert_s": 10.0,
+    "flash_hz": 2.0,
+    "flash_s": 3.0,
+    "flash_priority_max": 1,
+    "cell_radius_m": 1500.0,
+    "schematic_hz": 4.0,
+    "slow_s": 3.0,
+    "miss_factor": 1.25,
+    "lod_bias": 2.0,
+    "draw_calls_pc": 150,
+    "draw_calls_mobile": 60,
+    "over_budget_frames": 30,
+    "panel_du": {"compact": [160, 90], "regular": [320, 180]},
+    "tiers": {
+      "high": {"mode": "3d", "px": [320, 180], "every_frames": 3, "render_hz": 0.0},
+      "medium": {"mode": "3d", "px": [256, 144], "every_frames": 0, "render_hz": 10.0},
+      "low": {"mode": "2d", "px": [320, 180], "every_frames": 0, "render_hz": 0.0}
+    }
   }
 }

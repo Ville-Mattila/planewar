@@ -12,7 +12,7 @@ math (`CamMath`, `OrbitMath`); UX-13, UX-11 and UX-14 the RefCounted controllers
 | May depend on | `core`, `presentation` (`tools/deps.json`) |
 | Must never touch | `sim`, `net`, `content` loaders, `ui`, `input`; no hard-coded 6,000 (use `Sphere.PLANET_RADIUS`, D6) |
 | Autoloads used | none |
-| Status | UX-10 math, UX-13 `OrbitController`, UX-02 spike (S-UX-2) appends and `camera.json` (provisional until UX-59), UX-11 `ChaseController` + `CameraTuning`, UX-14 `TransitionPlayer`, `NearFarPolicy`, `DeathCam` |
+| Status | UX-10 math, UX-13 `OrbitController`, UX-02 spike (S-UX-2) appends and `camera.json` (provisional until UX-59), UX-11 `ChaseController` + `CameraTuning`, UX-14 `TransitionPlayer`, `NearFarPolicy`, `DeathCam`, UX-15 `PipCamera` + `PipPolicy` |
 
 ## Public API
 
@@ -137,6 +137,29 @@ func begin(wreck: Vector3, cam: Transform3D) -> void                            
 func update(dt: float) -> void;  func end() -> void
 func is_active() -> bool;  func is_done() -> bool                               # done = hold_s elapsed: show the chooser
 func orbit_m() -> float;  func hold_s() -> float;  func orbit_rate() -> float   # rad/s
+
+class_name PipCamera extends RefCounted        # UX-15; 06 s5.6 picture-in-picture camera state, time-stepped, no Nodes
+enum Target { HOME, LAST_ALERT, PINNED }
+const SPEC_DEFAULTS: Dictionary                                                 # = camera.json pip numbers
+var target: Target; var reduced_motion: bool; var altitude_m: float; var theta_deg: float; var alert_s: float
+var flash_hz: float; var flash_s: float; var flash_priority_max: int; var cell_radius_m: float
+func _init(tuning: CameraTuning = null) -> void;  func configure(tuning: CameraTuning) -> void
+func set_home(pos: Vector3) -> void;  func pin(pos: Vector3) -> void;  func has_pinned() -> bool            # pin(ZERO) unpins
+func show_alert(pos: Vector3, seconds: float = 0.0) -> void;  func alert_remaining() -> float             # LAST_ALERT for seconds (0 = alert_s), then back
+func cycle() -> Target                                                          # Chase tap: HOME -> LAST_ALERT -> PINNED, skipping what is not set
+func focus_dir() -> Vector3;  func covers(pos: Vector3) -> bool;  func on_alert(pos: Vector3, priority: int) -> bool   # true = border flash armed
+func update(dt: float) -> void;  func is_flashing() -> bool;  func flash_lit() -> bool
+func pose(ground_h: float = 0.0) -> Transform3D                                 # OrbitMath.pose at altitude_m / theta_deg, north-up
+
+class_name PipPolicy extends RefCounted        # UX-15; 3D SubViewport or 2D schematic, with the latched fallbacks
+enum Mode { RENDER_3D, SCHEMATIC };  enum Why { NONE, TIER, WEB_MOBILE, SETTING, SLOW_MAIN, OVER_BUDGET }
+var tier_id: StringName; var px: Vector2i; var every_frames: int; var render_hz: float; var schematic_hz: float; var slow_s: float; var miss_factor: float
+var lod_bias: float; var draw_calls_pc: int; var draw_calls_mobile: int; var over_budget_frames: int; var mobile: bool; var web_mobile: bool; var force_2d: bool
+func configure(tuning: CameraTuning, id: StringName, p_mobile: bool, p_web_mobile: bool) -> void
+func budget() -> int;  func why() -> Why;  func mode() -> Mode;  func panel_du(compact: bool) -> Vector2
+func feed_frame(dt: float, target_fps: int) -> void                             # slow_s of frames over miss_factor / target_fps latches SCHEMATIC
+func feed_draw_calls(calls: int) -> void                                        # over_budget_frames in a row over budget() latches SCHEMATIC
+func render_due(dt: float) -> bool;  func schematic_due(dt: float) -> bool
 ```
 
 ## Invariants
@@ -189,6 +212,12 @@ func orbit_m() -> float;  func hold_s() -> float;  func orbit_rate() -> float   
 - K21: `DeathCam` looks at the wreck every frame, orbits at `chase.death.orbit_m` and `orbit_dps` (0 in reduced motion),
   `is_done()` after `hold_s`, stays `clearance_m` above the ground, starts continuous with the given Chase pose and turns
   its up at most `up_rate_max_dps`. Nothing in this lane gates input on the end of a transition (01 s4.4, R0 A-177).
+- K22: `PipCamera` returns to the previous target `alert_s` (10) after an alert, `cycle()` visits only targets that are set, the
+  border flashes `flash_hz` (2) for `flash_s` (3) only for a priority <= `flash_priority_max` (1) alert within `cell_radius_m` of
+  the focus (lit steadily in reduced motion), and `pose()` is the orbit pose at `altitude_m` / `theta_deg` over the focus.
+- K23: `PipPolicy` is SCHEMATIC for the LOW tier, web-mobile, an unknown tier and `force_2d` (`pip_2d`, battery saver); HIGH renders
+  every 3rd frame at 320x180, MEDIUM at 10 Hz and 256x144; `slow_s` (3) of frames over `miss_factor` x the tier's frame time or
+  `over_budget_frames` (30) in a row over 150 (PC) / 60 (mobile) draw calls latch SCHEMATIC for the match.
 
 ## Data owned
 
@@ -217,6 +246,7 @@ is the transition share of the rig figure above (same code as the spike, one ext
 - `godot/test/unit/camera/test_orbit_controller.gd` (K9 to K11, tilt curve, follow, dive, compass)
 - `godot/test/unit/camera/test_orbit_math.gd` (K1 to K4, poles and cube edges, grab pan, zoom and tilt curves)
 - `godot/test/unit/camera/test_cam_math_ux02.gd` (K12, K13, look_target)
+- `godot/test/unit/camera/test_pip_camera.gd` (K22), `test_pip_policy.gd` (K23); the PiP panel and its draw-call fallback are in the ui hud lane (U18, `test_pip_view.gd`)
 - `godot/test/unit/camera/test_chase_controller.gd` (arm, stretch, FOV, roll options, free look, aim, turret, ground, K14)
 - `godot/test/unit/camera/test_chase_acceptance.gd` (UX-11 acceptance, real Dart: terrain-hugging replay on cradle
   with a no-clearance control, scripted loop, reduced-motion variant, K16 displacement with a raw-tick control)
