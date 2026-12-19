@@ -219,7 +219,7 @@ class_name DevMatch extends Node                # UX-66: the dev match; MatchCon
 var auto_start: bool; var quality: QualityManager; var ui_host: MatchUiHost; var controller: MatchController; var match_view: MatchView; var rig: CameraRig; var chase: ChaseCameraDriver; var overlay: CameraOverlay; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
 func start(o: DevMatchOptions, content: ContentSet = null) -> Result;  func on_key(code: Key) -> void;  func possess_nearest(def: StringName) -> int;  func nearest_own_of(def: StringName) -> int;  func entity_under_cursor() -> int;  func ai_capture(id: int) -> String
 class_name MatchSun extends RefCounted          # UX-69: the moving sun (MatchRules.sun_period_s / sun_phase_deg)
-static func dir_at(rules: MatchRules, tick: int) -> Vector3;  static func economy_of(driver: AiDriver) -> EconomyManager;  static func tell_bots(driver: AiDriver, rules: MatchRules) -> bool   # EconomyManager.set_sun
+static func dir_at(rules: MatchRules, tick: int) -> Vector3;  static func economy_of(driver: AiDriver) -> EconomyManager;  static func tell_bots(driver: AiDriver, rules: MatchRules) -> bool;  static func apply_earth_clock(rules: MatchRules, tick: int) -> void   # EconomyManager.set_sun; FEAT-32 EarthClock.apply (MatchView per frame, reset in _exit_tree)
 class_name GhostWatcher extends RefCounted      # UX-69: offline ROSTER_REMOVE: visible enemies that leave the viewer's set alive = OUT_OF_VISION (ghost), dead = DEATH
 var tracker: GhostTracker; var team: int;  func observe(view: SimView, now_s: float) -> void
 class_name GhostMarkers extends Node3D          # UX-69: a pool of 32 hollow rings at the ghosts' last positions, alpha GhostTracker.alpha

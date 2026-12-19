@@ -13,6 +13,7 @@ shader_type sky;
 #define ML_NO_LIGHT
 #include "res://src/presentation/shaders/moon_light.gdshaderinc"
 
+global uniform float earth_lit;      // FEAT-32 Earth Clock: lit fraction of the disc, 1 = full (EarthClock)
 uniform float earth_plain = 0.0;     // 1 = ocean only, no land or cloud (golden measurement of #3F6FB5)
 
 const vec3 SPACE = vec3(0.00152, 0.00212, 0.00368);     // #05070C, linear
@@ -23,6 +24,7 @@ const vec3 OCEAN = vec3(0.0497, 0.1589, 0.4620);        // #3F6FB5, linear
 const vec3 LAND = vec3(0.0980, 0.2070, 0.1900);         // cool sage, #587B76-ish: no warm hue in the sky
 const vec3 CLOUD = vec3(0.7300, 0.7900, 0.8800);
 const vec3 ATMOSPHERE = vec3(0.2400, 0.4000, 0.7600);   // thin cool limb
+const float EARTH_NIGHT = 0.03;                          // unlit part of the Earth, a faint dark disc
 const vec3 EARTH_DIR = vec3(0.0, 0.0, -1.0);          // exactly -Z, above the Midnight Pole (R0 C2-31)
 const float EARTH_HALF_DEG = 3.0;                       // 6 degree disc
 const float SUN_HALF_DEG = 1.0;                         // 2 degree disc
@@ -78,6 +80,10 @@ vec4 earth(vec3 d) {
 	}
 	surf *= 0.80 + 0.20 * z;                             // limb darkening; the disc centre is the exact ocean colour
 	surf = mix(surf, ATMOSPHERE, smoothstep(0.80, 0.98, sqrt(r2)) * 0.35);
+	// Earth Clock: a waxing phase, lit from the +X limb. cos_a = 2 * lit - 1; lit = 1 leaves the disc untouched.
+	float cos_a = 2.0 * earth_lit - 1.0;
+	float lit_dot = q.x * sqrt(max(1.0 - cos_a * cos_a, 0.0)) + z * cos_a;
+	surf *= mix(EARTH_NIGHT, 1.0, smoothstep(-0.06, 0.0, lit_dot));
 	return vec4(surf, smoothstep(1.0, 0.97, sqrt(r2)));
 }
 
