@@ -12,7 +12,8 @@
     "orbit",
     "transitions",
     "near_far",
-    "comfort"
+    "comfort",
+    "pip"
   ],
   "properties": {
     "_doc": {
@@ -530,6 +531,209 @@
         },
         "bomb_shake_radius_m": {
           "type": "number"
+        }
+      }
+    },
+    "pip": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "_doc",
+        "altitude_m",
+        "theta_deg",
+        "alert_s",
+        "flash_hz",
+        "flash_s",
+        "flash_priority_max",
+        "cell_radius_m",
+        "schematic_hz",
+        "slow_s",
+        "miss_factor",
+        "lod_bias",
+        "draw_calls_pc",
+        "draw_calls_mobile",
+        "over_budget_frames",
+        "panel_du",
+        "tiers"
+      ],
+      "properties": {
+        "_doc": {
+          "type": "string"
+        },
+        "altitude_m": {
+          "type": "number"
+        },
+        "theta_deg": {
+          "type": "number"
+        },
+        "alert_s": {
+          "type": "number"
+        },
+        "flash_hz": {
+          "type": "number"
+        },
+        "flash_s": {
+          "type": "number"
+        },
+        "flash_priority_max": {
+          "type": "number"
+        },
+        "cell_radius_m": {
+          "type": "number"
+        },
+        "schematic_hz": {
+          "type": "number"
+        },
+        "slow_s": {
+          "type": "number"
+        },
+        "miss_factor": {
+          "type": "number"
+        },
+        "lod_bias": {
+          "type": "number"
+        },
+        "draw_calls_pc": {
+          "type": "number"
+        },
+        "draw_calls_mobile": {
+          "type": "number"
+        },
+        "over_budget_frames": {
+          "type": "number"
+        },
+        "panel_du": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "compact",
+            "regular"
+          ],
+          "properties": {
+            "compact": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "regular": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "tiers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "properties": {
+            "high": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "px",
+                "every_frames",
+                "render_hz"
+              ],
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "3d",
+                    "2d"
+                  ]
+                },
+                "px": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "every_frames": {
+                  "type": "integer"
+                },
+                "render_hz": {
+                  "type": "number"
+                }
+              }
+            },
+            "medium": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "px",
+                "every_frames",
+                "render_hz"
+              ],
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "3d",
+                    "2d"
+                  ]
+                },
+                "px": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "every_frames": {
+                  "type": "integer"
+                },
+                "render_hz": {
+                  "type": "number"
+                }
+              }
+            },
+            "low": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "px",
+                "every_frames",
+                "render_hz"
+              ],
+              "properties": {
+                "mode": {
+                  "enum": [
+                    "3d",
+                    "2d"
+                  ]
+                },
+                "px": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "every_frames": {
+                  "type": "integer"
+                },
+                "render_hz": {
+                  "type": "number"
+                }
+              }
+            }
+          }
         }
       }
     }

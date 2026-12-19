@@ -400,6 +400,15 @@ msgstr "return to pad"
 msgid "hud.pending.verb.supply_drop"
 msgstr "drop supplies"
 
+msgid "hud.pip.alert"
+msgstr "ALERT"
+
+msgid "hud.pip.home"
+msgstr "HOME"
+
+msgid "hud.pip.pinned"
+msgstr "PINNED"
+
 msgid "hud.service.ammo"
 msgstr "AMMO"
 

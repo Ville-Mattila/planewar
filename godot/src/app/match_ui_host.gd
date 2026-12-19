@@ -8,6 +8,9 @@ class_name MatchUiHost extends Node
 ## panel (`RosterPanel`) opens from the ROSTER intent (P), the pause item Players (`on_pause_item`) and the chooser's Roster
 ## choice (closing it without a pick falls back to Tactical over the Core); a pick possesses the teammate's unit. Quick Fly is the `Intents.QUICK_FLY` input action: the best own ship is possessed through the controller
 ## (so the possess move plays), or `toast` says there is none. Clock: `now_s` runs with the match (not while paused).
+## UX-15 (06 s5.6): the `PipView` top-left of the HUD (`PipCamera` target state, `PipPolicy` 3D or 2D schematic by the
+## `quality` tier). `pip_requested` shows the alert for its seconds; a P0/P1 alert in the focus cell flashes the border; a tap
+## cycles the target in Chase and jumps the camera to it in Tactical / Commander. The feed sits under the PiP.
 
 signal pip_requested(pos: Vector3, seconds: float)
 signal toast(text: String)
@@ -16,6 +19,8 @@ const FEED_PERIOD_S: float = 0.25      ## 4 Hz
 const GHOST_EVERY_TICKS: int = 3
 const FEED_POS: Vector2 = Vector2(0.0, 72.0)   ## du, under the status row of the Chase HUD
 const CHOOSER_POS: Vector2 = Vector2(320.0, 80.0)
+const FEED_GAP: float = 4.0
+const PIP_POS: Vector2 = Vector2(0.0, 52.0)    ## du, 06 s4.4 (under the top bar); the feed moves below it
 const FEED_SCENE: String = "res://scenes/ui/alert_feed.tscn"
 const CHOOSER_SCENE: String = "res://scenes/ui/reembodiment_chooser.tscn"
 const ROSTER_SCENE: String = "res://scenes/ui/roster_panel.tscn"
@@ -31,6 +36,10 @@ var markers: GhostMarkers = null
 var now_s: float = 0.0
 var last_jump: AlertJump = null
 var jumps: int = 0
+var quality: QualityManager = null        ## UX-15: set before `bind`; its tier picks the PiP mode (none = the HIGH 3D PiP)
+var pip: PipView = null
+var pip_cam: PipCamera = null
+var pip_policy: PipPolicy = null
 
 var _since_feed: float = 0.0
 var _last_def: int = -1
@@ -58,6 +67,7 @@ func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3
 	world.add_child(markers)
 	var _a: int = mc.ticked.connect(_on_ticked)
 	var _b: int = mc.possession_changed.connect(_on_possession)
+	_build_pip(hud_root)
 	var _c: int = mc.router.intent.connect(_on_intent)
 	var _d: int = feed_view.jump_requested.connect(on_jump)
 	var _e: int = rig.death_cam_done.connect(_on_death_cam_done)
@@ -65,6 +75,8 @@ func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3
 	if hud_root is HudRoot:
 		var _g: int = (hud_root as HudRoot).profile_changed.connect(feed_view.set_profile)
 		feed_view.set_profile((hud_root as HudRoot).profile)
+		var _j: int = (hud_root as HudRoot).profile_changed.connect(_on_profile)
+		_on_profile((hud_root as HudRoot).profile)
 
 
 func _process(delta: float) -> void:
@@ -83,8 +95,13 @@ func _on_ticked(tick: int) -> void:
 		var item: AlertItem = feed_view.feed.on_event(e, now_s)
 		if item != null and feed_view.is_node_ready():
 			feed_view.refresh(now_s)
+		if item != null:
+			var _f: bool = pip_cam.on_alert(item.pos, item.priority)
 	if tick % GHOST_EVERY_TICKS == 0:
 		watcher.observe(controller.view(), now_s)
+		var core: int = _own_core()
+		if core != 0:
+			pip_cam.set_home(controller.view().pos(core))
 
 
 # --- alert jump ------------------------------------------------------------------------------------------------------
@@ -162,6 +179,77 @@ func _def_name(def: int) -> String:
 		if content.entity_index[k] == def:
 			return String(k).replace("_", " ").capitalize()
 	return ""
+
+
+# --- picture-in-picture (UX-15) --------------------------------------------------------------------------------------
+
+func _build_pip(hud_root: Control) -> void:
+	var tuning: CameraTuning = CameraTuning.load_file()
+	pip_cam = PipCamera.new(tuning)
+	pip_cam.reduced_motion = rig.reduced_motion
+	pip_policy = PipPolicy.new()
+	_configure_pip(tuning)
+	pip = PipView.new()
+	pip.position = PIP_POS
+	pip.view_source = controller.view
+	pip.fov_deg = tuning.num("chase", "fov_deg", 70.0)
+	pip.bind(pip_cam, pip_policy, controller.terrain(), controller.setup.slot_of(controller.local_slot()).team)
+	pip.set_profile(UiScale.Profile.REGULAR)
+	hud_root.add_child(pip)
+	feed_view.position = Vector2(FEED_POS.x, PIP_POS.y + pip.size.y + FEED_GAP)
+	var _t: int = pip.tapped.connect(_on_pip_tapped)
+	var _r: int = pip_requested.connect(_on_pip_requested)
+	if quality != null:
+		var _q: int = quality.tier_changed.connect(_on_quality)
+	_apply_pip_tier()
+	if App.settings != null:   # 06 s9.3: pip_2d / battery_saver, now and on every change
+		apply_prefs(App.settings.snapshot())
+		var _s: int = App.settings.changed.connect(_on_setting)
+
+
+func _on_setting(_key: StringName) -> void:
+	apply_prefs(App.settings.snapshot())
+
+
+func _configure_pip(tuning: CameraTuning) -> void:
+	var probe: QualityProbe = quality.probe if quality != null and quality.probe != null else QualityProbe.new()
+	var id: StringName = quality.current.id if quality != null and quality.current != null else &"high"
+	pip_policy.configure(tuning, id, probe.is_mobile, probe.is_web_mobile)
+
+
+func _apply_pip_tier() -> void:
+	pip.target_fps = 60
+	if quality != null and quality.current != null:
+		pip.target_fps = roundi(Def.num(quality.current.raw.get("target_fps", 60)))
+	if pip.is_node_ready():
+		pip.apply_policy()
+
+
+func _on_quality(_tier: QualityTierDef, _reason: StringName) -> void:
+	_configure_pip(CameraTuning.load_file())
+	_apply_pip_tier()
+
+
+## The `pip_2d` / `battery_saver` settings (06 s9.3): either forces the 2D schematic.
+func apply_prefs(prefs: Dictionary) -> void:
+	pip_policy.force_2d = prefs.get("pip_2d", false) == true or prefs.get("battery_saver", false) == true
+
+
+func _on_pip_requested(pos: Vector3, seconds: float) -> void:
+	pip_cam.show_alert(pos, seconds)
+
+
+## Chase: the tap cycles the target; Tactical / Commander: it jumps the camera to the target (06 s5.6).
+func _on_pip_tapped() -> void:
+	if rig.tier == CameraRig.Tier.CHASE:
+		var _t: PipCamera.Target = pip_cam.cycle()
+	else:
+		rig.jump_to(pip_cam.focus_dir())
+
+
+func _on_profile(p: UiScale.Profile) -> void:
+	pip.set_profile(p)
+	feed_view.position = Vector2(FEED_POS.x, PIP_POS.y + pip.size.y + FEED_GAP)
 
 
 # --- Quick Fly -------------------------------------------------------------------------------------------------------
