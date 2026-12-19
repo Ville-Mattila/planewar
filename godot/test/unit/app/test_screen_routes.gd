@@ -130,3 +130,27 @@ func test_settings_screen_is_hosted_with_the_store_and_its_five_signals_route() 
 		assert_bool(ScreenId.targets(ScreenId.SETTINGS).has(pair[1])).is_true()
 	screen.back_requested.emit()
 	assert_that(_flow.current_id).is_equal(ScreenId.MAIN_MENU)
+
+
+func _to_pause() -> PauseScreen:
+	_flow.register(ScreenId.MATCH, func() -> FlowScreen: return FlowScreen.new())
+	assert_bool(_flow.start(ScreenId.MATCH)).is_true()
+	assert_bool(_flow.go(ScreenId.PAUSE)).is_true()
+	return _inner() as PauseScreen
+
+
+func test_pause_screen_is_wired_with_its_offline_items() -> void:
+	var pause: PauseScreen = _to_pause()
+	assert_object(pause).is_not_null()
+	assert_bool(pause.button_of(&"players").disabled).is_false()
+	assert_bool(pause.button_of(&"save").disabled).is_false()
+
+
+func test_pause_resume_pops_and_unhandled_items_are_forwarded() -> void:
+	var _p: PauseScreen = _to_pause()
+	var asked: Array[StringName] = []
+	var _c: int = _boot.pause_item.connect(func(id: StringName) -> void: asked.append(id))
+	assert_bool(ScreenRoutes.on_pause_item(_flow, _boot, &"chat")).is_false()
+	assert_array(asked).is_equal([&"chat"])
+	assert_bool(ScreenRoutes.on_pause_item(_flow, _boot, &"resume")).is_true()
+	assert_that(_flow.current_id).is_equal(ScreenId.MATCH)
