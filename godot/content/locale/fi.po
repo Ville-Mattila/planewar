@@ -400,6 +400,15 @@ msgstr ""
 msgid "hud.pending.verb.supply_drop"
 msgstr ""
 
+msgid "hud.pip.alert"
+msgstr "HÄLYTYS"
+
+msgid "hud.pip.home"
+msgstr "KOTI"
+
+msgid "hud.pip.pinned"
+msgstr "KIINNITETTY"
+
 msgid "hud.service.ammo"
 msgstr "AMMUS"
 

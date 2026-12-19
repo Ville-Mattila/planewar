@@ -3417,8 +3417,11 @@
       "06 s5.6",
       " 06 UX-15"
     ],
-    "status": "todo",
-    "acceptance_append": "; from UX-69 (#301): alert rows open a Chase PiP on the alert's subject through MatchUiHost.pip_requested (raised today, unused)"
+    "status": "done",
+    "acceptance_append": "; from UX-69 (#301): alert rows open a Chase PiP on the alert's subject through MatchUiHost.pip_requested (raised today, unused)",
+    "merged": "2026-12-19",
+    "pr": 315,
+    "notes": "PiP 3D + 2D schematic"
   },
   {
     "id": "UX-16",
@@ -5027,7 +5030,7 @@
       " 06 UX-42"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match"
+    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test"
   },
   {
     "id": "GD-29",
@@ -9372,7 +9375,7 @@
       "R0 B.17 A-97"
     ],
     "status": "todo",
-    "acceptance_append": "; runs after ART-43; the binding run is windowed on the PC-mid reference device (01 s8.2: GTX 1060 / Ryzen 5 2600; HUM-06 'PC-mid exists'), never the GPU-less pinned runner; vfx_stress.tscn spawns every VfxCatalog id (set A and the set B placeholders), which is the right load because particle_quads_cap is catalogue-wide (07 s6 tier scaling): record it as the VFX tier-cap row, not set A only; record draws and cpu_update with p50/p95 for low / medium / high; if HIGH is over 2 ms, re-run once after ART-13 / ART-17 replace the placeholder looks before any REPORT asks the owner for a cap or row change; from ART-43 (#305): in a dev_match fight the stacked additive placeholder effects wash out to near-white (same as before batching); tune the catalog intensities/alpha so the effect families keep distinct tints at the 07 s5.3 load, with a dev_match screenshot (vfx_stress --tints shows the tints survive at alpha_scale 0.25); from ART-18 (#307) nits: VfxPrewarm's doc comment no longer says the file is absent, and vfx_prewarm is labelled correctly in tools/tests TOOLS_ONLY"
+    "acceptance_append": "; runs after ART-43; the binding run is windowed on the PC-mid reference device (01 s8.2: GTX 1060 / Ryzen 5 2600; HUM-06 'PC-mid exists'), never the GPU-less pinned runner; vfx_stress.tscn spawns every VfxCatalog id (set A and the set B placeholders), which is the right load because particle_quads_cap is catalogue-wide (07 s6 tier scaling): record it as the VFX tier-cap row, not set A only; record draws and cpu_update with p50/p95 for low / medium / high; if HIGH is over 2 ms, re-run once after ART-13 / ART-17 replace the placeholder looks before any REPORT asks the owner for a cap or row change; from ART-43 (#305): in a dev_match fight the stacked additive placeholder effects wash out to near-white (same as before batching); tune the catalog intensities/alpha so the effect families keep distinct tints at the 07 s5.3 load, with a dev_match screenshot (vfx_stress --tints shows the tints survive at alpha_scale 0.25); from ART-18 (#307) nits: VfxPrewarm's doc comment no longer says the file is absent, and vfx_prewarm is labelled correctly in tools/tests TOOLS_ONLY; from UX-15 (#315): put particles, trails and decals on VisualInstance3D layer 20 (PipView.VFX_LAYER_BIT) so the PiP camera culls them, and add a PiP chunk LOD so the 3D PiP stays inside the 150-draw-call budget (a base-dense Chase scene measured 217 and latched to 2D), with the measured draw calls in the PR"
   },
   {
     "id": "ART-42",
