@@ -145,12 +145,14 @@ func _report_stars(img: Image) -> void:
 ## the EarthClock expectation; the lit area of a phase with lit fraction f is exactly f.
 func _report_clock(img: Image) -> void:
 	var lit: int = 0
+	var radius_px: float = SkyMoon.EARTH_DIAMETER_DEG * 0.5 * _px_per_deg(img)
+	var radius_cx: float = float(img.get_width() >> 1)
+	var radius_cy: float = float(img.get_height() >> 1)
 	for y: int in img.get_height():
 		for x: int in img.get_width():
 			var c: Color = img.get_pixel(x, y)
-			if c.r + c.g + c.b > 0.60:   # above the dark side (encoded sRGB lifts it to about 0.3)
+			if Vector2(x - radius_cx, y - radius_cy).length() <= radius_px and c.r + c.g + c.b > 0.60:   # in-disc only (stars); above the dark side (sRGB lifts it to about 0.3)
 				lit += 1
-	var radius_px: float = SkyMoon.EARTH_DIAMETER_DEG * 0.5 * _px_per_deg(img)
 	var got: float = float(lit) / (PI * radius_px * radius_px)
 	print("SKY_CLOCK progress=%.3f lit_measured=%.3f lit_expected=%.3f shine=%.3f" % [
 		_clock, got, EarthClock.lit_fraction(_clock), EarthClock.shine(_clock)])

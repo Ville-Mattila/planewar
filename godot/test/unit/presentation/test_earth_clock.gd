@@ -34,14 +34,20 @@ func test_earthshine_rises_from_60_to_100_percent() -> void:
 	assert_float(EarthClock.shine(2.0)).is_equal(1.0)
 
 
-func test_apply_and_reset_register_the_globals_without_error() -> void:
-	## The headless renderer returns no value for global_shader_parameter_get, so the push itself is the check;
-	## the visible effect is the feat32_earth_clock_* goldens.
-	MoonLight.ensure_globals()
-	EarthClock.apply(0.0, 1200.0)
-	EarthClock.apply(800.0, 1200.0)
+func test_apply_records_the_pushed_progress_and_reset_returns_to_full() -> void:
+	## Headless cannot read global uniforms back, so `current_progress` is the observable push.
 	EarthClock.reset()
-	assert_bool(ProjectSettings.has_setting("shader_globals/" + String(EarthClock.LIT_PARAM))).is_false()
+	assert_float(EarthClock.current_progress()).is_equal(1.0)
+	EarthClock.apply(400.0, 1200.0)
+	assert_float(EarthClock.current_progress()).is_equal_approx(1.0 / 3.0, 0.0001)
+	EarthClock.apply_progress(0.5)
+	assert_float(EarthClock.current_progress()).is_equal(0.5)
+	EarthClock.apply(100.0, 0.0)   # no clock: full
+	assert_float(EarthClock.current_progress()).is_equal(1.0)
+	EarthClock.apply(0.0, 1200.0)
+	assert_float(EarthClock.current_progress()).is_equal(0.0)
+	EarthClock.reset()
+	assert_float(EarthClock.current_progress()).is_equal(1.0)
 
 
 func test_shaders_read_the_globals() -> void:

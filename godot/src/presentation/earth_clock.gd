@@ -14,6 +14,7 @@ const SHINE_START: float = 0.60                   ## 08 I-24: earthshine 60 % at
 const SHINE_END: float = 1.00                     ## 100 % at Core Exposure
 
 static var _registered: bool = false
+static var _progress: float = 1.0   ## last progress pushed by `apply_progress` (1 = full); tests read it, headless cannot read globals
 
 
 ## Registers both globals once (default full). Called by `MoonLight.ensure_globals`, before any sky or lit material.
@@ -21,6 +22,8 @@ static func ensure_globals() -> void:
 	if _registered:
 		return
 	_registered = true
+	if ProjectSettings.has_setting("shader_globals/" + String(LIT_PARAM)):
+		return   # declared in project.godot (the ci lane's [shader_globals]); nothing to add
 	RenderingServer.global_shader_parameter_add(LIT_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add(SHINE_PARAM, RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 
@@ -40,9 +43,15 @@ static func shine(p: float) -> float:
 	return lerpf(SHINE_START, SHINE_END, clampf(p, 0.0, 1.0))
 
 
+## The progress last pushed (1.0 before any `apply` and after `reset`).
+static func current_progress() -> float:
+	return _progress
+
+
 ## Pushes the ramp at progress `p` to the shaders.
 static func apply_progress(p: float) -> void:
 	ensure_globals()
+	_progress = clampf(p, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set(LIT_PARAM, lit_fraction(p))
 	RenderingServer.global_shader_parameter_set(SHINE_PARAM, shine(p))
 

@@ -262,22 +262,30 @@ func test_moving_sun_reaches_the_bots_economy_and_the_sky_through_the_match_view
 	assert_float(MatchSun.dir_at(rules, 99).distance_to(SunPath.dir_at(600.0, 99.0 / float(_c.rules.tick_hz)))).is_less(0.0001)
 
 
-func test_earth_clock_follows_the_match_clock_at_half_exposure() -> void:
-	## FEAT-32: the headless renderer cannot read the globals back, so the pushed values are checked through
-	## EarthClock's own ramp at the tick MatchSun feeds it (50 % of core_exposure_s).
+func test_earth_clock_follows_the_match_view_clock_and_resets_when_it_leaves() -> void:
+	## FEAT-32: removing the `_follow_sun` call or the `_exit_tree` reset in MatchView fails this test.
+	EarthClock.reset()
+	var mv: MatchView = _dev.match_view
+	var rules: MatchRules = mv._rules
+	rules.core_exposure_s = float(_dev.controller.tick() + 60) / float(rules.tick_hz) * 2.0   # tick 60 into the match = 50 %
+	_frames(60)
+	var expect: float = EarthClock.progress(float(_dev.controller.tick()) / float(rules.tick_hz), rules.core_exposure_s)
+	assert_float(expect).is_less(1.0)
+	assert_float(EarthClock.current_progress()).is_greater(0.0)
+	assert_float(EarthClock.current_progress()).is_equal_approx(expect, 0.0001)
+	var parent: Node = mv.get_parent()
+	parent.remove_child(mv)   # leaving the tree runs _exit_tree
+	assert_float(EarthClock.current_progress()).is_equal(1.0)
+	parent.add_child(mv)
+
+
+func test_apply_earth_clock_pushes_the_tick_over_core_exposure() -> void:
 	var rules: MatchRules = MatchRules.new()
 	rules.tick_hz = 30
 	rules.core_exposure_s = 1200.0
-	var half_tick: int = 600 * rules.tick_hz
-	var p: float = EarthClock.progress(float(half_tick) / float(rules.tick_hz), rules.core_exposure_s)
-	assert_float(p).is_equal(0.5)
-	assert_float(EarthClock.lit_fraction(p)).is_equal_approx((EarthClock.CRESCENT_LIT + 1.0) * 0.5, 0.0001)
-	assert_float(EarthClock.shine(p)).is_equal_approx(0.8, 0.0001)
-	MoonLight.ensure_globals()
-	MatchSun.apply_earth_clock(rules, half_tick)   # registers and pushes without error
+	MatchSun.apply_earth_clock(rules, 600 * rules.tick_hz)
+	assert_float(EarthClock.current_progress()).is_equal(0.5)
 	EarthClock.reset()
-	_dev.match_view._process(1.0 / 60.0)           # the live match view drives the clock from its own rules
-	assert_bool(_dev.match_view.is_inside_tree()).is_true()
 
 
 func test_reduced_motion_reaches_set_b_and_the_router() -> void:

@@ -215,6 +215,7 @@ const CRESCENT_LIT: float = 0.12
 const SHINE_START: float = 0.60
 const SHINE_END: float = 1.00
 static func ensure_globals() -> void
+static func current_progress() -> float
 static func progress(elapsed_s: float, exposure_s: float) -> float
 static func lit_fraction(p: float) -> float
 static func shine(p: float) -> float
