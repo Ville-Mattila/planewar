@@ -1,4 +1,4 @@
-class_name PossessCodec
+class_name PossessCodec extends RefCounted
 ## Wire codecs of the possession hand-off (04 s2.3, s5.4; NET-18): POSSESS_ACK (0x89, 60 B), RELEASED (0x8A, 13 B) and
 ## the client's read of COMMAND_RESULT (0x83, 5 B). Little-endian. Every decoder is total (CS1): it validates the whole
 ## message (id, exact length, finite floats, a unit quaternion, enum ranges), then writes; a rejected message writes
