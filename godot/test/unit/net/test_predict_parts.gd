@@ -36,6 +36,29 @@ func test_a_consistent_prediction_is_kept_bit_for_bit() -> void:
 	assert_float(PredictCorrect.server_pos(f, 3, 100, false, 6.0, DT).distance_to(p)).is_less(0.05)
 
 
+# The point `k` levels east of the held entry (the other axes on their held level).
+func _east_of_held(f: BaselineFrame, k: float) -> Vector3:
+	var cell: int = Codec.pos_cell(f.pos[3])
+	var b: Basis = Codec.cell_frame(cell)
+	var lv: Vector3i = f.shown_levels(3, 100, false, 6.0, DT)
+	return Codec.cell_centre(cell) + b.x * ((float(lv.x) + k) * Codec.POS_EN_QUANTUM - Codec.POS_EN_HALF) \
+			+ b.y * (float(lv.y) * Codec.POS_EN_QUANTUM - Codec.POS_EN_HALF) + b.z * (float(lv.z) * Codec.POS_U_QUANTUM + Codec.POS_U_MIN)
+
+
+func test_a_prediction_on_the_rounding_edge_is_kept_and_one_past_the_slack_is_clamped_inside() -> void:
+	var p: Vector3 = Vector3(Sphere.PLANET_RADIUS + 500.0, 12.0, -7.0)
+	var fwd: Vector3 = Vector3(0.0, 1.0, 0.0)
+	var up: Vector3 = Vector3(1.0, 0.0, 0.0)
+	var f: BaselineFrame = _frame(p, Vector3.ZERO, fwd, up, 100)
+	var s: ShipState = _state(_east_of_held(f, 3.55), Vector3.ZERO, fwd, up)   # rounds to 4 levels, truth may be 3.49
+	var before: Vector3 = s.p
+	assert_int(PredictCorrect.correct(s, f, 3, 100, false, 6.0, DT) & PredictCorrect.FIXED_POS).is_equal(0)
+	assert_that(s.p).is_equal(before)
+	s.p = _east_of_held(f, 3.7)
+	assert_int(PredictCorrect.correct(s, f, 3, 100, false, 6.0, DT) & PredictCorrect.FIXED_POS).is_equal(PredictCorrect.FIXED_POS)
+	assert_float(s.p.distance_to(_east_of_held(f, float(PredictCorrect.POS_BAND)))).is_less(0.001)
+
+
 func test_inconsistent_parts_move_into_the_band_only() -> void:
 	var p: Vector3 = Vector3(Sphere.PLANET_RADIUS + 500.0, 12.0, -7.0)
 	var v: Vector3 = Vector3(0.0, 110.0, 4.0)

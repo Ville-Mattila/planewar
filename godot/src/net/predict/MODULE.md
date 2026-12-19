@@ -38,7 +38,7 @@ func render_state(alpha: float) -> ShipState          # reused scratch; copy wha
 func state_at(t: int, out: ShipState) -> bool;  func rate_mult_at(t: int) -> float
 
 class_name PredictStep extends RefCounted             # net/predict/predict_step.gd: step 4 + 5 of the possessed ship
-const PHASE_TRANSITION: int; const ABORT_PAD_INVALID: int; const SLOTS: int; const RESCAN_TICKS: int   # LandingController ordinals (pinned), 8, 30
+const PHASE_TRANSITION: int; const ABORT_PAD_INVALID: int; const SLOTS: int; const RESCAN_TICKS: int; const EXACT_CACHE: int   # LandingController ordinals (pinned), 8, 30, 32
 var view: NetSimView; var terrain: Terrain; var content: ContentSet; var def: ShipDef; var bridge: BridgeParams; var dt: float; var reach_m: float
 var own: int; var team: int; var landing: LandingState; var pad_id: int
 func _init(net_view: NetSimView) -> void;  func configure(c: ContentSet, t: Terrain) -> void;  func set_doctrine(slot: int, doctrine: int) -> void
@@ -47,7 +47,7 @@ func refresh() -> void                                # once per tick after NetS
 func claim(st: ShipState, towing: bool) -> int        # A-165 W12 claim at a DOCK edge: free tow slot, nearest free wreck in salvage_hook_m
 func substitute(st: ShipState, inp: PilotInput, skip: bool) -> bool   # AutoDock.step mirror: pad pick, ship_snapshot, Assist.auto_dock
 func step(st: ShipState, inp: PilotInput, rate_mult: float, fuel_empty: bool) -> void   # Kinematics.step_ship
-func pad_radius(d: int) -> float
+func pad_radius(d: int) -> float;  func exact_pos(pad: int) -> Vector3   # the server's exact pad position (PadPose, cached per id)
 static func copy_input(a: PilotInput, b: PilotInput) -> void;  static func neutral(p: PilotInput) -> void
 
 class_name PredictRing extends RefCounted             # net/predict/predict_ring.gd: 64 ticks, float32 like EntityStore
@@ -59,11 +59,19 @@ func save_landing(t: int, ls: LandingState, pad_id: int) -> void;  func load_lan
 func seed(a: PossessAck, d: ShipDef, ls: LandingState, st: ShipState) -> void
 
 class_name PredictCorrect extends RefCounted          # net/predict/predict_correct.gd: the quantisation-consistency rule, static
-const POS_BAND: int; const VEL_HALF: float; const ORI_TOL_RAD: float; const FIXED_POS: int; const FIXED_VEL: int; const FIXED_ORI: int   # 3, 0.999, 0.006
+const POS_BAND: int; const POS_EDGE: float; const VEL_HALF: float; const ORI_TOL_RAD: float; const FIXED_POS: int; const FIXED_VEL: int; const FIXED_ORI: int   # 3, 3.6, 0.999, 0.006
 static func server_pos(f: BaselineFrame, i: int, t: int, grav: bool, g: float, dt: float) -> Vector3
 static func server_vel(f: BaselineFrame, i: int, t: int, grav: bool, g: float, dt: float) -> Vector3
 static func wire_quat(fwd: Vector3, up: Vector3) -> Quaternion;  static func set_rot(st: ShipState, bits: int) -> void
 static func correct(st: ShipState, f: BaselineFrame, i: int, t: int, grav: bool, g: float, dt: float) -> int
+
+class_name PadPose extends RefCounted                 # net/predict/pad_pose.gd: a structure's exact float32 position from its wire position
+const MATCH_M: float                                  # 0.25
+var terrain: Terrain; var tried: int
+func _init(map_terrain: Terrain = null) -> void
+func exact(q: Vector3, w: int, h: int) -> Vector3     # Build.stamp's site point of the footprint landing within MATCH_M of q; q when none
+func site_point(anchor: int, w: int, h: int, rotation: int) -> Vector3;  func cells(anchor: int, w: int, h: int, rotation: int) -> PackedInt32Array
+static func centre_dir(cs: PackedInt32Array) -> Vector3   # BuildFootprint mirror, pinned bit for bit by test_pad_pose.gd
 
 class_name PredictPilot extends RefCounted            # net/predict/predict_pilot.gd: the own pilot block (A-178 TOWING stamps, empty tank, timers)
 const FIXED_BOOST: int; const FIXED_FLIP: int
@@ -109,8 +117,8 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 
 ## Invariants
 
-- P1 One prediction rule: a predicted tick is exactly the server's step 4 + 5 for that ship: the W12 claim on the DOCK edge (from the client's own input history; `Assist.dock_pick` over the wrecks NetSimView reports TETHERED clear; tow slots from the owner's ShipDef against the wrecks linked to the ship, at least one while the pilot block reports TOWING), `Assist.auto_dock` skipped on the claim tick and while the latch is spent, then `Kinematics.step_ship` with `rate_mult` = `flight_common.tow_turn_rate_mult` when the newest pilot block stamped before the tick (and at or after POSSESS_ACK) has TOWING, else 1.0 (A-178; never wire flags bit 6, never the TETHERED pairs). The tank reads full unless the pilot block reports it empty (thrust zeroed; the burn-out is not predicted). Floats are stored float32 like EntityStore, so a replay is bit-identical to the first pass. Measured: `PredictStep.step` equals the server step to the bit (test_prediction: 3 mm p95 truth error at 150 ms RTT).
-- P2 The claim of a tick is taken on its first prediction and kept for its replays. The latch is set by the own claim, confirmed by TETHERED(wreck, own ship) stamped with the edge tick, and cleared by a complete snapshot at or after the edge tick without that pair (same poll as its EVENTS, A-180); a cleared claim re-predicts the edge tick to the snapshot tick at once, so the miss costs at most one reconciliation. No server echo.
+- P1 One prediction rule: a predicted tick is exactly the server's step 4 + 5 for that ship: the W12 claim on the DOCK edge (from the client's own input history; `Assist.dock_pick` over the wrecks NetSimView reports TETHERED clear; tow slots from the owner's ShipDef against the wrecks linked to the ship, at least one while the pilot block reports TOWING), `Assist.auto_dock` skipped on the claim tick and while the latch is spent, then `Kinematics.step_ship` with `rate_mult` = `flight_common.tow_turn_rate_mult` when the newest pilot block stamped before the tick (and at or after POSSESS_ACK) has TOWING, else 1.0 (A-178; never wire flags bit 6, never the TETHERED pairs). The tank reads full unless the pilot block reports it empty (thrust zeroed; the burn-out is not predicted). Floats are stored float32 like EntityStore, so a replay is bit-identical to the first pass. The auto-dock pad is the server's exact pose: every structure is placed by `Build.stamp` at its footprint centre, a pure function of (anchor cell, footprint, rotation) and the map terrain, so `PadPose` recovers it from the wire position (no wire change; rotation 0 bit-exact, another rotation that reaches the same cell set as a rotation-0 anchor within 1.5 cm, float32 summation order). Measured: `PredictStep.step` equals the server step to the bit (test_prediction: 3 mm p95 truth error at 150 ms RTT); auto-dock first-prediction p95 0.5 mm (Dart) / 2.4 mm (loaded Hauler), 1 correction each.
+- P2 The claim of a tick is taken on its first prediction and kept for its replays. The latch is set by the own claim, confirmed by TETHERED(wreck, own ship) stamped with the edge tick, and cleared by a complete snapshot at or after the edge tick without that pair (same poll as its EVENTS, A-180); a cleared claim re-predicts the edge tick to the snapshot tick at once, so the miss costs at most one reconciliation. No server echo. A claim lost on the edge tick itself (both Haulers claim at step 4, the other wins at step 10) is cleared too: the replay then runs `auto_dock` on the edge tick, which the server skipped (`dock_claimed`), costing one reconciliation (allowed by A-165).
 - P3 Reconciliation compares against the client's own mirror entry (BaselineFrame, the dead-reckoned levels both ends hold): a prediction within 3 position levels per ENU axis, inside the held i8 velocity step and within ORI_TOL_RAD of the held quat_s3 is kept bit for bit (no replay); otherwise each failing part moves the least distance into the band, then the ring replays to `newest`. > HARD_SNAP_M, or a snapshot tick outside the ring, reseeds from the server state (a hard snap: shown, not smoothed). Boost / flip timers follow the pilot block when they disagree by more than one wire step.
 - P4 Inputs: one per predicted tick, pushed to `sender` (epoch of the newest accepted POSSESS_ACK) and sent by ClientSession on channel 1. Ticks between the ACK tick and the first input tick are neutral and not sent (the server's InputBuffer takes them neutral). A tick without a fresh input reuses the last one with the A-44 mask (BOOST / BRAKE kept, FLIP / DOCK / RELEASE / FIRE cleared). `newest` advances one tick per update within +-1 of the clock's input tick (catch-up below the ring size).
 - P5 Epochs: an ACK of an older u16 epoch (serial order) or a repeat while flying is dropped; RELEASED of another entity or epoch is dropped; inputs of a stale epoch die at the server (InputBuffer `rejected_epoch`). An ACK whose entity has no ENTITY_META yet waits up to REQUEST_TIMEOUT_TICKS.
@@ -121,10 +129,11 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 ## Test entry points
 
 - `test/unit/net/test_possess_codec.gd`: sizes vs catalogue, round trips, malformed table, epoch wrap, 100,000 mutations per id (0x89, 0x8A, 0x83).
-- `test/unit/net/test_predict_parts.gd`: PredictCorrect (kept bit for bit / band clamp / ORI tolerance), PredictPilot A-178 stamps, PredictLatch, PredictSmooth, PredictRing, pinned LandingController ordinals.
+- `test/unit/net/test_predict_parts.gd`: PredictCorrect (kept bit for bit / rounding-edge slack / band clamp / ORI tolerance), PredictPilot A-178 stamps, PredictLatch, PredictSmooth, PredictRing, pinned LandingController ordinals.
 - `test/net/test_prediction.gd` (prediction_test): Dart full-stick at 150 ms RTT and TARGET, towing Hauler (A-178) through turns, a drop and a hook: p95 < 1 m, no hard snap.
 - `test/net/test_prediction_machine.gd`: the 04 s5.2 transitions, stale ACK / RELEASED, old-epoch inputs rejected, A-44 reuse, teleport = one hard snap.
-- `test/net/test_prediction_dock.gd`: auto-dock parity, docked hold and launch, loaded Hauler, empty Hauler hook (no assist while held), hook lost (<= 1 reconciliation).
+- `test/unit/net/test_pad_pose.gd`: PadPose vs BuildFootprint bit for bit (all structures.json footprints, 4 rotations, cube edges / corners), exact recovery from wire-error positions, no-match fallback.
+- `test/net/test_prediction_dock.gd`: auto-dock parity (first-prediction error and corrections at the same-RTT free-flight level, pad placed by `Build.stamp`), docked hold and launch, loaded Hauler, empty Hauler hook (no assist while held), hook lost (<= 1 reconciliation).
 - `test/net/test_prediction_render.gd`: 60 fps displacement CV < 10 %. `test/net/test_prediction_perf.gd`: the prediction share of the 03 s10.2 row (report-only, A-97).
 
 ## Open items
@@ -132,3 +141,5 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 - CQ-NET18-1 (Architect): append `ShipState`, `LandingState`, `ShipSnapshot`, `PadSnapshot`, `BridgeParams` to the net named sim types (deps.json, 01 s9.2, R0 B.4).
 - NET-19 (server): send POSSESS_ACK / RELEASED with `PossessCodec`; WELCOME carries `DOCTRINE_HIDDEN` for every player today, so a doctrine-modified ship predicts with base defs until the own team's doctrine is sent.
 - NET-39: pad queue heads are not replicated; `busy` = another ship DOCKED inside the pad radius.
+- F_BUILDING is not on the wire (04 s5.6 PENDING, R0 A-117): the client pad pick cannot skip a construction site with a pad, which `AutoDock._nearest_pad` does; reconciliation corrects the rare mismatch.
+- A TOWING flip in a pilot block does not re-mark already predicted ticks dirty; the band check corrects them.
