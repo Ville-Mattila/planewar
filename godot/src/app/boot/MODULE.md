@@ -15,11 +15,11 @@ A change to "Public API" or "Invariants" is a contract change: contract tests fi
 ```gdscript
 # owns: godot/src/app/boot_flow.gd godot/src/app/boot_root.gd godot/src/app/boot_launcher.gd godot/src/app/boot_route.gd godot/src/app/boot_prefs.gd godot/src/app/age_band.gd godot/src/app/boot_screen.gd godot/src/app/start_gate_screen.gd godot/src/app/age_gate_screen.gd godot/src/app/screen_host.gd godot/src/app/screen_routes.gd
 class_name BootFlow extends Node           # APP-01: the boot coroutine (01 s8.2, 06 s8 Boot states)
-signal progress(state: StringName, fraction: float); signal finished(next: StringName, args: Dictionary); signal failed(state: StringName); signal remap_requested
+signal progress(state: StringName, fraction: float); signal finished(next: StringName, args: Dictionary); signal failed(state: StringName); signal remap_requested; signal pause_item(id: StringName)
 const LOADING_CORE: StringName; const LOADING_MAP_PACK: StringName; const PREWARM: StringName; const ERROR_NO_WEBGL2: StringName; const WARN_STORAGE: StringName
 const MENU_MARKER: String                  # "planewar: main_menu ready": the web smoke --ready-marker line
 var prefs: BootPrefs; var probe: QualityProbe; var quality: QualityManager; var benchmark_enabled: bool; var prewarmed: int; var prewarm_ids: PackedStringArray
-var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
+var pause_host: MatchUiHost; var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
 func run(window: Node) -> void              # prefs -> defs (ContentDB.load_all_async) -> quality manager -> pre-warm + benchmark -> `finished(next, args)`
 var settings: SettingsModel; var settings_path: String   # loaded + bound to `quality` at boot, `SettingsApplier.apply` on every write; signal remap_requested
 func first_run() -> bool; func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary; func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray
@@ -49,7 +49,7 @@ static func make(scene: PackedScene) -> ScreenHost;  func pop_via(flow: ScreenFl
 func enter(args: Dictionary) -> void; func exit() -> void; func handle_back() -> bool; func initial_focus() -> Control
 class_name ScreenRoutes extends RefCounted    # UX-25's six static screens + boot / gates registered on a ScreenFlow
 static func register_all(flow: ScreenFlow, boot: BootFlow) -> void; static func args_for(id: StringName, boot: BootFlow) -> Dictionary; static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void
-static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
+static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func on_pause_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
 ```
 
 ## Invariants

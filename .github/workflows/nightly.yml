@@ -47,7 +47,7 @@ jobs:
     name: golden screenshots (Xvfb + llvmpipe)
     if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,6 +66,23 @@ jobs:
         with:
           name: golden-shots
           path: shots
+      # TA-35: the 12 world goldens (godot/test/golden/world/world12.json), perceptual compare keyed by adapter string.
+      # --require-baselines: an adapter or scene with no committed baseline FAILS the job (a runner image or LLVM bump
+      # changes the adapter string). Download golden-world and run
+      # `python tools/golden_world.py update --shots golden-out/shots --adapter "<adapter>"`, commit the PNGs (LFS).
+      - run: python -m pip install -r tools/requirements.txt
+      - name: World goldens (12 scenes) + diff report
+        run: |
+          export XDG_RUNTIME_DIR=/tmp
+          xvfb-run -a -s "-screen 0 1280x720x24" python tools/golden_world.py run --godot "$(command -v godot)" --out golden-out --require-baselines | tee golden-out.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: golden-world
+          retention-days: 14
+          path: |
+            golden-out
+            golden-out.log
 
   perf-pinned:
     name: perf on the pinned runner (TA-42)

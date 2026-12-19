@@ -9,6 +9,7 @@ const STATIC_SCENES: Dictionary[StringName, String] = {
 	ScreenId.MAIN_MENU: "main_menu.tscn", ScreenId.SETUP_SKIRMISH: "setup_skirmish.tscn",
 	ScreenId.CAMPAIGN: "campaign.tscn", ScreenId.BRIEFING: "briefing.tscn",
 	ScreenId.REPLAYS: "replays.tscn", ScreenId.ABOUT: "about.tscn", ScreenId.SETTINGS: "settings.tscn",
+	ScreenId.PAUSE: "pause.tscn",
 }
 ## Main menu item id (MenuModel) -> screen it opens; items with no screen yet (online, quit...) are not listed.
 const MENU_TARGETS: Dictionary[StringName, StringName] = {
@@ -76,6 +77,8 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 			ScreenKit.on(Signal(inner, &"item_chosen"), func(item: StringName) -> void: var _m: bool = on_menu_item(flow, boot, item))
 		ScreenId.SETTINGS:
 			wire_settings(flow, boot, inner)
+		ScreenId.PAUSE:
+			wire_pause(flow, boot, inner)
 		ScreenId.CAMPAIGN:
 			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, {"mission": String(m)}))
 		ScreenId.BRIEFING:
@@ -89,6 +92,38 @@ static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> v
 	ScreenKit.on(Signal(inner, &"sign_in_requested"), func() -> void: var _a: bool = flow.go(ScreenId.ACCOUNT))
 	ScreenKit.on(Signal(inner, &"delete_account_requested"), func() -> void: var _p: bool = flow.go(ScreenId.PROFILE))
 	ScreenKit.on(Signal(inner, &"sign_out_requested"), func() -> void: boot.settings.set_signed_in(false))
+
+
+## UX-70 (06 s8 Pause): offline pause items (Save / Load stay with their own task). Resume pops to the match; Players
+## pops and opens the Roster over the match through `boot.pause_host`; Settings and Leave follow the flow edges.
+static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void:
+	if inner.has_method(&"configure"):
+		var items: Array[PauseItem] = PauseModel.items(false, true, PauseModel.SCOPE_IN_PROCESS, false)
+		inner.call(&"configure", items)
+	ScreenKit.on(Signal(inner, &"item_chosen"), func(item: StringName) -> void: var _p: bool = on_pause_item(flow, boot, item))
+
+
+static func on_pause_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool:
+	match item:
+		&"resume":
+			return _pop(flow)
+		&"players":
+			var ok: bool = _pop(flow)
+			if boot.pause_host != null:
+				ok = boot.pause_host.on_pause_item(item) and ok
+			return ok
+		&"settings":
+			return flow.go(ScreenId.SETTINGS, args_for(ScreenId.SETTINGS, boot))
+		&"leave":
+			return flow.go(ScreenId.MAIN_MENU, args_for(ScreenId.MAIN_MENU, boot))
+	boot.pause_item.emit(item)
+	return false
+
+
+## The pop of a Pause item: `pop_via` so the pause screen's own handle_back (B = Resume) is not asked again.
+static func _pop(flow: ScreenFlow) -> bool:
+	var host: ScreenHost = flow.current as ScreenHost
+	return host.pop_via(flow) if host != null else flow.back()
 
 
 static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool:
