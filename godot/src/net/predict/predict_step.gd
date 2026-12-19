@@ -6,12 +6,14 @@ class_name PredictStep extends RefCounted
 ## pilot block's empty tank zeroes thrust, 04 s5.2), no collisions, no damage. Parameters come from the same
 ## `ContentSet` the server loads: the owner's doctrine-resolved ShipDef (`set_doctrine`), `BridgeParams.table` for the
 ## landing law, `economy.salvage_hook_m`. Pads and wrecks are read from the sampled `NetSimView`; a pad's queue is not
-## replicated (NET-39), so `busy` means "another ship is docked on it". No allocation on a tick without DOCK held.
+## replicated (NET-39), so `busy` means "another ship is docked on it". The pad pose is the server's exact one, recovered
+## from the wire position by `PadPose` (cached per pad id). No allocation on a tick without DOCK held.
 
-const PHASE_TRANSITION: int = 4             ## LandingController.Phase.TRANSITION (pinned by test_predict_step.gd)
+const PHASE_TRANSITION: int = 4             ## LandingController.Phase.TRANSITION (pinned by test_predict_parts.gd)
 const ABORT_PAD_INVALID: int = 3            ## LandingController.Abort.PAD_INVALID (pinned)
 const SLOTS: int = 8
 const RESCAN_TICKS: int = 30                ## the pad / ship roster scan is redone at least once a second
+const EXACT_CACHE: int = 32                 ## pads whose exact pose is remembered (cleared when full)
 
 var view: NetSimView
 var terrain: Terrain = null
@@ -36,6 +38,9 @@ var _pads: PackedInt32Array = PackedInt32Array()       # refresh(): the team's s
 var _pad_at: PackedVector3Array = PackedVector3Array()
 var _parked: PackedVector3Array = PackedVector3Array() # refresh(): other ships DOCKED (a pad's occupant)
 var _stale: bool = true                                # the caches above predate the last NetSimView.sample
+var _pose: PadPose = PadPose.new()
+var _exact_ids: PackedInt64Array = PackedInt64Array()  # pad EntityId -> exact position (PadPose), structures never move
+var _exact_p: PackedVector3Array = PackedVector3Array()
 var _scan_s: PackedInt32Array = PackedInt32Array()     # roster scan: service-pad structures (any team) and ships
 var _scan_k: PackedInt32Array = PackedInt32Array()
 var _scan_count: int = -1                              # roster.count() at the scan
@@ -52,6 +57,8 @@ func _init(net_view: NetSimView) -> void:
 func configure(c: ContentSet, t: Terrain) -> void:
 	content = c
 	terrain = t
+	_pose.terrain = t
+	var _n: int = _exact_ids.resize(0) | _exact_p.resize(0)
 	_resolved.fill(null)
 	if c == null or c.rules == null:
 		return
@@ -191,8 +198,8 @@ func _pick_pad(st: ShipState) -> bool:
 		pad_id = 0
 		return false
 	pad_id = pad
-	_pad.p = view.pos(pad)
-	_pad.n = _pad.p.normalized()                # structures stand radial (Build, CommandApplier): exact, not the quantised basis
+	_pad.p = exact_pos(pad)
+	_pad.n = _pad.p.normalized()                # Build.stamp: up = pos.normalized() exactly
 	_pad.radius_m = pad_radius(view.def_id(pad))
 	_pad.valid = true
 	_pad.busy = _occupied()
@@ -215,6 +222,24 @@ func _nearest_pad(at: Vector3) -> int:
 			best_d2 = d2
 			best = _pads[k]
 	return best
+
+
+## The server's exact position of structure `pad` (PadPose over its wire position and def footprint), cached per id.
+func exact_pos(pad: int) -> Vector3:
+	var k: int = _exact_ids.find(pad)
+	if k >= 0:
+		return _exact_p[k]
+	var q: Vector3 = view.pos(pad)
+	var d: int = view.def_id(pad) - DefRanges.STRUCTURE_BASE
+	if content == null or d < 0 or d >= content.structures.size() or content.structures[d].footprint.size() != 2:
+		return q
+	var fp: PackedInt32Array = content.structures[d].footprint
+	var p: Vector3 = _pose.exact(q, fp[0], fp[1])
+	if _exact_ids.size() >= EXACT_CACHE:
+		var _n: int = _exact_ids.resize(0) | _exact_p.resize(0)
+	var _a: bool = _exact_ids.push_back(pad)
+	_a = _exact_p.push_back(p)
+	return p
 
 
 ## Service pad radius of structure def `d` (WorldDefs.pad_radius_by_def), 0.0 for anything without a pad.

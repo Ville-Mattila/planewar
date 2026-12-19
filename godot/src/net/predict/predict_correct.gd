@@ -9,7 +9,12 @@ class_name PredictCorrect extends RefCounted
 ## orientation turned toward the held one until ORI_TOL_RAD).
 ## Static, allocation-free; the quantisers are Codec's, so both ends round identically.
 
-const POS_BAND: int = 3                     ## SnapshotMasks.POS_SEND_MIN - 1: |true - held| in levels, every axis
+const POS_BAND: int = 3                     ## SnapshotMasks.POS_SEND_MIN - 1: |round(true) - held| in levels, every axis
+## The test on the unrounded predicted level: the true one lies within POS_BAND + 0.5 of the held level; 0.1 level more
+## (4 mm) absorbs float32 noise of a prediction sitting on the rounding edge, which a rounded test flagged and moved
+## by half a level (NET-18 round 1: the loaded-Hauler dock run, a 1 mm prediction turned into a 3 cm one). A flagged
+## prediction is still clamped to POS_BAND.
+const POS_EDGE: float = 3.6
 const VEL_HALF: float = 0.999               ## just under Codec.VEL_UNIT / 2: inside the held i8 step
 ## quat_s3 cell radius: 10-bit components, step 1 / (511 sqrt 2), half a step (0.00069) on each of the three sent
 ## components and up to 3 x 0.00069 on the rebuilt one (all four near 0.5) -> |dq| <= 0.0024, 2 asin = 0.0048 rad;
@@ -56,11 +61,10 @@ static func correct(st: ShipState, f: BaselineFrame, i: int, t: int, grav: bool,
 	var le: float = (d.dot(b.x) + Codec.POS_EN_HALF) / Codec.POS_EN_QUANTUM
 	var ln: float = (d.dot(b.y) + Codec.POS_EN_HALF) / Codec.POS_EN_QUANTUM
 	var lu: float = (d.dot(b.z) - Codec.POS_U_MIN) / Codec.POS_U_QUANTUM
-	if absi(floori(le + 0.5) - lv.x) > POS_BAND or absi(floori(ln + 0.5) - lv.y) > POS_BAND \
-			or absi(floori(lu + 0.5) - lv.z) > POS_BAND:
-		le = clampf(le, float(lv.x - POS_BAND), float(lv.x + POS_BAND))
-		ln = clampf(ln, float(lv.y - POS_BAND), float(lv.y + POS_BAND))
-		lu = clampf(lu, float(lv.z - POS_BAND), float(lv.z + POS_BAND))
+	if absf(le - float(lv.x)) > POS_EDGE or absf(ln - float(lv.y)) > POS_EDGE or absf(lu - float(lv.z)) > POS_EDGE:
+		le = clampf(le, float(lv.x - POS_BAND), float(lv.x + POS_BAND))      # into the band, half a level inside its edge
+		ln = clampf(ln, float(lv.y - POS_BAND), float(lv.y + POS_BAND))      # (an edge clamp re-flags on the next snapshot:
+		lu = clampf(lu, float(lv.z - POS_BAND), float(lv.z + POS_BAND))      # TARGET 62 -> 100 corrections)
 		st.p = c + b.x * (le * Codec.POS_EN_QUANTUM - Codec.POS_EN_HALF) + b.y * (ln * Codec.POS_EN_QUANTUM - Codec.POS_EN_HALF) \
 				+ b.z * (lu * Codec.POS_U_QUANTUM + Codec.POS_U_MIN)
 		fixed |= FIXED_POS

@@ -1,8 +1,8 @@
 class_name PredictLatch extends RefCounted
 ## The client's copy of the A-164 held-DOCK latch (R0 B.34 A-165): a DOCK edge whose claim hooks a wreck spends the
 ## press, so auto-dock is skipped on every later tick while that press stays held. Set from the client's own predicted
-## claim, confirmed by TETHERED(wreck, own ship) stamped with the edge tick, cleared by a complete snapshot after the
-## edge tick without that pair (EVENTS of tick T follow its SNAPSHOT, R0 A-180, so the first later snapshot is the
+## claim, confirmed by TETHERED(wreck, own ship) stamped with the edge tick, cleared by a complete snapshot at or after the
+## edge tick without that pair (EVENTS of tick T follow its SNAPSHOT, R0 A-180, so the first snapshot at or after it is the
 ## earliest that can show the pair missing). No server echo; a mismatch is an ordinary reconciliation.
 
 var tick: int = -1                          ## the edge tick believed to have hooked, -1 none
