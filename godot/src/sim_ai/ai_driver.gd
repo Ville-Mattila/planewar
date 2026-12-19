@@ -6,7 +6,6 @@ class_name AiDriver extends SimAiHook
 
 const MAX_CLASSES: int = 16
 const WAKE_MIN_GAP: int = 5
-const BOT_STAGGER: int = 4              ## 05 s7: bot k thinks when (tick + 4k) % P == 0
 const FORMAT: int = 3                   ## AI-23: + the bot brain's section (FORMAT 1 and 2 bytes are refused)
 
 var state: AiState = AiState.new()
@@ -15,14 +14,12 @@ var _sink: CommandSink = CommandSink.new()
 var _rng: Rng = null
 var _base_period: int = 10
 var _cut_period: int = 15
-var _bot_periods: PackedInt32Array = PackedInt32Array([90, 30, 30, 30])
+var _bots_t: AiBots
 var _offline: bool = false
 var _rung1: bool = false
 var _reg_counter: int = 0
 var _batches: Array[AiBatch] = []
 var _brains: Array[AiBrain] = []
-var _bot_slot: PackedInt32Array = PackedInt32Array()
-var _bot_tier: PackedInt32Array = PackedInt32Array()
 var _bot_brain: AiBrain = null
 var _class_table: PackedByteArray = PackedByteArray()   ## def id -> class (AiClassTable); empty: SPAWN registers nothing
 var _dead: PackedInt32Array = PackedInt32Array()
@@ -44,7 +41,7 @@ func _init(rng: Rng = null, think_period_ticks: int = 10, cut_period_ticks: int 
 	_rng = (rng if rng != null else Rng.new(0)).fork(&"ai")
 	_base_period = maxi(think_period_ticks, 1)
 	_cut_period = maxi(cut_period_ticks, 1)
-	_bot_periods = bot_periods
+	_bots_t = AiBots.new(bot_periods)
 	for c: int in MAX_CLASSES:
 		_batches.append(AiBatch.new())
 		_brains.append(null)
@@ -194,25 +191,32 @@ func on_event(ev: SimEvent) -> void:
 
 
 ## Schedules Commander bot (or Adjutant) `slot` of difficulty tier 0..3 (easy, normal, hard, brutal).
-func schedule_bot(slot: int, tier: int) -> void:
-	var i: int = _bot_slot.find(slot)
-	if i >= 0:
-		_bot_tier[i] = tier
+func schedule_bot(slot: int, tier: int) -> void: _bots_t.schedule(slot, tier)
+
+
+## 05 s1.3 (R0 A-181): bot `slot` of tier id `profile_id` (easy, normal, hard, brutal) scheduled; an unknown or `adjutant_*` id
+## or a bad slot is `Log.error` and no change.
+func add_bot(slot: int, profile_id: StringName) -> void:
+	var t: int = _bots_t.tier_of(profile_id)
+	if t < 0 or slot < 0 or slot >= PlayerTable.SLOTS:
+		Log.error(&"ai", "add_bot: slot %d or profile '%s' is not a tier row of bot_profiles" % [slot, profile_id])
 		return
-	var _a: bool = _bot_slot.append(slot)
-	var _b: bool = _bot_tier.append(tier)
+	schedule_bot(slot, t)
 
 
-func unschedule_bot(slot: int) -> void:
-	var i: int = _bot_slot.find(slot)
-	if i >= 0:
-		_bot_slot.remove_at(i)
-		_bot_tier.remove_at(i)
+func unschedule_bot(slot: int) -> void: _bots_t.unschedule(slot)
+
+
+## The `bot_profiles` tier ids `add_bot` resolves (`AiSession.make` binds the session's content).
+func bind_profiles(c: ContentSet) -> void: _bots_t.bind_profiles(c)
+
+
+## The Commander brain (`set_brain` with `bot`), null without one; read-only use.
+func bot_brain() -> AiBrain: return _bot_brain
 
 
 ## Whether bot `slot` of `tier` thinks on `tick`: (tick + 4 * slot) % P == 0, P = 90 / 30 / 30 / 30.
-func bot_due(slot: int, tier: int, tick: int) -> bool:
-	return (tick + BOT_STAGGER * slot) % _bot_periods[tier] == 0
+func bot_due(slot: int, tier: int, tick: int) -> bool: return _bots_t.due(slot, tier, tick)
 
 
 func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void:
@@ -301,9 +305,9 @@ func _scan_overlays(b: AiBatch, view: SimView, tick: int, p: int, op: OverlayPar
 func _bots(tick: int, view: SimView) -> void:
 	if _bot_brain == null:
 		return
-	for i: int in _bot_slot.size():
-		if bot_due(_bot_slot[i], _bot_tier[i], tick):
-			_bot_brain.think_bot(_bot_slot[i], _bot_tier[i], tick, view, _sink)
+	for i: int in _bots_t.slot.size():
+		if _bots_t.due(_bots_t.slot[i], _bots_t.tier[i], tick):
+			_bot_brain.think_bot(_bots_t.slot[i], _bots_t.tier[i], tick, view, _sink)
 			_stats_bot_thinks += 1
 
 
@@ -328,10 +332,7 @@ func serialize() -> PackedByteArray:
 	b.put_u8(FORMAT)
 	b.put_u8((1 if _offline else 0) | (2 if _rung1 else 0))
 	b.put_32(_reg_counter)
-	b.put_u32(_bot_slot.size())
-	for i: int in _bot_slot.size():
-		b.put_32(_bot_slot[i])
-		b.put_u8(_bot_tier[i])
+	_bots_t.write(b)
 	var _e1: Error = b.put_data(_rng.state())
 	var st: PackedByteArray = state.serialize()
 	b.put_u32(st.size())
@@ -353,8 +354,8 @@ func deserialize(bytes: PackedByteArray) -> void:
 	if _intel != null:
 		var _none: bool = _intel.deserialize(PackedByteArray())
 	var _no_bot: bool = _bot_brain == null or _bot_brain.deserialize(PackedByteArray())
-	_bot_slot.clear()
-	_bot_tier.clear()
+	_bots_t.slot.clear()
+	_bots_t.tier.clear()
 	var _cleared: bool = state.deserialize(PackedByteArray())
 	if bytes.size() < 6:
 		return
@@ -366,10 +367,7 @@ func deserialize(bytes: PackedByteArray) -> void:
 	_offline = (flags & 1) != 0
 	_rung1 = (flags & 2) != 0
 	_reg_counter = b.get_32()
-	var nb: int = b.get_u32()
-	for i: int in nb:
-		var _a: bool = _bot_slot.append(b.get_32())
-		var _b: bool = _bot_tier.append(b.get_u8())
+	_bots_t.read(b)
 	var pos: int = b.get_position()
 	if pos + Rng.STATE_BYTES + 4 > bytes.size():
 		return
