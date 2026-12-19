@@ -224,12 +224,12 @@ class_name GhostWatcher extends RefCounted      # UX-69: offline ROSTER_REMOVE: 
 var tracker: GhostTracker; var team: int;  func observe(view: SimView, now_s: float) -> void
 class_name GhostMarkers extends Node3D          # UX-69: a pool of 32 hollow rings at the ghosts' last positions, alpha GhostTracker.alpha
 const POOL: int; var tracker: GhostTracker; var shown: int;  func update(now_s: float) -> void
-class_name MatchUiHost extends Node             # UX-69: AlertFeedView (4 Hz) + AlertJump -> rig.jump_to, GhostWatcher + GhostMarkers, ReembodimentChooserView after death_cam_done, Quick Fly (Intents.QUICK_FLY)
+class_name MatchUiHost extends Node             # UX-69: AlertFeedView (4 Hz) + AlertJump -> rig.jump_to, GhostWatcher + GhostMarkers, ReembodimentChooserView after death_cam_done, Quick Fly (Intents.QUICK_FLY); UX-70: RosterPanel (open_roster, toggle_roster on Intents.ROSTER, on_pause_item(&"players"), a pick possesses, the chooser's Roster choice opens it)
 signal pip_requested(pos: Vector3, seconds: float); signal toast(text: String)
 var feed_view: AlertFeedView; var chooser_view: ReembodimentChooserView; var watcher: GhostWatcher; var markers: GhostMarkers; var now_s: float; var last_jump: AlertJump
 var quality: QualityManager; var pip: PipView; var pip_cam: PipCamera; var pip_policy: PipPolicy      # UX-15: top-left PiP; pip_requested shows the alert 10 s; tap cycles (Chase) / jumps
 func apply_prefs(prefs: Dictionary) -> void                                                          # pip_2d / battery_saver force the 2D PiP
-func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3D, p_content: ContentSet) -> void;  func on_jump(item: AlertItem) -> void;  func quick_fly() -> int
+func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3D, p_content: ContentSet) -> void;  func on_jump(item: AlertItem) -> void;  func quick_fly() -> int;  var roster_panel: RosterPanel;  func open_roster() -> void;  func toggle_roster() -> void;  func on_pause_item(id: StringName) -> bool
 class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_match.tscn; loads dev_match.gd at run time (no sim graph in the scene script)
 ```
 

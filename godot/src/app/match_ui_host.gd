@@ -4,8 +4,9 @@ class_name MatchUiHost extends Node
 ## `CameraRig.jump_to`; in Chase the plan is a PiP request, `pip_requested`). A `GhostWatcher` turns the viewer's visibility
 ## losses into ROSTER_REMOVE(OUT_OF_VISION) for the `GhostTracker`, drawn by `GhostMarkers`. After the UX-67 death cam hands
 ## back (`CameraRig.death_cam_done`) the `ReembodimentChooserView` opens for the dead unit's class; its choice possesses the
-## nearest unit of that class or puts the camera over the Core (Commander for CORE, Tactical for the default / Roster, which has
-## no screen yet). Quick Fly is the `Intents.QUICK_FLY` input action: the best own ship is possessed through the controller
+## nearest unit of that class or puts the camera over the Core (Commander for CORE, Tactical for the default). UX-70: the Roster
+## panel (`RosterPanel`) opens from the ROSTER intent (P), the pause item Players (`on_pause_item`) and the chooser's Roster
+## choice (closing it without a pick falls back to Tactical over the Core); a pick possesses the teammate's unit. Quick Fly is the `Intents.QUICK_FLY` input action: the best own ship is possessed through the controller
 ## (so the possess move plays), or `toast` says there is none. Clock: `now_s` runs with the match (not while paused).
 ## UX-15 (06 s5.6): the `PipView` top-left of the HUD (`PipCamera` target state, `PipPolicy` 3D or 2D schematic by the
 ## `quality` tier). `pip_requested` shows the alert for its seconds; a P0/P1 alert in the focus cell flashes the border; a tap
@@ -22,12 +23,14 @@ const FEED_GAP: float = 4.0
 const PIP_POS: Vector2 = Vector2(0.0, 52.0)    ## du, 06 s4.4 (under the top bar); the feed moves below it
 const FEED_SCENE: String = "res://scenes/ui/alert_feed.tscn"
 const CHOOSER_SCENE: String = "res://scenes/ui/reembodiment_chooser.tscn"
+const ROSTER_SCENE: String = "res://scenes/ui/roster_panel.tscn"
 
 var controller: MatchController = null
 var content: ContentSet = null
 var rig: CameraRig = null
 var feed_view: AlertFeedView = null
 var chooser_view: ReembodimentChooserView = null
+var roster_panel: RosterPanel = null
 var watcher: GhostWatcher = null
 var markers: GhostMarkers = null
 var now_s: float = 0.0
@@ -40,6 +43,7 @@ var pip_policy: PipPolicy = null
 
 var _since_feed: float = 0.0
 var _last_def: int = -1
+var _roster_from_chooser: bool = false
 
 
 ## `hud_root` hosts the two widgets, `world` the ghost rings (any Node3D of the match).
@@ -53,6 +57,10 @@ func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3
 	chooser_view = (load(CHOOSER_SCENE) as PackedScene).instantiate() as ReembodimentChooserView
 	chooser_view.position = CHOOSER_POS
 	hud_root.add_child(chooser_view)
+	roster_panel = (load(ROSTER_SCENE) as PackedScene).instantiate() as RosterPanel
+	hud_root.add_child(roster_panel)
+	var _h: int = roster_panel.unit_picked.connect(_on_roster_pick)
+	var _i: int = roster_panel.closed.connect(_on_roster_closed)
 	watcher = GhostWatcher.new(mc.setup.slot_of(mc.local_slot()).team)
 	markers = GhostMarkers.new()
 	markers.tracker = watcher.tracker
@@ -150,6 +158,10 @@ func _on_chosen(choice: ReembodimentChooser.Choice, _cmd: Command) -> void:
 	if choice == ReembodimentChooser.Choice.SAME_CLASS and chooser.same_class_id >= 0:
 		var _r: CommandResult = controller.possess(chooser.same_class_id)
 		return
+	if choice == ReembodimentChooser.Choice.ROSTER:
+		_roster_from_chooser = true
+		open_roster()
+		return
 	var core: int = _own_core()
 	if core == 0:
 		return
@@ -245,6 +257,49 @@ func _on_profile(p: UiScale.Profile) -> void:
 func _on_intent(kind: StringName, _payload: Dictionary) -> void:
 	if kind == Intents.QUICK_FLY:
 		var _id: int = quick_fly()
+	elif kind == Intents.ROSTER:
+		toggle_roster()
+
+
+# --- roster panel (UX-70) --------------------------------------------------------------------------------------------
+
+## Opens the Roster panel over the live match (06 s7.7); the lobby names are the camera rig's slot names.
+func open_roster() -> void:
+	var defs: Dictionary = {}
+	for k: StringName in content.entity_index:
+		defs[content.entity_index[k]] = String(k).replace("_", " ").capitalize()
+	roster_panel.open(controller.view(), controller.local_slot(), rig.names, defs)
+
+
+func toggle_roster() -> void:
+	if roster_panel.is_open:
+		roster_panel.close()
+	else:
+		open_roster()
+
+
+## The pause menu's Players item (06 s8 Pause).
+func on_pause_item(id: StringName) -> bool:
+	if id != &"players":
+		return false
+	open_roster()
+	return true
+
+
+func _on_roster_pick(entity: int) -> void:
+	_roster_from_chooser = false
+	var r: CommandResult = controller.possess(entity)
+	if r.code != CommandResult.Code.ACCEPTED:
+		toast.emit(tr(&"ui.roster.unavailable"))
+
+
+func _on_roster_closed() -> void:
+	if not _roster_from_chooser:
+		return
+	_roster_from_chooser = false
+	var core: int = _own_core()
+	if core != 0 and controller.possessed_id == 0:
+		rig.jump_to(controller.view().pos(core).normalized(), OrbitController.HOME_ALTITUDE)
 
 
 ## 06 s7.6: possesses the best own ship no human flies; 0 and a toast when there is none.

@@ -1174,6 +1174,48 @@ msgstr ""
 msgid "ui.results.vote_passed"
 msgstr ""
 
+msgid "ui.roster.auto_economy"
+msgstr ""
+
+msgid "ui.roster.bot"
+msgstr ""
+
+msgid "ui.roster.close"
+msgstr ""
+
+msgid "ui.roster.commanding"
+msgstr ""
+
+msgid "ui.roster.conn.bot"
+msgstr ""
+
+msgid "ui.roster.conn.connected"
+msgstr ""
+
+msgid "ui.roster.conn.disconnected"
+msgstr ""
+
+msgid "ui.roster.conn.eliminated"
+msgstr ""
+
+msgid "ui.roster.pick_hint"
+msgstr ""
+
+msgid "ui.roster.player"
+msgstr ""
+
+msgid "ui.roster.score"
+msgstr ""
+
+msgid "ui.roster.title"
+msgstr ""
+
+msgid "ui.roster.unavailable"
+msgstr ""
+
+msgid "ui.roster.who"
+msgstr ""
+
 msgid "ui.settings.account.delete"
 msgstr ""
 
