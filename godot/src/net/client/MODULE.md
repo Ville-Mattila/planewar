@@ -7,9 +7,9 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 
 | Field | Value |
 |---|---|
-| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). Not here: prediction / INPUT (NET-18), TEAM_DETAIL accessors (NET-39), reconnect retry (NET-20), the server half (ServerSession NET-15). |
+| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). Prediction runs inside `tick` (NET-18: `ClientSession.prediction`, contract in `net/predict/MODULE.md`; INPUT on channel 1, POSSESS_ACK / RELEASED / COMMAND_RESULT routed to it, the input-lead feed of 04 s5.1). Not here: TEAM_DETAIL accessors (NET-39), reconnect retry (NET-20), the server half (ServerSession NET-15). |
 | Lane owner tier | Opus |
-| May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`, `RosterSync`, `RosterCodec`, `SnapshotDecoder`, `BaselineStore`, `BaselineFrame`, `DeadReckon`, `PilotBlock`, `Transport`, `LocalTransport`, `LocalClock`, `KeyframeCodec`, `EventCodec`, `WireEvent`, `CommandCodec`); named `sim` types `SimView`, `Command`, `PilotInput`, `Terrain` (A-27) |
+| May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`, `RosterSync`, `RosterCodec`, `SnapshotDecoder`, `BaselineStore`, `BaselineFrame`, `DeadReckon`, `PilotBlock`, `Transport`, `LocalTransport`, `LocalClock`, `KeyframeCodec`, `EventCodec`, `WireEvent`, `CommandCodec`), `net/predict` (`Prediction`, `PossessAck`, `PossessCodec`, NET-18); named `sim` types `SimView`, `Command`, `PilotInput`, `Terrain` (A-27) |
 | Must never touch | Nodes, `await`, `Thread`, `WorkerThreadPool` (web is single-threaded, 03 s11); other `sim` types (`EntityStore` / `Spatial` constants are mirrored and pinned by `test_net_sim_view.gd`); `server/`, `presentation`, `ui` |
 | Autoloads used | None |
 | Status | implemented (NET-17); `team_state` / `player_state` / `order_head` / `pending_order` are NET-39's (R0 B.22 A-111). |
@@ -23,12 +23,13 @@ signal state_changed(state: int)
 const ACK_EVERY_TICKS: int; const PING_EVERY_TICKS: int   # 3 (SNAPSHOT_ACK 10/s), 30 (PING 1/s)
 var state: int; var local_player: int; var team: int; var phase: int; var welcome: WelcomeInfo; var clock: ClientClock; var roster_sync: RosterSync
 var decoder: SnapshotDecoder; var keyframes: KeyframeCodec; var refuse_reason: int; var end_reason: int; var events: Array[WireEvent]; var pilot_input: PilotInput
+var prediction: Prediction; var predict_us: int        # NET-18: the possessed unit's prediction; time of its last update (03 s10.2 row share)
 var ticks: int; var last_tick_us: int; var packets_in: int; var dropped: int; var malformed: int; var snapshots_ok: int; var held: int; var keyframes_applied: int; var acks_sent: int; var last_ack: int
 func _init(transport: Transport, player: int) -> void
 func configure(content: ContentSet, terrain: Terrain) -> void;  func configure_defs(defs: NetDefs, terrain: Terrain) -> void
 func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform: int, input_class: int, role: int) -> bool   # sent on connect
 func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED once, in LOADING
-func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick())
+func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick()), input-lead feed, prediction.update + INPUT
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
 func send_command(cmd: Command) -> void;  func set_pilot_input(input: PilotInput) -> void;  func leave() -> void
 func receive(channel: int, bytes: PackedByteArray) -> void   # transport packet entry; the fuzz entry; never throws
