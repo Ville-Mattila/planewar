@@ -10,13 +10,11 @@ static func dir_at(rules: MatchRules, tick: int) -> Vector3:
 	return SunPath.dir_at(rules.sun_period_s, float(tick) / float(maxi(rules.tick_hz, 1)), rules.sun_phase_deg)
 
 
-## The driver's Commander economy (null when the driver has none). `AiDriver` keeps its bot brain private
-## (`needs sim_ai: AiDriver.bot_brain()`), so it is read by name until that accessor exists.
+## The driver's Commander economy (null when the driver has none), through `AiDriver.bot_brain()` (AI-28).
 static func economy_of(driver: AiDriver) -> EconomyManager:
 	if driver == null:
 		return null
-	var brain: Object = driver.get(&"_bot_brain")
-	var cb: CommanderBrain = brain as CommanderBrain
+	var cb: CommanderBrain = driver.bot_brain() as CommanderBrain
 	return cb.economy if cb != null else null
 
 

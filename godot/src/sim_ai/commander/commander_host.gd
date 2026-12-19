@@ -25,6 +25,9 @@ var st_by_code: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 
 var st_waits: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])   ## WAIT answers of `build` by cause: WAIT_FUNDS, WAIT_SITE, WAIT_CMDS, WAIT_PRESENCE
 var st_raids: int = 0                  ## `raid` steps handed to the military manager (AI-27)
 var military: MilitaryManager = null   ## AI-27: a book `raid` step's receiver (CommanderBrain.set_military)
+var governor: CommandGovernor = null   ## AI-28: the gate every submit passes (CommanderBrain.set_governor); null: the stand-in cap only
+var tier: int = 0                      ## the bound slot's tier (the brain sets it before `bind_think`)
+var st_gated: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])   ## commands the governor held back, by CommandGovernor.Verdict (PASS slot unused)
 var power_low: float = 0.0             ## AI-25: EconomyParams.power_low / power_stop (CommanderBrain.set_economy); 0: no power rule
 var power_stop: float = 0.0
 
@@ -53,11 +56,15 @@ var _spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.MOVE)
 var _one: PackedInt32Array = PackedInt32Array([0])
 var _power: PackedFloat32Array = PackedFloat32Array()    ## structure def -> signed power (02 s8.4)
 var _team: int = 0
+var _held_rate: CommandResult = CommandResult.new()     ## the governor's refusals: REJECTED_RATE (rate cap, dedupe) / REJECTED_LOCKED (human order)
+var _held_lock: CommandResult = CommandResult.new()
 
 
 func _init(content: ContentSet, params: BookParams, plan: BuildPlanner, tick_hz: int) -> void:
 	_c = content
 	_p = params
+	_held_rate.code = CommandResult.Code.REJECTED_RATE
+	_held_lock.code = CommandResult.Code.REJECTED_LOCKED
 	planner = plan
 	_hz = tick_hz
 	_presence_m = content.economy.outpost_presence_radius_m if content.economy != null else 0.0
@@ -325,10 +332,18 @@ func submit(cmd: Command) -> CommandResult:
 func _submit(cmd: Command) -> CommandResult:
 	cmds_left -= 1
 	st_cmds += 1
+	if governor != null:
+		var v: int = governor.admit(_slot, cmd, _tick, _v)
+		if v != CommandGovernor.Verdict.PASS:
+			st_gated[v] += 1
+			st_by_code[CommandResult.Code.REJECTED_LOCKED if v == CommandGovernor.Verdict.LOCKED else CommandResult.Code.REJECTED_RATE] += 1
+			return _held_lock if v == CommandGovernor.Verdict.LOCKED else _held_rate
 	var r: CommandResult = _sink.submit(cmd)
 	st_by_code[r.code] += 1
 	if r.code == CommandResult.Code.ACCEPTED:
 		st_accepted += 1
+		if governor != null:
+			governor.accepted(_slot, cmd, _tick)
 	elif r.code == CommandResult.Code.REJECTED_LOCKED:
 		st_locked += 1
 	return r
