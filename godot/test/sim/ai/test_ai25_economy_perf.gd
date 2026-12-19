@@ -66,10 +66,9 @@ func test_economy_and_commander_think_within_the_commander_row() -> void:
 	assert_int(tc.us.size()).is_greater(500)
 	assert_bool(PerfGate.check("test_ai25_economy_perf.think_mean", eco.x, 700.0, "05 s10 Commander row, 0.7 ms per slice")).is_true()
 	assert_bool(PerfGate.check("test_ai25_economy_perf.commander_mean", all.x, 700.0, "05 s10 Commander row, the whole slice")).is_true()
-	# AI-28 (05 s10 budgets are p95): the economy share against one slice; the whole think (book done: economy, production, military,
-	# governor) runs in one tick here, where 05 s7.2 spreads a think over up to 3 ticks of <= 0.7 ms each, so its bound is 3 slices
+	# AI-28 (05 s10 budgets are p95, ruling 4): the economy share and the whole Commander think against 0.7 ms
 	assert_bool(PerfGate.check("test_ai25_economy_perf.think_p95", eco.y, 700.0, "05 s10 Commander row, p95 of one slice")).is_true()
-	assert_bool(PerfGate.check("test_ai25_economy_perf.commander_p95", all.y, 2100.0, "05 s7.2: 3 slices x 0.7 ms per think, p95")).is_true()
+	assert_bool(PerfGate.check("test_ai25_economy_perf.commander_p95", all.y, 700.0, "05 s10 Commander row, p95 of the whole think")).is_true()
 
 
 # (mean, p95, max) of `us`.
