@@ -121,7 +121,8 @@ func _build_view() -> void:
 	orbit.core_dir = core_dir
 	add_child(orbit)
 	orbit.bind(controller.router)
-	orbit.controller.set_focus(core_dir, _tangent(core_dir), opts.altitude_m)
+	var at: Vector3 = core_dir.rotated(Vector3.UP, deg_to_rad(opts.focus_deg))
+	orbit.controller.set_focus(at, _tangent(at), opts.altitude_m)
 	rig = CameraRig.new()
 	add_child(rig)
 	rig.bind(controller, orbit, camera, _content)   # owns the Chase driver and the UX-14 player; stepped by MatchView's camera_hook (03 s10.2 order)
@@ -149,7 +150,9 @@ func _build_hud() -> void:
 	overlay.bind(rig)
 	ui_host = MatchUiHost.new()
 	add_child(ui_host)
+	ui_host.quality = quality
 	ui_host.bind(controller, rig, hud_root, match_view, _content)
+	ui_host.apply_prefs({"pip_2d": opts.pip_2d})
 	hud_root.visible = opts.hud
 
 
@@ -258,6 +261,10 @@ func _finish() -> void:
 	if n > 0:
 		print("DEV_MATCH frames=%d frame_ms_p50=%.2f p95=%.2f tick=%d possessed=%d" % [
 			n, _ft[n >> 1], _ft[int(float(n - 1) * 0.95)], controller.tick(), controller.possessed_id])
+	if ui_host != null and ui_host.pip != null:
+		var pv: PipView = ui_host.pip
+		print("DEV_MATCH pip mode=%d why=%d renders=%d draw_calls_last=%d peak=%d budget=%d" % [
+			pv.policy.mode(), pv.policy.why(), pv.renders, pv.last_draw_calls, pv.peak_draw_calls, pv.policy.budget()])
 	if not opts.shot_path.is_empty():
 		var _e: Error = get_viewport().get_texture().get_image().save_png(opts.shot_path)
 	get_tree().quit(0)
