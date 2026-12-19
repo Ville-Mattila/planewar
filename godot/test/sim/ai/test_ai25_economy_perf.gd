@@ -53,6 +53,7 @@ func test_economy_and_commander_think_within_the_commander_row() -> void:
 	var te: TimedEconomy = TimedEconomy.new(ep, c, sites, tc.planner(), bp, HZ)
 	te.set_production(ProductionManager.new(ProductionParams.from_content(c), ep.roster_queue_max, ep.reject_cool_ticks))   # AI-26: the roster rule is in the slice
 	tc.set_economy(te)
+	tc.set_governor(CommandGovernor.new(GovernorParams.from_content(c, bp)))   # AI-28: the shipped gate is in the slice
 	d.set_brain(AiSession.BOT_CLASS, tc, true)
 	var _h: int = Ai27Kit.run(w, 600 * HZ)
 	var eco: Vector3 = _stats(te.us)
@@ -65,6 +66,9 @@ func test_economy_and_commander_think_within_the_commander_row() -> void:
 	assert_int(tc.us.size()).is_greater(500)
 	assert_bool(PerfGate.check("test_ai25_economy_perf.think_mean", eco.x, 700.0, "05 s10 Commander row, 0.7 ms per slice")).is_true()
 	assert_bool(PerfGate.check("test_ai25_economy_perf.commander_mean", all.x, 700.0, "05 s10 Commander row, the whole slice")).is_true()
+	# AI-28 (05 s10 budgets are p95, ruling 4): the economy share and the whole Commander think against 0.7 ms
+	assert_bool(PerfGate.check("test_ai25_economy_perf.think_p95", eco.y, 700.0, "05 s10 Commander row, p95 of one slice")).is_true()
+	assert_bool(PerfGate.check("test_ai25_economy_perf.commander_p95", all.y, 700.0, "05 s10 Commander row, p95 of the whole think")).is_true()
 
 
 # (mean, p95, max) of `us`.

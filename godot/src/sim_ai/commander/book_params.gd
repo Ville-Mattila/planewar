@@ -5,7 +5,7 @@ class_name BookParams extends RefCounted
 
 const KEYS: PackedStringArray = ["book_end_s", "max_rejects", "stall_s", "presence_retry_s", "lock_s", "approach_m",
 		"toward_first_m", "toward_step_m", "core_ring_m", "ring_step_m", "gap_m", "slot_phase_rad", "outpost_ring_m", "outpost_cover", "move_agl_m", "presence_slack_cells", "scan_cap",
-		"cmds_per_think"]
+		"cmds_per_think", "dedupe_s"]
 
 var book_end_s: float = 0.0          ## match time at which the book hands over to the reactive planner (05 s7.3: 300)
 var max_rejects: int = 0             ## REJECTED_PLACEMENT results that skip a step (3)
@@ -24,7 +24,8 @@ var outpost_cover: float = 0.0       ## the home-trap Outpost site lies this sha
 var move_agl_m: float = 0.0          ## altitude of an `order move` point above the site
 var presence_slack_cells: float = 0.0   ## build cells kept inside the presence radius: the Commander's reach, and the margin its book-move orbit keeps (AI-51)
 var scan_cap: int = 0                ## candidates examined per `resolve_site` call
-var cmds_per_think: PackedInt32Array = PackedInt32Array()   ## per tier (easy, normal, hard, brutal) 05 s7.8; AI-28 replaces it
+var cmds_per_think: PackedInt32Array = PackedInt32Array()   ## per tier (easy, normal, hard, brutal) 05 s7.8; a mirror of the tier rows (A-182): the stand-in cap of a brain without a CommandGovernor
+var dedupe_s: float = 0.0            ## AI-28 (05 s7.8): the CommandGovernor drops a repeat of an accepted command inside this long (10)
 
 
 ## Def id of `name` in a content `entity_index`, -1 when absent.
@@ -71,6 +72,7 @@ static func from_dict(d: Dictionary) -> BookParams:
 	p.move_agl_m = Def.num(d["move_agl_m"])
 	p.presence_slack_cells = Def.num(d["presence_slack_cells"])
 	p.scan_cap = roundi(Def.num(d["scan_cap"]))
+	p.dedupe_s = Def.num(d["dedupe_s"])
 	var c: Variant = d["cmds_per_think"]
 	if not (c is Array):
 		return null
