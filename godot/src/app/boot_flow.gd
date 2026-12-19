@@ -7,6 +7,7 @@ class_name BootFlow extends Node
 signal progress(state: StringName, fraction: float)   ## fraction 0..1 within the state
 signal finished(next: StringName, args: Dictionary)   ## the screen to show after Boot, with its enter args
 signal remap_requested                                 ## the settings screen's Remap button; the BindingStore owner opens the remap screen
+signal pause_item(id: StringName)                        ## UX-70: a pause menu item nobody else handled (Save, Load, Chat, Surrender)
 signal failed(state: StringName)                       ## ERROR_NO_WEBGL2, or LOADING_CORE when the defs did not load
 
 const LOADING_CORE: StringName = &"loading_core"
@@ -27,6 +28,7 @@ var benchmark_enabled: bool = true
 var prewarmed: int = 0                  ## effects spawned in the pre-warm window
 var prewarm_ids: PackedStringArray = PackedStringArray()
 var storage_warning: bool = false
+var pause_host: MatchUiHost = null     ## UX-70: the running match's UI host; the pause menu's Players item opens its Roster
 var user_activated_override: int = -1   ## test seam: -1 detect, 0 / 1 force the web start-gate fact
 
 

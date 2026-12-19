@@ -312,7 +312,7 @@ func test_many_small_reliable_frames_close_with_error_never_a_silent_gap() -> vo
 		_server.feed_frame(_s_conn, PackedByteArray([Protocol.CH_SNAPSHOT]))
 		sent += 1
 	var small_sent: int = 0
-	while _server.connection_count() > 0 and small_sent < 20000:
+	while _server.connection_count() > 0 and small_sent < 100000:
 		_server.send(_s_conn, Protocol.CH_EVENTS, small, true)
 		_server.poll()
 		_server.feed_frame(_s_conn, PackedByteArray([Protocol.CH_SNAPSHOT]))
