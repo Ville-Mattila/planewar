@@ -4375,7 +4375,10 @@
       "04 s6",
       " 04 NET-13"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-19",
+    "pr": 310,
+    "notes": "WebSocketTransport"
   },
   {
     "id": "NET-16",
