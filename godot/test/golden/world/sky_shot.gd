@@ -2,6 +2,7 @@ class_name SkyShot
 extends Node3D
 ## ART-15 sky golden (07 s1.5, R0 C2-31): the moon sky alone, no terrain. Not shipped (export filters exclude test/**).
 ## User args after `--`:  --view=earth|sun|stars|wide   --plain (ocean only)   --sun=<deg about +Y>   --frames=N   --shot=<png>
+##   --clock=<p>  Earth Clock progress 0..1 (FEAT-32): sets earth_lit / earth_shine, view earth also prints SKY_CLOCK
 ##   earth  camera on -Z, fov 12: prints SKY_EARTH (disc diameter in degrees, offset of its centroid from -Z, mean ocean colour)
 ##   sun    camera on sun_dir, fov 12: prints SKY_SUN (disc diameter, centre colour)
 ##   stars  camera on +Y, fov 60: prints SKY_STARS (background byte vs #05070C, star pixel count, brightest pixel)
@@ -18,6 +19,7 @@ var _shot: String = ""
 var _frame: int = 0
 var _sun: Vector3 = MoonLight.DEFAULT_SUN_DIR
 var _plain: bool = false
+var _clock: float = -1.0
 
 
 func _ready() -> void:
@@ -31,11 +33,15 @@ func _ready() -> void:
 			_shot = arg.substr(7)
 		elif arg == "--plain":
 			_plain = true
+		elif arg.begins_with("--clock="):
+			_clock = float(arg.substr(8))
 		elif arg.begins_with("--sun="):
 			sun_deg = float(arg.substr(6))
 	MoonLight.ensure_globals()
 	_sun = MoonLight.DEFAULT_SUN_DIR.rotated(Vector3.UP, deg_to_rad(sun_deg))
 	MoonLight.set_sun_dir(_sun)
+	if _clock >= 0.0:
+		EarthClock.apply_progress(_clock)
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = MoonLight.make_environment()
 	SkyMoon.apply(we.environment)
@@ -70,6 +76,8 @@ func _finish() -> void:
 		match _view:
 			"earth":
 				_report_disc(img, "SKY_EARTH", 0.20, true)
+				if _clock >= 0.0:
+					_report_clock(img)
 			"sun":
 				_report_disc(img, "SKY_SUN", 1.5, false)
 			"stars":
@@ -131,3 +139,18 @@ func _report_stars(img: Image) -> void:
 			bright = maxf(bright, l / 3.0)
 	print("SKY_STARS background8=(%d,%d,%d) space8=(%d,%d,%d) star_pixels=%d brightest=%.2f" % [
 		bg.r8, bg.g8, bg.b8, space.r8, space.g8, space.b8, stars, bright])
+
+
+## FEAT-32: lit area of the disc (pixels above the dark-side level) as a fraction of the full 6 degree disc, next to
+## the EarthClock expectation; the lit area of a phase with lit fraction f is exactly f.
+func _report_clock(img: Image) -> void:
+	var lit: int = 0
+	for y: int in img.get_height():
+		for x: int in img.get_width():
+			var c: Color = img.get_pixel(x, y)
+			if c.r + c.g + c.b > 0.60:   # above the dark side (encoded sRGB lifts it to about 0.3)
+				lit += 1
+	var radius_px: float = SkyMoon.EARTH_DIAMETER_DEG * 0.5 * _px_per_deg(img)
+	var got: float = float(lit) / (PI * radius_px * radius_px)
+	print("SKY_CLOCK progress=%.3f lit_measured=%.3f lit_expected=%.3f shine=%.3f" % [
+		_clock, got, EarthClock.lit_fraction(_clock), EarthClock.shine(_clock)])

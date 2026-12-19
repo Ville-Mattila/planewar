@@ -207,6 +207,20 @@ func build_material(team: int, build_progress: float) -> ShaderMaterial
 static func configure_build(m: ShaderMaterial, team: int, build_progress: float) -> void
 func size() -> int
 func clear() -> void
+
+class_name EarthClock extends RefCounted   # FEAT-32, 08 I-24: Earth phase + earthshine ramp over core_exposure_s
+const LIT_PARAM: StringName = &"earth_lit"
+const SHINE_PARAM: StringName = &"earth_shine"
+const CRESCENT_LIT: float = 0.12
+const SHINE_START: float = 0.60
+const SHINE_END: float = 1.00
+static func ensure_globals() -> void
+static func progress(elapsed_s: float, exposure_s: float) -> float
+static func lit_fraction(p: float) -> float
+static func shine(p: float) -> float
+static func apply_progress(p: float) -> void
+static func apply(elapsed_s: float, exposure_s: float) -> void
+static func reset() -> void
 ```
 
 ## Invariants
@@ -242,7 +256,7 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
+`godot/test/unit/presentation/test_earth_clock.gd` (FEAT-32 ramp; goldens `feat32_earth_clock_*` in `test/golden/world/goldens.json`), `godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
 
 ## How to add X
 
