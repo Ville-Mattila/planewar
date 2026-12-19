@@ -2091,7 +2091,10 @@
       " R0 C2-30",
       " 03 TA-35"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-19",
+    "pr": 308,
+    "notes": "golden world scenes"
   },
   {
     "id": "TA-36",
@@ -3878,7 +3881,8 @@
       " R0 C1-17",
       " 07 ART-13"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from TA-35 (#308) review: the low-tier golden scenes (w10_z1_low, w11_z5_low, w12_z8_low) show ~540 px of run-to-run renderer noise (suspected: chunk_build_ms_cap 2.0 ms changes chunk build order); make the low-tier shot deterministic (e.g. settle the build queue before the shot) and remove the per-scene compare override in test/golden/world/world12.json; swap the redundant w09_z5_medium (byte-identical to w05_z5_high) for a Z2 medium scene; add world12.json and tools/golden_world.py to the planet MODULE.md Tests section"
   },
   {
     "id": "ART-16",
@@ -4351,7 +4355,10 @@
       "04 s6",
       " 04 NET-12"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-19",
+    "pr": 309,
+    "notes": "ENetTransport"
   },
   {
     "id": "NET-13",
@@ -4389,7 +4396,10 @@
       " R0 C3-08",
       " 04 NET-16"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-19",
+    "pr": 312,
+    "notes": "ProtocolValidator"
   },
   {
     "id": "NET-18",
@@ -4504,7 +4514,7 @@
       " 04 NET-22"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): ServerSession.add_bot forwards to AiDriver.add_bot(slot, difficulty) and the private _BOT_TIERS list is deleted; the spy-driver test asserts the forwarded profile id; MatchConfig bot difficulty is schema-checked against the bot_profiles.json tier ids"
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): ServerSession.add_bot forwards to AiDriver.add_bot(slot, difficulty) and the private _BOT_TIERS list is deleted; the spy-driver test asserts the forwarded profile id; MatchConfig bot difficulty is schema-checked against the bot_profiles.json tier ids; from NET-16 (#312): set ServerSession.validator() adjutant_policy, ranked and debug_commands from MatchConfig (permissive defaults until then), with a test per field"
   },
   {
     "id": "NET-23",
@@ -4543,7 +4553,8 @@
       " R0 C1-11",
       " 04 NET-24"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-12 (#309) review: ENetTransport flushes per send (about 1-3 KB/s per client of extra headers); report the per-client header overhead in the bandwidth numbers and, only if it matters, propose a once-per-tick Transport.flush() as a contract change"
   },
   {
     "id": "NET-26",
@@ -5009,7 +5020,8 @@
       "R0 C2-25",
       " 06 UX-42"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match"
   },
   {
     "id": "GD-29",
@@ -10494,6 +10506,9 @@
       "docs/06-platforms-input-ux.md s5",
       "godot/src/ui/rts/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-19",
+    "pr": 313,
+    "notes": "Roster panel"
   }
 ]
