@@ -100,6 +100,8 @@ func _key(e: InputEventKey, out: Array[Dictionary]) -> void:
 		out.append(_make(Intents.CAM_TIER_TOGGLE, {Intents.K_POS: _mouse_pos}))
 	elif code == KEY_H:
 		out.append(_make(Intents.CAM_HOME, {}))
+	elif code == KEY_P:   # 06 s3.3: Roster / scoreboard (UX-70, orchestrator grant)
+		out.append(_make(Intents.ROSTER, {}))
 
 
 func _pad_button(e: InputEventJoypadButton, out: Array[Dictionary]) -> void:

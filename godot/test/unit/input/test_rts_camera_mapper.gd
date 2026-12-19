@@ -74,6 +74,11 @@ func test_edge_zone_is_8_du() -> void:
 	assert_vector(r[0][&"payload"][Intents.K_VEL] as Vector2).is_equal(Vector2.ZERO)
 
 
+func test_p_key_is_the_roster_intent() -> void:
+	assert_array(_kinds(_key(KEY_P))).is_equal([Intents.ROSTER])
+	assert_array(_kinds(_key(KEY_P, false))).is_empty()
+
+
 func test_tab_and_h_and_pad_buttons() -> void:
 	assert_array(_kinds(_key(KEY_TAB))).is_equal([Intents.CAM_TIER_TOGGLE])
 	assert_array(_kinds(_key(KEY_H))).is_equal([Intents.CAM_HOME])
