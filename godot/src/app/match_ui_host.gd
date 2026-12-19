@@ -75,7 +75,7 @@ func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3
 	if hud_root is HudRoot:
 		var _g: int = (hud_root as HudRoot).profile_changed.connect(feed_view.set_profile)
 		feed_view.set_profile((hud_root as HudRoot).profile)
-		var _h: int = (hud_root as HudRoot).profile_changed.connect(_on_profile)
+		var _j: int = (hud_root as HudRoot).profile_changed.connect(_on_profile)
 		_on_profile((hud_root as HudRoot).profile)
 
 
