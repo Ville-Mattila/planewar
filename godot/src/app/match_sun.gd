@@ -25,3 +25,9 @@ static func tell_bots(driver: AiDriver, rules: MatchRules) -> bool:
 		return false
 	e.set_sun(rules.sun_period_s, rules.sun_phase_deg)
 	return true
+
+
+## FEAT-32 (08 I-24): pushes the Earth Clock for `tick` into a match whose mode has `core_exposure_s` (a mode without
+## one keeps the full Earth). The match view calls it each frame; `EarthClock.reset()` runs on teardown.
+static func apply_earth_clock(rules: MatchRules, tick: int) -> void:
+	EarthClock.apply(float(tick) / float(maxi(rules.tick_hz, 1)), rules.core_exposure_s)
