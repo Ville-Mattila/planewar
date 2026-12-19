@@ -10,7 +10,7 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 |---|---|
 | Responsibility | `Prediction`: the 04 s5.2 state machine, the 64-tick ring of inputs and predicted states, reconcile / replay, hard snap, `render_state(alpha)` with smoothing, epoch handling (INPUT carries the POSSESS_ACK epoch), the DOCKED hold; `PredictStep`: one predicted tick = the server's step 4 (W12 DOCK claim via `Assist.dock_pick`, the held-press latch, `Assist.auto_dock` substitution) + step 5 (`Kinematics.step_ship` with the R0 A-178 `rate_mult`); `PossessCodec`: the hand-off messages. Not here: sending POSSESS_ACK / RELEASED (server, NET-19), LINK_BRIDGE prediction (the server's bridge ticks are corrected by reconciliation), weapon hits (never predicted, ADR-07). |
 | Lane owner tier | Opus |
-| May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `DeadReckon`, `BaselineFrame`, `SnapshotDecoder`, `PilotBlock`, `PilotWire`, `InputSender`, `InputBuffer`, `Roster`, `WireEvent`); `net/client` (`NetSimView`); named `sim` types `Kinematics`, `Assist`, `PilotInput`, `Terrain`, plus `ShipState`, `LandingState`, `ShipSnapshot`, `PadSnapshot`, `BridgeParams` (B.5 / B.4: prediction calls `step_ship` and `Assist.auto_dock` exactly as the server; **contract question CQ-NET18-1**: these five are not yet in the `tools/deps.json` net list, check_deps D1 flags them until the Architect appends them) |
+| May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `DeadReckon`, `BaselineFrame`, `SnapshotDecoder`, `PilotBlock`, `PilotWire`, `InputSender`, `InputBuffer`, `Roster`, `WireEvent`); `net/client` (`NetSimView`); named `sim` types `Kinematics`, `Assist`, `PilotInput`, `Terrain`, plus `ShipState`, `LandingState`, `ShipSnapshot`, `PadSnapshot`, `BridgeParams` (R0 B.4 A-191: prediction calls `step_ship` and `Assist.auto_dock` exactly as the server; these five are for `net/predict/` only, review-enforced). `AutoDock`, `LandingController`, `LandingParams`, `FlightGains`, `EntityStore`, `BuildFootprint` stay unnamed (mirrored constants / `PadPose` are pinned by tests) |
 | Must never touch | Nodes, `await`, signals, `Thread`, `WorkerThreadPool` (web is single-threaded, 03 s11); `EntityStore`, `SimWorld` internals; `server/`, `presentation`, `ui` |
 | Autoloads used | None |
 | Status | implemented (NET-18). POSSESS_ACK / RELEASED are sent by NET-19 (server); until then tests stand in for it (`test/net/prediction_rig.gd`). |
@@ -138,7 +138,6 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 
 ## Open items
 
-- CQ-NET18-1 (Architect): append `ShipState`, `LandingState`, `ShipSnapshot`, `PadSnapshot`, `BridgeParams` to the net named sim types (deps.json, 01 s9.2, R0 B.4).
 - NET-19 (server): send POSSESS_ACK / RELEASED with `PossessCodec`; WELCOME carries `DOCTRINE_HIDDEN` for every player today, so a doctrine-modified ship predicts with base defs until the own team's doctrine is sent.
 - NET-39: pad queue heads are not replicated; `busy` = another ship DOCKED inside the pad radius.
 - F_BUILDING is not on the wire (04 s5.6 PENDING, R0 A-117): the client pad pick cannot skip a construction site with a pad, which `AutoDock._nearest_pad` does; reconciliation corrects the rare mismatch.
