@@ -234,7 +234,7 @@ func test_the_commander_bytes_carry_the_military_section() -> void:
 	cb.military.request_raid(0, &"harvester_line", &"dart:2")
 	var bytes: PackedByteArray = cb.serialize()
 	assert_int(bytes[0]).is_equal(CommanderBrain.FORMAT)
-	assert_int(CommanderBrain.FORMAT).is_equal(3)
+	assert_int(CommanderBrain.FORMAT).is_equal(4)
 	var w2: SimWorld = Ai27Kit.world(27, slots, [&"vanguard", &"bulwark"])
 	var cb2: CommanderBrain = Ai27Kit.commander(Ai27Kit.driver(w2, slots, 2))
 	assert_bool(cb2.deserialize(bytes)).is_true()

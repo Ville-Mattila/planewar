@@ -2,7 +2,7 @@ extends GdUnitTestSuite
 ## AI-25 contract (05 s7.5, s7.5.1; R0 B.33 A-163): `EconomyParams` from the shipped `economy` block; the planner's reactive
 ## rules (EC4: the day-side Solar Array rule, `resolve_at` with the Reactor's Core exclusion, `radius_gap_m`, `supplied`);
 ## `ExpansionJob.deferred_pair` and its gate read through `OpeningBook.when_of` (EC5: no other pending step carried over);
-## `TowerPlacer` type rule and fan score (EC6); the S4 bytes of `EconomyManager` and `CommanderBrain` FORMAT 3 (EC7).
+## `TowerPlacer` type rule and fan score (EC6); the S4 bytes of `EconomyManager` and `CommanderBrain` FORMAT 4 (EC7).
 
 const HZ: int = 30
 
@@ -198,7 +198,7 @@ func test_economy_bytes_round_trip() -> void:
 	assert_bool(e2.deserialize(PackedByteArray())).is_true()
 
 
-func test_commander_format_3_carries_the_economy_section() -> void:
+func test_commander_format_carries_the_economy_section() -> void:
 	var slots: PackedInt32Array = PackedInt32Array([0, 2])
 	var w: SimWorld = Ai27Kit.world(25, slots, [&"vanguard", &"bulwark"])
 	var d: AiDriver = Ai27Kit.driver(w, slots, 2)
@@ -207,7 +207,7 @@ func test_commander_format_3_carries_the_economy_section() -> void:
 	assert_object(cb.economy).is_not_null()
 	cb.economy.expansion.start(2, ExpansionJob.SRC_DEPLETED, 77)
 	var bytes: PackedByteArray = cb.serialize()
-	assert_int(CommanderBrain.FORMAT).is_equal(3)
+	assert_int(CommanderBrain.FORMAT).is_equal(4)
 	var w2: SimWorld = Ai27Kit.world(25, slots, [&"vanguard", &"bulwark"])
 	var cb2: CommanderBrain = Ai27Kit.commander(Ai27Kit.driver(w2, slots, 2))
 	assert_bool(cb2.deserialize(bytes)).is_true()
