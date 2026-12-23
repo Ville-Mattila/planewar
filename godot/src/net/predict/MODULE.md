@@ -139,6 +139,6 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 ## Open items
 
 - NET-19 (server): send POSSESS_ACK / RELEASED with `PossessCodec`; WELCOME carries `DOCTRINE_HIDDEN` for every player today, so a doctrine-modified ship predicts with base defs until the own team's doctrine is sent.
-- NET-39: pad queue heads are not replicated; `busy` = another ship DOCKED inside the pad radius.
+- `busy` (NET-39) = the server's `AutoDock._pick_pad` rule over TEAM_DETAIL pads (occupant or queue head is another ship), plus another ship seen DOCKED inside the pad radius (the occupant before the next 2 Hz row).
 - F_BUILDING is not on the wire (04 s5.6 PENDING, R0 A-117): the client pad pick cannot skip a construction site with a pad, which `AutoDock._nearest_pad` does; reconciliation corrects the rare mismatch.
 - A TOWING flip in a pilot block does not re-mark already predicted ticks dirty; the band check corrects them.

@@ -77,6 +77,7 @@ const CAPACITY: int; const REASON_COUNT: int; const NEVER: int; const ENTITY_SLO
 func add(slot: int, generation: int, def_id: int, owner: int, team: int, tag: String = "") -> bool   # replaces; false out of range
 func remove(slot: int, reason: int) -> bool           # reason = Protocol.RosterRemoveReason; false when absent/invalid
 func has(slot: int) -> bool;  func count() -> int;  func clear() -> void;  func state_hash() -> int   # methods take roster indices
+var entity_revision: int                              # bumped by add / remove below ENTITY_SLOTS and clear (NET-39)
 static func index_of_slot(slot: int) -> int;  static func slot_of_index(index: int) -> int   # sim slot <-> roster index (A-112); -1 for a slot / index no roster holds
 func generation_of(slot: int) -> int;  func def_of(slot: int) -> int;  func owner_of(slot: int) -> int;  func team_of(slot: int) -> int
 func tag_of(slot: int) -> String;  func removal_reason_of(slot: int) -> int   # NEVER while present / never removed
@@ -225,7 +226,7 @@ func take(tick: int) -> PilotInput                      # stored input, else dec
 Link semantics (04 s15.1; deterministic: each pipe draws from `Rng.new(seed_value).fork("s2c:<conn>" | "c2s:<conn>")`): CH_CONTROL / CH_EVENTS (reliable ordered) are delayed, never lost, in send order, held to the end of a burst or stall window. CH_INPUT may be lost, duplicated, reordered. CH_SNAPSHOT (unreliable sequenced) additionally drops anything older than the newest delivered. A stall holds both directions and releases the backlog at its end.
 Bandwidth limit: serialisation delay, then unreliable packets queued > 250 ms are dropped. Presets (one-way): LAN 0/0/0; GOOD 40 ms +-5, 0.5 %; TARGET 100 ms +-15, 3 %, 1 % reorder; BAD 250 ms +-40, 5 %, 2 % reorder, 0.5 % dup; MOBILE_SWITCH = TARGET + loss window ticks 900-1019; TAB_STALL = GOOD + 45 s stall at tick 1,200. The 04 name `seed` is `seed_value` (`seed` is a GDScript global); presets are `FaultModel.preset()`, not `test/net/presets.gd`.
 
-COMMAND payload codecs (`CommandCodec`, NET-04): see `commands/MODULE.md`. KEYFRAME + `KeyframePolicy` + `RollingRefresh` (NET-07): see `keyframe/MODULE.md`. `ClientSession`, `ClientClock`, `NetSimView`, TEAM_STATE and session codecs (NET-17): see `client/MODULE.md`. `ENetTransport` (NET-12): see `enet/MODULE.md`. `WebSocketTransport` (NET-13): see `ws/MODULE.md`. `Prediction` (NET-18): see `predict/MODULE.md`. Planned (04 s19): `EventRouter` (NET-10, done: `net/events/MODULE.md`), `Interest` (NET-08, done: `net/interest/MODULE.md`), `ReplayWriter`/`ReplayReader` (NET-25, done: `net/replay/MODULE.md`).
+COMMAND payload codecs (`CommandCodec`, NET-04): see `commands/MODULE.md`. KEYFRAME + `KeyframePolicy` + `RollingRefresh` (NET-07): see `keyframe/MODULE.md`. `ClientSession`, `ClientClock`, `NetSimView`, TEAM_STATE and session codecs (NET-17): see `client/MODULE.md`. `ENetTransport` (NET-12): see `enet/MODULE.md`. `WebSocketTransport` (NET-13): see `ws/MODULE.md`. `Prediction` (NET-18): see `predict/MODULE.md`. TEAM_DETAIL / PLAYER_STATUS (NET-39): see `team_detail/MODULE.md`. Planned (04 s19): `EventRouter` (NET-10, done: `net/events/MODULE.md`), `Interest` (NET-08, done: `net/interest/MODULE.md`), `ReplayWriter`/`ReplayReader` (NET-25, done: `net/replay/MODULE.md`).
 
 ## Wire layout
 
