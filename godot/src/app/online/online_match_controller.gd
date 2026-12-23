@@ -5,10 +5,12 @@ class_name OnlineMatchController extends MatchController
 ## `set_pilot_input`, commands to `send_command`, and decoded events become the `SimEvent`s of `events()`.
 ## `is_running` turns true at the first PLAYING tick (`online_ready`); `match_ended(outcome, reason)` fires once, for
 ## `LOST` (a `Transport.DisconnectReason`), `REFUSED` (`Protocol.RefuseReason`), `MATCH_END` (`Protocol.MatchEndReason`)
-## or `BAD_MAP` (the server's map is missing here or differs). World, save, load and pause are refused.
+## or `BAD_MAP` (the server's map is missing here or differs). After `LOST` the session is still ticked (its retry runs
+## inside `tick`, NET-20); PLAYING again raises `match_resumed`. World, save, load and pause are refused.
 
 signal online_ready
 signal match_ended(outcome: StringName, reason: int)
+signal match_resumed
 
 const LOST: StringName = &"lost"
 const REFUSED: StringName = &"refused"
@@ -25,6 +27,8 @@ var _ground: Terrain = Terrain.new()   ## loaded in place when WELCOME names the
 var _ready_to_play: bool = false
 var _events: Array[SimEvent] = []
 var _asked: int = 0                    ## entity of an unanswered POSSESS
+var _held: int = 0                     ## what this slot possessed when it asked
+var _own: ShipState = ShipState.new()  ## scratch: the newest predicted state
 var _dead: Dictionary[int, bool] = {}  ## ids a DEATH / STRUCTURE_LOST event named
 var _lost_reason: int = -1
 
@@ -74,8 +78,13 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+## Empty on purpose: the base advances here too, and Godot enables the callback again at READY.
+func _physics_process(_delta: float) -> void:
+	pass
+
+
 func advance(delta: float) -> void:
-	if client == null or outcome != &"":
+	if _over():
 		return
 	_acc += delta
 	var n: int = 0
@@ -88,7 +97,7 @@ func advance(delta: float) -> void:
 
 
 func tick_once() -> void:
-	if client == null or outcome != &"":
+	if _over():
 		return
 	router.poll_gestures(Time.get_ticks_msec())
 	router.emit_rts_tick(_period)
@@ -98,8 +107,13 @@ func tick_once() -> void:
 		client.set_pilot_input(_pending)
 	client.tick()
 	_drain()
-	if client.state == ClientSession.State.LOADING and not _ground.is_loaded():
-		_load_map()
+	if outcome == LOST and client.state == ClientSession.State.PLAYING:
+		_resume()
+	if client.state == ClientSession.State.LOADING:
+		if not _ground.is_loaded():
+			_load_map()
+		else:
+			client.mark_loaded(client.welcome.map_hash)   # once per join; the session ignores a repeat
 	elif client.state == ClientSession.State.PLAYING and not _ready_to_play:
 		_ready_to_play = true
 		router.set_mode(InputRouter.Mode.RTS)
@@ -109,6 +123,11 @@ func tick_once() -> void:
 		_check_refused()
 		ticked.emit(tick())
 	_check_end()
+
+
+## Nothing left to tick: no session, or an ended match (after LOST only once the session gave up).
+func _over() -> bool:
+	return client == null or (outcome != &"" and (outcome != LOST or client.state == ClientSession.State.ENDED))
 
 
 func is_running() -> bool:
@@ -144,7 +163,13 @@ func tick() -> int:
 
 
 func removed_is_death(id: int) -> bool:
-	return _dead.has(id)
+	var p: Prediction = client.prediction
+	return _dead.has(id) or (p.state == Prediction.State.DEAD_HOLD and p.entity == id)
+
+
+## MATCH_END's winning team, -1 unknown. Seam for NET-20 (#336): `ClientSession` does not publish it yet.
+func winner_team() -> int:
+	return -1
 
 
 ## The possessed ship comes from the prediction (R0 C1-07); anything else, and a unit the prediction gives no state for
@@ -160,8 +185,12 @@ func render_pose(a: float) -> Transform3D:
 
 ## POSSESS is only sent here: a refusal (COMMAND_RESULT, or no answer) comes back through `possess_rejected`.
 func possess(id: int) -> CommandResult:
+	_held = possessed_id
 	_asked = id
-	return super(id)
+	var r: CommandResult = super(id)
+	if r.code != CommandResult.Code.ACCEPTED:
+		_asked = 0   # refused here, already reported
+	return r
 
 
 ## Commands go to the server; ACCEPTED means sent, not applied.
@@ -249,6 +278,12 @@ func _setup_from(w: WelcomeInfo) -> MatchSetup:
 	return s
 
 
+## 06 s2.3: the assists steer by the predicted state, not the view's lagging sample.
+func _predicted_state() -> ShipState:
+	var p: Prediction = client.prediction
+	return _own if p.flying() and p.entity == possessed_id and p.state_at(p.newest, _own) else null
+
+
 ## The predicted ship while flying, else the unit the server's POSSESSED / RELEASED events give this slot.
 func _net_possessed() -> int:
 	var p: Prediction = client.prediction
@@ -261,32 +296,50 @@ func _net_possessed() -> int:
 	return id if id != 0 and view().alive(id) else 0
 
 
-## A POSSESS the prediction gave up on (refused or timed out) with the unit still not ours.
+## A POSSESS the prediction gave up on (refused or timed out): it predicts nothing, or still the unit held before.
 func _check_refused() -> void:
 	if _asked == 0:
 		return
-	if possessed_id == _asked:
+	var p: Prediction = client.prediction
+	if possessed_id == _asked or (p.flying() and p.entity == _asked):
 		_asked = 0
 		return
-	if client.prediction.state != Prediction.State.NONE:
+	var kept: bool = _held != 0 and p.state == Prediction.State.PREDICTING and p.entity == _held
+	if p.state != Prediction.State.NONE and not kept:
 		return
 	var r: CommandResult = CommandResult.new()
-	var owner_slot: int = view().possessor(_asked)
-	r.code = CommandResult.Code.REJECTED_ALREADY_POSSESSED if owner_slot >= 0 and owner_slot != setup.local_slot else CommandResult.Code.REJECTED_NOT_POSSESSABLE
+	r.code = _reject_code(_asked)
 	var id: int = _asked
 	_asked = 0
 	possess_rejected.emit(id, r)
 
 
+## Inferred: the wire code is not public. Seam for NET-20's COMMAND_RESULT list (#336).
+func _reject_code(id: int) -> CommandResult.Code:
+	var owner_slot: int = view().possessor(id)
+	if owner_slot >= 0 and owner_slot != setup.local_slot:
+		return CommandResult.Code.REJECTED_ALREADY_POSSESSED
+	return CommandResult.Code.REJECTED_NOT_POSSESSABLE
+
+
 func _check_end() -> void:
-	if outcome != &"":
+	if outcome != &"" and outcome != LOST:
 		return
 	if client.refuse_reason >= 0:
 		_end(REFUSED, client.refuse_reason)
 	elif client.end_reason >= 0:
 		_end(MATCH_END, client.end_reason)
-	elif _lost_reason >= 0:
+	elif _lost_reason >= 0 and outcome == &"":
 		_end(LOST, _lost_reason)
+
+
+func _resume() -> void:
+	outcome = &""
+	reason = -1
+	_lost_reason = -1
+	router.set_mode(InputRouter.Mode.RTS)
+	_apply_mode()
+	match_resumed.emit()
 
 
 ## The end of the match: the router goes to MENU, a MATCH_END also reaches the drains as a `SimEvent`.
@@ -298,6 +351,7 @@ func _end(what: StringName, why: int) -> void:
 		var e: SimEvent = SimEvent.new()
 		e.kind = SimEvent.Kind.MATCH_END
 		e.tick = tick()
+		e.team = winner_team()
 		e.extra = PackedByteArray([why])
 		_events = [e]
 		ticked.emit(e.tick)

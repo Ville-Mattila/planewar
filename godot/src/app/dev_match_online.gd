@@ -48,6 +48,7 @@ func join_match(transport: Transport, slot: int, token: PackedByteArray) -> Resu
 	controller = online
 	add_child(online)
 	var _a: int = online.match_ended.connect(_on_ended)
+	var _b: int = online.match_resumed.connect(func() -> void: var _r: bool = OnlineScreens.resume(flow))
 	var res: Result = online.join(_content, transport, slot, token)
 	if res.ok:
 		_pending_possess = opts.possess
@@ -102,11 +103,17 @@ func _process(delta: float) -> void:
 		return
 	_waited += 1
 	var core_def: int = _content.entity_index[&"core"]
-	var core: int = DevMatchPick.own_structure(online.view(), online.local_slot(), core_def)
+	var core: int = MatchQueries.own_structure(online.view(), online.local_slot(), core_def)
 	if core != 0 or _waited >= BUILD_WAIT_FRAMES:
 		built = true
 		_build_view()
 		_build_hud()
+
+
+## `--possess` waits for the view's warm-up frames: the first draws stall the client long enough for a LINK_WEAK.
+func _try_pending_possess() -> void:
+	if _frame > WARMUP_FRAMES:
+		super()
 
 
 func on_key(code: Key) -> void:
@@ -122,4 +129,4 @@ func ai_capture(_id: int) -> String:
 func _on_ended(outcome: StringName, reason: int) -> void:
 	Log.info(&"dev_match", "online match ended: %s (%d)" % [outcome, reason])
 	var team: int = online.client.team
-	var _r: bool = OnlineScreens.route(flow, outcome, reason, online.client.local_player, team)
+	var _r: bool = OnlineScreens.route(flow, outcome, reason, online.client.local_player, team, online.winner_team())

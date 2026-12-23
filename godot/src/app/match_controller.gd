@@ -254,9 +254,14 @@ func _follow(id: int) -> void:
 		render.reset()
 		_apply_mode()
 		possession_changed.emit(id)
-	assists.fill(possessed_id, setup.local_slot, v, terrain())
+	assists.fill(possessed_id, setup.local_slot, v, terrain(), _predicted_state())
 	if possessed_id != 0 and v.alive(possessed_id):
 		render.push(v.pos(possessed_id), v.basis(possessed_id))
+
+
+## The possessed ship's predicted state for the assist context; null = the view's (APP-02's online source overrides).
+func _predicted_state() -> ShipState:
+	return null
 
 
 ## UX-62: the nose trim of the possessed ship (`theta_trim_overrides_deg` by ship id, else the default), on every possess.

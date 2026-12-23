@@ -114,11 +114,135 @@ func test_a_refused_possess_is_reported_once() -> void:
 	var rejected: Array[int] = []
 	var _a: int = _mc.possess_rejected.connect(func(e: int, _r: CommandResult) -> void: rejected.append(e))
 	var core_def: int = _rig.content.entity_index[&"core"]
-	var core: int = DevMatchPick.own_structure(_mc.view(), 0, core_def)
+	var core: int = MatchQueries.own_structure(_mc.view(), 0, core_def)
 	var _p: CommandResult = _mc.possess(core)
 	_rig.step(90)
 	assert_array(rejected).is_equal([core])
 	assert_int(_mc.possessed_id).is_equal(0)
+
+
+func test_a_refused_switch_is_reported_at_once_and_never_again() -> void:
+	_join()
+	assert_bool(_rig.play()).is_true()
+	var id: int = _rig.spawn_dart()
+	var rejected: Array[int] = []
+	var _a: int = _mc.possess_rejected.connect(func(e: int, _r: CommandResult) -> void: rejected.append(e))
+	var _p: CommandResult = _mc.possess(id)
+	_rig.step(30)
+	assert_int(_mc.possessed_id).is_equal(id)
+	var core_def: int = _rig.content.entity_index[&"core"]
+	var core: int = MatchQueries.own_structure(_mc.view(), 0, core_def)
+	var _q: CommandResult = _mc.possess(core)
+	_mc.client.prediction.state = Prediction.State.PREDICTING   # NET-68 (#332): a refused switch keeps the held unit
+	_mc._check_refused()
+	assert_array(rejected).is_equal([core])
+	_rig.step(5)
+	var _r: CommandResult = _mc.release()
+	_rig.step(30)
+	assert_array(rejected).is_equal([core])
+
+
+func test_a_possess_before_playing_is_refused_once() -> void:
+	_join()
+	var rejected: Array[int] = []
+	var _a: int = _mc.possess_rejected.connect(func(e: int, _r: CommandResult) -> void: rejected.append(e))
+	assert_int(_mc.possess(5).code).is_equal(CommandResult.Code.REJECTED_PHASE)
+	assert_bool(_rig.play()).is_true()
+	_rig.step(90)
+	assert_array(rejected).is_equal([5])
+
+
+func test_the_client_ticks_at_tick_hz_over_real_frames() -> void:
+	_join()
+	add_child(_mc)
+	assert_bool(_rig.play()).is_true()
+	var from: int = _mc.client.ticks
+	var t0: int = Time.get_ticks_usec()
+	var elapsed: float = 0.0
+	while elapsed < 2.0:
+		await get_tree().process_frame
+		elapsed = float(Time.get_ticks_usec() - t0) / 1000000.0
+	var rate: float = float(_mc.client.ticks - from) / elapsed
+	assert_float(rate).is_between(24.0, 36.0)
+
+
+## Degrees between the server ship's nose and the fixed aim `ticks` after a 30 deg MOUSE_AIM turn (default pointer
+## steering, auto-level off so the aim stands), over the last 30 of them.
+func _aim_errors(ticks: int) -> PackedFloat32Array:
+	assert_bool(_rig.play()).is_true()
+	var id: int = _rig.spawn_dart()
+	_mc.router.sampler = func() -> PilotInput: return PilotInput.new()
+	_mc.apply_settings({"steer": AssistProfile.Steer.MOUSE_AIM, "auto_level": false, "cruise": false})
+	var _p: CommandResult = _mc.possess(id)
+	_rig.step(45)
+	var b: Basis = _rig.world.view().basis(id)
+	var up: Vector3 = _rig.world.view().pos(id).normalized()
+	var aim: Vector3 = (-b.z).rotated(up, deg_to_rad(30.0))
+	_mc.router.assist_state.aim = aim
+	var out: PackedFloat32Array = PackedFloat32Array()
+	for k: int in ticks:
+		_rig.step()
+		if k >= ticks - 30:
+			var _a: bool = out.push_back(rad_to_deg((-_rig.world.view().basis(id).z).angle_to(aim)))
+	return out
+
+
+func test_mouse_aim_settles_online_at_target() -> void:
+	_rig.server.set_fault_model(NetPresets.model("TARGET"))
+	_join()
+	var errors: PackedFloat32Array = _aim_errors(120)
+	var worst: float = 0.0
+	for e: float in errors:
+		worst = maxf(worst, e)
+	assert_float(worst).override_failure_message("aim error still %.1f deg after 90 ticks" % worst).is_less(2.0)
+
+
+func test_a_death_plays_the_death_cam_and_opens_the_chooser() -> void:
+	var dev: DevMatchOnline = auto_free(DevMatchOnline.new()) as DevMatchOnline
+	dev.auto_start = false
+	add_child(dev)
+	dev.opts = DevMatchOptions.parse(PackedStringArray())
+	dev._content = _rig.content
+	assert_bool(dev.join_match(_rig.server.connect_client(), 0, PackedByteArray([1, 2, 3])).ok).is_true()
+	_rig.mc = dev.online
+	for _i: int in 60:
+		_rig.step()
+		dev._process(1.0 / 30.0)
+	var id: int = _rig.spawn_dart()
+	var _p: CommandResult = dev.online.possess(id)
+	for _i: int in 45:
+		_rig.step()
+		dev.rig.step(1.0 / 30.0)
+	assert_int(dev.online.possessed_id).is_equal(id)
+	var done: Array[int] = [0]
+	var _a: int = dev.rig.death_cam_done.connect(func(_w: Vector3) -> void: done[0] += 1)
+	var _k: CommandResult = _rig.world.apply_command(CommandPayload.debug_set(0, id, CommandPayload.SET_HP, 0.0))
+	var seen: bool = false
+	for _i: int in 300:
+		_rig.step()
+		dev.rig.step(1.0 / 30.0)
+		seen = seen or dev.rig.in_death_cam()
+	assert_bool(seen).is_true()
+	assert_int(done[0]).is_equal(1)
+	assert_bool(dev.ui_host.chooser_view.visible).is_true()
+
+
+func test_the_session_is_still_ticked_after_a_loss_and_can_resume() -> void:
+	_join()
+	assert_bool(_rig.play()).is_true()
+	var resumed: Array[int] = [0]
+	var _a: int = _mc.match_resumed.connect(func() -> void: resumed[0] += 1)
+	_rig.server.close(_rig.session.peers()[0].link.conn, Transport.DisconnectReason.LOCAL_CLOSE)
+	_rig.step(5)
+	assert_str(String(_mc.outcome)).is_equal(String(OnlineMatchController.LOST))
+	var ticks: int = _mc.client.ticks
+	_rig.step(10)
+	assert_int(_mc.client.ticks).is_equal(ticks + 10)
+	_mc.client.state = ClientSession.State.PLAYING   # NET-20's retry inside tick() ends here
+	_rig.step()
+	assert_int(resumed[0]).is_equal(1)
+	assert_str(String(_mc.outcome)).is_empty()
+	assert_int(_mc.router.current_mode()).is_equal(InputRouter.Mode.RTS)
 
 
 func test_events_translate_from_the_wire_table() -> void:

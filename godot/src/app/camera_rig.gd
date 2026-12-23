@@ -209,7 +209,7 @@ func _on_possession_changed(id: int) -> void:
 	_pending = 0
 	if prev == 0:
 		return
-	if not match_ctl.view().alive(prev):
+	if not match_ctl.view().alive(prev) or match_ctl.removed_is_death(prev):   # online a death arrives before the view drops it
 		_enter_death()
 	else:
 		_release(prev)
@@ -245,7 +245,7 @@ func _sync_world() -> bool:
 func _check_death() -> void:
 	if _sync_world():
 		return
-	if _own != 0 and match_ctl.is_running() and not match_ctl.view().alive(_own):
+	if _own != 0 and match_ctl.is_running() and (not match_ctl.view().alive(_own) or match_ctl.removed_is_death(_own)):
 		_own = 0
 		_pending = 0
 		_enter_death()

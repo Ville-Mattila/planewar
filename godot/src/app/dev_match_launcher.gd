@@ -33,7 +33,11 @@ func _serve(args: PackedStringArray, port: int) -> void:
 	server.name = "DevMatchServer"
 	add_child(server)
 	if ContentDB.content_set() == null:
-		var _r: Result = ContentDB.load_all()
+		var loaded: Result = ContentDB.load_all()
+		if not loaded.ok:
+			push_error("dev_match server: %s" % loaded.message)
+			get_tree().quit(1)
+			return
 	var res: Result = server.call(&"start", DevMatchOptions.parse(args), port, ContentDB.content_set())
 	if not res.ok:
 		push_error("dev_match server: %s" % res.message)

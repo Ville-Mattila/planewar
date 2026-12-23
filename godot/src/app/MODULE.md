@@ -146,7 +146,7 @@ var ctx: AssistContext; var predictor: BombPredictor
 func _init(content: ContentSet) -> void
 func on_possess(id: int, view: SimView) -> void  # reads the ship def: secondary_is_bomb; 0 = released
 func ship_id() -> StringName                      # UX-62: def id of the possessed ship, &"" while none
-func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void   # valid only for a live ship possessed by `slot`
+func fill(id: int, slot: int, view: SimView, terrain: Terrain, own: ShipState = null) -> void   # own: the predicted pose (online), else the view's   # valid only for a live ship possessed by `slot`
 class_name ChaseCameraDriver extends Node   # UX-60: Chase tier while the local slot possesses, OrbitController otherwise; hard cut both ways (UX-14 adds the transition)
 var chase: ChaseController; var camera: Camera3D; var orbit: CameraIntentDriver; var match_ctl: MatchController
 func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, content: ContentSet) -> void   # turns orbit_driver's own _process off; this node steps it
@@ -208,7 +208,9 @@ const BOT_SLOTS: Array[int]; const LOCAL_SLOT: int; const DOCTRINE: StringName
 var map_id: StringName; var bots: int; var difficulty: StringName; var seed_value: int; var hud: bool; var warp_ticks: int; var possess: StringName; var altitude_m: float; var frames: int; var seconds: float; var shot_path: String; var reduced: bool; var stage: bool; var sun_period_s: float
 static func parse(args: PackedStringArray) -> DevMatchOptions;  func to_setup() -> MatchSetup   # --map --bots --difficulty --seed --hud=0 --warp --possess=dart|crawler --alt --frames --seconds --shot
 class_name DevMatchPick extends RefCounted      # UX-66: static SimView lookups for the dev keys
-static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) -> int;  static func own_structure(view: SimView, slot: int, def_id: int) -> int
+static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) -> int
+class_name MatchQueries extends RefCounted     # APP-02: shipped SimView lookups (never in a dev_match* file)
+static func own_structure(view: SimView, slot: int, def_id: int) -> int   # first live finished one, 0 = none
 class_name DevMatchProduction extends RefCounted   # UX-66: content/ui/dev_match.json PRODUCE list through MatchController.submit
 var accepted: int; var spawned: int; var rejected: PackedStringArray
 func queue_all(mc: MatchController, content: ContentSet, file: String = FILE) -> int   # REJECTED_PREREQ + spawn_if_prereq_missing falls back to a debug spawn beside the factory

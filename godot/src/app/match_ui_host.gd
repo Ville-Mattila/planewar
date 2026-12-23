@@ -135,7 +135,7 @@ func _jump(pos: Vector3) -> void:
 
 func _own_core() -> int:
 	var def: int = _core_def()
-	return DevMatchPick.own_structure(controller.view(), controller.local_slot(), def)
+	return MatchQueries.own_structure(controller.view(), controller.local_slot(), def)
 
 
 # --- re-embodiment chooser -------------------------------------------------------------------------------------------

@@ -17,7 +17,9 @@ must pass; <= 300 lines.
 ```gdscript
 class_name OnlineMatchController extends MatchController   # drives ClientSession.tick at rules.tick_hz from _process
 signal online_ready                                        # first PLAYING tick; is_running() is true from then on
-signal match_ended(outcome: StringName, reason: int)       # once
+signal match_ended(outcome: StringName, reason: int)       # once per outcome (LOST may be followed by another)
+signal match_resumed                                       # PLAYING again after LOST
+func winner_team() -> int                                  # MATCH_END winner, -1 while the session does not publish it
 const LOST: StringName; const REFUSED: StringName; const MATCH_END: StringName; const BAD_MAP: StringName; const FALLBACK_DOCTRINE: StringName
 var client: ClientSession; var outcome: StringName; var reason: int
 func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray) -> Result   # once; the token is sent, not kept
@@ -33,22 +35,26 @@ func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  f
 class_name NetEventAdapter extends RefCounted
 static func to_sim(w: WireEvent, view: NetSimView) -> SimEvent     # inverts EventRouter.SOURCES; unknown reference = 0
 class_name OnlineScreens extends RefCounted
-static func route(flow: ScreenFlow, outcome: StringName, reason: int, slot: int, team: int) -> bool
+static func route(flow: ScreenFlow, outcome: StringName, reason: int, slot: int, team: int, winner: int = -1) -> bool
+static func resume(flow: ScreenFlow) -> bool                    # RECONNECTING -> MATCH
 ```
 
 ## Invariants
 
+- N0: the session is ticked at `rules.tick_hz` from `_process` only; `_physics_process` is an empty override.
 - N1: one tick is router gestures / RTS tick / `emit_tick` -> `set_pilot_input` (only while possessing) -> `ClientSession.tick`
   -> events -> map load or PLAYING -> possession follow -> `ticked` -> end check. At most `MAX_CATCH_UP` per frame.
 - N2: `possessed_id` is the predicted ship while the prediction flies, else `player_state(local_slot).possessed`; 0 while the
   prediction holds a death. A POSSESS the prediction abandons raises `possess_rejected` once (the wire result code is not
   public: `REJECTED_ALREADY_POSSESSED` when another slot holds the unit, else `REJECTED_NOT_POSSESSABLE`).
-- N3: the flying possessed ship renders from `Prediction.render_state(alpha)`; everything else from the two-tick view poses.
+- N3: the flying possessed ship's `AssistContext` pose is `Prediction.state_at(newest)` (06 s2.3) and it renders from `Prediction.render_state(alpha)`; everything else from the two-tick view poses.
 - N4: `world`, `session`, `ai` are null; save, load, pause and `start` are refused. `App.offline_match` is false.
 - N5: the map WELCOME names is loaded into the Terrain the session already holds, checked against the server's map hash
   (all zero = unchecked), then LOADED is sent. A missing or different map ends with `BAD_MAP`.
 - N6: end: a refusal gives `Protocol.RefuseReason`, MATCH_END gives `Protocol.MatchEndReason` (also drained as a `MATCH_END`
-  `SimEvent`), a transport loss gives `Transport.DisconnectReason`. The router goes to MENU; nothing is sent afterwards.
+  `SimEvent`), a transport loss gives `Transport.DisconnectReason`. The router goes to MENU and no command is sent. After
+  LOST the session is still ticked until it ends (NET-20's retry runs inside `tick`); PLAYING again resumes the match.
+  A death named by an event or held by the prediction is `removed_is_death` before the view drops the entity.
   `OnlineScreens`: MATCH_END -> RESULTS, LOST -> RECONNECTING, anything else restarts at MAIN_MENU.
 
 ## Test entry points

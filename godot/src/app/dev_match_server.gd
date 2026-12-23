@@ -42,7 +42,7 @@ func start(o: DevMatchOptions, port: int, content: ContentSet) -> Result:
 
 func _spawn_dart(w: SimWorld, content: ContentSet) -> void:
 	var core_def: int = content.entity_index[&"core"]
-	var core: int = DevMatchPick.own_structure(w.view(), DevMatchOptions.LOCAL_SLOT, core_def)
+	var core: int = MatchQueries.own_structure(w.view(), DevMatchOptions.LOCAL_SLOT, core_def)
 	var dir: Vector3 = w.view().pos(core).normalized() if core != 0 else Vector3.RIGHT
 	var fwd: Vector3 = dir.cross(Vector3.UP).normalized()
 	var at: Vector3 = (dir + fwd * DART_OFFSET_RAD).normalized() * (Sphere.PLANET_RADIUS + DART_ALT_M)
