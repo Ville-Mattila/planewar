@@ -149,9 +149,9 @@ func test_hand_over_of_a_tower_moves_the_input_stream_to_the_new_epoch() -> void
 	assert_bool(h.possess(A, id)).is_true()
 	h.pilots[A] = _stick_of(0.0, 0.3)
 	h.step(20)
-	h.rig.clients[B].send_command(ControlTestKit.request(MATE, id))
+	var _seq: int = h.rig.clients[B].send_command(ControlTestKit.request(MATE, id))
 	h.step(10)
-	h.rig.clients[A].send_command(CommandPayload.handover(0, id, MATE))
+	var _seq: int = h.rig.clients[A].send_command(CommandPayload.handover(0, id, MATE))
 	h.pilots[B] = _stick_of(0.0, -0.3)
 	assert_int(h.until(B, Prediction.State.PREDICTING, 40)).is_greater(0)
 	assert_int(h.until(A, Prediction.State.NONE, 40)).is_greater_equal(0)
@@ -211,7 +211,7 @@ func test_a_refused_switch_keeps_flying_the_held_unit() -> void:
 	h.step(20)
 	h.unit = id
 	h.clear_log()
-	h.rig.clients[A].send_command(Command.possess(0, taken))                 # piloted by the teammate: refused
+	var _seq: int = h.rig.clients[A].send_command(Command.possess(0, taken))                 # piloted by the teammate: refused
 	assert_int(h.client_state(A)).is_equal(Prediction.State.REQUESTED)
 	assert_int(h.until(A, Prediction.State.PREDICTING, 40)).is_greater(0)
 	h.step(50)                                                               # the refusal window is asserted too

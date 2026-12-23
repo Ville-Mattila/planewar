@@ -33,7 +33,8 @@ func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform:
 func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED once, in LOADING
 func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick()), input-lead feed, prediction.update + INPUT
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
-func send_command(cmd: Command) -> void;  func set_pilot_input(input: PilotInput) -> void
+func send_command(cmd: Command) -> int;  func set_pilot_input(input: PilotInput) -> void
+# send_command: the seq its COMMAND_RESULT names (`command_results`.x), -1 when nothing was sent (ENDED, null, unencodable)
 func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void   # sends LEAVE when connected, then ENDED
 var reconnect: ClientReconnect                        # NET-20: retry loop, `net/reconnect/MODULE.md`
 func attach(transport: Transport) -> void             # NET-20: swap the transport (the old one is closed)
@@ -44,7 +45,7 @@ class_name MatchEndCodec extends RefCounted           # net/client/match_end_cod
 const NO_WINNER: int; const TEAMS_MAX: int; const PLAYERS_MAX: int; const ROW_FIXED_BYTES: int; const PILOT_CLASSES: int   # 255; 8; 8; 44; 5
 static func decode(b: PackedByteArray, out: MatchEndInfo) -> bool
 class_name MatchEndInfo extends RefCounted            # net/client/match_end_info.gd
-var winner_team: int; var reason: int; var tick: int; var result_hash: PackedByteArray; var structure_value: PackedInt32Array; var players: Array[MatchEndRow]
+var winner_team: int; var reason: int; var tick: int; var result_hash: PackedByteArray; var structure_value: PackedInt64Array; var players: Array[MatchEndRow]
 class_name MatchEndRow extends RefCounted             # net/client/match_end_row.gd
 var slot: int; var score_pilot: int; var score_commander: int; var kills: int; var deaths: int; var structures_built: int; var structures_destroyed: int
 var manual_landings: int; var sorties: int; var ore_mined: int; var ore_spent: int; var ice_delivered: int; var pilot_time_s: PackedInt32Array; var medals: PackedByteArray

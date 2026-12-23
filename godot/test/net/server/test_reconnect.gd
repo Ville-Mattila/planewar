@@ -43,7 +43,7 @@ static func _level(view: SimView, id: int) -> PilotInput:
 
 func _possess(r: ReconnectRig) -> int:
 	var id: int = _dart(r.rig.world, 0)
-	r.rig.clients[0].send_command(Command.possess(0, id))
+	var _seq: int = r.rig.clients[0].send_command(Command.possess(0, id))
 	for _i: int in 60:
 		r.rig.send_input(0, ServerRig.hold_altitude(r.rig.world.view(), id, 120.0))
 		r.step()
@@ -391,3 +391,27 @@ func test_the_kick_ban_holds_while_the_kicked_link_is_still_closing() -> void:
 	r.step(1)
 	assert_int(r.rig.session.peers().size()).is_equal(2)      # still CLOSING
 	assert_int(r.hello_as(cs.welcome.session_id, secret).refuse_reason).is_equal(Protocol.RefuseReason.RATE_LIMIT)
+
+
+func test_a_second_kick_after_the_first_ban_ran_out_bans_again_while_closing() -> void:
+	var r: ReconnectRig = _two()
+	var cs: ClientSession = r.rig.clients[0]
+	r.rig.session.limits.kick_ban_ms = 1000
+	r.rig.session.peer_of_slot(0).link.add_strike(r.rig.session.limits.strike_limit, r.rig.session.now_ms())
+	r.rig.frozen[0] = 1
+	r.step(60)                                                 # closed, dropped, and the 1 s ban is over
+	r.rig.frozen[0] = 0
+	cs.reconnect.connectors.clear()
+	var back: ClientSession = r.hello_as(cs.welcome.session_id, cs.welcome.secret.duplicate())
+	back.mark_loaded(back.welcome.map_hash)
+	for _i: int in 30:
+		r.rig.clock.advance_tick()
+		r.rig.session.tick()
+		back.tick()
+	assert_int(back.state).is_equal(ClientSession.State.PLAYING)
+	var p: ServerPeer = r.rig.session.peer_of_slot(0)
+	p.link.add_strike(r.rig.session.limits.strike_limit, r.rig.session.now_ms())
+	r.rig.clock.advance_tick()
+	r.rig.session.tick()
+	assert_int(r.hello_as(back.welcome.session_id, back.welcome.secret.duplicate()).refuse_reason) \
+			.is_equal(Protocol.RefuseReason.RATE_LIMIT)

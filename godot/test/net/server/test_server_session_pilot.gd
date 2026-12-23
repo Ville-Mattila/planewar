@@ -10,7 +10,7 @@ extends GdUnitTestSuite
 
 
 func _possess(rig: ServerRig, k: int, id: int) -> void:
-	rig.clients[k].send_command(Command.possess(rig.slots[k], id))
+	var _seq: int = rig.clients[k].send_command(Command.possess(rig.slots[k], id))
 	for _i: int in 10:
 		rig.step()
 		if rig.session.possessed_of(rig.slots[k]) == id:

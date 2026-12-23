@@ -18,7 +18,7 @@ static func decode(b: PackedByteArray, out: MatchEndInfo) -> bool:
 	out.tick = head[2]
 	out.result_hash = b.slice(SessionCodec.MATCH_END_HEAD_BYTES - Protocol.HASH_BYTES, SessionCodec.MATCH_END_HEAD_BYTES)
 	var at: int = SessionCodec.MATCH_END_HEAD_BYTES
-	out.structure_value = PackedInt32Array()
+	out.structure_value = PackedInt64Array()
 	for t: int in b[at]:
 		var _a: bool = out.structure_value.push_back(b.decode_u32(at + 1 + 4 * t))
 	at += 1 + 4 * b[at]

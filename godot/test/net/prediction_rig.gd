@@ -32,7 +32,7 @@ func join(warm: int = 90) -> bool:
 ## PREDICTING. `pose` (optional) holds the ship on the server world before every step until the possession is applied.
 func possess(id: int, max_steps: int = 40, pose: Callable = Callable()) -> bool:
 	unit = id
-	cs.send_command(Command.possess(0, id))
+	var _seq: int = cs.send_command(Command.possess(0, id))
 	for _i: int in max_steps:
 		if pose.is_valid() and rig.session.possessed_of(0) != id:
 			pose.call()

@@ -81,3 +81,12 @@ func test_the_session_publishes_the_result_and_command_results() -> void:
 	assert_array(live.command_results).is_equal([Vector3i(7, Protocol.ResultCode.REJECTED_PLACEMENT, 2)])
 	live.tick()
 	assert_array(live.command_results).is_empty()
+
+
+func test_send_command_returns_the_seq_its_result_names() -> void:
+	var cs: ClientSession = ClientSession.new(LocalTransport.new_server(LocalClock.new()).connect_client(), 0)
+	assert_int(cs.send_command(Command.release(0))).is_equal(0)
+	assert_int(cs.send_command(Command.release(0))).is_equal(1)
+	assert_int(cs.send_command(null)).is_equal(-1)
+	cs.leave()
+	assert_int(cs.send_command(Command.release(0))).is_equal(-1)

@@ -92,7 +92,7 @@ func banned(s: ServerSession, slot: int, now_ms: int) -> bool:
 		return false
 	for p: ServerPeer in s.peers():
 		if not p.replaced and p.link.slot == slot and p.link.close_reason == ClientLink.CloseReason.KICKED \
-				and _ban_until[slot] == 0:
+				and now_ms >= _ban_until[slot]:
 			_ban_until[slot] = now_ms + s.limits.kick_ban_ms
 	return now_ms < _ban_until[slot]
 

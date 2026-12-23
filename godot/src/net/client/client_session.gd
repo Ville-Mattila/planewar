@@ -147,20 +147,23 @@ func ack_tick() -> int:
 	return decoder.store.complete_tick
 
 
-func send_command(cmd: Command) -> void:
+## The sent command's sequence number (the one its COMMAND_RESULT names), -1 when nothing was sent.
+func send_command(cmd: Command) -> int:
 	if state == State.ENDED or cmd == null:
-		return
+		return -1
 	var seq: int = _cmd_seq & 0xFFFF
 	var b: PackedByteArray = CommandCodec.encode_message(seq, maxi(floori(clock.clock), 0), cmd)
-	if not b.is_empty():
-		_cmd_seq += 1
-		_send(Protocol.CH_CONTROL, b)
-		if cmd.kind == Command.Kind.POSSESS:
-			prediction.request(seq)
-		elif cmd.kind == Command.Kind.RELEASE:
-			prediction.on_release_sent()
-		elif cmd.kind == Command.Kind.HANDOVER:
-			prediction.on_handover_sent()
+	if b.is_empty():
+		return -1
+	_cmd_seq += 1
+	_send(Protocol.CH_CONTROL, b)
+	if cmd.kind == Command.Kind.POSSESS:
+		prediction.request(seq)
+	elif cmd.kind == Command.Kind.RELEASE:
+		prediction.on_release_sent()
+	elif cmd.kind == Command.Kind.HANDOVER:
+		prediction.on_handover_sent()
+	return seq
 
 
 ## This tick's pilot input (call before `tick`); a tick without a call reuses the last one under the A-44 mask.
@@ -225,7 +228,7 @@ func _predict() -> void:
 	predict_us = Time.get_ticks_usec() - t0
 	_fresh = false
 	if prediction.release_pressed:
-		send_command(Command.release(local_player))
+		var _seq: int = send_command(Command.release(local_player))
 	if n > 0:
 		var b: PackedByteArray = prediction.sender.build(ack_tick())
 		if not b.is_empty():
