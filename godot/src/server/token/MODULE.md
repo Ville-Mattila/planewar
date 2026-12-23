@@ -40,7 +40,7 @@ static func mac_matches(b: PackedByteArray, key: PackedByteArray) -> bool   # co
 static func uuid_bytes(s: String) -> PackedByteArray                      # 16 bytes; empty when not a UUID
 
 class_name JoinTokenVerifier extends RefCounted       # server/token/join_token_verifier.gd: one match process's checks
-enum Outcome { OK, MALFORMED, BAD_SIGNATURE, EXPIRED, FOREIGN_MATCH, CONTENT_MISMATCH, SLOT_TAKEN, REPLAYED, BAD_LIFETIME, NOT_YET_VALID }
+enum Outcome { OK, MALFORMED, BAD_SIGNATURE, EXPIRED, FOREIGN_MATCH, CONTENT_MISMATCH, SLOT_TAKEN, REPLAYED, BAD_LIFETIME, NOT_YET_VALID, SEATED_USER }
 var keys: JoinKeys; var match_id: PackedByteArray; var content_hash: PackedByteArray   # empty hash = unchecked
 var unix_time: Callable; var claims: JoinToken        # claims: the latest OK check, else null
 func _init(p_keys: JoinKeys, p_match_id: PackedByteArray, p_content_hash: PackedByteArray = PackedByteArray()) -> void
@@ -49,7 +49,8 @@ func check(bytes: PackedByteArray, at_s: int) -> Outcome   # no ledger change
 func commit(t: JoinToken) -> void                     # nonce PENDING (a burnt one stays burnt), binds the slot to the user
 func confirm(slot: int) -> void                       # LOADED / QUIT: burns every pending nonce of the player slot (A-194)
 func burn(nonce: PackedByteArray) -> void             # one pending nonce (a spectator has no slot); unknown: no change
-func holds_seat(user_id: PackedByteArray) -> bool         # seated in a player slot by this process (NET-26)
+func reserve(user_id: PackedByteArray) -> void            # a MatchConfig player: their spectator token is SEATED_USER
+func forfeit(slot: int) -> void                           # LEAVE(QUIT): that user may spectate (NET-26, A-206)
 static func refuse_reason(r: Outcome) -> int           # Protocol.RefuseReason
 ```
 

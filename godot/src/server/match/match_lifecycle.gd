@@ -60,9 +60,11 @@ func allocate(p_config: MatchConfig) -> bool:
 	v.debug_commands = config.debug_commands
 	for slot: int in config.player_slot:
 		v.set_auto_economy(slot, lobby.auto_economy(slot))
-	for user: String in config.player_user_id:
-		session.spectators.seated_users.append(JoinToken.uuid_bytes(user))
+	session.spectators.force_delay = str(config.mode).begins_with("pvp_")
 	_bind_match_id(config.match_id)
+	if session.tokens != null:
+		for user: String in config.player_user_id:
+			session.tokens.reserve(JoinToken.uuid_bytes(user))
 	_enter(Protocol.SessionPhase.ALLOCATED)
 	return true
 

@@ -121,6 +121,7 @@ var acked_epoch: int; var joined: bool; var kf_scope: int; var kf_indices: Packe
 var bytes_out: PackedInt64Array; var packets_out: PackedInt64Array; var max_unreliable: int; var snapshot_ticks: int; var keyframes_sent: int; var playing_since: int
 func _init(p_key: int, p_link: ClientLink) -> void;  func begin_play(slot: int, team: int, tick: int) -> void
 func send(channel: int, bytes: PackedByteArray) -> void;  func send_all(channel: int, list: Array[PackedByteArray]) -> void;  func is_playing() -> bool
+func wire() -> Transport                              # NET-26: under the delay buffer, what the governor reads
 
 class_name ServerFeed extends RefCounted              # server/server_feed.gd: steps 5-6 (world -> wire)
 const TEAM_STATE_PERIOD: int; const DETAIL_PLAYER_BYTES: int; const DETAIL_HEAD_BYTES: int; const EARLY_NONE: int   # 15; 11; 12; 0xFFFF

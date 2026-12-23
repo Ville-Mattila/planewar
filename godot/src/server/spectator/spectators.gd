@@ -10,7 +10,8 @@ const FOLLOW_BYTES: int = 5                 ## SPECTATE_FOLLOW: id, entity u32 (
 
 var max_count: int = 0                      ## match_rules / MatchConfig `spectators_max`
 var delay_ticks: int = 0                    ## match_rules / MatchConfig `spectator_delay_ticks`
-var seated_users: Array[PackedByteArray] = []   ## the allocation's players (16-byte UUIDs): they may not spectate
+var force_delay: bool = false               ## a pvp_* match: every spectator is delayed, whatever the token says (A-206)
+var cap_bytes: int = 0                      ## match_rules `spectator_buffer_kb` (kB) in bytes
 var _ticks: PackedInt32Array = PackedInt32Array()   ## ring: the world tick of the last delay_ticks + 1 session ticks
 var _session_ticks: int = 0
 var _world_tick: int = 0
@@ -19,6 +20,7 @@ var _world_tick: int = 0
 func _init(content: ContentSet) -> void:
 	max_count = content.match_rules.spectators_max
 	delay_ticks = content.match_rules.spectator_delay_ticks
+	cap_bytes = content.match_rules.spectator_buffer_kb * 1000
 
 
 ## WELCOME or REFUSE for a SPECTATOR HELLO that passed the version, content and phase checks. `w` carries the map,
@@ -26,6 +28,7 @@ func _init(content: ContentSet) -> void:
 func admit(s: ServerSession, p: ServerPeer, h: HelloMsg, w: WelcomeInfo, now_ms: int) -> void:
 	var claims: JoinToken = null
 	var reason: int = -1
+	_burn_forfeited(s)                          # a kick or a quit of this very tick counts
 	if s.tokens != null:
 		var r: JoinTokenVerifier.Outcome = s.tokens.check(h.token, s.tokens.now_s())
 		if r != JoinTokenVerifier.Outcome.OK:
@@ -35,22 +38,18 @@ func admit(s: ServerSession, p: ServerPeer, h: HelloMsg, w: WelcomeInfo, now_ms:
 		elif s.tokens.claims.role != Protocol.Role.SPECTATOR or s.tokens.claims.slot != JoinToken.SPECTATOR_SLOT:
 			Log.warn(&"server", "HELLO refused: not a spectator join token")
 			reason = Protocol.RefuseReason.TOKEN_INVALID
-		elif seated_users.has(s.tokens.claims.user_id) or s.tokens.holds_seat(s.tokens.claims.user_id):
-			Log.warn(&"server", "HELLO refused: spectator token of a seated player")
-			reason = Protocol.RefuseReason.TOKEN_INVALID    # a player would see the whole map of its own match
 		else:
 			claims = s.tokens.claims
 	var nonce: PackedByteArray = claims.nonce if claims != null else PackedByteArray()
 	var old: ServerPeer = null if nonce.is_empty() else _with_nonce(s, p, nonce)
-	if reason < 0 and old != null and old.link.close_reason == ClientLink.CloseReason.KICKED:
-		reason = Protocol.RefuseReason.RATE_LIMIT             # the kicked link is still closing; `gone` burns the token
 	if reason < 0 and live(s, old) >= max_count:
 		reason = Protocol.RefuseReason.MATCH_FULL
 	if reason >= 0:
 		s.refused += 1
 		p.link.refuse(reason, Protocol.PROTOCOL_VERSION, "", now_ms)
 		return
-	var delay: int = delay_ticks if claims == null or (claims.flags & JoinToken.Flag.DELAYED) != 0 else 0
+	var live_view: bool = claims != null and not force_delay and (claims.flags & JoinToken.Flag.DELAYED) == 0
+	var delay: int = 0 if live_view else delay_ticks
 	w.slot = Protocol.SLOT_SPECTATOR
 	w.team = TEAM
 	w.session_id = 0
@@ -63,7 +62,7 @@ func admit(s: ServerSession, p: ServerPeer, h: HelloMsg, w: WelcomeInfo, now_ms:
 	p.spectating = true
 	p.nonce = nonce
 	if delay > 0:
-		p.delayed = DelayedTransport.new(p.link.transport, delay)
+		p.delayed = DelayedTransport.new(p.link.transport, delay, cap_bytes)
 		p.link.transport = p.delayed
 	if claims != null:
 		s.tokens.commit(claims)
@@ -91,6 +90,7 @@ func join(s: ServerSession, p: ServerPeer, tick: int) -> void:
 	p.interest.team = -1                    # "no team" to every Interest.visible call, the keyframe's and refresh's too
 	p.interest.c_cap = Roster.CAPACITY
 	p.audience.all_seeing = true
+	p.audience.near = p.interest            # shots of tier A / B shooters only (A-202 (3a))
 	p.link.start_playing()
 
 
@@ -104,11 +104,12 @@ func gone(s: ServerSession, p: ServerPeer) -> void:
 ## world stops, so neither PONG nor WELCOME shows a match end early.
 func delayed_tick() -> int:
 	if _session_ticks <= delay_ticks:
-		return maxi(_world_tick - delay_ticks, 0)
+		return 0
 	return _ticks[_session_ticks % _ticks.size()]
 
 
-## Once per session tick, before anything is sent: releases every delay buffer; an overflowed one closes its link.
+## Once per session tick, before anything is sent: releases every delay buffer. An ENet (or local) link with more than
+## the cap released and not acknowledged cannot keep up and is closed (A-203; a WebSocket has its own backlog close).
 func advance(s: ServerSession) -> void:
 	_world_tick = s.world().tick()
 	if _ticks.size() != delay_ticks + 1:
@@ -116,12 +117,16 @@ func advance(s: ServerSession) -> void:
 		_session_ticks = 0
 	_ticks[_session_ticks % _ticks.size()] = _world_tick
 	_session_ticks += 1
+	_burn_forfeited(s)
 	for p: ServerPeer in s.peers():
 		if p.delayed == null or p.link.is_closed():
 			continue
 		p.delayed.advance()
-		if p.delayed.overflowed:
-			Log.warn(&"server", "spectator delay buffer full: link closed")
+		if p.delayed.paused and not p.pause_logged:
+			p.pause_logged = true
+			Log.error(&"server", "spectator delay buffer past twice its cap: snapshots paused")
+		if p.delayed.kind() != &"ws" and p.delayed.unacked_bytes() > p.delayed.cap_bytes:
+			Log.warn(&"server", "spectator link cannot keep up: closed")
 			p.link.transport.close(p.link.conn, Transport.DisconnectReason.LOCAL_CLOSE)
 			p.link.on_transport_closed()
 
@@ -143,6 +148,15 @@ static func follow_slot(p: ServerPeer, it: Interest) -> int:
 		return InterestClient.NONE
 	var slot: int = EntityId.slot(p.follow_id)
 	return slot if it.present(slot) and it.gen[slot] == EntityId.gen(p.follow_id) else InterestClient.NONE
+
+
+# A-205: the nonce of a kicked or quitting link is burnt when it happens, not when the link is dropped.
+func _burn_forfeited(s: ServerSession) -> void:
+	if s.tokens == null:
+		return
+	for p: ServerPeer in s.peers():
+		if p.spectating and (p.quit or p.link.close_reason == ClientLink.CloseReason.KICKED):
+			s.tokens.burn(p.nonce)
 
 
 func _with_nonce(s: ServerSession, p: ServerPeer, nonce: PackedByteArray) -> ServerPeer:

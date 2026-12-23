@@ -258,7 +258,7 @@ func _housekeeping(now: int) -> void:
 func _govern() -> void:
 	for p: ServerPeer in _peers:
 		var was: int = p.governor.level
-		var level: int = p.governor.observe(p.link.transport, p.link.conn)
+		var level: int = p.governor.observe(p.wire(), p.link.conn)
 		if level != was:
 			Log.info(&"server", "governor: slot %d level %d -> %d (%d B/s)" % [p.link.slot, was, level, p.governor.rate_bps()])
 

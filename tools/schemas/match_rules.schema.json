@@ -57,6 +57,11 @@
       "minimum": 0,
       "maximum": 3600
     },
+    "spectator_buffer_kb": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4000
+    },
     "spectators_max": {
       "type": "integer",
       "minimum": 0,

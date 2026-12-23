@@ -6,7 +6,7 @@ class_name JoinTokenVerifier extends RefCounted
 ## WELCOME lost with its link locks nobody out, until `confirm` / `burn` (LOADED or QUIT) retires it.
 
 enum Outcome { OK, MALFORMED, BAD_SIGNATURE, EXPIRED, FOREIGN_MATCH, CONTENT_MISMATCH, SLOT_TAKEN, REPLAYED,
-		BAD_LIFETIME, NOT_YET_VALID }
+		BAD_LIFETIME, NOT_YET_VALID, SEATED_USER }
 
 var keys: JoinKeys
 var match_id: PackedByteArray
@@ -18,6 +18,8 @@ const _BURNT: int = -1
 
 var _nonces: Dictionary[PackedByteArray, int] = {}   ## nonce -> the slot it is pending on, or _BURNT
 var _slots: Dictionary[int, PackedByteArray] = {}    ## slot -> user_id that claimed it
+var _players: Dictionary[PackedByteArray, bool] = {}  ## the MatchConfig's players, seated or not
+var _gave_up: Dictionary[PackedByteArray, bool] = {}  ## users who left their seat with LEAVE(QUIT)
 
 
 func _init(p_keys: JoinKeys, p_match_id: PackedByteArray, p_content_hash: PackedByteArray = PackedByteArray()) -> void:
@@ -54,6 +56,8 @@ func check(bytes: PackedByteArray, at_s: int) -> Outcome:
 		return Outcome.CONTENT_MISMATCH
 	if t.slot != JoinToken.SPECTATOR_SLOT and _slots.has(t.slot) and _slots[t.slot] != t.user_id:
 		return Outcome.SLOT_TAKEN
+	if t.slot == JoinToken.SPECTATOR_SLOT and _holds_seat(t.user_id):
+		return Outcome.SEATED_USER
 	if _nonces.get(t.nonce, t.slot) == _BURNT:
 		return Outcome.REPLAYED
 	claims = t
@@ -66,6 +70,7 @@ func commit(t: JoinToken) -> void:
 		_nonces[t.nonce] = t.slot
 	if t.slot != JoinToken.SPECTATOR_SLOT:
 		_slots[t.slot] = t.user_id
+		var _was: bool = _gave_up.erase(t.user_id)
 
 
 ## The player of `slot` sent LOADED (or LEAVE(QUIT)): every nonce pending on that seat is burnt. The spectator slot is
@@ -84,9 +89,19 @@ func burn(nonce: PackedByteArray) -> void:
 		_nonces[nonce] = _BURNT
 
 
-## Whether this process has seated `user_id` in any player slot of the match (04 s11.1; NET-26).
-func holds_seat(user_id: PackedByteArray) -> bool:
-	return _slots.values().has(user_id)
+## `user_id` is a player of this match (MatchConfig): no spectator token of theirs is accepted (A-206).
+func reserve(user_id: PackedByteArray) -> void:
+	_players[user_id] = true
+
+
+## The player of `slot` gave the seat up with LEAVE(QUIT): a spectator token of theirs passes from now on (A-206).
+func forfeit(slot: int) -> void:
+	if _slots.has(slot):
+		_gave_up[_slots[slot]] = true
+
+
+func _holds_seat(user_id: PackedByteArray) -> bool:
+	return not _gave_up.has(user_id) and (_players.has(user_id) or _slots.values().has(user_id))
 
 
 ## The wire REFUSE reason of a failed check (RefuseReason has no finer values for the rest).

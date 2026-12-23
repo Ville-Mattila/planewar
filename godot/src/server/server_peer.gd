@@ -37,6 +37,15 @@ var spectating: bool = false                ## a spectator link (NET-26, server/
 var delayed: DelayedTransport = null        ## its delay buffer (also `link.transport`), null = live
 var nonce: PackedByteArray = PackedByteArray()   ## the spectator token's nonce (empty: tokenless)
 var follow_id: int = EntityId.NULL_ID       ## SPECTATE_FOLLOW target, NULL_ID = free camera
+var due_b: bool = false                     ## a tier B / C that fell on a skipped snapshot tick (A-202 (3d))
+var due_c: bool = false
+var b_live: PackedInt32Array = PackedInt32Array()     ## scratch: the B list sent late
+var pause_logged: bool = false
+
+
+## The transport under the delay buffer: what the governor observes, so a delayed link is governed like any (A-203).
+func wire() -> Transport:
+	return link.transport if delayed == null else delayed.inner
 
 
 func _init(p_key: int, p_link: ClientLink) -> void:
@@ -65,6 +74,8 @@ func begin_play(slot: int, team: int, tick: int) -> void:
 	refresh.reset()
 	keyframes.start(tick)
 	joined = false
+	due_b = false
+	due_c = false
 	acked_epoch = HandoffFlow.NOT_ACKED
 
 

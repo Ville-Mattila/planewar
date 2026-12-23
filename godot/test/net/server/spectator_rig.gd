@@ -12,11 +12,11 @@ func _init(r: ServerRig) -> void:
 	rig = r
 
 
-func add(token: PackedByteArray = PackedByteArray()) -> ClientSession:
+func add(token: PackedByteArray = PackedByteArray(), content_hash: PackedByteArray = PackedByteArray()) -> ClientSession:
 	var ep: LocalTransport = rig.server.connect_client()
 	var cs: ClientSession = ClientSession.new(ep, 0)
 	cs.configure(rig.content, rig.world.terrain())
-	var _ok: bool = cs.hello(ServerRig.zero_hash(), token, Protocol.Platform.LINUX, Protocol.WireInputClass.POINTER,
+	var _ok: bool = cs.hello(ServerRig.zero_hash() if content_hash.is_empty() else content_hash, token, Protocol.Platform.LINUX, Protocol.WireInputClass.POINTER,
 			Protocol.Role.SPECTATOR)
 	var log: Array[PackedInt32Array] = []
 	got.append(log)

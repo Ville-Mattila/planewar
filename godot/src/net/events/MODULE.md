@@ -18,7 +18,7 @@ A change to "Public API" or "Invariants" is a contract change: contract tests fi
 
 ```gdscript
 class_name EventAudience extends RefCounted                    # one client's routing state; the caller drains outbox / shot_out
-var roster: Roster; var team: int; var player: int; var possessed_slot: int; var unfiltered: bool; var all_seeing: bool; var cells: PackedByteArray
+var roster: Roster; var team: int; var player: int; var possessed_slot: int; var unfiltered: bool; var all_seeing: bool; var near: InterestClient; var cells: PackedByteArray
 var outbox: Array[PackedByteArray]; var shot_out: Array[PackedByteArray]; var shots_last: Array[PackedByteArray]
 var resend_shots: bool                                         # default true; RateGovernor CRITICAL clears it (04 s4.2)
 func _init(r: Roster = null) -> void
@@ -63,7 +63,8 @@ func count() -> int;  func accept(bytes: PackedByteArray, _now_tick: int) -> int
 func remove_hit(attacker_ref: int, seed_value: int) -> bool;  func expire(now_tick: int, max_age_ticks: int) -> void
 ```
 `all_seeing` (NET-26, a spectator): TEAM, LOCK, CELL and team-wide TEAM_ROSTER scopes pass for every team; ROSTER scope
-and reference masking still apply (unlike `unfiltered`).
+and reference masking still apply (unlike `unfiltered`). With `near` set, PROJECTILE_BATCH carries only shots whose
+shooter is in its tier A or B.
 
 
 ## Wire layout

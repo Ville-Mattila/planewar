@@ -191,14 +191,16 @@ static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, no
 static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void:
 	var playing: bool = p.link.state == ClientLink.State.PLAYING
 	for b: PackedByteArray in p.link.take_inputs():
-		var live_ack: bool = b[0] == Protocol.SNAPSHOT_ACK and p.delayed == null
-		if not playing or (p.spectating and b[0] != Protocol.PING and not live_ack):
-			continue                            # a spectator has no input; only an undelayed stream is acked
+		if not playing or (p.spectating and b[0] != Protocol.PING and b[0] != Protocol.SNAPSHOT_ACK):
+			continue                            # a spectator has no input
 		if b[0] == Protocol.INPUT:
 			if p.inputs.submit(b, sim_tick) >= 0:
 				p.store.ack(p.inputs.ack_tick)
 		elif b[0] == Protocol.SNAPSHOT_ACK and b.size() == SessionCodec.ACK_BYTES:
-			p.store.ack(b.decode_u32(1))
+			if p.delayed == null:
+				p.store.ack(b.decode_u32(1))
+			else:
+				p.delayed.ack(b.decode_u32(1))  # the backlog count only, never a delta base (A-203)
 		elif b[0] == Protocol.PING and b.size() == SessionCodec.PING_BYTES:
 			var at: int = sim_tick - 1 if p.delayed == null else s.spectators.delayed_tick()
 			p.send(Protocol.CH_INPUT, SessionCodec.encode_pong(b.decode_u32(1), at, now_ms & 0xFFFFFFFF))

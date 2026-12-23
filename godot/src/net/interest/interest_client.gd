@@ -122,6 +122,14 @@ func live_c(it: Interest, out: PackedInt32Array) -> void:
 			var _a: bool = out.push_back(s)
 
 
+## The last B tick's entries still sendable, into `out` (cleared): for a B list whose own tick sent no snapshot.
+func live_b(it: Interest, out: PackedInt32Array) -> void:
+	out.clear()
+	for s: int in _b_prev:
+		if _tier[s] == Tier.B and _in[s] != 0 and it.visible(s, team):
+			var _a: bool = out.push_back(s)
+
+
 func roster_count() -> int:
 	return _n_members + _proj.count
 

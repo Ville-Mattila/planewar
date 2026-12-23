@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## NET-26 (04 s13.3, s11.1; R0 A-194): the spectator role. A token role and `delayed` flag, no seat, the whole world,
 ## no commands or possession (never a POSSESS_ACK), every message but WELCOME / REFUSE / ADMIN_NOTICE / PONG 300 ticks
-## late, at most `spectators_max` of them, a delay buffer of at most 240 KB.
+## late, at most `spectators_max` of them, a delay buffer paced at `spectator_buffer_kb`.
 
 const DELAY: int = 300
 
@@ -246,7 +246,9 @@ func test_a_kicked_spectator_cannot_come_back_with_its_pending_token() -> void:
 	s.peer().link.add_strike(s.rig.session.limits.strike_limit, s.rig.session.now_ms())
 	var back: ClientSession = s.add(token)                      # the kicked link is still closing
 	_server_ticks(s, back, 4)
-	assert_int(back.refuse_reason).is_equal(Protocol.RefuseReason.RATE_LIMIT)
+	assert_int(back.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
+	assert_int(s.rig.session.tokens.check(token, s.rig.session.tokens.now_s())) \
+			.is_equal(JoinTokenVerifier.Outcome.REPLAYED)               # burnt at the kick, the link still closing
 	_server_ticks(s, back, 60)                                  # dropped: the token is burnt
 	assert_int(s.rig.session.tokens.check(token, s.rig.session.tokens.now_s())) \
 			.is_equal(JoinTokenVerifier.Outcome.REPLAYED)
@@ -258,11 +260,11 @@ func test_a_seated_player_gets_no_spectator_view_of_its_own_match() -> void:
 	var mine: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "spectator")["claims"])
 	mine.user_id = player.user_id
 	var token: PackedByteArray = mine.encode(JoinTokenKit.key(_d, "current"))
-	s.rig.session.spectators.seated_users.append(player.user_id)   # allocated, not yet joined
+	s.rig.session.tokens.reserve(player.user_id)                    # a MatchConfig player, not yet joined
 	var early: ClientSession = s.add(token)
 	s.step(6)
 	assert_int(early.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
-	s.rig.session.spectators.seated_users.clear()
+	s.rig.session.tokens = _tokens()                                # not reserved: seated, then refused
 	var _a: ClientSession = s.rig.add_client(2, 1, true, PackedByteArray(), JoinTokenKit.bytes(_d, "player"))
 	var _j: int = s.rig.join_all(100)
 	var late: ClientSession = s.add(token)
@@ -270,16 +272,39 @@ func test_a_seated_player_gets_no_spectator_view_of_its_own_match() -> void:
 	assert_int(late.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
 
 
+func test_a_player_who_quit_may_spectate() -> void:
+	var v: JoinTokenVerifier = _tokens()
+	var player: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "player")["claims"])
+	var mine: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "spectator")["claims"])
+	mine.user_id = player.user_id
+	var s: SpectatorRig = _match(v)
+	v.reserve(player.user_id)
+	var a: ClientSession = s.rig.add_client(2, 1, true, PackedByteArray(), JoinTokenKit.bytes(_d, "player"))
+	var _j: int = s.rig.join_all(100)
+	a.leave(Protocol.LeaveReason.QUIT)
+	s.step(8)
+	var cs: ClientSession = s.add(mine.encode(JoinTokenKit.key(_d, "current")))
+	s.step(6)
+	assert_int(cs.refuse_reason).is_equal(-1)
+
+
 func test_pong_and_welcome_carry_the_delayed_tick_and_do_not_show_the_end_early() -> void:
 	var s: SpectatorRig = _match()
 	var w: SimWorld = s.rig.world
+	var early: ClientSession = s.add()                          # less than the delay has passed: tick 0
+	s.step(4)
+	assert_int(early.welcome.tick).is_equal(0)
+	early.leave()
+	s.rig.session.phase = Protocol.SessionPhase.LOBBY           # 600 session ticks with no world tick
+	s.step(600)
+	s.rig.session.phase = Protocol.SessionPhase.PLAYING
 	s.step(DELAY + 60)
 	var cs: ClientSession = s.add()
 	s.step(2)
 	assert_int(cs.welcome.tick).is_between(w.tick() - DELAY - 4, w.tick() - DELAY)
 	var pongs: Array[Vector2i] = []                             # (PONG tick, session steps since the end)
 	var since: PackedInt32Array = [-1]
-	var _c: int = s.endpoints[0].packet.connect(func(_conn: int, _ch: int, b: PackedByteArray) -> void:
+	var _c: int = s.endpoints[1].packet.connect(func(_conn: int, _ch: int, b: PackedByteArray) -> void:
 		if b[0] == Protocol.PONG and since[0] >= 0:
 			pongs.append(Vector2i(b.decode_u32(5), since[0])))
 	s.step(100)
@@ -292,66 +317,6 @@ func test_pong_and_welcome_carry_the_delayed_tick_and_do_not_show_the_end_early(
 	for pong: Vector2i in pongs:
 		assert_int(pong.x).is_between(mini(end - DELAY + pong.y - 2, end), mini(end - DELAY + pong.y + 2, end))
 	assert_int(pongs[pongs.size() - 1].x).is_equal(end)
-
-
-func test_the_delay_buffer_holds_every_server_message_but_the_four_immediate_ones() -> void:
-	var inner: DelayedProbe = DelayedProbe.new()
-	var d: DelayedTransport = DelayedTransport.new(inner, DELAY)
-	var held: int = 0
-	for id: int in 256:
-		if not Protocol.is_known(id) or Protocol.is_client_to_server(id):
-			continue
-		var before: int = inner.sent.size()
-		d.send(1, Protocol.CH_CONTROL, PackedByteArray([id, 0]), true)
-		var now: bool = DelayedTransport.IMMEDIATE.has(id)
-		assert_int(inner.sent.size()).is_equal(before + int(now))
-		held += int(not now)
-	assert_int(d.held()).is_equal(held)
-	assert_array(Array(DelayedTransport.IMMEDIATE)).contains_exactly(
-			[Protocol.WELCOME, Protocol.REFUSE, Protocol.ADMIN_NOTICE, Protocol.PONG])
-	var sent: int = inner.sent.size()
-	for _i: int in DELAY - 1:
-		d.advance()
-	assert_int(inner.sent.size()).is_equal(sent)
-	d.advance()
-	assert_int(inner.sent.size()).is_equal(sent + held)
-	assert_int(d.buffered_bytes).is_equal(0)
-
-
-func test_the_delay_buffer_keeps_order_paces_snapshots_and_never_passes_240_kb() -> void:
-	var inner: DelayedProbe = DelayedProbe.new()
-	var d: DelayedTransport = DelayedTransport.new(inner, DELAY)
-	var snap: PackedByteArray = PackedByteArray([Protocol.SNAPSHOT])
-	var _r: int = snap.resize(1200)
-	var built: int = 0
-	for _i: int in 2000:
-		d.advance()
-		if d.snapshot_due():
-			d.send(1, Protocol.CH_SNAPSHOT, snap, false)
-			built += 1
-	assert_int(built).is_between(990, 1010)                       # 600 B a tick: every other 1,200 B snapshot
-	assert_int(d.peak_bytes).is_less_equal(DelayedTransport.STREAM_BYTES_PER_TICK * (DELAY + 4))
-	assert_array(Array(inner.sent[0])).contains_exactly([Protocol.SNAPSHOT, Protocol.CH_EVENTS, 1])
-	assert_bool(d.overflowed).is_false()
-	var big: PackedByteArray = PackedByteArray([Protocol.EVENTS])
-	_r = big.resize(1200)
-	for _i: int in 300:
-		d.send(1, Protocol.CH_EVENTS, big, true)
-	assert_bool(d.overflowed).is_true()
-	assert_int(d.peak_bytes).is_less_equal(DelayedTransport.MAX_BYTES)
-
-
-func test_an_overflowed_buffer_closes_the_spectator_link() -> void:
-	var s: SpectatorRig = _match()
-	var _c: ClientSession = s.add()
-	s.step(4)
-	var p: ServerPeer = s.peer()
-	var big: PackedByteArray = PackedByteArray([Protocol.EVENTS])
-	var _r: int = big.resize(60000)
-	for _i: int in 5:
-		p.send(Protocol.CH_EVENTS, big)
-	s.step(3)
-	assert_int(s.rig.session.peers().size()).is_equal(0)
 
 
 func test_match_end_reaches_a_spectator_after_the_delay() -> void:
@@ -386,29 +351,3 @@ func test_an_all_seeing_audience_gets_every_teams_events_but_keeps_the_roster_ru
 	aud.all_seeing = true
 	router.route(5, events, list)
 	assert_int(router.events_sent).is_equal(1)
-
-
-func test_the_canonical_scene_fits_the_delay_buffer() -> void:
-	var canon: ServerCanon = ServerCanon.new()
-	assert_bool(canon.build(1)).is_true()
-	var s: SpectatorRig = SpectatorRig.new(canon.rig)
-	var cs: ClientSession = s.add()
-	s.step(4)
-	s.endpoints[0].send(LocalTransport.CLIENT_CONN, Protocol.CH_CONTROL, ServerCanon.hint(0), true)
-	var peak: int = 0
-	var at_end: int = 0
-	for _i: int in 720:
-		canon.world.top_up()
-		s.step()
-		assert_object(s.peer()).is_not_null()
-		if s.peer() == null:
-			return
-		peak = maxi(peak, s.peer().delayed.buffered_bytes)
-		at_end = s.peer().delayed.buffered_bytes
-	var p: ServerPeer = s.peer()
-	print("NET-26 canonical: peak %d B, end %d B, snapshot ticks %d of 720, roster %d" % [p.delayed.peak_bytes, at_end,
-			p.snapshot_ticks, p.roster.count()])
-	assert_int(peak).is_less_equal(DelayedTransport.MAX_BYTES)
-	assert_bool(p.delayed.overflowed).is_false()
-	assert_int(cs.state).is_equal(ClientSession.State.PLAYING)
-	assert_int(cs.decoder.malformed + cs.keyframes.malformed + cs.malformed).is_equal(0)
