@@ -6,7 +6,7 @@ class_name ServerIngress extends RefCounted
 ## policy started, link PLAYING); control (INTEREST_HINT -> interest knobs, REQUEST_KEYFRAME -> KeyframePolicy.request,
 ## LEAVE -> close; CHAT, QUICK_PING, DOCTRINE_PICK, SPECTATE_FOLLOW are NET-21 / NET-22 / NET-26's and are dropped here);
 ## COMMANDs -> SimWorld.apply_command. `pump_inputs`: INPUT -> InputBuffer, SNAPSHOT_ACK / INPUT ack -> BaselineStore.ack,
-## PING -> PONG, then the possessing slot's PILOT_INPUT for the tick being simulated.
+## PING -> PONG, then the possessing slot's PILOT_INPUT for the tick being simulated when it arrived (HandoffFlow).
 
 const HINT_BYTES: int = 8                   ## INTEREST_HINT: id, camera_tier u8, focus_cell u16, altitude_m u16, radius_m u16
 const REQUEST_BYTES: int = 2
@@ -25,6 +25,8 @@ static func pump_link(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -
 	var seqs: PackedInt32Array = link.taken_seqs
 	for i: int in cmds.size():
 		_command(s, p, cmds[i], seqs[i], now_ms)
+	if link.is_closed():
+		HandoffFlow.leave(s, p)                 # 05 C12 in this tick's step (transport closed or LEAVE)
 
 
 static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> void:
@@ -93,6 +95,7 @@ static func _players(s: ServerSession, w: WelcomeInfo) -> void:
 
 
 static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
+	HandoffFlow.rejoin(s, p)
 	p.begin_play(p.link.slot, p.link.team, tick)
 	p.inputs.begin_epoch(s.epoch_of(p.link.slot))
 	p.link.start_playing()
@@ -144,7 +147,7 @@ static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, no
 		p.link.send_command_result(seq, code, detail)
 
 
-## Channel-1 traffic of peer `p`, then its slot's PILOT_INPUT for `sim_tick` (the tick the next step produces).
+## Channel-1 traffic of peer `p`, then its slot's fresh PILOT_INPUT for `sim_tick` (the tick the next step produces).
 static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void:
 	var playing: bool = p.link.state == ClientLink.State.PLAYING
 	for b: PackedByteArray in p.link.take_inputs():
@@ -159,8 +162,7 @@ static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: 
 			p.send(Protocol.CH_INPUT, SessionCodec.encode_pong(b.decode_u32(1), sim_tick - 1, now_ms & 0xFFFFFFFF))
 	var own: int = s.possessed_of(p.link.slot)
 	if playing and own != EntityId.NULL_ID and s.phase == Protocol.SessionPhase.PLAYING:
-		var input: PilotInput = p.inputs.take(sim_tick)
-		var _r: CommandResult = s.world().apply_command(Command.pilot(p.link.slot, sim_tick, input))
+		HandoffFlow.feed_pilot(s, p, sim_tick)
 	var bad: int = s.validator().input_strikes(p.key, p.inputs)
 	if bad > 0:
 		p.link.add_strike(bad, now_ms)

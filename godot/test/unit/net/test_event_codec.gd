@@ -40,7 +40,7 @@ func _cases() -> Array:
 		[EventRig.ev(SimEvent.Kind.WRECK_SPAWNED, i5, 90, 1500.0), [5, 90, 1500], 8],
 		[EventRig.ev(SimEvent.Kind.WRECK_SALVAGED, i5, i6, 40.0), [5, 6, 40], 8],
 		[EventRig.ev(SimEvent.Kind.CEILING_RELEASE, i5, 2), [5, 2], 5],
-		[EventRig.ev(SimEvent.Kind.HANDOVER, i5, 2, 0.0, 0, _x([3])), [5, 2, 3], 6],
+		[EventRig.ev(SimEvent.Kind.HANDOVER, i5, 2, 0.0, 0, _x([3])), [5, 3, 2], 6],   # sim: b = new pilot, extra = old; wire: from, to
 		[EventRig.ev(SimEvent.Kind.PLAYER_ELIMINATED, 4, 1, 0.0, 1), [4, 1], 4],
 		[EventRig.ev(SimEvent.Kind.LOCK_ACQUIRED, i6, i5), [6, 5], 6],
 		[EventRig.ev(SimEvent.Kind.LOCK_BROKEN, i6, i5), [6, 5], 6],
