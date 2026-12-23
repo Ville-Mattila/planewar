@@ -20,6 +20,7 @@ A change to "Public API" or "Invariants" is a contract change: contract tests fi
 class_name EventAudience extends RefCounted                    # one client's routing state; the caller drains outbox / shot_out
 var roster: Roster; var team: int; var player: int; var possessed_slot: int; var unfiltered: bool; var cells: PackedByteArray
 var outbox: Array[PackedByteArray]; var shot_out: Array[PackedByteArray]; var shots_last: Array[PackedByteArray]
+var resend_shots: bool                                         # default true; RateGovernor CRITICAL clears it (04 s4.2)
 func _init(r: Roster = null) -> void
 func set_cells(ids: PackedInt32Array) -> void;  func sees_cell(cell: int) -> bool;  func clear_out() -> void
 class_name WireEvent extends RefCounted                        # one decoded EVENTS entry
@@ -87,7 +88,7 @@ LOCK_* a = shooter, b = target, team = shooter's team; TETHERED / UNTETHERED a =
 - E2: every kind 0-35 except MATCH_END round-trips through route -> decode; sizes equal the 04 s3.6 table (test_event_codec.gd).
 - E3: `EventCodec.decode` and `ProjectileBatch.decode` validate the whole packet, return -1 on anything malformed, append nothing, never throw.
 - E4: no EVENTS or PROJECTILE_BATCH packet exceeds 1,200 B; events keep sim order inside and across packets.
-- E5: a shot batch is sent on its tick and once on the next; `ShotTracker` registers a (shooter, seed, tick) once; a flak shot is due at `tick + fuse`.
+- E5: a shot batch is sent on its tick and once on the next (not while `resend_shots` is false); `ShotTracker` registers a (shooter, seed, tick) once; a flak shot is due at `tick + fuse`.
 - E6: routing is a pure function of (events, audience): the same inputs give byte-identical packets.
 
 ## Data owned
