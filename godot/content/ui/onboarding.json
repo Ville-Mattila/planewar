@@ -1,0 +1,90 @@
+{
+  "_doc": "docs/06 s12 onboarding (UX-36): escalation times, prompt card layout in du, ghost-hand anchors (fractions of the view) and the M1/M2/M3 beats. missions[].objectives is the tutorial acceptance table shared with GD-30 (02 s16.2): the mission JSON must use these ids, kinds and params. Step done_on is objective:<id> (latched), input:pitch, client:alert_jump or event:<name>. Prompt text keys are ui.onboarding.<mission>.<step>.<touch|gamepad|pointer>.",
+  "pulse_s": 20,
+  "arrow_s": 45,
+  "skip_s": 90,
+  "skip_hold_s": 0.6,
+  "skip_pad_button": "r3",
+  "pitch_strong": 0.5,
+  "card_w_du": 380,
+  "card_h_du": 56,
+  "card_y_du": 84,
+  "icon_du": 32,
+  "pad_du": 8,
+  "skip_w_du": 180,
+  "skip_h_du": 44,
+  "font_du": 14,
+  "pulse_hz": 1.5,
+  "pulse_min_alpha": 0.35,
+  "arrow_du": 24,
+  "hand_r_du": 14,
+  "anchors": {"stick": [0.14, 0.76], "throttle": [0.14, 0.6], "fire": [0.9, 0.72], "release": [0.93, 0.9], "dock": [0.82, 0.62], "boost": [0.82, 0.74], "flip": [0.14, 0.7], "centre": [0.5, 0.5], "alert": [0.5, 0.16], "drawer": [0.12, 0.12]},
+  "missions": [
+    {"id": "m01_landfall",
+      "objectives": [
+        {"id": "o_take_off", "kind": "TAKE_OFF"},
+        {"id": "o_rings", "kind": "REACH_GATES"},
+        {"id": "o_uplink", "kind": "CLIMB_TO", "params": {"min_alt_m": 1500, "below_m": 1200}},
+        {"id": "o_dock", "kind": "LAND", "params": {"mode": "any"}},
+        {"id": "o_release", "kind": "RELEASE", "params": {"count": 2}},
+        {"id": "o_camera", "kind": "CAMERA_TIER", "params": {"tier": "commander"}},
+        {"id": "opt_manual_land", "kind": "LAND", "params": {"mode": "manual"}, "optional": true},
+        {"id": "opt_ace_land", "kind": "LAND", "params": {"min_grade": "ACE"}, "optional": true}
+      ],
+      "steps": [
+        {"id": "take_off", "done_on": "objective:o_take_off", "icon": "ico_menu_play", "anchor": "throttle"},
+        {"id": "climb", "done_on": "input:pitch", "icon": "ico_cmd_move", "anchor": "stick", "pitch_probe": true},
+        {"id": "rings", "done_on": "objective:o_rings", "icon": "ico_cmd_move", "anchor": "stick", "total": 3},
+        {"id": "boost_ring", "done_on": "objective:o_rings", "icon": "ico_hud_boost", "anchor": "boost", "count": 2, "total": 3},
+        {"id": "rings_finish", "done_on": "objective:o_rings", "icon": "ico_cmd_move", "anchor": "stick", "count": 3, "total": 3},
+        {"id": "uplink", "done_on": "objective:o_uplink", "icon": "ico_cmd_move", "anchor": "stick"},
+        {"id": "dock", "done_on": "objective:o_dock", "icon": "ico_hud_land", "anchor": "dock"},
+        {"id": "release", "done_on": "objective:o_release", "icon": "ico_hud_release", "anchor": "release", "total": 2},
+        {"id": "recover", "done_on": "objective:o_release", "icon": "ico_hud_release", "anchor": "release", "count": 2, "total": 2},
+        {"id": "camera", "done_on": "objective:o_camera", "icon": "ico_hud_cam_commander", "anchor": "centre"},
+        {"id": "alert_jump", "done_on": "client:alert_jump", "icon": "ico_cmd_move", "anchor": "alert"}
+      ]
+    },
+    {"id": "m02_two_kill_speeds",
+      "objectives": [
+        {"id": "o_drones", "kind": "DESTROY", "params": {"def": "dart", "count": 4}},
+        {"id": "o_beacons", "kind": "DESTROY", "params": {"def": "relay_pylon", "count": 3}},
+        {"id": "o_rearm", "kind": "LAND", "params": {"mode": "any"}},
+        {"id": "o_intercept", "kind": "DESTROY", "params": {"def": "dart", "count": 2}},
+        {"id": "o_harvester", "kind": "PROTECT", "params": {"def": "harvester", "min_alive": 1}}
+      ],
+      "steps": [
+        {"id": "guns", "done_on": "objective:o_drones", "icon": "ico_hud_fire", "anchor": "fire", "count": 4, "total": 4},
+        {"id": "bombs", "done_on": "objective:o_beacons", "icon": "ico_hud_bomb", "anchor": "fire", "count": 3, "total": 3},
+        {"id": "flip", "done_on": "event:lock_broken", "icon": "ico_hud_flip", "anchor": "flip"},
+        {"id": "rearm", "done_on": "objective:o_rearm", "icon": "ico_hud_land", "anchor": "dock"},
+        {"id": "defend", "done_on": "objective:o_intercept", "icon": "ico_cmd_attack", "anchor": "fire", "count": 2, "total": 2}
+      ]
+    },
+    {"id": "m03_hands_off",
+      "objectives": [
+        {"id": "o_release", "kind": "RELEASE"},
+        {"id": "o_solar", "kind": "BUILD", "params": {"def": "solar_array"}},
+        {"id": "o_turret", "kind": "BUILD", "params": {"def": "autocannon_turret"}},
+        {"id": "o_queue", "kind": "PRODUCE", "params": {"def": "harvester"}},
+        {"id": "o_raiders", "kind": "DESTROY", "params": {"def": "dart", "count": 3}, "assist": "pilot"},
+        {"id": "o_bomber_1", "kind": "DESTROY", "params": {"def": "bomber", "count": 1}, "assist": "pilot"},
+        {"id": "o_escort", "kind": "ORDER", "params": {"order": "ESCORT"}},
+        {"id": "o_bomber_2", "kind": "DESTROY", "params": {"def": "bomber", "count": 2}, "assist": "pilot"},
+        {"id": "o_convoy", "kind": "PROTECT", "params": {"def": "harvester", "min_alive": 2}}
+      ],
+      "steps": [
+        {"id": "release", "done_on": "objective:o_release", "icon": "ico_hud_release", "anchor": "release"},
+        {"id": "solar", "done_on": "objective:o_solar", "icon": "ico_cmd_build", "anchor": "drawer"},
+        {"id": "turret", "done_on": "objective:o_turret", "icon": "ico_cmd_build", "anchor": "drawer"},
+        {"id": "queue", "done_on": "objective:o_queue", "icon": "ico_cmd_build", "anchor": "drawer"},
+        {"id": "possess", "done_on": "event:possessed", "icon": "ico_hud_possess", "anchor": "centre"},
+        {"id": "raiders", "done_on": "objective:o_raiders", "icon": "ico_hud_fire", "anchor": "fire", "count": 3, "total": 3},
+        {"id": "release_tower", "done_on": "event:released", "icon": "ico_hud_release", "anchor": "release"},
+        {"id": "bomber", "done_on": "objective:o_bomber_1", "icon": "ico_cmd_attack", "anchor": "centre"},
+        {"id": "escort", "done_on": "objective:o_escort", "icon": "ico_cmd_move", "anchor": "centre"},
+        {"id": "flak", "done_on": "objective:o_bomber_2", "icon": "ico_hud_possess", "anchor": "centre"}
+      ]
+    }
+  ]
+}

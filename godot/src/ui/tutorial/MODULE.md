@@ -1,0 +1,77 @@
+# ui/tutorial - MODULE.md
+
+Contract for `godot/src/ui/tutorial/**` (06 s12 onboarding, UX-36; sub-module of `ui`, see `../MODULE.md`). A change to
+"Public API" or "Invariants" is a contract change: update the contract tests first, in the same PR.
+
+| Field | Value |
+|---|---|
+| Responsibility | The M1-M3 prompt beats, idle escalation, per-class prompt text, the prompt card and the onboarding funnel records. Does not run missions (`campaign`), script them (GD-30) or send analytics (`platform`, NET-40). |
+| May depend on | `core`, `content`, `input` (`InputClass`, `Glyphs`, `BindingStore`), `ui`; sim types `SimEvent`, `SimView` |
+| Lane owner tier | Sonnet |
+
+## Public API
+
+```gdscript
+class_name OnboardingBeats extends RefCounted             # pure statics over content/ui/onboarding.json
+const PATH: String
+static func data() -> Dictionary; static func num(key: String) -> float; static func text_of(key: String) -> String
+static func mission_ids() -> Array[StringName]; static func steps(mission: StringName) -> Array[OnboardingStep]
+static func objectives(mission: StringName) -> Array[Dictionary]; static func anchor(name: StringName) -> Vector2
+class_name OnboardingStep extends RefCounted
+var id: StringName; var done_on: StringName; var icon: String; var anchor: StringName; var count: int; var total: int; var pitch_probe: bool
+static func from_dict(d: Dictionary) -> OnboardingStep;  func objective_id() -> StringName
+class_name OnboardingPrompter extends RefCounted
+signal changed
+enum Level { NONE, PULSE, ARROW, SKIP }
+const STEP_EVENT: String; const MISSION_EVENT: String
+var mission: StringName; var input_kind: int
+func _init(p_mission: StringName, sink: FunnelSink, p_input_kind: int) -> void
+func start() -> void;  func advance(delta_s: float) -> void;  func set_input_class(kind: int) -> void
+func notify(name: StringName) -> void                     # transient: "client:alert_jump", "event:*"
+func on_pitch(value: float) -> bool                       # true: the host switches invert pitch on
+func objective_progress(id: StringName, ratio: float) -> void;  func objective_done(id: StringName) -> void
+func hold_skip(pressed: bool) -> void;  func skip() -> bool;  func finish(result: String) -> void
+func current() -> OnboardingStep;  func level() -> Level;  func have() -> int
+class_name OnboardingText extends RefCounted
+static func class_suffix(kind: int) -> String; static func key(mission: StringName, step_id: StringName, kind: int) -> StringName
+static func prompt(mission: StringName, step: OnboardingStep, have: int, kind: int, glyph_set: StringName, store: BindingStore) -> String
+static func binding_label(kind: int, glyph_set: StringName, store: BindingStore, action: StringName) -> String
+static func skip_text(kind: int, glyph_set: StringName) -> String; static func skip_button() -> int
+class_name OnboardingSignals extends RefCounted
+static func from_events(events: Array[SimEvent], view: SimView, slot: int) -> Array[StringName]
+static func feed(prompter: OnboardingPrompter, events: Array[SimEvent], view: SimView, slot: int) -> void
+class_name OnboardingPromptView extends Control           # scenes/ui/onboarding_prompt.tscn
+var store: BindingStore; var glyph_set: StringName
+func bind(prompter: OnboardingPrompter) -> void;  func set_anchor_point(anchor: StringName, at: Vector2) -> void
+func anchor_point(anchor: StringName) -> Vector2;  func text() -> String;  func skip_button() -> Button
+static func card_rect(view_size: Vector2) -> Rect2; static func skip_rect(view_size: Vector2) -> Rect2; static func font_size() -> int
+class_name FunnelSink extends RefCounted                  # base: drops
+func record(_event: Dictionary) -> void
+class_name FunnelLog extends FunnelSink                   # in memory, only while permitted (default false)
+var permitted: bool
+func record(event: Dictionary) -> void;  func events() -> Array[Dictionary];  func drain() -> Array[Dictionary]
+```
+
+## Invariants
+
+- O1: escalation per step, counted from the step start or its last progress: `pulse_s` 20 (icon pulses), `arrow_s` 45 (arrow; ghost hand on touch), `skip_s` 90 ("Skip this step"). `skip()` works only at SKIP.
+- O2: every step has touch, gamepad and pointer text (`ui.onboarding.<mission>.<step>.<class>`), at most 12 words, icon first.
+- O3: `objective:<id>` progress is latched (it may arrive before its step); `input:`, `client:` and `event:` signals count only while the step is current. A step with `total` 1 completes only on DONE, not on a full ratio.
+- O4: funnel records are local dictionaries `{event, mission, step?, phase start|end, input_class, t_s, result?, dur_s?}`; `onboarding_step` per step (end result done|skipped|abandoned), `onboarding_mission` per mission (end result completed|failed|quit). No network or SDK; nothing is kept without `permitted`.
+- O5: the skip control takes any touch index (press and release inside), a click, or a held `skip_pad_button` (R3, `skip_hold_s`; every other pad button is taken in flight); it sits left of the centre line.
+
+## Data owned
+
+`godot/content/ui/onboarding.json` (times, layout, anchors, beats and the acceptance table), `scenes/ui/onboarding_prompt.tscn`.
+The acceptance table is shared with GD-30: see `campaign/MODULE.md` "Tutorial acceptance table".
+
+## Test entry points
+
+`godot/test/unit/ui/tutorial/test_onboarding_prompter.gd`, `godot/test/unit/ui/tutorial/test_onboarding_beats.gd`,
+`godot/test/unit/ui/tutorial/test_onboarding_view.gd`, `godot/test/unit/campaign/test_onboarding_bridge.gd`
+
+## Open items (host wiring, `app`)
+
+The host creates the prompter per tutorial mission with a `FunnelLog` (`permitted` from the age band), calls `advance` each
+frame, `OnboardingBridge.sync` and `OnboardingSignals.feed` each tick, `on_pitch`, `set_input_class` / `glyph_set`,
+`notify(&"client:alert_jump")`, `set_anchor_point` from the HUD rects, and `finish("quit")` when the player leaves.

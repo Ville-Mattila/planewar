@@ -745,6 +745,252 @@ msgstr "An update is required to play online"
 msgid "ui.menu.title"
 msgstr "PLANEWAR"
 
+msgid "ui.onboarding.invert_on"
+msgstr "Invert pitch is on. Change it in Settings."
+
+msgid "ui.onboarding.m01_landfall.alert_jump.gamepad"
+msgstr "D-pad right: jump to the alert"
+
+msgid "ui.onboarding.m01_landfall.alert_jump.pointer"
+msgstr "Click the alert to jump there"
+
+msgid "ui.onboarding.m01_landfall.alert_jump.touch"
+msgstr "Tap the alert to jump there"
+
+msgid "ui.onboarding.m01_landfall.boost_ring.gamepad"
+msgstr "{btn:boost} Dive, then boost through the ring"
+
+msgid "ui.onboarding.m01_landfall.boost_ring.pointer"
+msgstr "{btn:boost} Dive, then boost through the ring"
+
+msgid "ui.onboarding.m01_landfall.boost_ring.touch"
+msgstr "Dive, then tap BOOST through the ring"
+
+msgid "ui.onboarding.m01_landfall.camera.gamepad"
+msgstr "Squeeze the triggers to reach Commander view"
+
+msgid "ui.onboarding.m01_landfall.camera.pointer"
+msgstr "Scroll the wheel out to Commander view"
+
+msgid "ui.onboarding.m01_landfall.camera.touch"
+msgstr "Pinch to zoom out to Commander view"
+
+msgid "ui.onboarding.m01_landfall.climb.gamepad"
+msgstr "Push the left stick up: climb!"
+
+msgid "ui.onboarding.m01_landfall.climb.pointer"
+msgstr "Aim the mouse up: climb!"
+
+msgid "ui.onboarding.m01_landfall.climb.touch"
+msgstr "Push the left stick up: climb!"
+
+msgid "ui.onboarding.m01_landfall.dock.gamepad"
+msgstr "{btn:dock} Hold to land"
+
+msgid "ui.onboarding.m01_landfall.dock.pointer"
+msgstr "Settle tail-first on the pad, nose up"
+
+msgid "ui.onboarding.m01_landfall.dock.touch"
+msgstr "Hold DOCK to land"
+
+msgid "ui.onboarding.m01_landfall.recover.gamepad"
+msgstr "{btn:release} Release if you lose control"
+
+msgid "ui.onboarding.m01_landfall.recover.pointer"
+msgstr "{btn:release} Release if you lose control"
+
+msgid "ui.onboarding.m01_landfall.recover.touch"
+msgstr "Tap RELEASE if you lose control"
+
+msgid "ui.onboarding.m01_landfall.release.gamepad"
+msgstr "{btn:release} Release. Your Dart flies itself."
+
+msgid "ui.onboarding.m01_landfall.release.pointer"
+msgstr "{btn:release} Release. Your Dart flies itself."
+
+msgid "ui.onboarding.m01_landfall.release.touch"
+msgstr "Tap RELEASE. Your Dart flies itself."
+
+msgid "ui.onboarding.m01_landfall.rings.gamepad"
+msgstr "Steer through the rings {done}/{total}"
+
+msgid "ui.onboarding.m01_landfall.rings.pointer"
+msgstr "Use the mouse to fly the rings {done}/{total}"
+
+msgid "ui.onboarding.m01_landfall.rings.touch"
+msgstr "Use the stick to fly the rings {done}/{total}"
+
+msgid "ui.onboarding.m01_landfall.rings_finish.gamepad"
+msgstr "Fly through the last ring {done}/{total}"
+
+msgid "ui.onboarding.m01_landfall.rings_finish.pointer"
+msgstr "Fly through the last ring {done}/{total}"
+
+msgid "ui.onboarding.m01_landfall.rings_finish.touch"
+msgstr "Fly through the last ring {done}/{total}"
+
+msgid "ui.onboarding.m01_landfall.take_off.gamepad"
+msgstr "Pull the right trigger to take off"
+
+msgid "ui.onboarding.m01_landfall.take_off.pointer"
+msgstr "{btn:throttle_up} Hold to take off"
+
+msgid "ui.onboarding.m01_landfall.take_off.touch"
+msgstr "Push the throttle up to take off"
+
+msgid "ui.onboarding.m01_landfall.uplink.gamepad"
+msgstr "Climb until the uplink fades, then descend"
+
+msgid "ui.onboarding.m01_landfall.uplink.pointer"
+msgstr "Climb until the uplink fades, then descend"
+
+msgid "ui.onboarding.m01_landfall.uplink.touch"
+msgstr "Climb until the uplink fades, then descend"
+
+msgid "ui.onboarding.m02_two_kill_speeds.bombs.gamepad"
+msgstr "{btn:fire2} Bomb when the sight covers a beacon"
+
+msgid "ui.onboarding.m02_two_kill_speeds.bombs.pointer"
+msgstr "Right-click when the sight covers a beacon"
+
+msgid "ui.onboarding.m02_two_kill_speeds.bombs.touch"
+msgstr "Tap BOMB when the sight covers a beacon"
+
+msgid "ui.onboarding.m02_two_kill_speeds.defend.gamepad"
+msgstr "Shoot the armed Darts off your Harvester {done}/{total}"
+
+msgid "ui.onboarding.m02_two_kill_speeds.defend.pointer"
+msgstr "Shoot the armed Darts off your Harvester {done}/{total}"
+
+msgid "ui.onboarding.m02_two_kill_speeds.defend.touch"
+msgstr "Shoot the armed Darts off your Harvester {done}/{total}"
+
+msgid "ui.onboarding.m02_two_kill_speeds.flip.gamepad"
+msgstr "{btn:flip} Flip!"
+
+msgid "ui.onboarding.m02_two_kill_speeds.flip.pointer"
+msgstr "{btn:flip} Flip!"
+
+msgid "ui.onboarding.m02_two_kill_speeds.flip.touch"
+msgstr "Flick the stick up: flip!"
+
+msgid "ui.onboarding.m02_two_kill_speeds.guns.gamepad"
+msgstr "{btn:fire1} Shoot down the drones {done}/{total}"
+
+msgid "ui.onboarding.m02_two_kill_speeds.guns.pointer"
+msgstr "Hold left click on drones {done}/{total}"
+
+msgid "ui.onboarding.m02_two_kill_speeds.guns.touch"
+msgstr "Hold FIRE: shoot down the drones {done}/{total}"
+
+msgid "ui.onboarding.m02_two_kill_speeds.rearm.gamepad"
+msgstr "{btn:dock} Hold to land and rearm"
+
+msgid "ui.onboarding.m02_two_kill_speeds.rearm.pointer"
+msgstr "{btn:dock} Hold to land and rearm"
+
+msgid "ui.onboarding.m02_two_kill_speeds.rearm.touch"
+msgstr "Hold DOCK to land and rearm"
+
+msgid "ui.onboarding.m03_hands_off.bomber.gamepad"
+msgstr "Possess a Dart and kill the Bomber"
+
+msgid "ui.onboarding.m03_hands_off.bomber.pointer"
+msgstr "Possess a Dart and kill the Bomber"
+
+msgid "ui.onboarding.m03_hands_off.bomber.touch"
+msgstr "Possess a Dart and kill the Bomber"
+
+msgid "ui.onboarding.m03_hands_off.escort.gamepad"
+msgstr "Order two Darts to escort the convoy"
+
+msgid "ui.onboarding.m03_hands_off.escort.pointer"
+msgstr "Order two Darts to escort the convoy"
+
+msgid "ui.onboarding.m03_hands_off.escort.touch"
+msgstr "Order two Darts to escort the convoy"
+
+msgid "ui.onboarding.m03_hands_off.flak.gamepad"
+msgstr "Possess the Flak Battery and shoot the Bomber"
+
+msgid "ui.onboarding.m03_hands_off.flak.pointer"
+msgstr "Possess the Flak Battery and shoot the Bomber"
+
+msgid "ui.onboarding.m03_hands_off.flak.touch"
+msgstr "Possess the Flak Battery and shoot the Bomber"
+
+msgid "ui.onboarding.m03_hands_off.possess.gamepad"
+msgstr "Select the Autocannon and press Y"
+
+msgid "ui.onboarding.m03_hands_off.possess.pointer"
+msgstr "Select the Autocannon and press R"
+
+msgid "ui.onboarding.m03_hands_off.possess.touch"
+msgstr "Tap the Autocannon, then tap POSSESS"
+
+msgid "ui.onboarding.m03_hands_off.queue.gamepad"
+msgstr "Press D-pad left and queue a Harvester"
+
+msgid "ui.onboarding.m03_hands_off.queue.pointer"
+msgstr "Press B and queue a Harvester"
+
+msgid "ui.onboarding.m03_hands_off.queue.touch"
+msgstr "Tap BUILD and queue a Harvester"
+
+msgid "ui.onboarding.m03_hands_off.raiders.gamepad"
+msgstr "{btn:fire1} Destroy the raiders {done}/{total}"
+
+msgid "ui.onboarding.m03_hands_off.raiders.pointer"
+msgstr "Hold left click on raiders {done}/{total}"
+
+msgid "ui.onboarding.m03_hands_off.raiders.touch"
+msgstr "Hold FIRE: destroy the raiders {done}/{total}"
+
+msgid "ui.onboarding.m03_hands_off.release.gamepad"
+msgstr "{btn:release} Release. Watch your Dart land itself."
+
+msgid "ui.onboarding.m03_hands_off.release.pointer"
+msgstr "{btn:release} Release. Watch your Dart land itself."
+
+msgid "ui.onboarding.m03_hands_off.release.touch"
+msgstr "Tap RELEASE. Watch your Dart land itself."
+
+msgid "ui.onboarding.m03_hands_off.release_tower.gamepad"
+msgstr "{btn:release} Release the turret"
+
+msgid "ui.onboarding.m03_hands_off.release_tower.pointer"
+msgstr "{btn:release} Release the turret"
+
+msgid "ui.onboarding.m03_hands_off.release_tower.touch"
+msgstr "Tap RELEASE to leave the turret"
+
+msgid "ui.onboarding.m03_hands_off.solar.gamepad"
+msgstr "Press D-pad left and place a Solar Array"
+
+msgid "ui.onboarding.m03_hands_off.solar.pointer"
+msgstr "Press B and place a Solar Array"
+
+msgid "ui.onboarding.m03_hands_off.solar.touch"
+msgstr "Tap BUILD, then drag a Solar Array"
+
+msgid "ui.onboarding.m03_hands_off.turret.gamepad"
+msgstr "Place an Autocannon on a green spot"
+
+msgid "ui.onboarding.m03_hands_off.turret.pointer"
+msgstr "Click a green spot for the Autocannon"
+
+msgid "ui.onboarding.m03_hands_off.turret.touch"
+msgstr "Drag an Autocannon to a green spot"
+
+msgid "ui.onboarding.skip.gamepad"
+msgstr "{btn} Hold to skip this step"
+
+msgid "ui.onboarding.skip.pointer"
+msgstr "Skip this step"
+
+msgid "ui.onboarding.skip.touch"
+msgstr "Skip this step"
+
 msgid "ui.pause.item.chat"
 msgstr "Chat"
 
