@@ -2,6 +2,8 @@
 # tc netem on the loopback interface with the 04 s15.1 presets (NET-24), for real-transport tests on Linux.
 # The numbers mirror FaultModel.preset (godot/src/net/fault_model.gd); tools/tests/test_netem.py fails when they differ.
 # netem delays every packet once, so the preset delay is one-way (as in FaultModel) and the round trip is twice it.
+# reorder differs: netem sends the chosen packet with no delay (about one delay early); FaultModel delivers it after
+# the next one. Same number, stronger effect here on a sequenced channel.
 #
 # usage: tools/netem.sh print PRESET              the netem arguments only; touches nothing
 #        tools/netem.sh apply PRESET              install the qdisc (LAN removes it)
@@ -95,7 +97,7 @@ case "$mode" in
 				set_netem "$ARGS"
 			) &
 			blackout=$!
-			trap 'kill "$blackout" 2>/dev/null || true; clear_qdisc' EXIT
+			trap 'kill "$blackout" 2>/dev/null || true; wait "$blackout" 2>/dev/null || true; clear_qdisc' EXIT
 		fi
 		"$@"
 		;;

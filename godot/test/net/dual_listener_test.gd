@@ -49,6 +49,8 @@ func _ready() -> void:
 	if history != "" and not _append_history(history, preset, r):
 		_finish(EXIT_SETUP, "cannot write " + history)
 		return
+	for line: String in DualListenerRig.gaps(r):
+		print("DUAL_LISTENER GAP ", line)
 	var bad: PackedStringArray = DualListenerRig.failures(r, model.latency_ms)
 	if not PerfGate.check("dual_listener.server_tick_p95", r.tick_p95_us, TICK_P95_BUDGET_US, "01-s8-tick-p95"):
 		var _a: bool = bad.push_back("server tick p95 %d us > %d" % [r.tick_p95_us, TICK_P95_BUDGET_US])
@@ -97,7 +99,9 @@ func _append_history(path: String, preset: String, r: DualListenerRig.Report) ->
 		"entities": r.entities, "clients": r.link_bps.size()}
 	var tick_row: Dictionary = {"scenario": "dual_listener_" + preset.to_lower(), "row": "server_tick_us",
 		"p50": r.tick_p50_us, "p95": r.tick_p95_us, "p99": r.tick_p99_us, "budget_us": TICK_P95_BUDGET_US}
-	for row: Dictionary in [bytes_row, tick_row]:
+	var ratio_row: Dictionary = DualListenerRig.ratio_row(r)
+	ratio_row["scenario"] = "dual_listener_" + preset.to_lower()
+	for row: Dictionary in [bytes_row, tick_row, ratio_row]:
 		row["sha"] = _env("GITHUB_SHA", "local")
 		row["runner"] = _env("RUNNER_NAME", "local")
 		var _ok: bool = f.store_line(JSON.stringify(row))

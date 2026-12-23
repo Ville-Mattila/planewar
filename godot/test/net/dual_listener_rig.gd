@@ -18,9 +18,13 @@ const CLIENTS: int = 8
 const HZ: int = 30
 const TICK_USEC: int = 33333
 const BYTES_PER_S_CAP: float = 30000.0      ## 01 s8.3, 04 s4.6
-## Starvation floor: share of window ticks a client decoded a snapshot. Low on purpose: netem's per-packet jitter
-## reorders the back-to-back channel-2 packets of one tick (SNAPSHOT, TEAM_STATE, PROJECTILE_BATCH) and ENet's
-## sequenced mode drops the overtaken one, so ENet clients under GOOD / TARGET decode about 0.5 (WS: 1.0).
+## Target share of window ticks a client decodes a snapshot: 01 ADR-07 / 04 s15.3 TARGET loses 3 % of packets
+## (0.97 measured with loss and no jitter), plus margin. A miss is a KNOWN GAP (`gaps`), not yet a failure: the
+## back-to-back channel-2 packets of one tick (SNAPSHOT, then PROJECTILE_BATCH) reorder and ENet's sequenced mode
+## drops the overtaken one. The net fix for that moves this rule into `failures`.
+const SNAPSHOT_RATIO_TARGET: float = 0.9
+const SNAPSHOT_GAP_CAUSE: String = "channel-2 sequencing, needs net"
+## Hard floor: a client below this has stopped getting snapshots (a failure, whatever the gap above).
 const SNAPSHOT_RATIO_STARVED: float = 0.25
 const UDP_IP_BYTES: int = 28
 const WS_EST_BYTES: int = 43
@@ -278,6 +282,30 @@ static func failures(r: Report, latency_ms: float = 0.0) -> PackedStringArray:
 		var _g: bool = out.push_back("ENet rtt %d ms: the %.0f ms one-way delay is not applied (tools/netem.sh)"
 				% [r.enet_rtt_min_ms, latency_ms])
 	return out
+
+
+## Named known gaps of a run: printed as `DUAL_LISTENER GAP ..`, never a failure.
+static func gaps(r: Report) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	if r.snapshot_ratio_min < SNAPSHOT_RATIO_TARGET:
+		var _a: bool = out.push_back("snapshot_ratio=%.2f target=%.2f (%s)"
+				% [r.snapshot_ratio_min, SNAPSHOT_RATIO_TARGET, SNAPSHOT_GAP_CAUSE])
+	return out
+
+
+## The perf/history.jsonl row of the decode ratio (without sha / runner / scenario): per-transport minima and the
+## target; p50 / p95 / p99 are over the 8 clients.
+static func ratio_row(r: Report) -> Dictionary:
+	var enet_min: float = 1.0e9
+	var ws_min: float = 1.0e9
+	for k: int in r.snapshot_ratios.size():                   # client order: ENet first, then WS
+		if k < ENET_CLIENTS:
+			enet_min = minf(enet_min, r.snapshot_ratios[k])
+		else:
+			ws_min = minf(ws_min, r.snapshot_ratios[k])
+	return {"row": "snapshot_decode_ratio", "p50": percentile_f(r.snapshot_ratios, 0.5),
+		"p95": percentile_f(r.snapshot_ratios, 0.95), "p99": percentile_f(r.snapshot_ratios, 0.99),
+		"enet_min": enet_min, "ws_min": ws_min, "target": SNAPSHOT_RATIO_TARGET}
 
 
 static func percentile_i(sorted: PackedInt32Array, q: float) -> int:

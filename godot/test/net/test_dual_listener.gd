@@ -76,6 +76,28 @@ func _assert_one(r: DualListenerRig.Report, needle: String, latency_ms: float = 
 	assert_str(out[0]).contains(needle)
 
 
+func test_a_decode_ratio_under_target_is_a_named_gap_and_not_a_failure() -> void:
+	var r: DualListenerRig.Report = _good_report()
+	assert_array(Array(DualListenerRig.gaps(r))).is_empty()
+	r.snapshot_ratio_min = DualListenerRig.SNAPSHOT_RATIO_TARGET
+	assert_array(Array(DualListenerRig.gaps(r))).is_empty()
+	r.snapshot_ratio_min = 0.5
+	var out: PackedStringArray = DualListenerRig.gaps(r)
+	assert_int(out.size()).is_equal(1)
+	assert_str(out[0]).is_equal("snapshot_ratio=0.50 target=0.90 (channel-2 sequencing, needs net)")
+	assert_array(Array(DualListenerRig.failures(r))).is_empty()
+
+
+func test_the_history_row_carries_the_ratio_per_transport_and_the_target() -> void:
+	var r: DualListenerRig.Report = _good_report()
+	r.snapshot_ratios = PackedFloat64Array([0.97, 0.5, 0.9, 0.95, 1.0, 0.99, 1.0, 1.0])
+	var row: Dictionary = DualListenerRig.ratio_row(r)
+	assert_str(str(row["row"])).is_equal("snapshot_decode_ratio")
+	assert_float(float(row["enet_min"])).is_equal(0.5)
+	assert_float(float(row["ws_min"])).is_equal(0.99)
+	assert_float(float(row["target"])).is_equal(DualListenerRig.SNAPSHOT_RATIO_TARGET)
+
+
 func test_preset_names_cover_the_fault_model_presets() -> void:
 	assert_int(NetPresets.NAMES.size()).is_equal(FaultModel.Preset.size())
 	for n: String in FaultModel.Preset.keys():
