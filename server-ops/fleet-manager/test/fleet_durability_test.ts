@@ -131,6 +131,7 @@ test("a restart on the same file kills the unacked process and waits for a real 
   const again = openDb(path);
   const after = await new Rig(["gh1"], again, cfg, before.clock.ms + 3 * DAY * 1000).start();
   try {
+    after.tokens = before.tokens;
     assert.equal((await after.allocate(after.request(1))).status, 503); // silent for three days: not "up"
     after.relay.unreachable = true;
     await reap(after.svc);
@@ -140,7 +141,7 @@ test("a restart on the same file kills the unacked process and waits for a real 
     await reap(after.svc);
     assert.deepEqual(after.relay.killed.at(-1), { host: "gh1", slot: 0 });
     assert.equal(status(after), "FAILED");
-    after.tokens = before.tokens;
+    assert.deepEqual(after.relay.wrong, []);
     after.tokens.set("gh1:0", secret()); // the agent respawned the killed slot
     await after.register("gh1");
     assert.equal((await after.allocate()).status, 200);
@@ -226,6 +227,9 @@ test("the retention is a configured number of days, 14 by default", () => {
   assert.equal(loadConfig(env).retentionDays, 14);
   assert.equal(loadConfig({ ...env, FM_RETENTION_DAYS: "3" }).retentionDays, 3);
   assert.throws(() => loadConfig({ ...env, FM_RETENTION_DAYS: "0" }), /FM_RETENTION_DAYS/);
+  assert.equal(loadConfig(env).endedKillAfterS, 900);
+  assert.equal(loadConfig({ ...env, FM_ENDED_KILL_AFTER_S: "1200" }).endedKillAfterS, 1200);
+  assert.throws(() => loadConfig({ ...env, FM_ENDED_KILL_AFTER_S: "600" }), /FM_ENDED_KILL_AFTER_S/);
 });
 
 test("a register from just before the restart does not count: allocation waits for a new one", async () => {

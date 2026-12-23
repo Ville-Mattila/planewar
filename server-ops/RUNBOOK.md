@@ -29,6 +29,7 @@ exits 2 and names the variable, never the value.
 | `FM_NAKAMA_HTTP_KEY` | yes | Nakama `runtime.http_key`, for server-to-server RPC |
 | `PW_JOIN_KEY_CURRENT`, `PW_JOIN_KEY_PREVIOUS` | yes | the region's JoinToken HMAC keys, hex, >= 32 bytes (04 s11.1); the match processes get the same |
 | `FM_BIND`, `FM_PORT` | no | listener |
+| `FM_ENDED_KILL_AFTER_S` | no | default 900: a process still listed this long after its result is killed. Must be longer than the result spool window of the match processes (600 s, 04 s9.4); 600 or less is refused |
 | `FM_RETENTION_DAYS` | no | default 14: finished matches, results and report keys are pruned after it |
 
 One FleetManager signs for one region's keys (v1: `eu-central`).
@@ -59,7 +60,9 @@ process of an allocation whose ACK was lost. Every state change commits with its
 
 A slot whose process is neither free nor running is not allocated to, and its kill is retried through the relay (1 s
 doubling to 60 s) until the agent answers 2xx or a register no longer lists the process: a failed ACK, an operator's
-abort, a lost ACK, and a process still listed 10 minutes after its match ended. One failed allocation spends at most 2
+abort, a lost ACK, and a process still listed `FM_ENDED_KILL_AFTER_S` after its result was stored. A `CRASHED` match or
+a process's own abort is never followed by a kill from here: contact was lost or the result is still to come, the match
+may well be running, and its result is accepted when it arrives. A hung process of a lost match is the agent's to end. One failed allocation spends at most 2
 slots, and only 1 on a host whose relay does not take the kill.
 
 Metrics (loopback): `fm_warm`, `fm_playing`, `fm_allocations_total{result}`, `fm_allocation_latency_ms_*`,

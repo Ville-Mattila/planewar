@@ -3,6 +3,8 @@ import { loadJoinKeys, type JoinKeys } from "./join_token.ts";
 
 export const MAX_ACTIVE = 6; // R0 C1-22: PLAYING + ALLOCATED per host
 export const RETENTION_DAYS = 14; // the replay retention (01 s8.4, 04 s10.6)
+export const ENDED_KILL_AFTER_S = 900; // a finished match's process may still be uploading its replay
+export const SPOOL_WINDOW_S = 600; // 04 s9.4: a cut-off process retries this long, then spools its result
 const MIN_SECRET_CHARS = 32;
 
 export interface HostConfig {
@@ -28,6 +30,7 @@ export interface Config {
   matchSchemaPath: string | URL;
   allowTinyTest: boolean;
   retentionDays: number; // finished matches, results and report keys
+  endedKillAfterS: number; // a process still listed this long after its result is killed
 }
 
 type Env = Record<string, string | undefined>;
@@ -74,6 +77,10 @@ export function loadConfig(env: Env): Config {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("FM_PORT is not a port");
   const retentionDays = Number(env.FM_RETENTION_DAYS || RETENTION_DAYS);
   if (!Number.isInteger(retentionDays) || retentionDays < 1) throw new Error("FM_RETENTION_DAYS is not a number of days");
+  const endedKillAfterS = Number(env.FM_ENDED_KILL_AFTER_S || ENDED_KILL_AFTER_S);
+  if (!Number.isInteger(endedKillAfterS) || endedKillAfterS <= SPOOL_WINDOW_S) {
+    throw new Error(`FM_ENDED_KILL_AFTER_S must be a number of seconds above ${SPOOL_WINDOW_S}`);
+  }
   return {
     bind: env.FM_BIND || "127.0.0.1",
     port,
@@ -87,5 +94,6 @@ export function loadConfig(env: Env): Config {
     matchSchemaPath: env.FM_MATCH_SCHEMA || new URL("../../../tools/schemas/match_config.schema.json", import.meta.url),
     allowTinyTest: false,
     retentionDays,
+    endedKillAfterS,
   };
 }

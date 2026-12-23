@@ -2,6 +2,7 @@
 // database, a manual clock, a fake agent relay and a fake Nakama. Every secret is generated per run.
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import type { Config, HostConfig } from "../src/config.ts";
@@ -20,6 +21,8 @@ export const uuid = (n: number): string => `${n.toString(16).padStart(8, "0")}-0
 export class FakeRelay implements HostRelay {
   sent: { host: string; slot: number; body: any }[] = [];
   killed: { host: string; slot: number }[] = [];
+  wrong: string[] = []; // kills that did not name the process in that slot: every scenario asserts none
+  tokenOf: (host: string, slot: number) => string = () => "";
   answers: Ack[] = []; // consumed in order; "ack" when empty
   async allocate(host: HostConfig, slot: number, body: unknown): Promise<Ack> {
     this.sent.push({ host: host.name, slot, body: clone(body) });
@@ -27,8 +30,9 @@ export class FakeRelay implements HostRelay {
   }
   unreachable = false;
   dead = new Set<string>(); // confirmed kills not yet respawned
-  async kill(host: HostConfig, slot: number): Promise<boolean> {
+  async kill(host: HostConfig, slot: number, processTokenHash: string): Promise<boolean> {
     this.killed.push({ host: host.name, slot });
+    if (processTokenHash !== sha256Hex(this.tokenOf(host.name, slot))) this.wrong.push(`${host.name}:${slot}`);
     if (!this.unreachable) this.dead.add(`${host.name}:${slot}`);
     return !this.unreachable;
   }
@@ -54,7 +58,7 @@ export function config(names: string[]): Config {
       name, region: "eu-central", domain: `${name}.eu.example`, ip: `192.0.2.${i + 1}`,
       relayUrl: `http://127.0.0.1:${9000 + i}`, maxActive: 6, agentSecret: secret(),
     }])),
-    matchSchemaPath: SCHEMA_PATH, allowTinyTest: false, retentionDays: 14,
+    matchSchemaPath: SCHEMA_PATH, allowTinyTest: false, retentionDays: 14, endedKillAfterS: 900,
   };
 }
 
@@ -72,6 +76,7 @@ export class Rig {
   constructor(hosts: string[] = ["gh1"], db = openDb(":memory:"), cfg = config(hosts), startMs?: number) {
     if (startMs !== undefined) this.clock.ms = startMs;
     this.cfg = cfg;
+    this.relay.tokenOf = (host, slot) => this.token(host, slot);
     this.svc = createService(cfg, {
       relay: this.relay, nakama: this.nakama, db, now: () => this.clock.ms,
       log: (event, fields) => this.logs.push(JSON.stringify({ event, ...fields })),
@@ -156,6 +161,7 @@ export function scenario(name: string, hosts: string[], run: (rig: Rig) => Promi
     const rig = await new Rig(hosts).start();
     try {
       await run(rig);
+      assert.deepEqual(rig.relay.wrong, []);
     } finally {
       rig.stop();
     }

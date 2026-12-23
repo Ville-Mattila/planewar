@@ -1,12 +1,12 @@
 // One rule for every process that is neither free nor running a match (NET-28): its slot is marked suspect and its kill
 // is retried, with back-off, until the agent confirms it or a register no longer lists that process. The sources: a failed
 // ACK, an operator's abort, an allocation whose ACK was lost (restart, or a failed follow-up write), and a process still
-// there after its match was over for longer than the result spool window.
+// there long after its result was stored (ENDED). CRASHED and a process's own abort only say that contact was lost or
+// that a result is still to come: those processes are the agent's to judge, never killed from here.
 import type { Service } from "./service.ts";
 
 export const KILL_BACKOFF_MS = 1000; // doubles per try
 export const KILL_BACKOFF_MAX_MS = 60_000;
-export const LINGER_MS = 10 * 60_000; // 04 s9.4: a cut-off process retries for 10 minutes before it spools its result
 
 interface Suspect {
   host: string;
@@ -39,7 +39,7 @@ function mark(svc: Service): void {
   }
   svc.db.prepare("UPDATE slots SET suspect = 1 WHERE suspect = 0 AND token_hash IN (SELECT token_hash FROM matches "
     + "WHERE status = 'ORPHANED' OR (status = 'ABORTED' AND aborted_by = 'admin') "
-    + "OR (status IN ('ENDED','ABORTED','CRASHED') AND finished_ms <= ?))").run(svc.now() - LINGER_MS);
+    + "OR (status = 'ENDED' AND finished_ms <= ?))").run(svc.now() - svc.cfg.endedKillAfterS * 1000);
 }
 
 // An orphan is over once its process is confirmed dead or was never registered.

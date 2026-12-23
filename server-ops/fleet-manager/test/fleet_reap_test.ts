@@ -2,6 +2,7 @@
 // the kill first (relay down), then lets it through and respawns, and counts all 7 warm slots again.
 import assert from "node:assert/strict";
 import { reap } from "../src/reap.ts";
+import { pump } from "../src/forwarder.ts";
 import { sweep } from "../src/matches.ts";
 import { F, Rig, scenario, secret, uuid } from "./rig.ts";
 
@@ -123,19 +124,83 @@ scenario("an allocation still waiting for its ACK is left alone", ["gh1"], async
   assert.equal((await pending).status, 200);
 });
 
-scenario("a process still there 10 minutes after its match was lost is killed", ["gh1"], async (rig) => {
+scenario("a process still listed 900 s after its result is killed, not before", ["gh1"], async (rig) => {
   await rig.register("gh1");
   assert.equal((await rig.allocate()).status, 200);
-  rig.advance(15);
-  sweep(rig.svc); // CRASHED: the process stopped beating but the agent still lists it
+  assert.equal((await rig.post("result", F.result)).status, 200);
   rig.relay.unreachable = true;
-  rig.advance(599);
+  rig.advance(899);
   await reap(rig.svc);
-  assert.equal(rig.relay.killed.length, 0, "a cut-off process gets its time to spool the result");
+  assert.equal(rig.relay.killed.length, 0);
   rig.advance(1);
   await reap(rig.svc);
   assert.equal(rig.relay.killed.length, 1);
   await recovers(rig);
+});
+
+/** The match is still being played: nothing was killed, and its result is stored and forwarded exactly once. */
+async function stillRunning(rig: Rig): Promise<void> {
+  await pump(rig.svc); // the match_aborted of the lost contact goes out first
+  await reap(rig.svc);
+  assert.equal(rig.relay.killed.length, 0);
+  assert.equal((await rig.post("result", F.result)).status, 200);
+  assert.equal((await rig.post("result", F.result)).status, 200);
+  await pump(rig.svc);
+  await pump(rig.svc);
+  assert.equal(rig.nakama.calls.filter((c) => c.id === "match_result").length, 1);
+  assert.equal(status(rig, F.match_id), "ENDED");
+}
+
+/** Allocates, loses contact through `lose`, then lets `later` seconds of registers and beats pass. */
+function lost(name: string, lose: (rig: Rig) => Promise<void>, later = 1200): void {
+  scenario(`contact lost, not killed: ${name}`, ["gh1"], async (rig) => {
+    await rig.register("gh1");
+    assert.equal((await rig.allocate()).status, 200);
+    await lose(rig);
+    assert.equal(status(rig, F.match_id), "CRASHED");
+    for (let s = 0; s < later; s += 100) {
+      rig.advance(100);
+      await rig.register("gh1", [5]);
+      assert.equal((await rig.post("heartbeat", F.heartbeat)).status, 409);
+      sweep(rig.svc);
+      await reap(rig.svc);
+    }
+    await stillRunning(rig);
+  });
+}
+
+lost("a 16 s heartbeat gap", async (rig) => {
+  rig.advance(16);
+  sweep(rig.svc);
+});
+
+lost("the clock jumps an hour", async (rig) => {
+  rig.advance(3600);
+  sweep(rig.svc);
+});
+
+lost("11 minutes without host traffic", async (rig) => {
+  rig.advance(660);
+  sweep(rig.svc);
+  await reap(rig.svc);
+});
+
+// The snapshot was taken before the slot's respawn, and arrives after the new process got the match.
+lost("a late register lists the slot's old process", async (rig) => {
+  const current = rig.token("gh1", 0);
+  rig.tokens.set("gh1:0", secret());
+  await rig.register("gh1", [5]);
+  rig.tokens.set("gh1:0", current);
+});
+
+scenario("a process's own abort is not followed by a kill", ["gh1"], async (rig) => {
+  await rig.register("gh1");
+  assert.equal((await rig.allocate()).status, 200);
+  assert.equal((await rig.post("abort", { reason: 3 })).status, 204);
+  rig.advance(3600);
+  await rig.register("gh1", [6]);
+  sweep(rig.svc);
+  await stillRunning(rig);
 });
 
 scenario("a process that exited by itself after its result is not killed", ["gh1"], async (rig) => {
@@ -144,7 +209,7 @@ scenario("a process that exited by itself after its result is not killed", ["gh1
   await rig.post("result", F.result);
   rig.tokens.set("gh1:0", secret()); // exit and respawn
   await rig.register("gh1");
-  rig.advance(700);
+  rig.advance(1000);
   await reap(rig.svc);
   assert.equal(rig.relay.killed.length, 0);
 });

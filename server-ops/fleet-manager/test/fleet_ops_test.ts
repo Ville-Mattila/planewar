@@ -136,6 +136,7 @@ test("the HTTP relay and Nakama clients speak to a local stand-in", async () => 
     ["/slots/3/allocate", "/slots/3/allocate", "/slots/3/allocate", "/slots/3/kill",
       "/v2/rpc/match_result?unwrap&http_key=k%20y"]);
   assert.equal(seen[0].auth, `Bearer ${host.agentSecret}`);
+  assert.deepEqual(JSON.parse(seen[3].body), { process_token_hash: "cd".repeat(32) });
   assert.equal(seen[4].body, '{"a":1}');
   server.close();
   server.closeAllConnections();
