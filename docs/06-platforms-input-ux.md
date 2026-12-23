@@ -243,6 +243,8 @@ Gamepad uses a fixed reticle at screen centre (Halo Wars-style): the map moves u
 | Exit peek | `PEEK` | MAP | View / B | Tab |
 | Roster / scoreboard | `ROSTER` | roster in pause | Menu > Players | P |
 
+**Tutorial skip (s12).** While a tutorial prompt of `m01`-`m03` offers "Skip this step" (90 s idle), holding R3 for `skip_hold_s` (0.6 s, `content/ui/onboarding.json`) skips that step on gamepad, in every camera tier. R3 keeps its other bindings (s3.1 look back, s3.3 ping / ping wheel), which may react to the same hold.
+
 ### 3.4 Menus
 
 Touch: tap; Android back gesture = `BACK`. Gamepad: D-pad/LS focus, A accept, B back, LB/RB tabs, built-in OSK for text. KBM: mouse, Tab/arrows focus, Enter, Esc back, PageUp/PageDown tabs. Every screen is fully navigable by each class alone (Deck Verified, R3 s3).
@@ -982,7 +984,7 @@ Landing in every mission is tail-down (01 s3.1.4): the Dart pitches nose-up, hov
 |---|---|---|---|
 | 0:00-0:20 | Boot; web start gate | tap / click | - |
 | 0:20-0:40 | Age and language (one screen) | pick year; confirm Suomi/English | band stored |
-| 0:40-1:00 | Cold open: camera dives from Commander view to a Dart flying at 300 m (the zoom metaphor, wordless) | watch; one subtitled line | - |
+| 0:40-1:00 | Cold open: camera dives from Commander view to a Dart docked tail-down on the pad (the zoom metaphor, wordless) | watch; one subtitled line | - |
 | 1:00-1:20 | "Climb!" (no direction given) | first strong pitch input | if it is "pull back", invert on and say so |
 | 1:20-2:30 | Turn and throttle through 3 rings, 800 m apart (gate count 3) | stick / LS / mouse; throttle | 3 rings |
 | 2:30-3:30 | Dive gains speed, climb loses it; boost through a ring | dive, boost | ring at > 140 m/s |
@@ -996,7 +998,7 @@ Landing in every mission is tail-down (01 s3.1.4): the Dart pitches nose-up, hov
 
 | Beat | Player does | Success |
 |---|---|---|
-| Guns: 3 drones (static, then slow) | FIRE | 3 kills |
+| Guns: 4 drones (static, then slow) | FIRE | 4 kills |
 | Bombs: derelict crawler; bomb sight in one prompt (Full-tier touch players also meet the bomb-release assist here) | FIRE2 | hit |
 | Training rocket; lock warning; "Flip!" | FLIP | rocket evaded |
 

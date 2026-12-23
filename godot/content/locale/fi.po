@@ -745,6 +745,252 @@ msgstr ""
 msgid "ui.menu.title"
 msgstr ""
 
+msgid "ui.onboarding.invert_on"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.alert_jump.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.alert_jump.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.alert_jump.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.boost_ring.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.boost_ring.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.boost_ring.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.camera.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.camera.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.camera.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.climb.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.climb.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.climb.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.dock.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.dock.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.dock.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.recover.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.recover.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.recover.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.release.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.release.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.release.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.rings.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.rings.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.rings.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.rings_finish.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.rings_finish.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.rings_finish.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.take_off.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.take_off.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.take_off.touch"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.uplink.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.uplink.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m01_landfall.uplink.touch"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.bombs.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.bombs.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.bombs.touch"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.defend.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.defend.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.defend.touch"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.flip.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.flip.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.flip.touch"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.guns.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.guns.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.guns.touch"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.rearm.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.rearm.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m02_two_kill_speeds.rearm.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.bomber.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.bomber.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.bomber.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.escort.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.escort.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.escort.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.flak.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.flak.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.flak.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.possess.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.possess.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.possess.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.queue.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.queue.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.queue.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.raiders.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.raiders.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.raiders.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.release.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.release.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.release.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.release_tower.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.release_tower.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.release_tower.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.solar.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.solar.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.solar.touch"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.turret.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.turret.pointer"
+msgstr ""
+
+msgid "ui.onboarding.m03_hands_off.turret.touch"
+msgstr ""
+
+msgid "ui.onboarding.skip.gamepad"
+msgstr ""
+
+msgid "ui.onboarding.skip.pointer"
+msgstr ""
+
+msgid "ui.onboarding.skip.touch"
+msgstr ""
+
 msgid "ui.pause.item.chat"
 msgstr ""
 
