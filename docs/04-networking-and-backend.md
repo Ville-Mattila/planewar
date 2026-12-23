@@ -152,7 +152,7 @@ Field types: `u8/u16/u32/u64`, `i8/i16/i32`, `f32`, `vec3q` = quantised position
 | 0x0A | LEAVE | 0 | reason u8:1 (QUIT, TO_MENU, CRASH_REPORTED) | 2 | once |
 | 0x0B | REQUEST_KEYFRAME | 0 | reason u8:1 (DESYNC, ROSTER_GAP, RESUME) | 2 | <= 1 per 5 s |
 | 0x0C | SPECTATE_FOLLOW | 0 | entity u32:4 (0 = free camera) | 5 | 2/s |
-| 0x0D | DOCTRINE_PICK | 0 | doctrine u8:1 (index into `doctrines.json`), lock u8:1 (0 provisional, 1 locked; a lock is final) | 3 | <= 2/s, `LOBBY` phase only (ignored otherwise, no strike) |
+| 0x0D | DOCTRINE_PICK | 0 | doctrine u8:1 (index into `doctrines.json`), lock u8:1 (0 provisional, 1 locked; a lock is final) | 3 | <= 2/s (token bucket, burst 4), `LOBBY` phase only (ignored otherwise, no strike) |
 
 Message kinds `0x0E-0x7F` are reserved (`0x70-0x7F` for v1.1 WebRTC signalling); receiving one is a protocol violation (Section 11.4).
 
@@ -179,7 +179,7 @@ Message kinds `0x0E-0x7F` are reserved (`0x70-0x7F` for v1.1 WebRTC signalling);
 | 0x90 | ROSTER_REMOVE | 3 | count u8:1, entries[] x (index u16, reason u8: DEATH, OUT_OF_VISION, LEFT_INTEREST) | 768 | when entities leave a client's interest set for good (death, 30 s out of vision, interest pruning) |
 | 0x91 | ADMIN_NOTICE | 0 | kind u8:1 (SERVER_DRAIN_WARNING, PAUSE, RESUME, KICK), text str8 | 130 | rare |
 | 0x92 | TEAM_DETAIL | 3 | Section 3.7 layout (own team's factory queues and progress, replenish targets, order heads, pads, supply pools, field remaining; per-player scores and early-share spend) | 1,200 (split if larger) | 2/s, changed entries only; FULL after every `KEYFRAME(ALL)` |
-| 0x93 | LOBBY_STATE | 0 | flags u8:1 (bit0 REVEALED), countdown_ticks u16:2, slot_count u8:1, slots[] x (slot u8, flags u8 (bit0 LOCKED, bit1 AUTO_ECONOMY, bit2 CONNECTED, bit3 BOT), doctrine u8 (255 until REVEALED)) | 30 | on change during `LOBBY`; once with REVEALED at `LOBBY -> LOADING` |
+| 0x93 | LOBBY_STATE | 0 | flags u8:1 (bit0 REVEALED), countdown_ticks u16:2, slot_count u8:1, slots[] x (slot u8, flags u8 (bit0 LOCKED, bit1 AUTO_ECONOMY, bit2 CONNECTED, bit3 BOT), doctrine u8 (255 until REVEALED)) | 30 | on change during `LOBBY`; once with REVEALED at `LOBBY -> LOADING`; `countdown_ticks` 0xFFFF = the pick window has not opened yet |
 
 Ids `0x94-0xFF` reserved (`0xF0-0xFF` for v1.1 WebRTC signalling).
 
@@ -904,9 +904,9 @@ stateDiagram-v2
   ABORTED --> REPORTED : result reason ABANDONED
 ```
 
-**Doctrine pick (R0 C2-16, B.6).** For `pvp_1v1`, `pvp_2v2` and `pvp_team` the pick runs in the match process's `LOBBY` phase: the window (`doctrine_pick_s` 20 s in `MatchConfig`) opens when every human slot is connected or the join window expires, and closes early when every connected human has locked. Clients send `DOCTRINE_PICK`; the server answers with `LOBBY_STATE` carrying lock flags only (blind), and at `LOBBY -> LOADING` one final `LOBBY_STATE` with `REVEALED` and every slot's doctrine, which the loading screen shows. Unlocked players get a random doctrine. In `coop` each human picks the same way without blindness; in `custom` the lobby host may lock doctrines beforehand, which arrive pre-set in `MatchConfig.players[].doctrine` (255 = pick in LOBBY). Clients load the map in parallel, so the window adds no wall-clock time when loading takes longer than 20 s.
+**Doctrine pick (R0 C2-16, B.6).** For `pvp_1v1`, `pvp_2v2` and `pvp_team` the pick runs in the match process's `LOBBY` phase: the window (`doctrine_pick_s` 20 s in `MatchConfig`) opens when every human slot is connected or the join window expires, and closes early when every connected human has locked. Clients send `DOCTRINE_PICK`; the server answers with `LOBBY_STATE` carrying lock flags only (blind), and at `LOBBY -> LOADING` one final `LOBBY_STATE` with `REVEALED` and every slot's doctrine, which the loading screen shows. Unlocked players get a random doctrine; "every slot's doctrine" has bots included (each bot gets a random one). In `coop` each human picks the same way without blindness; in `custom` the lobby host may lock doctrines beforehand, which arrive pre-set in `MatchConfig.players[].doctrine` (255 = pick in LOBBY). Clients load the map in parallel, so the window adds no wall-clock time when loading takes longer than 20 s.
 
-**Auto economy tag (R0 O-6, C3-07).** A player's Adjutant preference (`off` or `economy` in PvP queues) arrives in `MatchConfig.players[].adjutant` and is shown to everyone as the `AUTO_ECONOMY` flag in `LOBBY_STATE`; during the match `PLAYER_STATUS.flags` carries the same bit whenever the `adjutant_economy` profile is active, so opponents always see a truthful "Auto economy" tag.
+**Auto economy tag (R0 O-6, C3-07).** A player's Adjutant preference (`off` or `economy` in PvP queues) arrives in `MatchConfig.players[].adjutant` and is shown to everyone as the `AUTO_ECONOMY` flag in `LOBBY_STATE`; during the match `PLAYER_STATUS.flags` carries the same bit whenever the `adjutant_economy` profile is active, so opponents always see a truthful "Auto economy" tag. The server applies a player's `economy` preference itself at tick 0 as that player's `SET_ADJUTANT` (the player may turn it off); `full` (coop) is not applied by the server, and a slot that is a bot at the reveal carries no tag.
 
 **Pre-warm (01 s8.4 "ready <= 3 s"):** a pooled process has already imported the pck, loaded `ContentDB`, and parsed the three v1 maps' (`cradle`, `anvil`, `rimewater`) baked height faces into memory (12.6 MB each raw; the server keeps only the height faces, not biome faces). Allocation therefore costs `SimWorld.load_map()` (placing resource nodes and the start slots of `slots_by_player_count`, under 1 s) plus listener binding. Measured in S-BACKEND-1.
 

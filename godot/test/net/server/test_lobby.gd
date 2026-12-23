@@ -107,6 +107,9 @@ func test_the_pick_time_is_the_def_and_only_modes_with_a_pick_have_a_window() ->
 	var parsed: MatchConfig = MatchConfig.from_dict(allocation, content)
 	assert_float(parsed.doctrine_pick_s).is_equal(content.match_rules.doctrine_pick_s)
 	assert_array(Array(parsed.player_adjutant)).contains_exactly(["economy"])
+	assert_bool(parsed.doctrine_blind).is_true()
+	allocation["mode"] = "coop"
+	assert_bool(MatchConfig.from_dict(allocation, content).doctrine_blind).is_false()
 
 
 func test_a_blind_pick_leaks_nothing_to_the_opponent_until_the_reveal() -> void:
@@ -170,6 +173,71 @@ func test_the_window_closes_early_when_every_connected_human_has_locked_and_reve
 	for message: PackedByteArray in run.packets(0, Protocol.LOBBY_STATE):
 		reveals += 1 if _state(message).revealed else 0
 	assert_int(reveals).is_equal(1)
+
+
+# The reveal of a match whose configured human of slot 2 (preference economy) is absent: a declared bot everywhere.
+func _assert_bot_at_reveal(run: Run, a: ClientSession) -> void:
+	assert_int(a.lobby.flags_of(2) & Protocol.LOBBY_SLOT_BOT).is_not_equal(0)
+	assert_int(a.lobby.flags_of(2) & Protocol.LOBBY_SLOT_AUTO_ECONOMY).is_equal(0)
+	assert_int(a.view().player_state(2).kind).is_equal(PlayerTable.KIND_BOT)
+	assert_int(run.rig.session.world().view().player_state(2).kind).is_equal(PlayerTable.KIND_BOT)
+	assert_int(run.rig.session.validator().auto_economy_slots & (1 << 2)).is_equal(0)
+
+
+func test_a_human_who_never_joins_is_listed_as_an_untagged_bot_after_the_reveal() -> void:
+	var c: MatchConfig = _config(PackedInt32Array([0, 2]))
+	c.set_adjutant(2, "economy")
+	var run: Run = Run.new(c)
+	var a: ClientSession = run.join(0)
+	run.step(5)
+	assert_int(a.view().player_state(2).kind).is_equal(PlayerTable.KIND_HUMAN)
+	a.pick_doctrine(0, true)
+	assert_bool(run.until(Protocol.SessionPhase.LOADING)).is_true()
+	run.step(2)
+	_assert_bot_at_reveal(run, a)
+
+
+func test_a_human_who_leaves_during_the_window_is_listed_as_an_untagged_bot_after_the_reveal() -> void:
+	var c: MatchConfig = _config(PackedInt32Array([0, 2]))
+	c.set_adjutant(2, "economy")
+	var run: Run = Run.new(c)
+	var a: ClientSession = run.join(0)
+	var _b: ClientSession = run.join(2)
+	run.step(5)
+	assert_int(a.lobby.flags_of(2) & Protocol.LOBBY_SLOT_AUTO_ECONOMY).is_not_equal(0)
+	run.rig.endpoints[1].send(1, Protocol.CH_CONTROL, PackedByteArray([Protocol.LEAVE, 0]), true)
+	run.rig.frozen[1] = 1
+	run.step(3)
+	a.pick_doctrine(0, true)
+	assert_bool(run.until(Protocol.SessionPhase.LOADING)).is_true()
+	run.step(2)
+	_assert_bot_at_reveal(run, a)
+
+
+func test_a_pick_locked_in_the_last_tick_of_the_window_counts() -> void:
+	var run: Run = Run.new(_config(PackedInt32Array([0])))
+	var a: ClientSession = run.join(0)
+	for _i: int in 900:
+		run.step()
+		if a.lobby.revision > 0 and a.lobby.state.countdown_ticks != LobbyState.NOT_STARTED:
+			break
+	run.step(20 * 30 - 3)
+	assert_int(run.life.phase).is_equal(Protocol.SessionPhase.LOBBY)
+	a.pick_doctrine(2, true)
+	assert_bool(run.until(Protocol.SessionPhase.LOADING, 6)).is_true()
+	assert_str(String(run.doctrine_of(0))).is_equal(String(run.content.doctrines[2].id))
+
+
+func test_a_late_joiner_gets_the_time_that_is_left_and_can_still_lock() -> void:
+	var run: Run = Run.new(_config(PackedInt32Array([0, 2])))
+	var _a: ClientSession = run.join(0)
+	run.step(300)                                             # the 4 s join window expired, the pick runs
+	var b: ClientSession = run.join(2)
+	run.step(5)
+	assert_float(b.lobby.remaining_s(b.now_ms(), 30)).is_between(1.0, 15.0)
+	b.pick_doctrine(1, true)
+	assert_bool(run.until(Protocol.SessionPhase.LOADING)).is_true()
+	assert_str(String(run.doctrine_of(2))).is_equal(String(run.content.doctrines[1].id))
 
 
 func test_a_client_that_never_picks_gets_a_random_doctrine_at_the_end_of_the_window() -> void:

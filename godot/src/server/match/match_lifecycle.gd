@@ -162,6 +162,7 @@ func _fill_slots() -> void:
 				PlayerTable.KIND_HUMAN if human else PlayerTable.KIND_BOT)
 		if not human:
 			session.add_bot(slot, config.bot_tier)
+			session.validator().set_auto_economy(slot, false)
 		if not StartKits.place(world, config.map_id, slot):
 			Log.error(&"server", "start kit of slot %d does not fit on %s" % [slot, config.map_id])
 
@@ -175,8 +176,8 @@ func _seated(slot: int) -> bool:
 # the lobby tag agree (04 s8); the player can turn it off like any other.
 func _start_auto_economy() -> void:
 	for slot: int in config.player_slot:
-		if not lobby.auto_economy(slot) or not _seated(slot):
-			continue
+		if not lobby.auto_economy(slot) or session.world().view().player_state(slot).kind != PlayerTable.KIND_HUMAN:
+			continue                            # a human who dropped after the reveal keeps the tag, so the profile too
 		var cmd: Command = Command.set_adjutant(slot, true, ProtocolValidator.PROFILE_ECONOMY, AdjutantParams.TOGGLES_ALL)
 		cmd.player = slot
 		var res: CommandResult = session.world().apply_command(cmd)

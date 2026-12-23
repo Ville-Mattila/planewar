@@ -115,10 +115,10 @@ func state(session: ServerSession, countdown_ticks: int) -> LobbyState:
 		var seat: int = session.seat_slot.find(s)
 		var here: bool = seat >= 0 and session.seat_key[seat] != 0
 		var bits: int = Protocol.LOBBY_SLOT_LOCKED if _locked[s] != 0 else 0
-		bits |= Protocol.LOBBY_SLOT_AUTO_ECONOMY if auto_economy(s) else 0
+		var bot: bool = not _config.player_slot.has(s) or (revealed and not here)
+		bits |= Protocol.LOBBY_SLOT_AUTO_ECONOMY if auto_economy(s) and not bot else 0   # truthful: a bot has no profile
 		bits |= Protocol.LOBBY_SLOT_CONNECTED if here else 0
-		if not _config.player_slot.has(s) or (revealed and not here):
-			bits |= Protocol.LOBBY_SLOT_BOT
+		bits |= Protocol.LOBBY_SLOT_BOT if bot else 0
 		var d: int = _pick[s] if shown and _pick[s] != NO_PICK else Protocol.DOCTRINE_HIDDEN
 		out.add(s, bits, d)
 	return out

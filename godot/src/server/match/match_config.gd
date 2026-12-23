@@ -67,6 +67,8 @@ static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig:
 	var m: ModeDef = mode_def(c.mode, content)
 	if not d.has("doctrine_pick_s") and m != null:
 		c.doctrine_pick_s = _pick_window(m, content)     # the def is the default; the allocation may override
+	if not d.has("doctrine_blind") and m != null:
+		c.doctrine_blind = m.doctrine_pick != &"each_human"
 	c.errors.append_array(c.validate(content))
 	return c
 

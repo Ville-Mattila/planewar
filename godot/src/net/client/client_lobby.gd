@@ -22,7 +22,8 @@ func apply(b: PackedByteArray, now_ms: float, players: NetPlayers, prediction: P
 	for k: int in state.slot.size():
 		var s: int = state.slot[k]
 		if players.listed[s] != 0:
-			if players.kind[s] == Protocol.PlayerKind.OPEN and (state.flags[k] & Protocol.LOBBY_SLOT_BOT) != 0 and state.revealed:
+			# at the reveal BOT is final: an OPEN slot, or a configured human who is absent when the pick closes
+			if state.revealed and (state.flags[k] & Protocol.LOBBY_SLOT_BOT) != 0:
 				players.kind[s] = Protocol.PlayerKind.BOT
 			if state.doctrine[k] != Protocol.DOCTRINE_HIDDEN:
 				players.doctrine[s] = state.doctrine[k]

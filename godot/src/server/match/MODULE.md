@@ -99,12 +99,13 @@ LOBBY phase (NET-46; `test/net/server/test_lobby.gd`):
 11. L1: the window opens per M2 and closes after `doctrine_pick_s` (match_rules.json unless the allocation sends it) or as
     soon as every connected human has locked. A lock is final; a bad, late or repeated pick is ignored without a strike.
 12. L2: at the close every slot without a locked doctrine, bots included, gets a random core one (not in `mission` modes);
-    a provisional pick is not a pick. One LOBBY_STATE(REVEALED) precedes MATCH_STATE(LOADING).
+    a provisional pick is not a pick. One LOBBY_STATE(REVEALED) precedes MATCH_STATE(LOADING); it declares every bot
+    (BOT flag, no AUTO_ECONOMY), including a configured human who is absent at the close.
 13. L3: while `doctrine_blind` (every mode but coop by default) no LOBBY_STATE, WELCOME or log line carries a doctrine
     before the reveal. LOBBY_STATE goes to each listening peer on change (the countdown alone is no change); before the
     window opens its countdown is `LobbyState.NOT_STARTED`. A WELCOME in the lobby lists player-less slots as OPEN.
 14. L4: `players[].adjutant` "economy" (policy not off, not ranked) sets the "Auto economy" flag and
-    `validator().set_auto_economy`, and is applied at tick 0 as that player's SET_ADJUTANT(economy).
+    `validator().set_auto_economy`, and is applied at tick 0 as that player's SET_ADJUTANT(economy); a bot has neither.
 15. L5: LOADED in LOBBY is accepted, so map loading overlaps the window.
 
 ## Test entry points
