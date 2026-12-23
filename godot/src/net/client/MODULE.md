@@ -34,6 +34,10 @@ func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int
 func send_command(cmd: Command) -> void;  func set_pilot_input(input: PilotInput) -> void;  func leave() -> void
 func receive(channel: int, bytes: PackedByteArray) -> void   # transport packet entry; the fuzz entry; never throws
 
+class_name ClientRoute extends RefCounted             # net/client/client_route.gd: the session's message routing, one per session
+func route(s: ClientSession, id: int, b: PackedByteArray) -> void   # a message receive() let through
+func replay_held(s: ClientSession) -> void      # held snapshot records whose ENTITY_META arrived
+
 class_name ClientClock extends RefCounted             # net/client/client_clock.gd (04 s5.1)
 const INTERP_DELAY_TICKS: int; const INPUT_LEAD_TICKS: int; const DRIFT_ALPHA: float; const RTT_ALPHA: float   # 3, 1, 0.05, 0.2
 const DILATION_MAX: float; const DILATION_GAIN: float; const RESYNC_MS: float; const EARLY_TICKS: int; const LEAD_MAX: float   # 0.05, 0.1, 500, 6, InputBuffer.WINDOW_FUTURE

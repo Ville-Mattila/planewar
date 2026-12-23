@@ -3,7 +3,7 @@ class_name ClientSession extends RefCounted
 ## ENet, WebSocket, ReplayTransport). State machine CONNECTING -> LOADING (WELCOME) -> PLAYING (LOADED sent
 ## and a world state decoded: the join KEYFRAME or a FULL snapshot) -> ENDED (MATCH_END, REFUSE, `leave`); a transport loss in LOADING / PLAYING is RECONNECTING
 ## (the retry loop is NET-20). `tick()` (30 Hz, single-threaded, web-safe) polls the transport, routes every packet
-## through the total decoders (catalogue channel check first, 04 s11.4: a wrong-channel, unknown or oversize message
+## through the total decoders (ClientRoute; catalogue channel check first, 04 s11.4: a wrong-channel, unknown or oversize message
 ## is dropped and counted), advances the clock (ClientClock: drift estimator, time dilation), sends SNAPSHOT_ACK for
 ## complete ticks only (10 Hz, R0 B.10 A-36), PING (1 Hz) and RosterSync's REQUEST_KEYFRAME, then samples
 ## NetSimView at the render tick, then runs `prediction` (NET-18: reconcile, predict to the input tick, INPUT on
@@ -48,15 +48,11 @@ var _view: NetSimView
 var _hello: PackedByteArray = PackedByteArray()
 var _loaded: bool = false
 var _cmd_seq: int = 0
+var _router: ClientRoute = ClientRoute.new()
 var _clock_src: LocalClock = null
-var _held_kf: PackedByteArray = PackedByteArray()
 var _clock_tick: int = 0                    # newest snapshot tick fed to the clock
 var _clock_new: int = 0                     # newest snapshot tick received: one clock sample per poll
-var _scratch: PackedInt64Array = PackedInt64Array()
-var _ready_ticks: PackedInt32Array = PackedInt32Array()
-var _ready_bytes: Array[PackedByteArray] = []
 var _fresh: bool = false                    # set_pilot_input since the last tick
-var _ack: PossessAck = PossessAck.new()
 
 
 func _init(transport: Transport, player: int) -> void:
@@ -148,7 +144,7 @@ func tick() -> void:
 	if _clock_new > _clock_tick:                # the newest only: late packets and a stalled tab's backlog never pull it back
 		clock.observe(_clock_new, now)
 	clock.advance(now)
-	_replay_held()
+	_router.replay_held(self)
 	_clock_tick = _clock_new                    # a held snapshot's replay time is no arrival time
 	if state == State.LOADING and _loaded and decoder.store.newest_tick > 0:
 		_set_state(State.PLAYING)
@@ -207,165 +203,11 @@ func receive(channel: int, bytes: PackedByteArray) -> void:
 			or bytes.size() > Protocol.max_bytes(bytes[0]) or state == State.ENDED:
 		dropped += 1
 		return
-	var id: int = bytes[0]
-	if id == Protocol.WELCOME or id == Protocol.REFUSE or id == Protocol.MATCH_STATE or id == Protocol.MATCH_END \
-			or id == Protocol.PONG:
-		_on_session(id, bytes)
-	elif state != State.LOADING and state != State.PLAYING:
-		dropped += 1
-	else:
-		_on_world(id, bytes)
-
-
-func _on_session(id: int, b: PackedByteArray) -> void:
-	if id == Protocol.WELCOME:
-		if state != State.CONNECTING or not SessionCodec.decode_welcome(b, welcome):
-			_bad()
-			return
-		team = welcome.team
-		decoder.store.team = team
-		_view.team_id = team
-		_view.slot_id = welcome.slot
-		_view.players.set_welcome(welcome)
-		clock.reset()
-		_clock_tick = welcome.tick
-		_clock_new = welcome.tick
-		clock.observe(welcome.tick, now_ms())
-		for k: int in welcome.player_slot.size():
-			prediction.set_doctrine(welcome.player_slot[k], welcome.player_doctrine[k])
-		_set_state(State.LOADING)
-	elif id == Protocol.REFUSE:
-		if not SessionCodec.decode_refuse(b, _scratch):
-			_bad()
-			return
-		refuse_reason = int(_scratch[0])
-		_set_state(State.ENDED)
-	elif id == Protocol.MATCH_STATE:
-		if not SessionCodec.decode_match_state(b, _scratch):
-			_bad()
-			return
-		phase = int(_scratch[0])
-	elif id == Protocol.MATCH_END:
-		if not SessionCodec.decode_match_end_head(b, _scratch):
-			_bad()
-			return
-		end_reason = int(_scratch[1])
-		_set_state(State.ENDED)
-	elif SessionCodec.decode_pong(b, _scratch):
-		if not clock.stalled(now_ms()):         # else it waited in our own queue: no round trip, no fresh tick
-			clock.observe_rtt(now_ms() - float(_scratch[0]))
-			clock.observe(int(_scratch[1]), now_ms())
-	else:
-		_bad()
-
-
-func _on_world(id: int, b: PackedByteArray) -> void:
-	if id == Protocol.SNAPSHOT:
-		_on_snapshot(b)
-	elif id == Protocol.ENTITY_META:
-		if roster_sync.on_meta(b) < 0:
-			_bad()
-		_retry_keyframe()
-	elif id == Protocol.ROSTER_REMOVE:
-		if roster_sync.on_remove(b) < 0:
-			_bad()
-		else:
-			for i: int in roster_sync.removed_slots:
-				_view.on_roster_remove(i)                                # NET-63: a removed wreck / ship ends its tow pairs
-	elif id == Protocol.KEYFRAME:
-		_on_keyframe(b)
-	elif id == Protocol.TEAM_STATE or id == Protocol.TEAM_DETAIL or id == Protocol.PLAYER_STATUS:
-		if not _view.on_team_message(b, _now_tick()):
-			_bad()
-	elif id == Protocol.EVENTS:
-		_on_events(b)
-	elif id == Protocol.POSSESS_ACK or id == Protocol.RELEASED or id == Protocol.COMMAND_RESULT:
-		_on_possession(id, b)
-	else:
-		dropped += 1                            # catalogue messages other lanes / tasks consume (NET-18, NET-39, ...)
-
-
-func _on_possession(id: int, b: PackedByteArray) -> void:
-	if id == Protocol.POSSESS_ACK and PossessCodec.decode_ack(b, _ack):
-		prediction.on_possess_ack(_ack)
-	elif id == Protocol.RELEASED and PossessCodec.decode_released(b, _scratch):
-		prediction.on_released(int(_scratch[0]), int(_scratch[1]), int(_scratch[3]))
-	elif id == Protocol.COMMAND_RESULT and PossessCodec.decode_result(b, _scratch):
-		prediction.on_command_result(int(_scratch[0]), int(_scratch[1]))
-	else:
-		_bad()
-
-
-func _on_snapshot(b: PackedByteArray) -> void:
-	var st: int = decoder.decode(b)
-	if st == SnapshotDecoder.Status.OK:
-		snapshots_ok += 1
-		_clock_new = maxi(_clock_new, b.decode_u32(1))
-	elif st == SnapshotDecoder.Status.MISSING_ROSTER:
-		held += 1
-		roster_sync.hold(_now_tick(), b.decode_u32(1), b, decoder.missing.duplicate())
-	elif st == SnapshotDecoder.Status.MALFORMED:
-		malformed += 1
-
-
-func _on_keyframe(b: PackedByteArray) -> void:
-	var st: int = keyframes.decode(b, decoder)
-	if st == KeyframeCodec.Status.OK:
-		_held_kf = PackedByteArray()
-		keyframes_applied += 1                  # reliable channel: its arrival time is not a clock sample
-	elif st == KeyframeCodec.Status.MISSING_ROSTER:
-		_held_kf = b
-	elif st == KeyframeCodec.Status.MALFORMED:
-		malformed += 1
-
-
-func _retry_keyframe() -> void:
-	if not _held_kf.is_empty():
-		var b: PackedByteArray = _held_kf
-		_held_kf = PackedByteArray()
-		_on_keyframe(b)
-
-
-func _on_events(b: PackedByteArray) -> void:
-	var start: int = events.size()
-	if EventCodec.decode(b, events) < 0:
-		_bad()
-		return
-	for k: int in range(start, events.size()):
-		var e: WireEvent = events[k]
-		if e.kind == Protocol.EventKind.POSSESSED:
-			_view.set_possessor(e.v[0], e.v[1])
-		elif e.kind == Protocol.EventKind.RELEASED:
-			_view.set_possessor(e.v[0], NetSimView.NONE)
-		elif e.kind == Protocol.EventKind.DOCKED:
-			_view.detail.on_docked(e.v[0], e.v[1])                       # NET-39: ship, pad
-		elif e.kind == Protocol.EventKind.LAUNCHED:
-			_view.detail.on_launched(e.v[0], e.v[1])
-		elif e.kind == Protocol.EventKind.TETHERED:
-			_view.on_tow(e.v[0], e.v[1], true, e.tick)                  # NET-63: wreck, ship (0xFFFF = ship not in the roster)
-		elif e.kind == Protocol.EventKind.UNTETHERED:
-			_view.on_tow(e.v[0], e.v[1], false, e.tick)
-		elif e.kind == Protocol.EventKind.WRECK_SALVAGED or e.kind == Protocol.EventKind.DEATH:
-			_view.on_tow(e.v[0], NetTow.NONE, false, e.tick)            # delivery / expiry ends a tow without UNTETHERED
-		if e.kind == Protocol.EventKind.DEATH or e.kind == Protocol.EventKind.LAUNCHED or e.kind == Protocol.EventKind.TETHERED:
-			prediction.on_event(e)                                      # NET-18: dead hold, docked hold, the A-165 latch
-
-
-## Held snapshot records whose ENTITY_META arrived (RosterSync), decoded in arrival order.
-func _replay_held() -> void:
-	var n: int = roster_sync.take_ready(_ready_ticks, _ready_bytes)
-	for k: int in n:
-		_on_snapshot(_ready_bytes[k])
-	_ready_ticks.clear()
-	_ready_bytes.clear()
+	_router.route(self, bytes[0], bytes)
 
 
 func _now_tick() -> int:
 	return maxi(floori(clock.clock), 0)
-
-
-func _bad() -> void:
-	malformed += 1
 
 
 func _send(channel: int, b: PackedByteArray) -> void:
