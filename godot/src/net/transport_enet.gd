@@ -39,8 +39,8 @@ var _next_conn: int = 1
 var _closed_events: Array[Vector2i] = []       # (conn, reason) for local close() and failed connects
 
 
-## ENet packet flags for a protocol channel (04 s2.1): reliable for 0 and 3, unreliable unsequenced for 1,
-## unreliable sequenced (stale dropped) for 2. Out-of-range channels return -1.
+## ENet packet flags for a protocol channel (04 s2.1): reliable for 0 and 3, unreliable unsequenced for 1
+## and 2 (R0 A-192). Out-of-range channels return -1.
 static func flags_for_channel(channel: int) -> int:
 	if channel < 0 or channel >= Protocol.CHANNEL_COUNT:
 		return -1
