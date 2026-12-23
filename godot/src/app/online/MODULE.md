@@ -47,7 +47,8 @@ static func resume(flow: ScreenFlow) -> bool                    # RECONNECTING -
 - N2: `possessed_id` is the predicted ship while the prediction flies, else `player_state(local_slot).possessed`; 0 while the
   prediction holds a death. A POSSESS the prediction abandons raises `possess_rejected` once (the wire result code is not
   public: `REJECTED_ALREADY_POSSESSED` when another slot holds the unit, else `REJECTED_NOT_POSSESSABLE`).
-- N3: the flying possessed ship's `AssistContext` pose is `Prediction.state_at(newest)` (06 s2.3) and it renders from `Prediction.render_state(alpha)`; everything else from the two-tick view poses.
+- N3: the flying possessed ship's `AssistContext` pose is `Prediction.state_at(newest)` (06 s2.3) and it renders from `Prediction.render_state(alpha)`; everything else from the two-tick view poses, also a possessed ground unit or tower
+  (`Prediction.predicted` false, NET-68).
 - N4: `world`, `session`, `ai` are null; save, load, pause and `start` are refused. `App.offline_match` is false.
 - N5: the map WELCOME names is loaded into the Terrain the session already holds, checked against the server's map hash
   (all zero = unchecked), then LOADED is sent. A missing or different map ends with `BAD_MAP`.
@@ -58,4 +59,4 @@ static func resume(flow: ScreenFlow) -> bool                    # RECONNECTING -
   `OnlineScreens`: MATCH_END -> RESULTS, LOST -> RECONNECTING, anything else restarts at MAIN_MENU.
 
 ## Test entry points
-- `godot/test/unit/app/test_online_match.gd` (rig: `online_rig.gd`; loopback over `LocalTransport`)
+- `godot/test/unit/app/test_online_match.gd`, `test_online_ground.gd` (rig: `online_rig.gd`; loopback over `LocalTransport`)

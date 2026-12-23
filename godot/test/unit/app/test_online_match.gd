@@ -133,8 +133,12 @@ func test_a_refused_switch_is_reported_at_once_and_never_again() -> void:
 	var core_def: int = _rig.content.entity_index[&"core"]
 	var core: int = MatchQueries.own_structure(_mc.view(), 0, core_def)
 	var _q: CommandResult = _mc.possess(core)
-	_mc.client.prediction.state = Prediction.State.PREDICTING   # NET-68 (#332): a refused switch keeps the held unit
-	_mc._check_refused()
+	for _i: int in 30:
+		_rig.step()
+		if not rejected.is_empty():
+			break
+	assert_int(_mc.client.prediction.state).is_equal(Prediction.State.PREDICTING)   # NET-68: still flying the held unit
+	assert_int(_mc.possessed_id).is_equal(id)
 	assert_array(rejected).is_equal([core])
 	_rig.step(5)
 	var _r: CommandResult = _mc.release()
