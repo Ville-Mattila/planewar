@@ -17,9 +17,9 @@ static func redact_raw(raw: PackedByteArray, names: bool = true, chat: bool = tr
 				out[h.uid_at[i] + k] = 0
 		if names:
 			_stars(out, h.name_at[i] + 1, out[h.name_at[i]])
-	if chat:
-		_redact_chat(out, r.frames_begin(), r.frames_end())
-	return out
+	if chat and not _redact_chat(out, r.frames_begin(), r.frames_end()):
+		return PackedByteArray()                        # a chat text that cannot be located is never passed on
+	return out if r.has_footer else out.slice(0, r.frames_end())    # a cut-off last frame could hold chat
 
 
 ## Blanks `path` (a gzip `.pwr`) in place via a temporary file. Returns an Error.
@@ -44,14 +44,20 @@ static func redact_file(path: String, names: bool = true, chat: bool = true, use
 	return dir.rename(path + ".tmp", path)
 
 
-static func _redact_chat(buf: PackedByteArray, begin: int, end: int) -> void:
+## False when a frame runs past `end` or a CHAT frame's text runs past its frame.
+static func _redact_chat(buf: PackedByteArray, begin: int, end: int) -> bool:
 	var at: int = begin
 	while at + ReplayFormat.FRAME_HEADER_BYTES <= end:
 		var n: int = buf.decode_u32(at + 5)
+		var p: int = at + ReplayFormat.FRAME_HEADER_BYTES
+		if p + n > end:
+			return false
 		if buf[at] == ReplayFormat.FrameType.CHAT:
-			var p: int = at + ReplayFormat.FRAME_HEADER_BYTES
+			if n < 12 or 12 + buf.decode_u16(p + 10) > n:
+				return false
 			_stars(buf, p + 12, buf.decode_u16(p + 10))
-		at += ReplayFormat.FRAME_HEADER_BYTES + n
+		at = p + n
+	return at == end
 
 
 static func _stars(buf: PackedByteArray, from: int, count: int) -> void:

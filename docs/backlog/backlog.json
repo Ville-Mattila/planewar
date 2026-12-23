@@ -4554,7 +4554,10 @@
       "04 s15.2",
       " 04 NET-23"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 329,
+    "notes": "Fuzz harness"
   },
   {
     "id": "NET-24",
@@ -4866,7 +4869,7 @@
       " 04 NET-42"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-66 (#298) review: tools/replay_inspect.py and net/replay/MODULE.md (l.55) take the dome def ids as well as barrel defs (NetDefs.held_def) so real v5 replays parse; rename test_protocol_version_is_4 to match PROTOCOL_VERSION 5"
+    "acceptance_append": "; from NET-66 (#298) review: tools/replay_inspect.py and net/replay/MODULE.md (l.55) take the dome def ids as well as barrel defs (NetDefs.held_def) so real v5 replays parse; rename test_protocol_version_is_4 to match PROTOCOL_VERSION 5; from NET-23 (#329): ReplayFormat.gunzip limits its output to min(256 MiB, max(16 MiB, 32 x file size)) instead of a flat 256 MiB, before any production code opens a replay from disk or download (real files compress 1.4-4.3x, a bomb about 1,000x), with a small bomb test and a test on a recorded match"
   },
   {
     "id": "NET-43",
@@ -10657,6 +10660,30 @@
       "godot/src/app/MODULE.md",
       "godot/src/net/client/MODULE.md",
       "godot/src/net/predict/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "APP-03",
+    "title": "app: play a campaign mission in the real match: MissionRuntime, ScriptedDirector and the onboarding prompts run in MatchController / MatchView, from briefing to results",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "GD-29",
+      "UX-36",
+      "AI-34",
+      "UX-65",
+      "APP-01"
+    ],
+    "milestone": "M5",
+    "acceptance": "starting a mission from the campaign screen loads its MissionDef, builds the match setup (map, start state, players, script id for AiDriver.set_script) and runs MissionRuntime on the drained events each tick; objectives and fail conditions reach the HUD, and win / fail / medal reach the Results screen; the UX-36 prompter and card run as its MODULE.md Open items describe, gated per mission, with input-class changes live; save and load keep the mission state (MissionSnapshot) and the prompter state; skirmish and online matches are unchanged; tests: a fixture mission is won, failed and saved / loaded headless through the real MatchController, and the prompter escalates at 20 / 45 / 90 s in it; a screenshot of a prompt in a mission; app MODULE.md current; Opus review",
+    "docs": [
+      "docs/03-technical-architecture.md s10.2",
+      "docs/06-platforms-input-ux.md s12",
+      "godot/src/campaign/MODULE.md",
+      "godot/src/ui/tutorial/MODULE.md",
+      "godot/src/app/MODULE.md"
     ],
     "status": "todo"
   }
