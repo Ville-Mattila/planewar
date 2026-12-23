@@ -22,9 +22,9 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["slot", "team"],
+        "required": ["user_id", "slot", "team"],
         "properties": {
-          "user_id": {"type": "string"},
+          "user_id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"},
           "slot": {"type": "integer", "minimum": 0, "maximum": 7},
           "team": {"type": "integer", "minimum": 0, "maximum": 7},
           "doctrine": {"type": "integer", "minimum": 0, "maximum": 255},

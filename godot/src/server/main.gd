@@ -2,16 +2,18 @@ class_name ServerMain extends Node
 ## server/main.gd (04 s7, s9.2; NET-15): the headless match process. FleetAgent starts
 ## `godot --headless --path <release> res://src/server/main.tscn --role server --pool-slot N [--enet-port P] [--ws-port P]`
 ## (the flags may also follow `--`). `_ready` parses them (ServerFlags; a bad command line exits 2) and the process waits
-## POOLED; `start` hands it an allocated ServerSession plus its listeners and from then on `_physics_process` runs exactly
-## one ServerSession.tick() per physics tick (project physics_ticks_per_second = 30, rules.tick_hz). The ENet (NET-12) and
-## WebSocket (NET-13) listeners on `flags.enet_port` / `flags.ws_port` and the POOLED -> ALLOCATED allocation from
-## FleetManager (NET-22, NET-29) plug in through `start`; until they land the process only validates its flags.
+## POOLED; `start_match` hands it an allocated MatchLifecycle plus its listeners and from then on `_physics_process` runs
+## exactly one MatchLifecycle.tick() (which ticks the session) per physics tick (project physics_ticks_per_second = 30,
+## rules.tick_hz). `start` is the bare-session form. The ENet (NET-12) and WebSocket (NET-13) listeners on
+## `flags.enet_port` / `flags.ws_port` and the allocation intake from FleetManager (NET-30) plug in through
+## `start_match`; until NET-30 lands the process only validates its flags.
 
 const EXIT_BAD_FLAGS: int = 2
 const EXIT_NO_KEYS: int = 3
 
 var flags: ServerFlags = null
 var session: ServerSession = null
+var lifecycle: MatchLifecycle = null
 
 
 func _ready() -> void:
@@ -54,6 +56,15 @@ func start(s: ServerSession, listeners: Array[Transport]) -> void:
 	set_physics_process(true)
 
 
+## `start` for an allocated match: the same refusal and listeners, then the lifecycle is what ticks.
+func start_match(m: MatchLifecycle, listeners: Array[Transport]) -> void:
+	start(m.session, listeners)
+	if session == m.session:
+		lifecycle = m
+
+
 func _physics_process(_delta: float) -> void:
-	if session != null:
+	if lifecycle != null:
+		lifecycle.tick()
+	elif session != null:
 		session.tick()

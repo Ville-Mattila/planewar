@@ -79,8 +79,9 @@ static func from_role(all_args: PackedStringArray) -> PackedStringArray   # the 
 class_name ServerMain extends Node                    # server/main.gd + main.tscn: the headless match process (04 s7)
 const EXIT_BAD_FLAGS: int;  const EXIT_NO_KEYS: int   # 2; 3
 static func refusal(s: ServerSession) -> String       # why `start` refuses `s` (no verifier / unusable keys); "" = none
-var flags: ServerFlags; var session: ServerSession
+var flags: ServerFlags; var session: ServerSession; var lifecycle: MatchLifecycle
 func start(s: ServerSession, listeners: Array[Transport]) -> void   # then one session.tick() per _physics_process
+func start_match(m: MatchLifecycle, listeners: Array[Transport]) -> void   # `start`, then one m.tick() per _physics_process
 
 class_name ServerSession extends RefCounted           # server/server_session.gd: the 04 s7 loop
 const SLOTS: int; const TRANSPORT_SHIFT: int; const NO_SEAT: int   # 8; 16; -1
