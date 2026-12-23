@@ -36,7 +36,8 @@ Prediction (LocalTransport, dev box; error rows are deterministic per seed):
 | Auto-dock `predict_us` p50 / p95 | 85 / 104 us, 0 replayed | 386-502 / 639-899 us (3 runs), 60 replayed | `test_prediction_perf.gd` |
 
 The `predict_us` rows were taken on a box loaded by other agents, before and now; they are not a before / after
-comparison. In earlier runs, while the box was busier, p95 reached 856 us in flight and 1,752 us in auto-dock; the 1,000 us row is asserted only on the
+comparison. In earlier runs, while the box was busier, p95 reached 953 us in flight and 1,752 us in auto-dock. A GitHub CI runner, same seeds and replay,
+gave flight p50 76 / p95 167 us and auto-dock p50 155 / p95 188 us; the 1,000 us row is asserted only on the
 pinned runner (A-97). At the corrected preset the old seeds (31, 32) made almost no corrections, so the suite now uses flight
 seed 2 and auto-dock seed 3, and fails when the runs replay fewer than 90 and 30 steps (measured: about 194 and 60).
 
