@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "onboarding.schema.json",
+  "title": "OnboardingBeats (godot/content/ui/onboarding.json)",
+  "$comment": "06 s12 (UX-36). Read by ui/tutorial/onboarding_beats.gd; not a def file. Times in seconds, sizes in du, anchors as view fractions. Objective rows mirror mission.schema.json's kinds (checked by test_onboarding_beats.gd through MissionDef).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "_doc": {"type": "string", "minLength": 1},
+    "pulse_s": {"type": "number", "exclusiveMinimum": 0},
+    "arrow_s": {"type": "number", "exclusiveMinimum": 0},
+    "skip_s": {"type": "number", "exclusiveMinimum": 0},
+    "skip_hold_s": {"type": "number", "exclusiveMinimum": 0},
+    "skip_pad_button": {"type": "string", "minLength": 1},
+    "pitch_strong": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "card_w_du": {"type": "integer", "minimum": 1},
+    "card_h_du": {"type": "integer", "minimum": 1},
+    "card_y_du": {"type": "integer", "minimum": 0},
+    "icon_du": {"type": "integer", "minimum": 1},
+    "pad_du": {"type": "integer", "minimum": 0},
+    "skip_w_du": {"type": "integer", "minimum": 1},
+    "skip_h_du": {"type": "integer", "minimum": 44},
+    "font_du": {"type": "integer", "minimum": 9},
+    "note_s": {"type": "number", "exclusiveMinimum": 0},
+    "funnel_max_events": {"type": "integer", "minimum": 1},
+    "pulse_hz": {"type": "number", "exclusiveMinimum": 0},
+    "pulse_min_alpha": {"type": "number", "minimum": 0, "maximum": 1},
+    "arrow_du": {"type": "integer", "minimum": 1},
+    "hand_r_du": {"type": "integer", "minimum": 1},
+    "anchors": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 1}}
+    },
+    "missions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "objectives", "steps"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^m[0-9]{2}[a-z0-9_]+$"},
+          "objectives": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "kind"],
+              "properties": {
+                "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+                "kind": {"type": "string", "pattern": "^[A-Z_]+$"},
+                "params": {"type": "object"},
+                "optional": {"type": "boolean"},
+                "gate_count": {"type": "integer", "minimum": 1},
+                "assist": {"enum": ["economy", "pilot"]}
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "done_on", "icon", "anchor"],
+              "properties": {
+                "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+                "done_on": {"type": "string", "pattern": "^(objective|input|client|event):[a-z0-9_]+$"},
+                "icon": {"type": "string", "pattern": "^ico_[a-z0-9_]+$"},
+                "anchor": {"type": "string", "minLength": 1},
+                "count": {"type": "integer", "minimum": 1},
+                "total": {"type": "integer", "minimum": 1},
+                "pitch_probe": {"type": "boolean"},
+                "needs_tower": {"type": "boolean"}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": ["_doc", "pulse_s", "arrow_s", "skip_s", "skip_hold_s", "skip_pad_button", "pitch_strong", "card_w_du", "card_h_du",
+               "card_y_du", "icon_du", "pad_du", "skip_w_du", "skip_h_du", "font_du", "note_s", "funnel_max_events", "pulse_hz", "pulse_min_alpha", "arrow_du",
+               "hand_r_du", "anchors", "missions"]
+}
