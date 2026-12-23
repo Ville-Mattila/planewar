@@ -33,14 +33,14 @@ enum Flag { CHAT_ALLOWED = 1, ANALYTICS_OPT_OUT = 2, PARTY_LEADER = 4, DELAYED =
 var role: int; var slot: int; var team: int; var input_class: int; var flags: int
 var content_hash16: PackedByteArray; var issued_at: int; var expires_at: int
 var match_id: PackedByteArray; var user_id: PackedByteArray; var nonce: PackedByteArray; var display_name: String
-func encode(key: PackedByteArray) -> PackedByteArray                      # signed bytes; empty on a bad field or short key
+func encode(key: PackedByteArray) -> PackedByteArray                      # signed bytes; empty on a bad field, lifetime != 90 s or short key
 static func decode(b: PackedByteArray) -> JoinToken                       # fields only, NOT verified; null if malformed
 static func mac(key: PackedByteArray, body: PackedByteArray) -> PackedByteArray
 static func mac_matches(b: PackedByteArray, key: PackedByteArray) -> bool   # constant time; false for an empty key
 static func uuid_bytes(s: String) -> PackedByteArray                      # 16 bytes; empty when not a UUID
 
 class_name JoinTokenVerifier extends RefCounted       # server/token/join_token_verifier.gd: one match process's checks
-enum Outcome { OK, MALFORMED, BAD_SIGNATURE, EXPIRED, FOREIGN_MATCH, CONTENT_MISMATCH, SLOT_TAKEN, REPLAYED }
+enum Outcome { OK, MALFORMED, BAD_SIGNATURE, EXPIRED, FOREIGN_MATCH, CONTENT_MISMATCH, SLOT_TAKEN, REPLAYED, BAD_LIFETIME, NOT_YET_VALID }
 var keys: JoinKeys; var match_id: PackedByteArray; var content_hash: PackedByteArray   # empty hash = unchecked
 var unix_time: Callable; var claims: JoinToken        # claims: the latest OK check, else null
 func _init(p_keys: JoinKeys, p_match_id: PackedByteArray, p_content_hash: PackedByteArray = PackedByteArray()) -> void
@@ -54,12 +54,13 @@ static func refuse_reason(r: Outcome) -> int           # Protocol.RefuseReason
 
 1. J1: the wire form is 112 bytes, little-endian: 6 u8, 2 bytes of CONTENT_HASH, two u32 unix seconds, four 16-byte fields,
    then HMAC-SHA256 over the first 80 bytes. `display_name` is UTF-8 cut at a code point and zero padded.
-2. J2: the order is length and version, MAC (CURRENT then PREVIOUS, constant time), expiry (`now > expires_at + 30`),
-   match id, content_hash16, slot held by another `user_id`, nonce. No field is trusted before the MAC.
+2. J2: the order is length and version, MAC (CURRENT then PREVIOUS, constant time), lifetime (`expires_at - issued_at`
+   is exactly 90, which both signers enforce too), `issued_at > now + 30`, expiry (`now > expires_at + 30`), match id, content_hash16, slot held by another `user_id`, nonce. No field is trusted before the MAC.
 3. J3: EXPIRED -> TOKEN_EXPIRED, SLOT_TAKEN -> MATCH_FULL, CONTENT_MISMATCH -> CONTENT_HASH, every other failure ->
    TOKEN_INVALID.
 4. J4: a token is burnt (`commit`) only once its player is seated (`test_server_session_token.gd`).
-5. J5: no usable CURRENT key means nothing verifies.
+5. J5: no usable CURRENT key means nothing verifies, and `ServerMain` does not start (`server/MODULE.md` S10).
+6. J6: a refused token is logged by its `Outcome` name only, never token or key bytes.
 
 ## Test entry points
 

@@ -16,7 +16,8 @@ const ROLES = 3; // PLAYER, SPECTATOR, ADMIN
 const FIELD_BYTES = 16;
 
 export type JoinResult =
-  | "OK" | "MALFORMED" | "BAD_SIGNATURE" | "EXPIRED" | "FOREIGN_MATCH" | "CONTENT_MISMATCH" | "SLOT_TAKEN" | "REPLAYED";
+  | "OK" | "MALFORMED" | "BAD_SIGNATURE" | "EXPIRED" | "FOREIGN_MATCH" | "CONTENT_MISMATCH" | "SLOT_TAKEN" | "REPLAYED"
+  | "BAD_LIFETIME" | "NOT_YET_VALID";
 
 export interface JoinClaims {
   role: number;
@@ -103,6 +104,7 @@ export function signJoinToken(c: JoinClaims, key: Buffer): Buffer {
   for (const f of [c.matchId, c.userId, c.nonce]) {
     if (f.length !== FIELD_BYTES) throw new RangeError("id fields must be 16 bytes");
   }
+  if (c.expiresAt - c.issuedAt !== LIFETIME_S) throw new RangeError("expiresAt must be issuedAt + 90");
   const head = Buffer.alloc(16);
   head.set([VERSION, c.role, c.slot, c.team, c.inputClass, c.flags]);
   c.contentHash16.copy(head, 6);
@@ -154,6 +156,8 @@ export function verifyJoinToken(b: Buffer, ctx: VerifyContext): { result: JoinRe
   }
   const c = decode(b);
   if (!c) return no("MALFORMED");
+  if (c.expiresAt - c.issuedAt !== LIFETIME_S) return no("BAD_LIFETIME");
+  if (c.issuedAt > ctx.nowS + SKEW_S) return no("NOT_YET_VALID");
   if (ctx.nowS > c.expiresAt + SKEW_S) return no("EXPIRED");
   if (!c.matchId.equals(ctx.matchId)) return no("FOREIGN_MATCH");
   if (ctx.contentHash && !c.contentHash16.equals(ctx.contentHash.subarray(0, 2))) return no("CONTENT_MISMATCH");

@@ -57,6 +57,46 @@ func test_expired_foreign_replayed_and_missing_tokens_are_refused_with_their_rea
 	assert_int(_session.refused).is_equal(5)
 
 
+func test_a_refusal_logs_the_outcome_name_and_nothing_secret() -> void:
+	_session.add_human_seat(0, 0)
+	var lines: PackedStringArray = PackedStringArray()
+	Log.set_sink(func(_level: int, _tag: StringName, msg: String) -> void: var _a: bool = lines.push_back(msg))
+	var _c: ClientSession = _connect(JoinTokenKit.bytes(_d, "foreign_match"))
+	Log.set_sink(Callable())
+	var said: String = "\n".join(lines)
+	assert_str(said).contains("FOREIGN_MATCH")
+	assert_bool(said.contains(String(_d["keys"]["current"]))).is_false()
+	assert_bool(said.contains(String(JoinTokenKit.row(_d, "foreign_match")["hex"]).left(32))).is_false()
+
+
+func test_the_match_process_refuses_a_missing_or_invalid_key_set() -> void:
+	var good: String = _d["keys"]["current"]
+	var match_id: PackedByteArray = JoinToken.uuid_bytes(_d["match_id"])
+	var bad: Array[JoinTokenVerifier] = [null,
+			JoinTokenVerifier.new(JoinKeys.parse("", ""), match_id),
+			JoinTokenVerifier.new(JoinKeys.parse("zz".repeat(32), ""), match_id),
+			JoinTokenVerifier.new(JoinKeys.parse(good, "zz".repeat(32)), match_id)]
+	var errors: PackedStringArray = PackedStringArray()
+	Log.set_sink(func(level: int, _tag: StringName, msg: String) -> void:
+		if level == Log.Level.ERROR:
+			var _a: bool = errors.push_back(msg))
+	for v: JoinTokenVerifier in bad:
+		_session.tokens = v
+		var main: ServerMain = auto_free(ServerMain.new())
+		main.start(_session, [])
+		assert_str(ServerMain.refusal(_session)).is_not_empty()
+		assert_object(main.session).is_null()
+		assert_bool(main.is_physics_processing()).is_false()
+	Log.set_sink(Callable())
+	assert_int(errors.size()).is_equal(bad.size())
+	assert_bool("\n".join(errors).contains("zzzz")).is_false()
+	_session.tokens = JoinTokenKit.verifier(_d)
+	var ok: ServerMain = auto_free(ServerMain.new())
+	ok.start(_session, [])
+	assert_str(ServerMain.refusal(_session)).is_empty()
+	assert_object(ok.session).is_same(_session)
+
+
 func test_a_spectator_token_takes_no_player_seat() -> void:
 	_session.add_human_seat(0, 0)
 	assert_int(_connect(JoinTokenKit.bytes(_d, "spectator")).refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)

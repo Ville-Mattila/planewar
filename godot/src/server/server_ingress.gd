@@ -72,8 +72,11 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 static func _token_refusal(tokens: JoinTokenVerifier, h: HelloMsg) -> int:
 	var r: JoinTokenVerifier.Outcome = tokens.check(h.token, tokens.now_s())
 	if r != JoinTokenVerifier.Outcome.OK:
+		var name: String = JoinTokenVerifier.Outcome.find_key(r)
+		Log.warn(&"server", "HELLO refused: join token %s" % name)
 		return JoinTokenVerifier.refuse_reason(r)
 	if tokens.claims.role != Protocol.Role.PLAYER:
+		Log.warn(&"server", "HELLO refused: join token for a non-player role")
 		return Protocol.RefuseReason.TOKEN_INVALID
 	return -1
 

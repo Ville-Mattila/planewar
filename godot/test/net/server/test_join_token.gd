@@ -49,6 +49,8 @@ func test_refuse_reasons() -> void:
 		JoinTokenVerifier.Outcome.CONTENT_MISMATCH: Protocol.RefuseReason.CONTENT_HASH,
 		JoinTokenVerifier.Outcome.SLOT_TAKEN: Protocol.RefuseReason.MATCH_FULL,
 		JoinTokenVerifier.Outcome.REPLAYED: Protocol.RefuseReason.TOKEN_INVALID,
+		JoinTokenVerifier.Outcome.BAD_LIFETIME: Protocol.RefuseReason.TOKEN_INVALID,
+		JoinTokenVerifier.Outcome.NOT_YET_VALID: Protocol.RefuseReason.TOKEN_INVALID,
 	}
 	for r: JoinTokenVerifier.Outcome in expected:
 		assert_int(JoinTokenVerifier.refuse_reason(r)).is_equal(expected[r])
@@ -70,6 +72,22 @@ func test_tampering_lengths_version_and_rotation() -> void:
 	var rotated: JoinTokenVerifier = JoinTokenVerifier.new(JoinKeys.parse(d["keys"]["current"], ""), v.match_id)
 	assert_int(rotated.check(JoinTokenKit.bytes(d, "previous_key"), now)).is_equal(JoinTokenVerifier.Outcome.BAD_SIGNATURE)
 	assert_int(rotated.check(raw, now)).is_equal(JoinTokenVerifier.Outcome.OK)
+
+
+## Only a faulty signer writes these: the MAC is good, the lifetime is not 90 s.
+func test_a_wrong_lifetime_is_refused_and_never_signed() -> void:
+	var d: Dictionary = JoinTokenKit.doc()
+	var v: JoinTokenVerifier = JoinTokenKit.verifier(d)
+	var now: int = _n(d, "issued_at")
+	var key: PackedByteArray = JoinTokenKit.key(d, "current")
+	for expires: int in [now + 89, now + 91, JoinToken.U32_MAX]:
+		var body: PackedByteArray = JoinTokenKit.bytes(d, "player").slice(0, JoinToken.BODY_BYTES)
+		body.encode_u32(12, expires)
+		body.append_array(JoinToken.mac(key, body))
+		assert_int(v.check(body, now)).is_equal(JoinTokenVerifier.Outcome.BAD_LIFETIME)
+		var t: JoinToken = JoinTokenKit.token_of(d["tokens"][0]["claims"])
+		t.expires_at = expires
+		assert_int(t.encode(key).size()).is_equal(0)
 
 
 func test_keys_from_hex_fail_closed_without_echoing_the_value() -> void:

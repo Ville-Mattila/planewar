@@ -243,6 +243,20 @@
  ],
  "cases": [
   {
+   "name": "future_issued",
+   "token": "player",
+   "now": 1799999969,
+   "result": "NOT_YET_VALID",
+   "commit": true
+  },
+  {
+   "name": "future_edge_ok",
+   "token": "player",
+   "now": 1799999970,
+   "result": "OK",
+   "commit": false
+  },
+  {
    "name": "check_does_not_burn",
    "token": "player",
    "now": 1800000010,

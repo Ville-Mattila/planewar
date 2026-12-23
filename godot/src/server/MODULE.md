@@ -10,7 +10,7 @@ and R0 C2-04 / C2-12 / C2-27, B.19 A-101, B.32 A-156. NET-38 writes the final co
 | Lane owner tier | Sonnet for links and validators; Opus for `ServerSession.tick()` and handoff flows (NET-15, NET-19) |
 | May depend on | `core`, `content`, `sim`, `sim_ai`, `net`, `platform` (`tools/deps.json`) |
 | Must never touch | `presentation`, `ui`, `input`, `camera`, `app`; Nodes anywhere but `main.gd`; `await`; `Thread` (web is single-threaded, 03 s11; only `app/offline_host.gd` may tick a session on a Thread) |
-| Autoloads used | None in link code; `Log` in `ServerSession.add_bot`, `ServerFeed` (a refused KEYFRAME) and `main.gd`, never per packet or entity |
+| Autoloads used | None in link code; `Log` in `ServerSession.add_bot`, `ServerFeed` (a refused KEYFRAME), `ServerIngress` (a refused join token) and `main.gd`, never per packet or entity |
 | Status | `ClientLink`, `TokenBucket`, `LinkLimits`, `HelloMsg` (NET-14); `ServerSession`, `ServerIngress`, `ServerFeed`, `ServerPeer`, `FrameFiller`, `ShotHarvest`, `TickBudget`, `ServerFlags`, `ServerMain` (NET-15); `ProtocolValidator`, `GhostMemory` (NET-16); `JoinToken` and friends (NET-27, `token/MODULE.md`); everything else planned |
 
 ## Public API
@@ -75,7 +75,8 @@ static func parse(args: PackedStringArray) -> ServerFlags   # never throws; `err
 static func from_role(all_args: PackedStringArray) -> PackedStringArray   # the engine's argument list from the first --role on
 
 class_name ServerMain extends Node                    # server/main.gd + main.tscn: the headless match process (04 s7)
-const EXIT_BAD_FLAGS: int                             # 2
+const EXIT_BAD_FLAGS: int;  const EXIT_NO_KEYS: int   # 2; 3
+static func refusal(s: ServerSession) -> String       # why `start` refuses `s` (no verifier / unusable keys); "" = none
 var flags: ServerFlags; var session: ServerSession
 func start(s: ServerSession, listeners: Array[Transport]) -> void   # then one session.tick() per _physics_process
 
@@ -210,7 +211,9 @@ ServerSession (NET-15; tests in parentheses):
    (NET-51: recordings carry FrameType.PROJECTILES).
 9. S9: HELLO: a version other than `Protocol.PROTOCOL_VERSION` -> REFUSE(VERSION); a set `content_hash` that differs ->
    CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; a non-PLAYER role or no free seat -> MATCH_FULL; else WELCOME with the
-   first free human seat.
+   first free human seat. With `tokens` set the HELLO needs a valid JoinToken, which names the seat (`token/MODULE.md`).
+10. S10: `ServerMain.start` never ticks a session without a `tokens` verifier holding usable keys: `Log.error`, exit
+    `EXIT_NO_KEYS`, no listener added; there is no bypass (`test_server_session_token.gd`). Offline and listen hosts do not use `ServerMain`.
 
 ProtocolValidator (NET-16; `test_protocol_validator.gd`, `test_protocol_validator_link.gd`):
 1. V1: `check` runs in `ServerIngress._command` before `apply_command`; only ACCEPTED reaches the sim, its `strikes` go to

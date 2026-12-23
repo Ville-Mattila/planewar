@@ -34,7 +34,8 @@ var nonce: PackedByteArray = PackedByteArray()
 var display_name: String = ""           ## UTF-8, cut at a code point to FIELD_BYTES
 
 
-## The signed wire bytes; empty when a field is out of range or `key` is shorter than JoinKeys.MIN_KEY_BYTES.
+## The signed wire bytes; empty when a field is out of range, `expires_at` is not `issued_at + LIFETIME_S` or `key` is
+## shorter than JoinKeys.MIN_KEY_BYTES.
 func encode(key: PackedByteArray) -> PackedByteArray:
 	if key.size() < JoinKeys.MIN_KEY_BYTES or not _valid():
 		return PackedByteArray()
@@ -101,7 +102,7 @@ func _valid() -> bool:
 	return role >= 0 and role < Protocol.Role.size() and (slot >= 0 and slot < SEATS or slot == SPECTATOR_SLOT) \
 			and team >= 0 and team <= 0xFF and input_class >= 0 and input_class <= 0xFF and flags >= 0 and flags <= 0xFF \
 			and content_hash16.size() == HASH16_BYTES and issued_at >= 0 and issued_at <= U32_MAX and expires_at >= 0 \
-			and expires_at <= U32_MAX and match_id.size() == FIELD_BYTES and user_id.size() == FIELD_BYTES \
+			and expires_at <= U32_MAX and expires_at - issued_at == LIFETIME_S and match_id.size() == FIELD_BYTES and user_id.size() == FIELD_BYTES \
 			and nonce.size() == FIELD_BYTES
 
 

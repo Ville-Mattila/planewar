@@ -1,10 +1,11 @@
 class_name JoinTokenVerifier extends RefCounted
 ## The HELLO token checks of one match process (04 s11.1; NET-27), in the doc's order: length and version, HMAC under
-## CURRENT then PREVIOUS, expiry (+30 s skew), match id, content_hash16, slot claimed by another user, nonce replay.
+## CURRENT then PREVIOUS, lifetime (exactly 90 s), issued in the future, expiry (both +-30 s skew), match id, content_hash16, slot claimed by another user, nonce replay.
 ## `check` changes no ledger; the session calls `commit` once the player is actually seated, so a HELLO refused for another
 ## reason (match full) does not burn the token.
 
-enum Outcome { OK, MALFORMED, BAD_SIGNATURE, EXPIRED, FOREIGN_MATCH, CONTENT_MISMATCH, SLOT_TAKEN, REPLAYED }
+enum Outcome { OK, MALFORMED, BAD_SIGNATURE, EXPIRED, FOREIGN_MATCH, CONTENT_MISMATCH, SLOT_TAKEN, REPLAYED,
+		BAD_LIFETIME, NOT_YET_VALID }
 
 var keys: JoinKeys
 var match_id: PackedByteArray
@@ -38,6 +39,10 @@ func check(bytes: PackedByteArray, at_s: int) -> Outcome:
 	var t: JoinToken = JoinToken.decode(bytes)
 	if t == null:
 		return Outcome.MALFORMED
+	if t.expires_at - t.issued_at != JoinToken.LIFETIME_S:
+		return Outcome.BAD_LIFETIME
+	if t.issued_at > at_s + JoinToken.SKEW_S:
+		return Outcome.NOT_YET_VALID
 	if at_s > t.expires_at + JoinToken.SKEW_S:
 		return Outcome.EXPIRED
 	if t.match_id != match_id:
