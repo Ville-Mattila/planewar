@@ -31,12 +31,14 @@ Prediction (LocalTransport, dev box; error rows are deterministic per seed):
 | Corrections in 600 ticks | 60 | 58 | `test_prediction.gd` |
 | Hard snaps | 0 | 0 | `test_prediction.gd` |
 | Render displacement CV, 60 fps | 0.21 % | 0.11 % | `test_prediction_render.gd` |
-| Flight `predict_us` p50 / p95 | 46 / 139 us | 55-73 / 79-241 us (3 runs) | `test_prediction_perf.gd` |
-| Replayed steps per tick in that flight run | 0.64 | 0.01 (1 correction) | `test_prediction_perf.gd` |
-| Auto-dock `predict_us` p50 / p95 | 85 / 104 us | 125-155 / 177-286 us (3 runs), 0 replayed | `test_prediction_perf.gd` |
+| Flight `predict_us` p50 / p95 | 46 / 139 us | 194-223 / 385-482 us (3 runs) | `test_prediction_perf.gd` |
+| Replayed steps per tick in that flight run | 0.64 | 0.43 (48 corrections) | `test_prediction_perf.gd` |
+| Auto-dock `predict_us` p50 / p95 | 85 / 104 us, 0 replayed | 386-502 / 639-899 us (3 runs), 60 replayed | `test_prediction_perf.gd` |
 
 The `predict_us` rows were taken on a box loaded by other agents, before and now; they are not a before / after
-comparison. At this seed the flight row now contains almost no replay.
+comparison. In earlier runs, while the box was busier, p95 reached 856 us in flight and 1,752 us in auto-dock; the 1,000 us row is asserted only on the
+pinned runner (A-97). At the corrected preset the old seeds (31, 32) made almost no corrections, so the suite now uses flight
+seed 2 and auto-dock seed 3, and fails when the runs replay fewer than 90 and 30 steps (measured: about 194 and 60).
 
 | 150 ms RTT, Dart full stick, 600 ticks | Reconcile p95 | Truth p95 | Corrections | Hard snaps |
 |---|---|---|---|---|
@@ -53,9 +55,16 @@ Channel 2 (share of ticks on which a client decodes a snapshot, target >= 0.9):
 |---|---|---|
 | LocalTransport TARGET, SNAPSHOT + TEAM_STATE + 2 PROJECTILE_BATCH per tick, 600 ticks, 3 seeds | 0.26-0.28 (sequenced, ~200 ms RTT) | 0.962-0.968 |
 | `dual_listener`, netem TARGET, 60 s, worst ENet client | 0.504 (~225 ms RTT) | 0.951 |
+| The same with the old code at the new preset and metric (fair comparison; PR #333 review) | 0.470 | 0.951 |
 | `dual_listener`, netem TARGET, 60 s, worst WebSocket client | 0.999 | 0.996 |
 
 The "now" ratio counts distinct ticks; the NET-24 ratio counted packets, so a split tick could count twice.
+The 0.470 is the reviewer's measurement, through a UDP proxy that imitates netem (50 ms +-15, 3 % loss, 1 % early) on
+another machine. So the gain comes from the channel mode, not from the shorter RTT or the new metric.
+
+The 0.9 threshold assumes a runner that holds 30 Hz. On an overloaded box the reviewer's runs took 73-74 s for 60 s of
+ticks and scored 0.884 (a failure) and 0.938. The failure line therefore reports the achieved server tick rate and says
+"slow runner" below 29 ticks/s. The nightly runs took 60.0 s.
 In the new `dual_listener` run: 8.2-13.2 KB/s per client including headers (cap 30), largest unreliable packet 1,076 B,
 ENet RTT 126 ms, server tick p95 11.8 ms on a GitHub runner (not the pinned one).
 
