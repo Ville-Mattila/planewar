@@ -37,7 +37,57 @@ func test_verifier_gives_the_expected_result_for_every_case_in_order() -> void:
 		assert_str(JoinTokenVerifier.Outcome.find_key(r)).override_failure_message(c["name"]).is_equal(c["result"])
 		assert_bool(v.claims != null).is_equal(r == JoinTokenVerifier.Outcome.OK)
 		if v.claims != null and c["commit"]:
-			v.commit(v.claims)
+			_burn(v, v.claims)                 # seated, then LOADED (J4)
+
+
+static func _burn(v: JoinTokenVerifier, t: JoinToken) -> void:
+	v.commit(t)
+	if t.slot == JoinToken.SPECTATOR_SLOT:
+		v.burn(t.nonce)
+	else:
+		v.confirm(t.slot)
+
+
+func test_a_committed_nonce_stays_usable_until_it_is_confirmed_or_burnt() -> void:
+	var d: Dictionary = JoinTokenKit.doc()
+	var v: JoinTokenVerifier = JoinTokenKit.verifier(d)
+	var player: PackedByteArray = JoinTokenKit.bytes(d, "player")
+	var spectator: PackedByteArray = JoinTokenKit.bytes(d, "spectator")
+	var at: int = _n(d, "issued_at") + 10
+	assert_int(v.check(player, at)).is_equal(JoinTokenVerifier.Outcome.OK)
+	v.commit(v.claims)
+	assert_int(v.check(player, at)).is_equal(JoinTokenVerifier.Outcome.OK)        # pending: the same seat may be taken again
+	assert_int(v.check(JoinTokenKit.bytes(d, "slot_thief"), at)).is_equal(JoinTokenVerifier.Outcome.SLOT_TAKEN)
+	assert_int(v.check(spectator, at)).is_equal(JoinTokenVerifier.Outcome.OK)
+	var spectator_nonce: PackedByteArray = v.claims.nonce
+	v.commit(v.claims)
+	v.confirm(JoinToken.SPECTATOR_SLOT)                                           # a spectator has no seat to confirm
+	v.confirm(3)
+	assert_int(v.check(player, at)).is_equal(JoinTokenVerifier.Outcome.OK)
+	assert_int(v.check(spectator, at)).is_equal(JoinTokenVerifier.Outcome.OK)
+	v.confirm(2)
+	assert_int(v.check(player, at)).is_equal(JoinTokenVerifier.Outcome.REPLAYED)
+	assert_int(v.check(spectator, at)).is_equal(JoinTokenVerifier.Outcome.OK)
+	v.burn(spectator_nonce)
+	assert_int(v.check(spectator, at)).is_equal(JoinTokenVerifier.Outcome.REPLAYED)
+	v.check(player, at)
+	v.burn(PackedByteArray())                                                     # no nonce, no change
+
+
+func test_confirm_burns_every_pending_nonce_of_the_slot_and_a_burnt_one_stays_burnt() -> void:
+	var d: Dictionary = JoinTokenKit.doc()
+	var v: JoinTokenVerifier = JoinTokenKit.verifier(d)
+	var at: int = _n(d, "issued_at") + 10
+	var list: Array[JoinToken] = []
+	for name: String in ["player", "same_user_again"]:
+		assert_int(v.check(JoinTokenKit.bytes(d, name), at)).is_equal(JoinTokenVerifier.Outcome.OK)
+		list.append(v.claims)
+		v.commit(v.claims)
+	v.confirm(list[0].slot)
+	for name: String in ["player", "same_user_again"]:
+		assert_int(v.check(JoinTokenKit.bytes(d, name), at)).is_equal(JoinTokenVerifier.Outcome.REPLAYED)
+	v.commit(list[0])
+	assert_int(v.check(JoinTokenKit.bytes(d, "player"), at)).is_equal(JoinTokenVerifier.Outcome.REPLAYED)
 
 
 func test_refuse_reasons() -> void:

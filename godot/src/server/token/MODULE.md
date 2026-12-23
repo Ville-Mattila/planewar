@@ -8,7 +8,7 @@ held to `godot/test/net/server/fixtures/join_token_vectors.json` (TEST KEYS ONLY
 
 | Field | Value |
 |---|---|
-| Responsibility | Sign, verify and ledger the 04 s11.1 join token; read the rotating HMAC keys from the environment. Not here: `LobbyToken` (version 2, listen server lobby password), reconnect secrets (NET-20), allocation and `match_id` delivery (NET-22 / NET-28), spectator seats (NET-26). |
+| Responsibility | Sign, verify and ledger the 04 s11.1 join token; read the rotating HMAC keys from the environment. Not here: `LobbyToken` (version 2, listen server lobby password), reconnect secrets (NET-20), allocation and `match_id` delivery (NET-22 / NET-28), spectator admission (`server/spectator`). |
 | Lane owner tier | Sonnet |
 | May depend on | `net` (`Protocol`); Godot `HMACContext`, `Crypto` |
 | Must never touch | Nodes, `await`, `Thread`, the sim; a key or token value in a log or error string |
@@ -46,7 +46,9 @@ var unix_time: Callable; var claims: JoinToken        # claims: the latest OK ch
 func _init(p_keys: JoinKeys, p_match_id: PackedByteArray, p_content_hash: PackedByteArray = PackedByteArray()) -> void
 func now_s() -> int
 func check(bytes: PackedByteArray, at_s: int) -> Outcome   # no ledger change
-func commit(t: JoinToken) -> void                     # burns the nonce, binds the slot to the user
+func commit(t: JoinToken) -> void                     # nonce PENDING (a burnt one stays burnt), binds the slot to the user
+func confirm(slot: int) -> void                       # LOADED / QUIT: burns every pending nonce of the player slot (A-194)
+func burn(nonce: PackedByteArray) -> void             # one pending nonce (a spectator has no slot); unknown: no change
 static func refuse_reason(r: Outcome) -> int           # Protocol.RefuseReason
 ```
 
@@ -58,7 +60,11 @@ static func refuse_reason(r: Outcome) -> int           # Protocol.RefuseReason
    is exactly 90, which both signers enforce too), `issued_at > now + 30`, expiry (`now > expires_at + 30`), match id, content_hash16, slot held by another `user_id`, nonce. No field is trusted before the MAC.
 3. J3: EXPIRED -> TOKEN_EXPIRED, SLOT_TAKEN -> MATCH_FULL, CONTENT_MISMATCH -> CONTENT_HASH, every other failure ->
    TOKEN_INVALID.
-4. J4: a token is burnt (`commit`) only once its player is seated (`test_server_session_token.gd`).
+4. J4 (R0 A-194): a nonce is unseen, pending or burnt, and a seat's credential is retired when its successor is
+   confirmed. `commit` (at seating) makes it pending: `check` still returns OK, so a HELLO with it takes over the seat it
+   holds (a WELCOME lost with its link locks nobody out). The first LOADED (`confirm` / `burn`) or LEAVE(QUIT) burns it,
+   whichever credential that link came in by; a burnt nonce is REPLAYED. Expiry is checked on every HELLO; nothing
+   extends it (`test_server_session_token.gd`, `test_first_join.gd`).
 5. J5: no usable CURRENT key means nothing verifies, and `ServerMain` does not start (`server/MODULE.md` S10).
 6. J6: a refused token is logged by its `Outcome` name only, never token or key bytes.
 
