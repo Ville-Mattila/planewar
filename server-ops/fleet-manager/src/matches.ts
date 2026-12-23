@@ -1,7 +1,8 @@
 // The match endpoints after allocation (04 s9.3, s9.4): heartbeat, result, abort, report, the liveness sweep, the retention
-// prune and the kill of processes orphaned by a restart. A change of state and its outbox row commit together.
+// prune. A change of state and its outbox row commit together.
 import { createHash } from "node:crypto";
 import { cancel, enqueue } from "./forwarder.ts";
+import { killSlot } from "./reap.ts";
 import { ABORT, HEARTBEAT, NO_WINNER, REPORT, RESULT, resultHash } from "./requests.ts";
 import { schemaErrors, type Schema } from "./schema.ts";
 import { HEARTBEAT_LOST_MS, HOST_LOST_MS, atomically, type MatchRow, type Reply, type Service } from "./service.ts";
@@ -52,24 +53,6 @@ function prune(svc: Service): void {
     svc.db.prepare(`DELETE FROM report_keys WHERE match_id IN (${old})`).run(cutoff);
     svc.db.prepare(`DELETE FROM matches WHERE status IN ${FINISHED} AND finished_ms < ?`).run(cutoff);
   });
-}
-
-const reaping = new WeakSet<Service>();
-
-/** Kills the processes of allocations whose ACK a restart lost; retried until the agent takes it. */
-export async function reap(svc: Service): Promise<void> {
-  if (reaping.has(svc)) return;
-  reaping.add(svc);
-  try {
-    const rows = svc.db.prepare("SELECT * FROM matches WHERE status = 'ORPHANED'").all() as unknown as MatchRow[];
-    for (const m of rows) {
-      const host = svc.cfg.hosts.get(m.host);
-      if (host && !await svc.relay.kill(host, m.slot, m.token_hash)) continue;
-      svc.db.prepare("UPDATE matches SET status = 'FAILED' WHERE match_id = ? AND status = 'ORPHANED'").run(m.match_id);
-    }
-  } finally {
-    reaping.delete(svc);
-  }
 }
 
 export function heartbeat(svc: Service, m: MatchRow, body: any): Reply {
@@ -144,10 +127,12 @@ export async function abort(svc: Service, m: MatchRow, body: any, by: "process" 
   atomically(svc.db, () => {
     setStatus(svc, m, "ABORTED", by);
     enqueue(svc, `aborted:${m.match_id}`, "match_aborted", { match_id: m.match_id, reason });
+    if (by === "admin") {
+      svc.db.prepare("UPDATE slots SET suspect = 1 WHERE host = ? AND token_hash = ?").run(m.host, m.token_hash);
+    }
   });
   svc.log("match_aborted", { match_id: m.match_id, by, reason });
-  const host = svc.cfg.hosts.get(m.host);
-  if (by === "admin" && host) await svc.relay.kill(host, m.slot, m.token_hash);
+  if (by === "admin") await killSlot(svc, m.host, m.slot, m.token_hash); // reap retries an undelivered one
   return { status: 204 };
 }
 

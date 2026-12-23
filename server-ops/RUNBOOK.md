@@ -46,7 +46,7 @@ One FleetManager signs for one region's keys (v1: `eu-central`).
 | Is it up | `GET /v1/health` -> `{ok, warm_total, playing_total}` |
 | Pool state | `GET /v1/fleet` (admin token) |
 | Drain before a deploy | `POST /v1/hosts/<host>/drain` `{"grace_s":2400}`; wait for `playing` 0; then `/undrain` |
-| Void a match | `POST /v1/matches/<id>/abort` `{"reason":4}` (admin token): no result is accepted, the process is killed |
+| Void a match | `POST /v1/matches/<id>/abort` `{"reason":4}` (admin token): no result is accepted, the process is killed (retried) |
 | Key rotation (24 h, 04 s11.1) | set CURRENT to the new key and PREVIOUS to the old one on every game host first, then on FleetManager; restart |
 | Dead letters | `sqlite3 $FM_DB_PATH "SELECT key, rpc, attempts, gave_up FROM dead_letter"`; a `gave_up` row is kept but not retried: set `gave_up = 0, created_ms = <now ms>` to retry |
 
@@ -54,8 +54,13 @@ Forwarding: 5 attempts (1, 2, 4, 8 s), then dead letter, one try a minute for 7 
 must dedupe `match_result` and `match_aborted` on `match_id` and `report_submit` on `report_id`; a `match_result` after a
 `match_aborted` wins (a spooled result). A match is `CRASHED` after 15 s without a heartbeat, a host that stops registering is not
 allocated after 30 s and loses its matches after 60 s. A restart keeps state, gives live matches and hosts a new window
-before the sweep acts, allocates to a host only after it registers again, and kills (through the relay, retried) the
+before the sweep acts, allocates to a host only after it registers again, and kills the
 process of an allocation whose ACK was lost. Every state change commits with its outbox row or not at all.
+
+A slot whose process is neither free nor running is not allocated to, and its kill is retried through the relay (1 s
+doubling to 60 s) until the agent answers 2xx or a register no longer lists the process: a failed ACK, an operator's
+abort, a lost ACK, and a process still listed 10 minutes after its match ended. One failed allocation spends at most 2
+slots, and only 1 on a host whose relay does not take the kill.
 
 Metrics (loopback): `fm_warm`, `fm_playing`, `fm_allocations_total{result}`, `fm_allocation_latency_ms_*`,
 `fm_results_pending`, `fm_dead_letter`, `fm_hosts_up`. Logs are JSON lines on stdout (no tokens, names or bodies).

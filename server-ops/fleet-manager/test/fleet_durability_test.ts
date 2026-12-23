@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { loadConfig } from "../src/config.ts";
 import { pump } from "../src/forwarder.ts";
 import { sha256Hex } from "../src/http.ts";
-import { reap, sweep } from "../src/matches.ts";
+import { sweep } from "../src/matches.ts";
+import { reap } from "../src/reap.ts";
 import { openDb } from "../src/service.ts";
 import { F, Rig, config, scenario, secret, uuid } from "./rig.ts";
 
@@ -130,12 +131,12 @@ test("a restart on the same file kills the unacked process and waits for a real 
   const again = openDb(path);
   const after = await new Rig(["gh1"], again, cfg, before.clock.ms + 3 * DAY * 1000).start();
   try {
-    assert.equal(status(after), "ORPHANED");
     assert.equal((await after.allocate(after.request(1))).status, 503); // silent for three days: not "up"
     after.relay.unreachable = true;
     await reap(after.svc);
     assert.equal(status(after), "ORPHANED");
     after.relay.unreachable = false;
+    after.advance(1); // the back-off
     await reap(after.svc);
     assert.deepEqual(after.relay.killed.at(-1), { host: "gh1", slot: 0 });
     assert.equal(status(after), "FAILED");
@@ -157,7 +158,7 @@ test("a restart on the same file kills the unacked process and waits for a real 
 scenario("an orphan whose process has already gone needs no kill", ["gh1"], async (rig) => {
   await allocated(rig);
   rig.svc.db.prepare("UPDATE matches SET status = 'ORPHANED'").run();
-  rig.tokens.delete("gh1:0");
+  rig.tokens.set("gh1:0", secret());
   await rig.register("gh1");
   assert.equal(status(rig), "FAILED");
 });

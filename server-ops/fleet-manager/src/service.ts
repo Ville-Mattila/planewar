@@ -29,6 +29,7 @@ export interface Service {
   metrics: Metrics;
   startedMs: number; // the sweep's grace after a restart
   registered: Set<string>; // hosts heard since this start: only they are allocated to
+  allocating: Set<string>; // match ids waiting for an ACK in this process
 }
 
 export interface Reply {
@@ -55,7 +56,8 @@ CREATE TABLE IF NOT EXISTS hosts (
   draining INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS slots (
   host TEXT NOT NULL, slot INTEGER NOT NULL, token_hash TEXT NOT NULL, state INTEGER NOT NULL,
-  suspect INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (host, slot));
+  suspect INTEGER NOT NULL DEFAULT 0, kill_attempts INTEGER NOT NULL DEFAULT 0,
+  kill_next_ms INTEGER NOT NULL DEFAULT 0, killed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (host, slot));
 CREATE TABLE IF NOT EXISTS matches (
   match_id TEXT PRIMARY KEY, host TEXT NOT NULL, slot INTEGER NOT NULL, token_hash TEXT NOT NULL,
   status TEXT NOT NULL, phase INTEGER NOT NULL DEFAULT 1, config TEXT NOT NULL, request_hash TEXT NOT NULL,
@@ -103,12 +105,8 @@ export function atomically<T>(db: DatabaseSync, fn: () => T): T {
 export function createService(cfg: Config, ports: Pick<Service, "relay" | "nakama"> & Partial<Service>): Service {
   const db = ports.db ?? openDb(cfg.dbPath);
   const now = ports.now ?? Date.now;
-  // After a restart: an allocation whose ACK was lost is void and its process is to be killed (reap), and live matches
-  // get a fresh heartbeat window.
-  atomically(db, () => {
-    db.prepare("UPDATE matches SET status = 'ORPHANED', finished_ms = ? WHERE status = 'ALLOCATING'").run(now());
-    db.prepare("UPDATE matches SET last_beat_ms = ? WHERE status = 'ALLOCATED'").run(now());
-  });
+  // After a restart live matches get a fresh heartbeat window; an allocation whose ACK was lost is reap's.
+  db.prepare("UPDATE matches SET last_beat_ms = ? WHERE status = 'ALLOCATED'").run(now());
   return {
     cfg,
     db,
@@ -118,6 +116,7 @@ export function createService(cfg: Config, ports: Pick<Service, "relay" | "nakam
     log: ports.log ?? ((event, fields) => console.log(JSON.stringify({ t: now(), event, ...fields }))),
     startedMs: now(),
     registered: new Set(),
+    allocating: new Set(),
     matchSchema: JSON.parse(readFileSync(cfg.matchSchemaPath, "utf8")),
     metrics: { allocations: { ok: 0, no_capacity: 0, rejected: 0, ack_failed: 0 }, latencySumMs: 0, latencyCount: 0 },
   };

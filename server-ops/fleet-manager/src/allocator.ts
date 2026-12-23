@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { HostConfig } from "./config.ts";
 import { crash } from "./matches.ts";
+import { killSlot } from "./reap.ts";
 import { ALLOCATE, REGISTER, UUID } from "./requests.ts";
 import { schemaErrors } from "./schema.ts";
 import { LIFETIME_S, SPECTATOR_SLOT, signJoinToken, uuidBytes } from "./join_token.ts";
@@ -33,12 +34,16 @@ function storePool(svc: Service, host: HostConfig, body: any,
   svc.db.prepare("INSERT INTO hosts (name, last_seen_ms, version, content_hash) VALUES (?, ?, ?, ?) ON CONFLICT(name) "
     + "DO UPDATE SET last_seen_ms = excluded.last_seen_ms, version = excluded.version, content_hash = excluded.content_hash")
     .run(host.name, svc.now(), body.version, body.content_hash);
-  const suspects = new Set((svc.db.prepare("SELECT token_hash FROM slots WHERE host = ? AND suspect = 1")
-    .all(host.name) as any[]).map((r) => r.token_hash));
+  // A process that is still listed keeps its suspicion and its kill bookkeeping; a new one starts clean.
+  const known = new Map((svc.db.prepare("SELECT * FROM slots WHERE host = ?").all(host.name) as any[])
+    .map((r) => [r.token_hash, r]));
   svc.db.prepare("DELETE FROM slots WHERE host = ?").run(host.name);
-  const insert = svc.db.prepare("INSERT INTO slots (host, slot, token_hash, state, suspect) VALUES (?, ?, ?, ?, ?)");
+  const insert = svc.db.prepare("INSERT INTO slots (host, slot, token_hash, state, suspect, kill_attempts, kill_next_ms, "
+    + "killed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
   for (const p of pool) {
-    insert.run(host.name, p.slot, p.process_token_hash, p.state, suspects.has(p.process_token_hash) ? 1 : 0);
+    const k = known.get(p.process_token_hash);
+    insert.run(host.name, p.slot, p.process_token_hash, p.state, k?.suspect ?? 0, k?.kill_attempts ?? 0,
+      k?.kill_next_ms ?? 0, k?.killed ?? 0);
   }
   const here = new Set(pool.map((p) => `${p.slot}:${p.process_token_hash}`));
   const rows = svc.db.prepare("SELECT * FROM matches WHERE host = ? AND status = 'ALLOCATED'")
@@ -83,9 +88,9 @@ export function hostLoads(svc: Service): HostLoad[] {
   return out;
 }
 
-function pick(svc: Service, region: string): HostLoad | undefined {
+function pick(svc: Service, region: string, skip: Set<string>): HostLoad | undefined {
   return hostLoads(svc)
-    .filter((l) => l.host.region === region && l.up && !l.draining && l.warm.length > 0 && l.active < l.host.maxActive)
+    .filter((l) => !skip.has(l.host.name) && l.host.region === region && l.up && !l.draining && l.warm.length > 0 && l.active < l.host.maxActive)
     .sort((a, b) => a.active - b.active || (b.host.maxActive - b.active) - (a.host.maxActive - a.active)
       || a.host.name.localeCompare(b.host.name))[0];
 }
@@ -154,10 +159,21 @@ function again(svc: Service, row: MatchRow, requestHash: string): Reply {
 
 type Attempt = "no_capacity" | "ack_failed" | Reply;
 
-async function attempt(svc: Service, body: any, config: any, requestHash: string): Promise<Attempt> {
-  const load = pick(svc, body.region);
+async function attempt(svc: Service, body: any, config: any, requestHash: string,
+  unreachable: Set<string>): Promise<Attempt> {
+  const load = pick(svc, body.region, unreachable);
   if (!load) return "no_capacity";
   const { slot, token_hash } = load.warm[0];
+  svc.allocating.add(body.match_id);
+  try {
+    return await offer(svc, body, config, requestHash, load, slot, token_hash, unreachable);
+  } finally {
+    svc.allocating.delete(body.match_id); // a row still ALLOCATING from here on is reap's
+  }
+}
+
+async function offer(svc: Service, body: any, config: any, requestHash: string, load: HostLoad, slot: number,
+  token_hash: string, unreachable: Set<string>): Promise<Attempt> {
   // Written before the await: a concurrent allocate sees the slot taken and the host one busier.
   svc.db.prepare("INSERT INTO matches (match_id, host, slot, token_hash, status, config, request_hash, created_ms, "
     + "last_beat_ms) VALUES (?, ?, ?, ?, 'ALLOCATING', ?, ?, ?, ?)")
@@ -177,7 +193,8 @@ async function attempt(svc: Service, body: any, config: any, requestHash: string
   });
   if (ack === "refused") return bad(["the match process refused the config"]);
   svc.log("process_suspect", { host: load.host.name, slot });
-  await svc.relay.kill(load.host, slot, token_hash);
+  // A relay that takes neither is down: this call spends no further slot of that host.
+  if (!await killSlot(svc, load.host.name, slot, token_hash)) unreachable.add(load.host.name);
   return "ack_failed";
 }
 
@@ -195,8 +212,9 @@ export async function allocate(svc: Service, body: any): Promise<Reply> {
   const started = svc.now();
   let result: Attempt = "no_capacity";
   let failures = 0;
+  const unreachable = new Set<string>(); // with the two tries, one call spends at most 2 slots, 1 per unreachable host
   while (failures < 2) { // 04 s9.4: the second failed ACK fails the allocation
-    result = await attempt(svc, body, config, requestHash);
+    result = await attempt(svc, body, config, requestHash, unreachable);
     if (result !== "ack_failed") break;
     failures++;
     if (matchRow(svc, body.match_id)) break; // a concurrent retry or a crash took the id

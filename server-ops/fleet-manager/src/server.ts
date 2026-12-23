@@ -2,8 +2,9 @@
 import { loadConfig, type Config } from "./config.ts";
 import { pump } from "./forwarder.ts";
 import { createHttpServer } from "./http.ts";
-import { reap, sweep } from "./matches.ts";
+import { sweep } from "./matches.ts";
 import { httpNakama, httpRelay } from "./outbound.ts";
+import { reap } from "./reap.ts";
 import { createService } from "./service.ts";
 
 const TICK_MS = 1000;

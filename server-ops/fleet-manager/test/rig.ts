@@ -26,8 +26,10 @@ export class FakeRelay implements HostRelay {
     return this.answers.shift() ?? "ack";
   }
   unreachable = false;
+  dead = new Set<string>(); // confirmed kills not yet respawned
   async kill(host: HostConfig, slot: number): Promise<boolean> {
     this.killed.push({ host: host.name, slot });
+    if (!this.unreachable) this.dead.add(`${host.name}:${slot}`);
     return !this.unreachable;
   }
 }
@@ -118,6 +120,17 @@ export class Rig {
 
   allocate(body: any = F.allocate_request) {
     return this.call("POST", "/v1/allocate", this.cfg.nakamaSecret, body, { "x-nakama-request-id": "req-1" });
+  }
+
+  /** The agent replaces every killed process and registers `hosts` afresh. */
+  async respawn(...hosts: string[]): Promise<void> {
+    for (const key of this.relay.dead) this.tokens.set(key, secret());
+    this.relay.dead.clear();
+    for (const host of hosts) await this.register(host);
+  }
+
+  async warm(): Promise<number> {
+    return (await this.call("GET", "/v1/health", "")).body.warm_total;
   }
 
   /** The request fixture under another match id. */
