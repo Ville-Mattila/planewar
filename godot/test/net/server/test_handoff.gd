@@ -200,7 +200,7 @@ func test_handover_bridges_at_most_one_rtt_without_replay_or_terrain_contact() -
 	_handover_in_a_dive("rtt150", _model())
 
 
-## The same at 04 s15.1 TARGET (100 ms one way, jitter, 3 % loss, 1 % reorder).
+## The same at 04 s15.1 TARGET (100 ms RTT, jitter, 3 % loss, 1 % reorder).
 func test_handover_at_the_target_preset() -> void:
 	for seed_value: int in [11, 12, 13]:
 		_handover_in_a_dive("target/%d" % seed_value, FaultModel.preset(FaultModel.Preset.TARGET, seed_value))
