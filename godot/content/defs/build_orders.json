@@ -129,6 +129,20 @@
         {"do": "build", "def": "autocannon_turret", "near": "approach:nearest_enemy"},
         {"do": "set_replenish", "def": "harvester", "n": 6}
       ]
+    },
+    {
+      "id": "m05_marrow_dusk",
+      "status": "core",
+      "tags": [],
+      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M5: Marrow (Normal, Bulwark) with the reactive managers on and no opening book; the dusk assault of about 14:00 (t=840) as two waves on the player's start slot (the Bomber apart, so a missing one does not hold the Darts).",
+      "doctrine": null,
+      "mode": "replace",
+      "reactive": true,
+      "steps": [
+        {"do": "wave", "defs": {"dart": 4}, "target": "enemy_start", "when": "t>=840"},
+        {"do": "ping", "ping": "ATTACK_HERE", "to": "enemy_start", "when": "t>=840"},
+        {"do": "wave", "defs": {"bomber": 1}, "target": "enemy_start", "when": "t>=840"}
+      ]
     }
   ]
 }

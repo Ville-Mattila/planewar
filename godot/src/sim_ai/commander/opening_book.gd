@@ -6,7 +6,7 @@ class_name OpeningBook extends RefCounted
 ## re-issued every `presence_retry_s`); the book hands over to the reactive planner after the last step or at
 ## `book_end_s`. Compiled once (typed arrays per step); `think` allocates nothing. Run state lives in `BookRun`.
 
-enum Do { BUILD, PRODUCE, SET_REPLENISH, ORDER, RAID }
+enum Do { BUILD, PRODUCE, SET_REPLENISH, ORDER, RAID, WAVE, TASK, PING }
 enum Out { DONE, WAIT, REJECT, FAIL }
 
 const MAX_UNITS_PER_STEP: int = 25
@@ -16,6 +16,7 @@ var doctrine: StringName = &""       ## "" for a campaign script (05 s7.10)
 var mode: StringName = &"replace"    ## script books: `replace` | `prepend`
 var reactive: bool = true            ## script books: false keeps the reactive managers off
 var weight: float = 1.0              ## weighted pick among a doctrine's books
+var scripted: bool = false           ## a campaign script (has `mode`): script steps allowed, no `book_end_s` hand-over
 var n_steps: int = 0
 
 var _do: PackedByteArray = PackedByteArray()
@@ -27,6 +28,7 @@ var _when: Array[BookCondition] = []
 var _skip: Array[BookCondition] = []
 var _classes: Array[PackedInt32Array] = []
 var _text: Array[PackedStringArray] = []     ## raid: [target, with]; produce: [then_order]
+var _script: Array[ScriptStep] = []          ## WAVE / TASK / PING payload, else null
 var _paired: PackedByteArray = PackedByteArray()   ## 1: an `order` whose next step is a `when: presence` build to its site (AI-55)
 
 
@@ -39,6 +41,7 @@ static func compile(e: Dictionary, content: ContentSet, errors: Array[String]) -
 		errors.append("book without an id")
 	b.doctrine = StringName(str(e["doctrine"])) if e.get("doctrine", null) != null else &""
 	b.mode = StringName(str(e.get("mode", "replace")))
+	b.scripted = e.has("mode")
 	b.reactive = Def.flag(e.get("reactive", true))
 	b.weight = Def.num(e.get("weight", 1.0))
 	var steps_v: Variant = e.get("steps", [])
@@ -92,7 +95,7 @@ func order_kind_of(i: int) -> int:
 func think(run: BookRun, ctx: BookContext, host: BookHost, tick: int, hz: int, p: BookParams, budget: int) -> int:
 	if run.done:
 		return 0
-	if ctx.t_s >= p.book_end_s:
+	if ctx.t_s >= p.book_end_s and not scripted:
 		run.done = true
 		return 0
 	var sent: int = 0
@@ -186,6 +189,8 @@ func _act(i: int, run: BookRun, host: BookHost) -> int:
 			out = host.order(_okind[i], _classes[i], _tok[i])
 		Do.RAID:
 			out = host.raid(StringName(_text[i][0]), StringName(_text[i][1]))
+		Do.WAVE, Do.TASK, Do.PING:
+			out = host.script_step(_script[i])
 	if out == Out.DONE:
 		run.finish(BookRun.DONE)
 	return out
@@ -231,6 +236,8 @@ func _read_step(s: Dictionary, i: int, c: ContentSet, kinds: Dictionary, errors:
 	var tag: String = "%s step %d" % [id, i]
 	var what: String = str(s.get("do", ""))
 	var kind: int = ["build", "produce", "set_replenish", "order", "raid"].find(what)
+	if scripted and (what == "wave" or what == "ping" or (what == "order" and ScriptStep.needed_for_order(s))):
+		kind = Do.WAVE if what == "wave" else (Do.PING if what == "ping" else Do.TASK)
 	if kind < 0:
 		errors.append("%s: unknown step kind '%s'" % [tag, what])
 		return false
@@ -283,7 +290,12 @@ func _read_step(s: Dictionary, i: int, c: ContentSet, kinds: Dictionary, errors:
 		if text[0].is_empty():
 			errors.append("%s: raid without a target" % tag)
 			ok = false
+	var st: ScriptStep = null
+	if kind >= Do.WAVE:
+		st = ScriptStep.read(s, kind, c, kinds, tag, errors)
+		ok = st != null
 	_append(kind, def, n, okind, tok, cond, skip, classes, text)
+	_script.append(st)
 	return ok
 
 

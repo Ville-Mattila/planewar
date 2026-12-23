@@ -72,3 +72,8 @@ func hears_salvage() -> bool:
 ## thinks; true = wake `id`. Per-entity effects go to AiState only (the order completes at the next think).
 func on_salvage(_id: int, _ev: SimEvent, _st: AiState) -> bool:
 	return false
+
+
+## AI-34: binds a campaign script to bot `_slot` (the Commander brain); false for every other brain.
+func set_bot_script(_slot: int, _script_id: StringName) -> bool:
+	return false

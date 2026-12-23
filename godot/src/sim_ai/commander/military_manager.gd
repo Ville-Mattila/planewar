@@ -27,6 +27,8 @@ var st_aborts_strike: PackedInt32Array = PackedInt32Array()
 var st_musters: PackedInt32Array = PackedInt32Array()
 var st_guards: PackedInt32Array = PackedInt32Array()
 
+var reserved: PackedInt32Array = PackedInt32Array()   ## AI-34: units a campaign script holds (set before each `think`)
+
 var _sites: MapSites
 var _lock_ticks: int = 0
 var _squads: Array[Squad] = []
@@ -79,6 +81,14 @@ func squads_of(slot: int) -> Array[Squad]:
 		if q.slot == slot:
 			out.append(q)
 	return out
+
+
+## AI-34: whether `id` is a member of one of `slot`'s squads (no allocation).
+func in_squad(slot: int, id: int) -> bool:
+	for q: Squad in _squads:
+		if q.slot == slot and q.has(id):
+			return true
+	return false
 
 
 ## One think of bot `slot` on team `team` at `tier`; `handed_over`: the opening book is done (05 s7.3).
@@ -151,6 +161,7 @@ func _collect(slot: int) -> void:
 	var _a: int = _busy.resize(0)
 	var _b: int = _avoid.resize(0)
 	_sieging = false
+	_busy.append_array(reserved)
 	for q: Squad in _squads:
 		if q.slot == slot:
 			_sieging = _sieging or q.kind == Squad.Kind.SIEGE

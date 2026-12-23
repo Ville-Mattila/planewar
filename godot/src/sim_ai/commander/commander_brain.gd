@@ -7,6 +7,7 @@ class_name CommanderBrain extends AiBrain
 ## The book of a slot is picked once, by weighted draw among its doctrine's books on the driver's AI RNG. S4 state: the
 ## slots, their book ids and runs (`serialize`).
 
+const FORMAT_SCRIPT: int = 5           ## AI-34: FORMAT 4 plus the director section; written only when a script is bound
 const FORMAT: int = 4                  ## AI-27: the military section after the runs; AI-25: the economy section after it; AI-28: the governor section last (FORMAT 1-3 refused)
 
 var st_thinks: int = 0
@@ -14,6 +15,7 @@ var host: CommanderHost                ## the actions and their counters (`st_*`
 var military: MilitaryManager = null   ## AI-27: squads, raids, sieges (05 s7.6); null: the book only
 var economy: EconomyManager = null     ## AI-25: the reactive economy after the hand-over (05 s7.5); null: none
 var governor: CommandGovernor = null   ## AI-28: the command gate (05 s7.8); null: the stand-in cap per think, no rate cap
+var director: ScriptedDirector = null  ## AI-34: campaign scripts (05 s7.10); null: none
 
 var _c: ContentSet
 var _p: BookParams
@@ -27,6 +29,7 @@ var _intel: TeamIntel = null
 var _slots: PackedInt32Array = PackedInt32Array()
 var _teams: PackedInt32Array = PackedInt32Array()
 var _runs: Array[BookRun] = []
+var _no_book: OpeningBook = OpeningBook.new()   ## the doctrine run of a slot whose script replaces it (no steps)
 
 
 func _init(content: ContentSet, params: BookParams, sites: MapSites, tick_hz: int) -> void:
@@ -71,6 +74,12 @@ func set_books(books: Array[OpeningBook]) -> void:
 	_books = books
 
 
+## AI-34: binds campaign script `script_id` to bot `slot` before its first think; false without a director or for an
+## unknown id.
+func set_bot_script(slot: int, script_id: StringName) -> bool:
+	return director != null and director.bind_script(slot, script_id)
+
+
 func bind_rng(rng: Rng) -> void:
 	_rng = rng
 
@@ -96,13 +105,17 @@ func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink
 	if i < 0:
 		i = _register(slot, view)
 	var run: BookRun = _runs[i]
-	var eco: bool = economy != null and run != null and run.book.reactive
-	if run == null or (run.done and military == null and not eco) or _intel == null:
+	var script: ScriptSlot = director.slot_of(slot) if director != null else null
+	var scripted: bool = script != null and not script.run.done
+	var reactive: bool = run != null and run.book.reactive and (script == null or script.book.reactive)
+	var eco: bool = economy != null and reactive
+	var mil: bool = military != null and reactive
+	if run == null or (run.done and not scripted and not mil and not eco) or _intel == null:
 		return
 	var perc: Perception = _intel.perception(_teams[i])
 	if perc == null:
 		return
-	if not run.done or eco:
+	if not run.done or eco or scripted:
 		_planner.load_view(perc, view)
 		_planner.enemy_hint = _enemy_hint(perc, view, slot, _teams[i])
 		_planner.sun_dir = economy.sun_at(tick) if economy != null else Vector3.ZERO
@@ -110,12 +123,15 @@ func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink
 	var cap: int = governor.grant(slot, tier, tick) if governor != null else _p.cmds_per_think[clampi(tier, 0, _p.cmds_per_think.size() - 1)]
 	host.tier = tier
 	host.bind_think(view, sink, perc, slot, tick, cap, _ctx.have_done)
-	if not run.done:
+	if script != null:
+		director.think(slot, tick, view, perc, host, _ctx, cap)
+	if not run.done and (script == null or script.run.done or script.book.mode != &"prepend"):
 		var _n: int = run.book.think(run, _ctx, host, tick, _hz, _p, cap)
 	var tmap: ThreatMap = _intel.threat_map(_teams[i])
 	if eco and run.done:
 		economy.think(slot, _teams[i], tick, view, perc, tmap, host, run, _ctx, tier)
-	if military != null and tmap != null:
+	if mil and tmap != null:
+		military.reserved = script.held if script != null else PackedInt32Array()
 		military.think(slot, _teams[i], tier, tick, view, perc, tmap, host, run.done)
 
 
@@ -131,10 +147,17 @@ func debug_state(slot: int) -> Dictionary:
 func _register(slot: int, view: SimView) -> int:
 	var ps: PlayerStateView = view.player_state(slot)
 	var team: int = ps.team
-	var pick: OpeningBook = pick_book(ps.doctrine)
+	var script: ScriptSlot = director.slot_of(slot) if director != null else null
+	var pick: OpeningBook = null
+	if script == null or script.book.mode == &"prepend":
+		pick = pick_book(ps.doctrine)
+	var run: BookRun = BookRun.new(pick) if pick != null else null
+	if run == null and script != null:
+		run = BookRun.new(_no_book)
+		run.done = true
 	var _a: bool = _slots.push_back(slot)
 	var _b: bool = _teams.push_back(team)
-	_runs.append(BookRun.new(pick) if pick != null else null)
+	_runs.append(run)
 	return _slots.size() - 1
 
 
@@ -205,7 +228,8 @@ func serialize() -> PackedByteArray:
 	if _slots.is_empty():
 		return PackedByteArray()
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
-	b.put_u8(FORMAT)
+	var with_scripts: bool = director != null and director.has_scripts()
+	b.put_u8(FORMAT_SCRIPT if with_scripts else FORMAT)
 	b.put_u32(_slots.size())
 	for i: int in _slots.size():
 		b.put_32(_slots[i])
@@ -222,6 +246,10 @@ func serialize() -> PackedByteArray:
 	var gb: PackedByteArray = governor.serialize() if governor != null else PackedByteArray()
 	b.put_u32(gb.size())
 	var _g: Error = b.put_data(gb)
+	if with_scripts:
+		var sb: PackedByteArray = director.serialize()
+		b.put_u32(sb.size())
+		var _s: Error = b.put_data(sb)
 	return b.data_array
 
 
@@ -234,10 +262,13 @@ func deserialize(bytes: PackedByteArray) -> bool:
 	if bytes.is_empty():
 		var ok_e: bool = economy == null or economy.deserialize(bytes)
 		var ok_g: bool = governor == null or governor.deserialize(bytes)
+		if director != null:
+			var _d: bool = director.deserialize(bytes)
 		return (military == null or military.deserialize(bytes)) and ok_e and ok_g
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.data_array = bytes
-	if b.get_available_bytes() < 5 or b.get_u8() != FORMAT:
+	var want: int = FORMAT_SCRIPT if director != null and director.has_scripts() else FORMAT
+	if b.get_available_bytes() < 5 or b.get_u8() != want:
 		return _fail()
 	var n: int = b.get_u32()
 	for _i: int in n:
@@ -257,7 +288,7 @@ func deserialize(bytes: PackedByteArray) -> bool:
 		var _a: bool = _slots.push_back(slot)
 		var _t: bool = _teams.push_back(team)
 		_runs.append(run)
-	return _military_from(b) and _economy_from(b) and _governor_from(b)
+	return _military_from(b) and _economy_from(b) and _governor_from(b) and _director_from(b)
 
 
 # AI-27: the military section (u32 length + bytes); a brain without a manager accepts only an empty section.
@@ -291,12 +322,25 @@ func _governor_from(b: StreamPeerBuffer) -> bool:
 	if b.get_available_bytes() < 4:
 		return _fail()
 	var len_g: int = b.get_u32()
-	if b.get_available_bytes() != len_g:
+	if b.get_available_bytes() < len_g:
 		return _fail()
 	var gb: PackedByteArray = b.get_data(len_g)[1] if len_g > 0 else PackedByteArray()
 	if governor == null:
 		return len_g == 0 or _fail()
 	return governor.deserialize(gb) or _fail()
+
+
+# AI-34: the director section, last (u32 length + bytes), present only with a script bound.
+func _director_from(b: StreamPeerBuffer) -> bool:
+	if director == null or not director.has_scripts():
+		return b.get_available_bytes() == 0 or _fail()
+	if b.get_available_bytes() < 4:
+		return _fail()
+	var len_s: int = b.get_u32()
+	if b.get_available_bytes() != len_s or len_s <= 0:
+		return _fail()
+	var sb: PackedByteArray = b.get_data(len_s)[1]
+	return director.deserialize(sb) or _fail()
 
 
 # The run in `rb`: its book is the session book whose id the bytes name.
@@ -307,6 +351,9 @@ func _run_from(rb: PackedByteArray) -> BookRun:
 	h.data_array = rb
 	var _fmt: int = h.get_u8()
 	var bid: String = h.get_utf8_string()
+	if bid.is_empty():
+		var none: BookRun = BookRun.new(_no_book)
+		return none if none.deserialize(rb) else null
 	for bk: OpeningBook in _books:
 		if String(bk.id) == bid:
 			var r: BookRun = BookRun.new(bk)
@@ -324,4 +371,6 @@ func _fail() -> bool:
 		var _e: bool = economy.deserialize(PackedByteArray())
 	if governor != null:
 		var _g: bool = governor.deserialize(PackedByteArray())
+	if director != null:
+		var _d: bool = director.deserialize(PackedByteArray())
 	return false

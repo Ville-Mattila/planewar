@@ -293,6 +293,7 @@ def check_books(rep: Report, defs: dict[str, Any]) -> None:
     """05 s7.3 / R0 C2-14 / AI-24: opening books name real defs (no storage_silo, O-4) and a real doctrine, and every
     `build outpost` step is preceded by an `order move` to the same site and carries `presence` in its `when`."""
     known = {e.get("id") for stem in ENTITY_FILES for e in collection(defs.get(stem), stem)}
+    units = {e.get("id") for stem in ("ships", "ground_units") for e in collection(defs.get(stem), stem)}
     doctrines = {e.get("id") for e in collection(defs.get("doctrines"), "doctrines")}
     for n, book in enumerate(collection(defs.get("build_orders"), "build_orders")):
         where = f"godot/content/defs/build_orders.json:/build_orders/{n}"
@@ -300,6 +301,7 @@ def check_books(rep: Report, defs: dict[str, Any]) -> None:
         if doc is not None and doctrines and doc not in doctrines:
             rep.add(f"{where}/doctrine", f"unknown doctrine '{doc}'")
         steps = [s for s in book.get("steps", []) if isinstance(s, dict)]
+        check_script_keys(rep, where, book, steps, units)
         for i, st in enumerate(steps):
             ref = st.get("def")
             if ref == "storage_silo":
@@ -316,6 +318,90 @@ def check_books(rep: Report, defs: dict[str, Any]) -> None:
             prev = steps[i - 1] if i > 0 else {}
             if prev.get("do") != "order" or prev.get("kind") != "move" or prev.get("to") != st.get("near"):
                 rep.add(f"{where}/steps/{i}", "build outpost needs an order move to the same site just before it (05 s7.3)")
+
+
+SCRIPT_DOS = ("wave", "ping")
+SCRIPT_STEP_KEYS = ("defs", "route", "ping", "focus", "escort_mode", "escort_slot")
+PINGS_NAMES_FILE = "godot/content/ui/pings.json"
+
+
+def script_tags(steps: list) -> set[str]:
+    """Mission tags (`tag:<name>`) a script's steps name in `to` / `target` / `focus` / `route`."""
+    places = [p for st in steps for p in [st.get("to"), st.get("target"), st.get("focus"), *(st.get("route") or [])]]
+    return {p[4:] for p in places if isinstance(p, str) and p.startswith("tag:")}
+
+
+def check_script_keys(rep: Report, where: str, book: dict, steps: list, units: set) -> None:
+    """05 s7.10 (AI-34): an entry with `mode` is a campaign script (no doctrine, `reactive` set); only scripts use the
+    script step grammar; a wave names real unit classes."""
+    if "mode" not in book:
+        for i, st in enumerate(steps):
+            places = [st.get("to"), st.get("target")]
+            if st.get("do") in SCRIPT_DOS or any(k in st for k in SCRIPT_STEP_KEYS) or script_tags([st]) or "enemy_start" in places:
+                rep.add(f"{where}/steps/{i}", "only a campaign script (an entry with mode) may use script steps (05 s7.10)")
+        return
+    if book.get("doctrine") is not None:
+        rep.add(f"{where}/doctrine", "a campaign script has no doctrine (05 s7.10)")
+    if not isinstance(book.get("reactive"), bool):
+        rep.add(f"{where}/reactive", "a campaign script sets reactive true or false (05 s7.10)")
+    for i, st in enumerate(steps):
+        if st.get("do") == "wave":
+            for name in st.get("defs") or {}:
+                if units and name not in units:
+                    rep.add(f"{where}/steps/{i}/defs", f"unknown unit def '{name}'")
+            if not st.get("defs") or "target" not in st:
+                rep.add(f"{where}/steps/{i}", "a wave needs defs and target")
+
+
+def book_file(root: Path) -> Any:
+    """build_orders.json as parsed, None without one (its own schema run reports parse errors)."""
+    path = root / "godot/content/defs/build_orders.json"
+    return load_json(path, Report(), "build_orders.json") if path.is_file() else None
+
+
+def check_ping_names(rep: Report, root: Path) -> None:
+    """A script `ping` step names a QuickPing.Kind of content/ui/pings.json."""
+    pings = load_json(root / PINGS_NAMES_FILE, Report(), PINGS_NAMES_FILE) if (root / PINGS_NAMES_FILE).is_file() else None
+    books = book_file(root)
+    if not isinstance(books, dict) or not isinstance(pings, dict):
+        return
+    names = {p.get("name") for key, seq in pings.items() if isinstance(seq, list) for p in seq if isinstance(p, dict)}
+    for n, book in enumerate(books.get("build_orders", [])):
+        for i, st in enumerate(book.get("steps", [])):
+            if st.get("do") == "ping" and st.get("ping") not in names:
+                rep.add(f"godot/content/defs/build_orders.json:/build_orders/{n}/steps/{i}/ping", f"unknown ping '{st.get('ping')}'")
+
+
+def declared_tags(node: Any) -> set[str]:
+    """Every `tag` value under a mission's `rules.start_kit`: the entities the mission places and names."""
+    if isinstance(node, dict):
+        own = {node["tag"]} if isinstance(node.get("tag"), str) else set()
+        return own.union(*(declared_tags(v) for v in node.values())) if node else own
+    if isinstance(node, list):
+        return set().union(*(declared_tags(v) for v in node))
+    return set()
+
+
+def check_mission_scripts(rep: Report, root: Path, rel: str, mission: Any) -> None:
+    """05 s7.10 (AI-34): every `bots[].script` of a mission is a campaign script, and each tag it names is placed."""
+    if not isinstance(mission, dict):
+        return
+    books = book_file(root)
+    if not isinstance(books, dict):
+        return   # a tree without build_orders.json (partial test roots) has nothing to resolve against
+    scripts = {b.get("id"): b for b in books.get("build_orders", []) if isinstance(b, dict) and "mode" in b}
+    rules = mission.get("rules")
+    tags = declared_tags(rules.get("start_kit")) if isinstance(rules, dict) else set()
+    for n, bot in enumerate(mission.get("bots") or []):
+        sid = bot.get("script") if isinstance(bot, dict) else None
+        if sid is None:
+            continue
+        where = f"{rel}:/bots/{n}/script"
+        if sid not in scripts:
+            rep.add(where, f"unknown script '{sid}' (no build_orders.json entry with mode)")
+            continue
+        for tag in sorted(script_tags(scripts[sid].get("steps", [])) - tags):
+            rep.add(where, f"script '{sid}' names tag '{tag}', which the mission's start_kit does not place")
 
 
 def check_profiles(rep: Report, hz: float, defs: dict[str, Any]) -> None:
@@ -592,6 +678,8 @@ def run_examples(val: Validator, rep: Report, root: Path, stems: set[str]) -> No
                 validate(val, rep, f"{rel}:/{key}", {**envelope, "id": key, **body}, stem, spec.get("pointer", ""))
         else:
             validate(val, rep, rel, data, stem, spec.get("pointer", ""))
+        if stem == "mission":
+            check_mission_scripts(rep, root, rel, data)
         if stem == "map_recipe" and not spec.get("pointer"):
             check_recipe_ids(rep, rel, data)
         if stem == "ships" and isinstance(data, dict):
@@ -789,6 +877,7 @@ def check_campaign(val: Validator, rep: Report, root: Path, stems: set[str]) -> 
         data = load_json(path, rep, rel)
         if data is not None and "mission" in stems:
             validate(val, rep, rel, data, "mission")
+            check_mission_scripts(rep, root, rel, data)
 
 
 def run(root: Path) -> Report:
@@ -807,6 +896,7 @@ def run(root: Path) -> Report:
     check_ui_schema(val, rep, root, stems, VFX_PREWARM_JSON, "vfx_prewarm")
     check_icons(val, rep, root, stems)
     check_campaign(val, rep, root, stems)
+    check_ping_names(rep, root)
     run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, ALERTS_JSON, PINGS_JSON, GLYPHS_JSON, CAMERA_JSON, VFX_PREWARM_JSON, ICONS_JSON, ICON_ATLAS_JSON,
                               "godot/content/biome_ramps.json"})
     run_examples(val, rep, root, stems)

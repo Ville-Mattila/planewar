@@ -168,12 +168,16 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 	if sites == null:
 		return _fail("%s%s has no start_slots" % [dir, _MAPS_FEATURES])
 	var books: Array[OpeningBook] = []
+	var director: ScriptedDirector = ScriptedDirector.new(bp, sites, c.rules.tick_hz)
 	for bo: BuildOrderDef in c.build_orders:
 		var errs: Array[String] = []
 		var ob: OpeningBook = OpeningBook.compile(bo.raw, c, errs)
 		if ob == null:
 			return _fail("build_orders.json book %s does not compile: %s" % [bo.id, str(errs)])
-		books.append(ob)
+		if ob.scripted:
+			director.add_script(ob)   # AI-34: scripts are never drawn as a doctrine's book
+		else:
+			books.append(ob)
 	var mp: MilitaryParams = MilitaryParams.from_dict(_block(c, "military"), c, c.rules.tick_hz)
 	if mp == null:
 		return _fail("bot_profiles.json: block `military` is missing, lacks a MilitaryParams key or names an unknown def")
@@ -182,6 +186,7 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 		return _fail("bot_profiles.json: block `economy` is missing, lacks an EconomyParams key or names an unknown def")
 	var cb: CommanderBrain = CommanderBrain.new(c, bp, sites, c.rules.tick_hz)
 	cb.set_books(books)
+	cb.director = director
 	cb.set_military(MilitaryManager.new(mp, sites, bp.lock_s, c.rules.tick_hz, c.entity_index))
 	var pp: ProductionParams = ProductionParams.from_content(c)
 	if pp == null:

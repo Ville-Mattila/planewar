@@ -57,3 +57,8 @@ func raid(_target: StringName, _with: StringName) -> int:
 ## the result of the step already exists, so the book skips it (SKIPPED_HAVE). The base never says so.
 func power_full(_def_id: int) -> bool:
 	return false
+
+
+## A `wave`, `ping` or tagged `order` step of a campaign script (AI-34, 05 s7.10).
+func script_step(_step: ScriptStep) -> int:
+	return OpeningBook.Out.FAIL
