@@ -1,0 +1,358 @@
+{
+ "_doc": "TEST KEYS ONLY, never deployed. JoinToken cross-language vectors (04 s11.1; NET-27), shared by GDScript and TypeScript.",
+ "keys": {
+  "current": "c2b7dd21fc30d0c881baec83eeaede66632cfd1b1885be79127f88eb88584261",
+  "previous": "eea1330d292e17e138f19085f8e6625210aca697a9f475e9d2631f1fbd3ee9f6",
+  "other": "2bda7fb95d75f3dc49317f881e16dd0db7865615aa3f384cb1ce954a6339f90f"
+ },
+ "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+ "content_hash": "6ae8a75555209fd6c44157c0aed8016e763ff435a19cf186f76863140143ff72",
+ "issued_at": 1800000000,
+ "tokens": [
+  {
+   "name": "player",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 2,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "cdb59355f3ba293977fc0945fb85f118",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0100020102016ae800d2496b5ad2496b0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2bcdb59355f3ba293977fc0945fb85f11841636500000000000000000000000000c0b93c59df754843090e8de9410eadc6f1a66c09c8022479996a12c222b76e89",
+   "b64url": "AQACAQIBaugA0klrWtJJaw-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzorzbWTVfO6KTl3_AlF-4XxGEFjZQAAAAAAAAAAAAAAAADAuTxZ33VIQwkOjelBDq3G8aZsCcgCJHmZahLCIrduiQ"
+  },
+  {
+   "name": "previous_key",
+   "key": "previous",
+   "claims": {
+    "role": 0,
+    "slot": 3,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "a1b2c3d4-e5f6-4708-91a2-b3c4d5e6f708",
+    "nonce": "56e1bbf38f5eab6fc0df667e33b5c903",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0100030102016ae800d2496b5ad2496b0f8fad5bd9cb469fa16570867728950ea1b2c3d4e5f6470891a2b3c4d5e6f70856e1bbf38f5eab6fc0df667e33b5c903416365000000000000000000000000007b1202f149510d99704938979cc7590643b98681806e4ba85c8f3a4d2f4b1df5",
+   "b64url": "AQADAQIBaugA0klrWtJJaw-PrVvZy0afoWVwhncolQ6hssPU5fZHCJGis8TV5vcIVuG7849eq2_A32Z-M7XJA0FjZQAAAAAAAAAAAAAAAAB7EgLxSVENmXBJOJecx1kGQ7mGgYBuS6hcjzpNL0sd9Q"
+  },
+  {
+   "name": "long_name",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 4,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "4b9e39a1e715166c6ca46a5f8453c08b",
+    "display_name": "Älä Lennä Kovaa ÖÖ",
+    "display_name_decoded": "Älä Lennä Kov"
+   },
+   "hex": "0100040102016ae800d2496b5ad2496b0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2b4b9e39a1e715166c6ca46a5f8453c08bc3846cc3a4204c656e6ec3a4204b6f76126235717724e59e33ec71ee61c6b8a1124fd1fde9ccd2153329f88b965a9f38",
+   "b64url": "AQAEAQIBaugA0klrWtJJaw-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzorS545oecVFmxspGpfhFPAi8OEbMOkIExlbm7DpCBLb3YSYjVxdyTlnjPsce5hxrihEk_R_enM0hUzKfiLllqfOA"
+  },
+  {
+   "name": "spectator",
+   "key": "current",
+   "claims": {
+    "role": 1,
+    "slot": 255,
+    "team": 1,
+    "input_class": 2,
+    "flags": 8,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "929f9a342442b12741c13baeffee7078",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0101ff0102086ae800d2496b5ad2496b0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2b929f9a342442b12741c13baeffee707841636500000000000000000000000000945bea106fb5397b86116e7d2e20388d243d78929d18aa25f9f51e31629f0c65",
+   "b64url": "AQH_AQIIaugA0klrWtJJaw-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzorkp-aNCRCsSdBwTuu_-5weEFjZQAAAAAAAAAAAAAAAACUW-oQb7U5e4YRbn0uIDiNJD14kp0YqiX59R4xYp8MZQ"
+  },
+  {
+   "name": "extremes",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 7,
+    "team": 255,
+    "input_class": 255,
+    "flags": 255,
+    "content_hash16": "6ae8",
+    "issued_at": 4294967205,
+    "expires_at": 4294967295,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "5da613fe666883444491143c030f15ce",
+    "display_name": "",
+    "display_name_decoded": ""
+   },
+   "hex": "010007ffffff6ae8a5ffffffffffffff0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2b5da613fe666883444491143c030f15ce000000000000000000000000000000009ffe0dcdd0b667cd60ab4d0239fa088dec06d5f4b35fb34bf0bd307e92f35ef0",
+   "b64url": "AQAH____auil_________w-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzorXaYT_mZog0REkRQ8Aw8VzgAAAAAAAAAAAAAAAAAAAACf_g3N0LZnzWCrTQI5-giN7AbV9LNfs0vwvTB-kvNe8A"
+  },
+  {
+   "name": "expired",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 2,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1799999400,
+    "expires_at": 1799999490,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "fa64ea1e82e1206f828ab2a02917c7e9",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0100020102016ae8a8cf496b02d0496b0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2bfa64ea1e82e1206f828ab2a02917c7e941636500000000000000000000000000201d3c0f9b7b051b8ceac88a3d944670ed97f0242c40903647f2b5d8624ea8a9",
+   "b64url": "AQACAQIBauioz0lrAtBJaw-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzor-mTqHoLhIG-CirKgKRfH6UFjZQAAAAAAAAAAAAAAAAAgHTwPm3sFG4zqyIo9lEZw7ZfwJCxAkDZH8rXYYk6oqQ"
+  },
+  {
+   "name": "foreign_match",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 2,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "14634a5a60fdfe4956255c0ed204645e",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0100020102016ae800d2496b5ad2496b7c9e6679742540de944be07fc1f90ae73d6f0a101c2b4e5f9a8b7c6d5e4f3a2b14634a5a60fdfe4956255c0ed204645e416365000000000000000000000000004acdfc02775c926ba30104258174055cb47f74eb2d2ee4928b26c29cc6c13220",
+   "b64url": "AQACAQIBaugA0klrWtJJa3yeZnl0JUDelEvgf8H5Cuc9bwoQHCtOX5qLfG1eTzorFGNKWmD9_klWJVwO0gRkXkFjZQAAAAAAAAAAAAAAAABKzfwCd1ySa6MBBCWBdAVctH906y0u5JKLJsKcxsEyIA"
+  },
+  {
+   "name": "other_region",
+   "key": "other",
+   "claims": {
+    "role": 0,
+    "slot": 2,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "aac26195f95c81340a6c2f706f4e77bd",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0100020102016ae800d2496b5ad2496b0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2baac26195f95c81340a6c2f706f4e77bd4163650000000000000000000000000016ae6e2811d489779cda0fe400531ac8b8728f663d74acd934287399ada96c7f",
+   "b64url": "AQACAQIBaugA0klrWtJJaw-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzorqsJhlflcgTQKbC9wb053vUFjZQAAAAAAAAAAAAAAAAAWrm4oEdSJd5zaD-QAUxrIuHKPZj10rNk0KHOZralsfw"
+  },
+  {
+   "name": "stale_content",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 2,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "0000",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "694c79d608225a9b34525f9fabde419b",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "010002010201000000d2496b5ad2496b0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2b694c79d608225a9b34525f9fabde419b4163650000000000000000000000000087c3ad0e323e7ea91a50c82bc5b0abd993867ffbb066b673529180ce2c53ae49",
+   "b64url": "AQACAQIBAAAA0klrWtJJaw-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzoraUx51ggiWps0Ul-fq95Bm0FjZQAAAAAAAAAAAAAAAACHw60OMj5-qRpQyCvFsKvZk4Z_-7BmtnNSkYDOLFOuSQ"
+  },
+  {
+   "name": "slot_thief",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 2,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "a1b2c3d4-e5f6-4708-91a2-b3c4d5e6f708",
+    "nonce": "8cf7967d435994307983475c6117f851",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0100020102016ae800d2496b5ad2496b0f8fad5bd9cb469fa16570867728950ea1b2c3d4e5f6470891a2b3c4d5e6f7088cf7967d435994307983475c6117f8514163650000000000000000000000000082f508e8de8289d19c59b5da01c8a18652bf83adccea796654a3e6413b6b84d1",
+   "b64url": "AQACAQIBaugA0klrWtJJaw-PrVvZy0afoWVwhncolQ6hssPU5fZHCJGis8TV5vcIjPeWfUNZlDB5g0dcYRf4UUFjZQAAAAAAAAAAAAAAAACC9Qjo3oKJ0ZxZtdoByKGGUr-DrczqeWZUo-ZBO2uE0Q"
+  },
+  {
+   "name": "same_user_again",
+   "key": "current",
+   "claims": {
+    "role": 0,
+    "slot": 2,
+    "team": 1,
+    "input_class": 2,
+    "flags": 1,
+    "content_hash16": "6ae8",
+    "issued_at": 1800000000,
+    "expires_at": 1800000090,
+    "match_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "user_id": "3d6f0a10-1c2b-4e5f-9a8b-7c6d5e4f3a2b",
+    "nonce": "169c5a466920ea7d3f0613872862324a",
+    "display_name": "Ace",
+    "display_name_decoded": "Ace"
+   },
+   "hex": "0100020102016ae800d2496b5ad2496b0f8fad5bd9cb469fa16570867728950e3d6f0a101c2b4e5f9a8b7c6d5e4f3a2b169c5a466920ea7d3f0613872862324a41636500000000000000000000000000a83ac317cefec670e21e42b95605211d8985a4ae3577423886186307d97968f9",
+   "b64url": "AQACAQIBaugA0klrWtJJaw-PrVvZy0afoWVwhncolQ49bwoQHCtOX5qLfG1eTzorFpxaRmkg6n0_BhOHKGIySkFjZQAAAAAAAAAAAAAAAACoOsMXzv7GcOIeQrlWBSEdiYWkrjV3QjiGGGMH2Xlo-Q"
+  }
+ ],
+ "cases": [
+  {
+   "name": "future_issued",
+   "token": "player",
+   "now": 1799999969,
+   "result": "NOT_YET_VALID",
+   "commit": true
+  },
+  {
+   "name": "future_edge_ok",
+   "token": "player",
+   "now": 1799999970,
+   "result": "OK",
+   "commit": false
+  },
+  {
+   "name": "check_does_not_burn",
+   "token": "player",
+   "now": 1800000010,
+   "result": "OK",
+   "commit": false
+  },
+  {
+   "name": "player",
+   "token": "player",
+   "now": 1800000010,
+   "result": "OK",
+   "commit": true
+  },
+  {
+   "name": "previous_key",
+   "token": "previous_key",
+   "now": 1800000010,
+   "result": "OK",
+   "commit": true
+  },
+  {
+   "name": "long_name",
+   "token": "long_name",
+   "now": 1800000010,
+   "result": "OK",
+   "commit": true
+  },
+  {
+   "name": "spectator",
+   "token": "spectator",
+   "now": 1800000010,
+   "result": "OK",
+   "commit": true
+  },
+  {
+   "name": "replayed",
+   "token": "player",
+   "now": 1800000010,
+   "result": "REPLAYED",
+   "commit": true
+  },
+  {
+   "name": "same_user_again",
+   "token": "same_user_again",
+   "now": 1800000010,
+   "result": "OK",
+   "commit": true
+  },
+  {
+   "name": "slot_thief",
+   "token": "slot_thief",
+   "now": 1800000010,
+   "result": "SLOT_TAKEN",
+   "commit": true
+  },
+  {
+   "name": "expired",
+   "token": "expired",
+   "now": 1800000010,
+   "result": "EXPIRED",
+   "commit": true
+  },
+  {
+   "name": "skew_edge_ok",
+   "token": "expired",
+   "now": 1799999520,
+   "result": "OK",
+   "commit": false
+  },
+  {
+   "name": "skew_edge_over",
+   "token": "expired",
+   "now": 1799999521,
+   "result": "EXPIRED",
+   "commit": true
+  },
+  {
+   "name": "foreign_match",
+   "token": "foreign_match",
+   "now": 1800000010,
+   "result": "FOREIGN_MATCH",
+   "commit": true
+  },
+  {
+   "name": "other_region",
+   "token": "other_region",
+   "now": 1800000010,
+   "result": "BAD_SIGNATURE",
+   "commit": true
+  },
+  {
+   "name": "stale_content",
+   "token": "stale_content",
+   "now": 1800000010,
+   "result": "CONTENT_MISMATCH",
+   "commit": true
+  }
+ ]
+}
