@@ -55,20 +55,24 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
   the tag's mission position. Placement data (`set_tag`) is the mission's, never read from the sim.
 - SD4: a wave is exact: it goes out only when every class has its count free (one ORDER of <= 32 ids per leg; `route` legs
   MOVE, then ATTACK, queued; legs may span thinks, `BookRun.issued` = legs sent). A unit is free when own, not POSSESSED,
-  not in a squad, not held, not flying home and not under another player's order inside the lock. Undocked units first.
+  not in a squad, not held, not flying home and not under another player's order inside the lock. Undocked units first. A
+  member that dies, is possessed or takes another player's order between legs leaves the wave; the others fly on.
 - SD5: units a script ordered are `held` while alive with an order: `MilitaryManager.reserved` keeps squads off them and
   no later step takes them again.
 - SD6 (S4): `CommanderBrain.serialize` writes FORMAT 5 (FORMAT 4 plus the director section) only when a script is bound,
-  else FORMAT 4 bytes are unchanged. Scripts, assignments and tags are session configuration: bind them (and `set_tag`)
-  before `SimWorld.deserialize`; bytes naming other assignments are refused. Undrained pings are not saved.
+  else FORMAT 4 bytes are unchanged. The director section holds the slots, the mission tags (entity ids come from the
+  original spawn; a load spawns nothing) and the undrained pings. Scripts and assignments are session configuration:
+  `set_bot_script` before `SimWorld.deserialize` (no `set_tag` needed); bytes naming other assignments are refused.
 - SD7: tags are a content error in `validate_content.py`: every `bots[].script` names a script, and each `tag:` it uses is
-  a `tag` under the mission's `rules.start_kit`.
+  a `tag` under the mission's `rules.start_kit` (interim: a real mission field for placed entities is an Architect
+  question). `m05_marrow_dusk` is the only script id 02 names; the M2 and M3 scripts belong to GD-30, the M4a, M4b, M6 and
+  M8 scripts to GD-31 (script orders have no HARVEST_HERE, which the M6 convoy may need).
 
 ## Session use
 
-`AiSession.make` compiles the scripts into `director`; the bootstrap then calls `AiDriver.set_bot_script(slot, id)` (05 s1.3
-names it `set_script`, which GDScript reserves on `Object`), `director.set_tag` per placed entity, and each tick (or less
-often) `director.drain_pings` to relay as quick pings.
+`AiSession.make` compiles the scripts into `director`; the bootstrap then calls `AiDriver.set_bot_script(slot, id)` (05
+s1.3; also before a load), `director.set_tag` per entity a new match places (a load restores the tags), and each tick (or
+less often) `director.drain_pings` to relay as quick pings.
 
 ## Test entry points
 

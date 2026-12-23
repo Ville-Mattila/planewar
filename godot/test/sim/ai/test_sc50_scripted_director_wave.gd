@@ -93,6 +93,58 @@ func test_the_shipped_m05_script_runs_with_the_reactive_managers() -> void:
 	assert_int(cb.director.slot_of(2).run.cursor).override_failure_message("the wave waits for 14:00").is_equal(0)
 
 
+# SD6: a save in the middle of a wave (legs sent, members held, a tag target, a ping not yet drained) restores with
+# `set_bot_script` alone and runs on byte-identical.
+func test_a_mid_wave_save_restores_without_set_tag() -> void:
+	var c: ContentSet = Ai16Kit.content()
+	var w: SimWorld = Ai23Kit.world(52, &"cradle", true, &"vanguard", &"vanguard", true, c)
+	var d: AiDriver = _midwave_driver(w)
+	w.set_ai_hook(d)
+	d.add_bot(2, &"normal")
+	var cb: CommanderBrain = d.bot_brain() as CommanderBrain
+	var base: Vector3 = Ai23Kit.sites().slot_dir(2)
+	for k: int in 2:
+		var _id: int = IntelKit.spawn(w, &"dart", 2, 1, IntelKit.at(w, base, 100.0 + 80.0 * float(k), 100.0, 250.0))
+	cb.director.set_tag(&"relay", 0, Ai23Kit.sites().slot_dir(0))
+	var slot: ScriptSlot = cb.director.slot_of(2)
+	for _t: int in 3 * HZ:
+		if slot.run.issued > 0:
+			break
+		w.step()
+		var _e: Array[SimEvent] = w.drain_events()
+	assert_int(slot.run.issued).is_greater(0)
+	assert_int(slot.wave.size()).is_equal(2)
+	var bytes: PackedByteArray = w.serialize()
+	var d2: AiDriver = _midwave_driver(w)
+	var w2: SimWorld = SimWorld.deserialize(bytes, c, d2)
+	assert_object(w2).is_not_null()
+	assert_bool(w2.serialize() == bytes).is_true()
+	for k: int in 300:
+		w.step()
+		w2.step()
+		var _x: Array[SimEvent] = w.drain_events()
+		var _y: Array[SimEvent] = w2.drain_events()
+		if w2.serialize() != w.serialize():
+			assert_int(k).override_failure_message("diverges at +%d" % k).is_equal(-1)
+			break
+	var cb2: CommanderBrain = d2.bot_brain() as CommanderBrain
+	assert_int(cb2.director.slot_of(2).run.outcome[1]).is_equal(BookRun.DONE)
+	assert_int(cb2.director.drain_pings().size()).is_equal(1)
+	assert_int(cb.director.drain_pings().size()).is_equal(1)
+
+
+# A shipped driver with a ping then a three-leg wave script bound to slot 2 (session configuration only).
+func _midwave_driver(w: SimWorld) -> AiDriver:
+	var c: ContentSet = Ai16Kit.content()
+	c.build_orders.append(BuildOrderDef.from_dict({"id": "sc50_midwave", "status": "core", "tags": [], "mode": "replace",
+			"reactive": false, "steps": [{"do": "ping", "ping": "ATTACK_HERE", "to": "tag:relay"},
+			{"do": "wave", "defs": {"dart": 2}, "target": "tag:relay", "route": ["core", "contested_field", "tag:relay"]}]}))
+	var d: AiDriver = AiSession.make(c, w.terrain(), "res://content/maps/cradle", Rng.new(52), PackedInt32Array([0, 1]))
+	c.build_orders.pop_back()
+	var _ok: bool = d.set_bot_script(2, &"sc50_midwave")
+	return d
+
+
 # Every member carries the one ATTACK at the tag's mission point (no entity id: the tag places nothing the team sees).
 func _check_wave(w: SimWorld, darts: PackedInt32Array, slot: int, relay: Vector3) -> void:
 	for id: int in darts:

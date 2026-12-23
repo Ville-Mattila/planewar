@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## AI-34 contract (05 s7.10; commander/scripts/MODULE.md): the script grammar (`ScriptPlace`, `ScriptStep`,
+## AI-34 contract (05 s7.10; commander/scripted/MODULE.md): the script grammar (`ScriptPlace`, `ScriptStep`,
 ## `OpeningBook.compile`), `ScriptedDirector` on a real world (wave composition and route legs, tags, orders, pings,
 ## replace / prepend / reactive, the tier cap) and the S4 bytes (`CommanderBrain` FORMAT 5).
 
@@ -118,6 +118,26 @@ func test_a_route_is_flown_as_queued_legs_over_the_cap() -> void:
 	assert_int(cb.host.st_accepted).is_equal(3)
 	var head: OrderSpec = w.view().order_head(r["darts"][0])
 	assert_int(head.kind).is_equal(OrderSpec.Kind.MOVE)
+
+
+func test_a_member_possessed_between_legs_leaves_the_wave() -> void:
+	var r: Dictionary = _rig(_compile([_wave(2, "t>=1", {"route": ["contested_field", "core", "contested_field"]})]), 2)
+	var cb: CommanderBrain = r["cb"]
+	var w: SimWorld = r["w"]
+	w.add_player(3, 1, &"vanguard", PlayerTable.KIND_HUMAN)
+	var run: BookRun = cb.director.slot_of(SLOT).run
+	for _t: int in 3 * HZ:
+		if run.issued > 0:
+			break
+		w.step()
+		var _e: Array[SimEvent] = w.drain_events()
+	assert_int(run.issued).override_failure_message("the legs do not span thinks").is_between(1, 3)
+	assert_int(w.apply_command(Command.possess(3, r["darts"][0])).code).is_equal(CommandResult.Code.ACCEPTED)
+	_run(r, 3.0)
+	assert_int(run.outcome[0]).is_equal(BookRun.DONE)
+	assert_int(cb.host.st_accepted).is_equal(4)
+	assert_int(cb.host.st_gated[CommandGovernor.Verdict.LOCKED]).is_equal(0)
+	assert_int(cb.host.st_cmds).is_equal(4)
 
 
 func test_tagged_orders_target_only_what_the_team_knows_and_pings_drain() -> void:
