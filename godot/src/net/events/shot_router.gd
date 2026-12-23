@@ -1,7 +1,8 @@
 class_name ShotRouter extends RefCounted
 ## Per-client PROJECTILE_BATCH assembly (R0 C2-35): only shots whose shooter is in the client's roster are sent,
 ## each batch goes out on the tick it was fired and once more on the next tick (loss tolerance; the client dedupes
-## by (shooter, seed, tick), `ShotTracker`; `EventAudience.resend_shots` false drops the second send). Packets split at COUNT_MAX items so none exceeds 1,200 B.
+## by (shooter, seed, tick), `ShotTracker`). Packets split at COUNT_MAX items so none exceeds 1,200 B.
+## `EventAudience.resend_shots` false drops the second send.
 
 var _refs: PackedInt32Array = PackedInt32Array()
 

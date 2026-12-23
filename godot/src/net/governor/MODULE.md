@@ -38,10 +38,21 @@ func reset() -> void                                   # level, window, RTT base
 - Rate = payload bytes of the last 30 ticks (`TransportStats.bytes_out`, every channel; no IP / ENet / TLS overhead; 1 KB = 1,000 B).
 - Drop: every 1 s window of a 2 s span is over the threshold (31 consecutive over windows). Above 32,000 B/s:
   REDUCED; above 40,000 B/s: CRITICAL. A steady overload trips at most 2 s after it starts.
-- Recover: every 1 s window of a 5 s span is under 24,000 B/s (121 consecutive under windows), straight to NORMAL.
-  Between 24,000 and 32,000 B/s the level holds.
+- Recover: the 1 s rate has read under 24,000 B/s for 5 s (150 consecutive under windows), straight to NORMAL.
+  Unlike the drop (an upper bound, so its span includes the window fill), this is a lower bound. Between 24,000 and 32,000 B/s the level holds.
 - WebSocket: RTT more than 400 ms above the lowest sample, or `WebSocketTransport.is_congested`, raises to at
-  least REDUCED at once and blocks recovery while it lasts.
+  least REDUCED at once and blocks recovery while it lasts. `rtt_ms` is a 1/4-weight average sampled every 10 s, so
+  the RTT rule reacts slowly; `is_congested` is what acts at once.
+
+## Wiring (server lane)
+
+One `RateGovernor` per `ServerPeer`.
+- `governor.apply(p.interest, p.audience)` goes before the join gate at the top of `ServerFeed._assign`, not just before
+  `interest.assign`: the gate reads `cl.c_period`, and a period changed between the gate and `assign` can put the join
+  KEYFRAME on a non-C tick (server S4).
+- `governor.observe(p.link.transport, p.link.conn)` runs once per `ServerSession.tick()` after `_feed`, also on ticks
+  where the world did not advance, and is the only `stats()` reader of that conn.
+- The server logs level changes and exports `level` as `pw_governor_level` (04 s14).
 
 ## Invariants
 

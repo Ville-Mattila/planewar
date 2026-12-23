@@ -76,7 +76,7 @@ func test_recovers_after_five_seconds_under_budget() -> void:
 	var g: RateGovernor = RateGovernor.new()
 	var _a: int = _run(g, 36000, 4 * HZ)
 	var at: int = _run(g, 20000, 8 * HZ, RateGovernor.Level.NORMAL)
-	assert_int(at).is_between(4 * HZ, 5 * HZ)
+	assert_int(at).is_between(5 * HZ, 6 * HZ)
 	assert_int(g.level).is_equal(RateGovernor.Level.NORMAL)
 	assert_int(g.reduced_ticks).is_greater(0)
 
@@ -149,6 +149,17 @@ func test_apply_sets_and_restores_the_knobs() -> void:
 	assert_bool(aud.resend_shots).is_true()
 	assert_int(g.rate_bps()).is_equal(0)
 	assert_int(g.drops).is_equal(0)
+
+
+func test_two_governors_are_independent() -> void:
+	var busy: RateGovernor = RateGovernor.new()
+	var idle: RateGovernor = RateGovernor.new()
+	for i: int in 4 * HZ:
+		var _a: int = busy.account(1200)
+		var _b: int = idle.account(100)
+	assert_int(busy.level).is_equal(RateGovernor.Level.REDUCED)
+	assert_int(idle.level).is_equal(RateGovernor.Level.NORMAL)
+	assert_int(idle.rate_bps()).is_equal(3000)
 
 
 func test_shot_router_resend_off_sends_only_this_tick() -> void:

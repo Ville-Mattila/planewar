@@ -2,7 +2,7 @@ class_name RateGovernor extends RefCounted
 ## Per-client bandwidth governor (04 s4.2; NET-09). The server calls observe() (or account()) once per tick, after
 ## sending, and apply() before the next Interest.assign. The rate is the bytes of the last 30 ticks. The level rises
 ## when every 1 s window of a 2 s span is over 32 KB/s (REDUCED) or 40 KB/s (CRITICAL), or at once on a backlogged
-## WebSocket; it returns to NORMAL when every 1 s window of a 5 s span is under 24 KB/s. A burst inside one tick
+## WebSocket; it returns to NORMAL after the 1 s rate has read under 24 KB/s for 5 s (150 ticks). A burst inside one tick
 ## lies in at most 30 windows, so a single KEYFRAME never trips it.
 
 enum Level { NORMAL, REDUCED, CRITICAL }            # append-only
@@ -19,7 +19,7 @@ const B_PERIOD_REDUCED: int = 3                     # 10 Hz
 const C_PERIOD_REDUCED: int = 30                    # 1 Hz
 const A_CAP_CRITICAL: int = 24
 const _DROP_WINDOWS: int = DROP_SPAN_TICKS - WINDOW_TICKS + 1         # consecutive windows covering the span
-const _RECOVER_WINDOWS: int = RECOVER_SPAN_TICKS - WINDOW_TICKS + 1
+const _RECOVER_WINDOWS: int = RECOVER_SPAN_TICKS                       # a lower bound: 5 s of under-budget readings
 
 var level: int = Level.NORMAL
 var peak_level: int = Level.NORMAL

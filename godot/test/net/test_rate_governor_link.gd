@@ -81,7 +81,7 @@ func test_overload_drops_b_to_10_hz_and_recovers() -> void:
 	assert_int(reduced_at - OVERLOAD_AT).is_between(1, 2 * HZ)
 	assert_int(b_ticks.slice(OVERLOAD_AT - HZ, OVERLOAD_AT).count(1)).is_equal(15)
 	assert_int(b_ticks.slice(reduced_at + 1, reduced_at + 1 + HZ).count(1)).is_equal(10)
-	assert_int(normal_at - OVERLOAD_END).is_between(4 * HZ, 5 * HZ)
+	assert_int(normal_at - OVERLOAD_END).is_between(5 * HZ, 6 * HZ)
 	assert_int(b_ticks.slice(END - HZ, END).count(1)).is_equal(15)
 	assert_int(g.peak_level).is_equal(RateGovernor.Level.REDUCED)
 	assert_int(g.drops).is_equal(1)
