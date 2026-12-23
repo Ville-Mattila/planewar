@@ -136,6 +136,13 @@ func send(conn: int, channel: int, bytes: PackedByteArray, _reliable: bool) -> v
 	c.out.push(channel, bytes)
 
 
+## A link that dies without the peer hearing of it (a network switch): this endpoint forgets its connections; the
+## server keeps its side until it times out or closes it.
+func sever() -> void:
+	_conns.clear()
+	_closed_events.clear()
+
+
 func close(conn: int, _reason: int) -> void:
 	var c: _Conn = _conns.get(conn)
 	if c == null:

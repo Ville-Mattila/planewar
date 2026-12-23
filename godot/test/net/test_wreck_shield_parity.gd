@@ -161,7 +161,7 @@ func test_the_server_session_path_replicates_a_partial_charge() -> void:
 	var rig: ServerRig = ServerRig.new(w, WorldTestKit.content())
 	var cs: ClientSession = rig.add_client(0, 0)
 	assert_int(rig.join_all()).is_less(20)
-	rig.clients[0].send_command(Command.possess(rig.slots[0], ship))
+	var _seq: int = rig.clients[0].send_command(Command.possess(rig.slots[0], ship))
 	rig.step(30)
 	var after: float = w.view().shield01(pid)                                  # the dome recharges while the rig runs
 	var v: NetSimView = cs.view()

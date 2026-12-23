@@ -44,6 +44,10 @@ func allocate(p_config: MatchConfig) -> bool:
 	if terrain_hash.length() == Protocol.HASH_BYTES * 2:
 		session.map_hash = terrain_hash.hex_decode()
 	session.limits.load_timeout_ms = roundi(config.load_timeout_s * 1000.0)
+	session.reconnect.grace_ticks = mini(roundi(config.reconnect_grace_s * float(_content.rules.tick_hz)), 0xFFFF)
+	var adjutant: Adjutant = session.ai().adjutant()
+	if adjutant != null:                        # PLAYER_STATUS and the caretaker read one grace time (05 s9)
+		adjutant.prm.grace_ticks = session.reconnect.grace_ticks
 	var v: ProtocolValidator = session.validator()
 	v.adjutant_policy = config.adjutant_policy
 	v.ranked = config.ranked
