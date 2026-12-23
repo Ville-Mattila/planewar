@@ -112,6 +112,7 @@ jobs:
         if: always()
         run: tools/netem.sh clear
 
+  perf-pinned:
     name: perf on the pinned runner (TA-42)
     # Skipped until TA-42 registers a runner with the labels below and sets repository variable PERF_RUNNER=true.
     if: vars.PERF_RUNNER == 'true' && (github.event_name != 'schedule' || github.event.schedule == '17 2 * * *')
