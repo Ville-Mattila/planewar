@@ -19,6 +19,7 @@ var _team: PackedInt32Array = PackedInt32Array()
 var _tag: PackedStringArray = PackedStringArray()
 var _last_reason: PackedInt32Array = PackedInt32Array()
 var _count: int = 0
+var entity_revision: int = 0                ## bumped when an entry below ENTITY_SLOTS is added, removed or cleared (NET-39)
 
 
 ## Roster index of sim slot `slot`, or -1 for a slot no roster can hold (1,536-4,095, >= 6,144, negative).
@@ -57,6 +58,8 @@ func add(slot: int, generation: int, def_id: int, owner: int, team: int, tag: St
 	if _present[slot] == 0:
 		_present[slot] = 1
 		_count += 1
+	if slot < ENTITY_SLOTS:
+		entity_revision += 1
 	_gen[slot] = generation & 0xFFFF
 	_def[slot] = def_id & 0xFFFF
 	_owner[slot] = owner & 0xFF
@@ -72,6 +75,8 @@ func remove(slot: int, reason: int) -> bool:
 		return false
 	_present[slot] = 0
 	_count -= 1
+	if slot < ENTITY_SLOTS:
+		entity_revision += 1
 	_last_reason[slot] = reason
 	_tag[slot] = ""
 	return true
@@ -116,6 +121,7 @@ func clear() -> void:
 	_present.fill(0)
 	_last_reason.fill(NEVER)
 	_count = 0
+	entity_revision += 1
 
 
 ## Order-stable FNV-1a over present entries; equal rosters hash equal (determinism tests).

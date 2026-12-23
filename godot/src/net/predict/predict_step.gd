@@ -5,8 +5,8 @@ class_name PredictStep extends RefCounted
 ## when the assist acted) and `Kinematics.step_ship` with the caller's `rate_mult` (R0 A-178). No fuel burn-out (the
 ## pilot block's empty tank zeroes thrust, 04 s5.2), no collisions, no damage. Parameters come from the same
 ## `ContentSet` the server loads: the owner's doctrine-resolved ShipDef (`set_doctrine`), `BridgeParams.table` for the
-## landing law, `economy.salvage_hook_m`. Pads and wrecks are read from the sampled `NetSimView`; a pad's queue is not
-## replicated (NET-39), so `busy` means "another ship is docked on it". The pad pose is the server's exact one, recovered
+## landing law, `economy.salvage_hook_m`. Pads and wrecks are read from the sampled `NetSimView`; `busy` is the
+## server's rule over TEAM_DETAIL's pad occupant and queue head (NET-39). The pad pose is the server's exact one, recovered
 ## from the wire position by `PadPose` (cached per pad id). No allocation on a tick without DOCK held.
 
 const PHASE_TRANSITION: int = 4             ## LandingController.Phase.TRANSITION (pinned by test_predict_parts.gd)
@@ -202,7 +202,7 @@ func _pick_pad(st: ShipState) -> bool:
 	_pad.n = _pad.p.normalized()                # Build.stamp: up = pos.normalized() exactly
 	_pad.radius_m = pad_radius(view.def_id(pad))
 	_pad.valid = true
-	_pad.busy = _occupied()
+	_pad.busy = _busy(pad)
 	_pad.threat = false
 	return true
 
@@ -251,7 +251,16 @@ func pad_radius(d: int) -> float:
 	return sd.pad_radius_m if sd.pads > 0 else 0.0
 
 
-# Another ship DOCKED inside the pad's radius (the pad's occupant; queue heads are NET-39's).
+# The server's rule (AutoDock._pick_pad): another ship is the occupant or heads the queue (TEAM_DETAIL pads). A ship seen
+# DOCKED inside the pad's radius counts too: it is the occupant before the next TEAM_DETAIL says so.
+func _busy(pad: int) -> bool:
+	var occ: int = view.pad_occupant(pad)
+	var queue: PackedInt32Array = view.pad_queue(pad)
+	var head: int = queue[0] if not queue.is_empty() else 0
+	return (occ != 0 and occ != own) or (head != 0 and head != own) or _occupied()
+
+
+# Another ship DOCKED inside the pad's radius (the pad's occupant as the sampled frames show it).
 func _occupied() -> bool:
 	var c: Vector3 = _pad.p
 	var r: float = _pad.radius_m

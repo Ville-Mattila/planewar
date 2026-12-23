@@ -242,11 +242,13 @@ func test_replicable_part_of_exempt_clauses() -> void:
 	assert_int(v.team_flags(0) & TeamStateView.CORE_SHIELD_UP).is_equal(TeamStateView.CORE_SHIELD_UP)   # GD-38 via 0x85
 	assert_int(v.team_flags(0)).is_equal(s.world.view().team_state(0).flags)
 	assert_int(v.team_flags(1)).is_equal(0)
-	# unknown: per field (NetUnknown); unknown(id) = any field, true for every entity while some accessor has no wire
-	assert_bool(v.unknown(s.a)).is_true()
+	# unknown(id) covers the carried accessors only (R0 B.23 A-117); field_unknown is per field
+	assert_bool(v.unknown(s.a)).is_false()                                    # the own possessed unit
+	assert_bool(v.unknown(s.c)).is_false()                                    # an own-team tier-A ship
+	assert_bool(v.unknown(s.b)).is_true()                                     # another team's entity after TEAM_DETAIL
 	for f: StringName in [&"fuel01", &"ammo", &"boost_state", &"boost_cooldown01", &"basis", &"vel", &"ai_tag", &"radius", &"hp01", &"possessor"]:
 		assert_bool(v.field_unknown(s.a, f)).override_failure_message("a %s" % f).is_false()   # own possessed unit
-	for f: StringName in [&"overlay", &"cargo", &"cargo_kind", &"link", &"order_issuer", &"supply01", &"team_owed"]:
+	for f: StringName in [&"overlay", &"cargo", &"cargo_kind", &"team_owed", &"flags", &"landing_grade_last"]:
 		assert_bool(v.field_unknown(s.a, f)).override_failure_message("a %s" % f).is_true()    # exempt as not received
 	assert_bool(NetUnknown.NEVER.has("team_owed")).is_true()                 # GD-57 / A-169: not replicated, a Commander runs where the sim is (04 s3.7)
 	assert_vector(v.team_owed(0)).is_equal(Vector2.ZERO)

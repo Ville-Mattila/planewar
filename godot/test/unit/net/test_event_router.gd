@@ -189,3 +189,46 @@ func test_routing_is_deterministic() -> void:
 	EventRouter.new().route(7, evs, a1)
 	EventRouter.new().route(7, evs, a2)
 	assert_array(r1.aud.outbox[0]).is_equal(r2.aud.outbox[0])
+
+
+## The `AlertKind`s whose subject is an entity, or that nothing emits yet (masked: the safe default).
+const ENTITY_SUBJECT: Array[AlertKind.Kind] = [
+	AlertKind.Kind.CORE_UNDER_ATTACK, AlertKind.Kind.CORE_EXPOSURE_WARNING, AlertKind.Kind.CORE_EXPOSURE,
+	AlertKind.Kind.BASE_UNDER_ATTACK, AlertKind.Kind.STRUCTURE_LOST, AlertKind.Kind.BOMBERS_DETECTED,
+	AlertKind.Kind.HANDOVER_REQUEST, AlertKind.Kind.HARVESTER_ATTACKED, AlertKind.Kind.UNIT_LOST, AlertKind.Kind.ICE_LOW,
+	AlertKind.Kind.POLE_CONTESTED, AlertKind.Kind.TEAMMATE_PING, AlertKind.Kind.BUILD_DONE,
+	AlertKind.Kind.PRODUCTION_BLOCKED_CAP, AlertKind.Kind.FACTORY_IDLE, AlertKind.Kind.PENDING_ORDER,
+	AlertKind.Kind.LINK_WEAK, AlertKind.Kind.ORDER_OVERRIDDEN, AlertKind.Kind.TOWER_OFFLINE,
+	AlertKind.Kind.WAITING_FOR_ICE, AlertKind.Kind.WAITING_FOR_ORE, AlertKind.Kind.RELAY_CONTESTED,
+	AlertKind.Kind.RELAY_CAPTURED, AlertKind.Kind.CORE_SHIELD_DOWN, AlertKind.Kind.SPEND_LOCKED,
+	AlertKind.Kind.METEOR_WARN, AlertKind.Kind.DUSK_WARN, AlertKind.Kind.SUPPLY_AWAY, AlertKind.Kind.WING_STATE,
+]
+
+
+func _alert(kind: AlertKind.Kind, subject: int) -> int:
+	_rig.aud.outbox.clear()
+	var out: Array[WireEvent] = _route([EventRig.ev(SimEvent.Kind.ALERT, kind, subject, 0.0, 0, PackedByteArray([2]), _rig.site)])
+	assert_int(out.size()).is_equal(1)
+	assert_int(out[0].v[0]).is_equal(kind)
+	return out[0].v[1]
+
+
+## AI-29: a def id, a team or a pool bit is not an entity reference and arrives as sent. None of these slots is in the
+## roster, so as a reference each would be masked.
+func test_a_raw_alert_subject_arrives_as_sent() -> void:
+	assert_int(_alert(AlertKind.Kind.ADJUTANT, 37)).is_equal(37)      # def id
+	assert_int(_alert(AlertKind.Kind.LOW_POWER, 0)).is_equal(0)       # team
+	assert_int(_alert(AlertKind.Kind.STORAGE_FULL, 2)).is_equal(2)    # pool bit: 1 Ore, 2 Ice
+
+
+func test_an_entity_alert_subject_outside_the_roster_stays_masked() -> void:
+	for kind: AlertKind.Kind in ENTITY_SUBJECT:
+		assert_int(_alert(kind, _enemy())).override_failure_message(AlertKind.Kind.find_key(kind)).is_equal(EventCodec.NONE_REF)
+
+
+## A new `AlertKind` fails here until it is put in `EventRouter.ALERT_RAW_SUBJECT` or `ENTITY_SUBJECT`.
+func test_every_alert_kind_is_classified() -> void:
+	for kind: int in AlertKind.Kind.values():
+		var n: int = int(EventRouter.ALERT_RAW_SUBJECT.has(kind)) + int(ENTITY_SUBJECT.has(kind))
+		assert_int(n).override_failure_message("classify %s" % AlertKind.Kind.find_key(kind)).is_equal(1)
+	assert_int(EventRouter.ALERT_RAW_SUBJECT.size() + ENTITY_SUBJECT.size()).is_equal(AlertKind.Kind.size())

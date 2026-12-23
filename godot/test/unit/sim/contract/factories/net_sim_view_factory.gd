@@ -1,7 +1,7 @@
 class_name NetSimViewFactory extends SimViewFactory
 ## NetSimView (NET-17) under the shared contract: the scene's world is served by NetViewRig (a test-side server) to a
 ## ClientSession of player slot 0 / team 0 over LocalTransport (HELLO, WELCOME, LOADED, ENTITY_META, POSSESSED,
-## TEAM_STATE, the FULL SNAPSHOT with the pilot block), and the client's view is sampled at the world's tick. The
+## TEAM_STATE, TEAM_DETAIL(FULL), the FULL SNAPSHOT with the pilot block), and the client's view is sampled at the world's tick. The
 ## world is first moved onto the wire lattice (NetViewRig.snap_world: pos / vel / orientation round trips) so decoded
 ## values compare exactly; the quantisation error itself is net's N7 (test_codec_roundtrip.gd).
 ## exempt(): each accessor below fails for a reason 04 s5.6 / s3.7 gives (a field the client does not receive returns
@@ -20,20 +20,16 @@ const _EXEMPT: PackedStringArray = [
 	# test_net_sim_view.gd::test_a_received_wreck (radius = the hull's def radius with unknown set, A-114).
 	"alive", "radius", "def_kind", "wrecks", "read_poses",
 	# No wire source in the 04 s3.7 replication map: SimView default + unknown (04 s5.6).
-	"overlay", "cargo", "cargo_kind", "link",
-	# TEAM_DETAIL sources (04 s3.7 rows supply01, pads, orders, factories): NET-39.
-	"supply01", "pad_occupant", "order_head", "order_issuer", "auto_replenish_target",
+	"overlay", "cargo", "cargo_kind",
 	# NET-66: wreck_ore is received for a visible wreck only (the scene's is not; parity in test/net/test_wreck_shield_parity.gd);
 	# shield01 is replicated (a dome byte, within one 1 / 255 quantum) and no longer exempt. wreck_life_s: still -1.0 (R0 A-186.2, no wire source).
 	"wreck_ore", "wreck_life_s",
 	# Other teams' vision and TEAM_STATE are not sent to this client (04 s3.7 "Unknown when: other teams").
 	"visible_enemy_ships", "stockpile", "unit_count",
-	# NET-39 (R0 B.22 A-111: net may name the types now; the TEAM_DETAIL / TEAM_STATE player rows are NET-39's).
-	"team_state", "player_state",
 	# GD-15 tightened these from defaults to Docking values. service_progress: the pilot block carries it for the own
-	# possessed unit only (04 s3.7), and the scene's docked `c` is not possessed; pad_queue: TEAM_DETAIL pads (NET-39);
-	# landing_grade_last: the LANDING event is not routed into the client view yet (net_unknown.gd).
-	"service_progress", "pad_queue", "landing_grade_last",
+	# possessed unit only (04 s3.7), and the scene's docked `c` is not possessed; landing_grade_last: the LANDING event is
+	# not routed into the client view yet (net_unknown.gd PENDING).
+	"service_progress", "landing_grade_last",
 ]
 
 
@@ -65,6 +61,8 @@ func tolerance(accessor: StringName) -> float:
 		return _barrel_quantum
 	if accessor == &"boost_cooldown01":
 		return BOOST_QUANTUM
+	if accessor == &"order_head":
+		return Codec.POS_U_QUANTUM                 # TEAM_DETAIL orders carry the point as a vec3q (A-113)
 	return U8_QUANTUM if U8_FIELDS.has(String(accessor)) else SimViewContract.EPS
 
 

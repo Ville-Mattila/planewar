@@ -112,7 +112,7 @@ static func decode_match_state(b: PackedByteArray, out: PackedInt64Array) -> boo
 
 
 static func encode_refuse(reason: int, server_version: int, text: String) -> PackedByteArray:
-	var t: PackedByteArray = text.to_utf8_buffer().slice(0, REFUSE_TEXT_MAX)
+	var t: PackedByteArray = utf8_clip(text, REFUSE_TEXT_MAX)
 	var b: PackedByteArray = PackedByteArray([Protocol.REFUSE, reason & 0xFF, 0, 0, t.size()])
 	b.encode_u16(2, server_version & 0xFFFF)
 	b.append_array(t)
@@ -168,7 +168,7 @@ static func encode_welcome(w: WelcomeInfo) -> PackedByteArray:
 	b.append_array(w.config)
 	var _d: bool = b.push_back(n)
 	for k: int in n:
-		var nm: PackedByteArray = w.player_name[k].to_utf8_buffer().slice(0, NAME_MAX)
+		var nm: PackedByteArray = utf8_clip(w.player_name[k], NAME_MAX)
 		b.append_array(PackedByteArray([w.player_slot[k], w.player_team[k], w.player_kind[k], w.player_doctrine[k],
 				w.player_input[k], nm.size()]))
 		b.append_array(nm)
@@ -223,6 +223,18 @@ static func _welcome_end(b: PackedByteArray) -> int:
 		if at > b.size() or not utf8_ok(b, nb, at):
 			return -1
 	return at
+
+
+## `text` as UTF-8 cut to at most `max_bytes` without splitting a character (every encoder of wire text uses it: a split
+## character is one `utf8_ok` refuses).
+static func utf8_clip(text: String, max_bytes: int) -> PackedByteArray:
+	var b: PackedByteArray = text.to_utf8_buffer()
+	if b.size() <= max_bytes:
+		return b
+	var n: int = maxi(max_bytes, 0)
+	while n > 0 and (b[n] & 0xC0) == 0x80:
+		n -= 1
+	return b.slice(0, n)
 
 
 ## True when b[from, to) is well-formed UTF-8 without NUL (no overlong forms, surrogates or code points above U+10FFFF), so

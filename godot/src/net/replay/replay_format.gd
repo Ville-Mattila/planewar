@@ -18,16 +18,19 @@ const INPUT_ENTRY_BYTES: int = 5 + INPUT_SUMMARY_TICKS * 8       # slot u8, enti
 const REPLAY_TEAM: int = 15                                      # pseudo-client team: owns nothing, so no ai_tag bytes
 const FILE_CAP: int = 20                                         # offline replays kept in user://replays (R0 C2-25)
 const FLUSH_BYTES: int = 65536
+## Largest inflated stream `gunzip` returns: 04 s13.1 estimates 59 KB/s raw, 142 MB for the longest match (modes.json
+## hard_end_s 2,400 s), so 1.9x that. A file that inflates past it is refused whole.
+const MAX_RAW_BYTES: int = 256 * 1024 * 1024
 enum FrameType { KEYFRAME = 1, DELTA = 2, EVENTS = 3, CHAT = 4, INPUT_SUMMARY = 5, PROJECTILES = 6 }   # append-only
 enum Status { OK, RECOVERED, BAD_MAGIC, UNSUPPORTED_VERSION, CORRUPT, IO_ERROR }       # RECOVERED = truncated, frames salvaged
 
 
-## Reads a str8 (u8 length, UTF-8) at `at`; returns the end offset or -1; text in out[0].
+## Reads a str8 (u8 length, UTF-8) at `at`; returns the end offset or -1 (short, not UTF-8); text in out[0].
 static func read_str8(buf: PackedByteArray, at: int, out: PackedStringArray) -> int:
 	if at < 0 or at >= buf.size():
 		return -1
 	var n: int = buf[at]
-	if at + 1 + n > buf.size():
+	if at + 1 + n > buf.size() or not SessionCodec.utf8_ok(buf, at + 1, at + 1 + n):
 		return -1
 	out[0] = buf.slice(at + 1, at + 1 + n).get_string_from_utf8()
 	return at + 1 + n
@@ -49,8 +52,9 @@ static func gzip(raw: PackedByteArray) -> PackedByteArray:
 	return out
 
 
-## Inflates a gzip stream; a truncated stream yields every byte that could be decoded; `ok[0]` is 0 when the inflater reported an error.
-static func gunzip(data: PackedByteArray, ok: PackedByteArray) -> PackedByteArray:
+## Inflates a gzip stream; a truncated stream yields every byte that could be decoded; `ok[0]` is 0 when the inflater reported
+## an error or stopped consuming input (trailing bytes). Past `max_bytes` of output the result is empty and `ok[0]` is 0.
+static func gunzip(data: PackedByteArray, ok: PackedByteArray, max_bytes: int = MAX_RAW_BYTES) -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
 	ok[0] = 0
 	if data.size() < 2 or data[0] != 0x1F or data[1] != 0x8B:
@@ -67,8 +71,19 @@ static func gunzip(data: PackedByteArray, ok: PackedByteArray) -> PackedByteArra
 			ok[0] = 0
 			break
 		at += sent
-		out.append_array(drain(gz))
-	out.append_array(drain(gz))
+		var got: PackedByteArray = drain(gz)
+		if out.size() + got.size() > max_bytes:
+			ok[0] = 0
+			return PackedByteArray()
+		out.append_array(got)
+		if sent <= 0 and got.is_empty():                 # bytes behind the end of the stream: nothing consumes them
+			ok[0] = 0
+			break
+	var tail: PackedByteArray = drain(gz)
+	if out.size() + tail.size() > max_bytes:
+		ok[0] = 0
+		return PackedByteArray()
+	out.append_array(tail)
 	return out
 
 

@@ -138,6 +138,6 @@ static func _put_fixed(b: StreamPeerBuffer, data: PackedByteArray, n: int) -> vo
 
 
 static func _put_str8(b: StreamPeerBuffer, text: String) -> void:
-	var u: PackedByteArray = text.to_utf8_buffer().slice(0, 255)
+	var u: PackedByteArray = SessionCodec.utf8_clip(text, 255)
 	b.put_u8(u.size())
 	var _e: Error = b.put_data(u)
