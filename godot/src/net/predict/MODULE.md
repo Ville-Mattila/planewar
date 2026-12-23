@@ -8,7 +8,7 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 
 | Field | Value |
 |---|---|
-| Responsibility | `Prediction`: the 04 s5.2 state machine, the 64-tick ring of inputs and predicted states, reconcile / replay, hard snap, `render_state(alpha)` with smoothing, epoch handling (INPUT carries the POSSESS_ACK epoch), the DOCKED hold; `PredictStep`: one predicted tick = the server's step 4 (W12 DOCK claim via `Assist.dock_pick`, the held-press latch, `Assist.auto_dock` substitution) + step 5 (`Kinematics.step_ship` with the R0 A-178 `rate_mult`); `PossessCodec`: the hand-off messages. Not here: sending POSSESS_ACK / RELEASED (server, NET-19), LINK_BRIDGE prediction (the server's bridge ticks are corrected by reconciliation), weapon hits (never predicted, ADR-07). |
+| Responsibility | `Prediction`: the 04 s5.2 state machine, the 64-tick ring of inputs and predicted states, reconcile / replay, hard snap, `render_state(alpha)` with smoothing, epoch handling (INPUT carries the POSSESS_ACK epoch), the DOCKED hold; INPUT for a possessed ground unit or structure (not predicted, NET-68); `PredictStream`: the input stream; `PredictStep`: one predicted tick = the server's step 4 (W12 DOCK claim via `Assist.dock_pick`, the held-press latch, `Assist.auto_dock` substitution) + step 5 (`Kinematics.step_ship` with the R0 A-178 `rate_mult`); `PossessCodec`: the hand-off messages. Not here: sending POSSESS_ACK / RELEASED (server, NET-19), LINK_BRIDGE prediction (the server's bridge ticks are corrected by reconciliation), weapon hits (never predicted, ADR-07). |
 | Lane owner tier | Opus |
 | May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `DeadReckon`, `BaselineFrame`, `SnapshotDecoder`, `PilotBlock`, `PilotWire`, `InputSender`, `InputBuffer`, `Roster`, `WireEvent`); `net/client` (`NetSimView`); named `sim` types `Kinematics`, `Assist`, `PilotInput`, `Terrain`, plus `ShipState`, `LandingState`, `ShipSnapshot`, `PadSnapshot`, `BridgeParams` (R0 B.4 A-191: prediction calls `step_ship` and `Assist.auto_dock` exactly as the server; these five are for `net/predict/` only, review-enforced). `AutoDock`, `LandingController`, `LandingParams`, `FlightGains`, `EntityStore`, `BuildFootprint` stay unnamed (mirrored constants / `PadPose` are pinned by tests) |
 | Must never touch | Nodes, `await`, signals, `Thread`, `WorkerThreadPool` (web is single-threaded, 03 s11); `EntityStore`, `SimWorld` internals; `server/`, `presentation`, `ui` |
@@ -22,11 +22,11 @@ class_name Prediction extends RefCounted              # net/predict/prediction.g
 enum State { NONE, REQUESTED, PREDICTING, RELEASING, DEAD_HOLD, HANDING_OVER, FORCED_OUT, SUSPENDED }   # 04 s5.2
 const HARD_SNAP_M: float; const REQUEST_TIMEOUT_TICKS: int; const DEAD_HOLD_TICKS: int; const SUSPEND_GRACE_TICKS: int   # 8.0 (04 s5.3), 60, 45, 3600
 var state: int; var entity: int; var index: int; var epoch: int; var ack_tick: int; var newest: int; var first_input_tick: int
-var release_reason: int; var release_pressed: bool; var docked: bool
+var release_reason: int; var release_pressed: bool; var predicted: bool; var docked: bool
 var smooth: PredictSmooth; var sender: InputSender; var ring: PredictRing; var physics: PredictStep; var pilot: PredictPilot; var latch: PredictLatch; var stats: PredictStats
 func _init(view: NetSimView, decoder: SnapshotDecoder) -> void
 func configure(content: ContentSet, terrain: Terrain) -> void;  func set_doctrine(slot: int, doctrine: int) -> void   # WELCOME player table index; DOCTRINE_HIDDEN = base defs
-func flying() -> bool                                 # PREDICTING, RELEASING or HANDING_OVER: stepping and sending INPUT
+func flying() -> bool                                 # PREDICTING, RELEASING or HANDING_OVER: sending INPUT (and stepping when `predicted`)
 func request(seq: int) -> void;  func on_command_result(seq: int, code: int) -> void   # COMMAND(POSSESS) sent; its COMMAND_RESULT (rejected -> NONE)
 func on_release_sent() -> void;  func on_handover_sent() -> void;  func suspend() -> void
 func on_possess_ack(a: PossessAck) -> void            # seed the ring at a.tick, sender.reset(epoch), fresh LandingState (A-186.4); older epoch dropped
@@ -34,8 +34,13 @@ func on_released(released: int, rel_epoch: int, reason: int) -> void   # current
 func on_event(e: WireEvent) -> void                   # DEATH (own), LAUNCHED (own: ends the docked hold), TETHERED(wreck, own) at a DOCK edge (latch)
 func update(target: int, input: PilotInput, fresh: bool) -> int   # per 30 Hz tick: reconcile, replay, predict to target (+-1); returns inputs pushed
 func reconcile(s: int, f: BaselineFrame, i: int) -> void
-func render_state(alpha: float) -> ShipState          # reused scratch; copy what you keep
+func render_state(alpha: float) -> ShipState          # reused scratch; copy what you keep; null unless `predicted`
 func state_at(t: int, out: ShipState) -> bool;  func rate_mult_at(t: int) -> float
+
+class_name PredictStream extends RefCounted           # net/predict/predict_stream.gd: one input per tick, pushed to the sender
+var release_edge: bool                                # the last push newly pressed RELEASE
+func reset() -> void
+func push(sender: InputSender, t: int, input: PilotInput, empty_tank: bool) -> PilotInput   # null = A-44 masked reuse; returns the quantised input
 
 class_name PredictStep extends RefCounted             # net/predict/predict_step.gd: step 4 + 5 of the possessed ship
 const PHASE_TRANSITION: int; const ABORT_PAD_INVALID: int; const SLOTS: int; const RESCAN_TICKS: int; const EXACT_CACHE: int   # LandingController ordinals (pinned), 8, 30, 32
@@ -126,8 +131,12 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 - P7 `render_state(alpha)` = lerp / slerp of ticks newest - 1 and newest plus the smoothing offset; a replay's shift of the newest position joins the offset (clamped to SMOOTH_CLAMP_M, 95 % decayed after SMOOTH_MS of render time).
 - P8 No allocation per predicted tick; the pad / ship roster scan of the auto-dock pad pick runs when the roster count changes or every RESCAN_TICKS; no Nodes, signals or threads.
 
+- P9 Only a ship is predicted (`predicted`). A POSSESS_ACK for a ground unit or structure flies the same states and the same per-tick INPUT under the acked epoch (the fields mean what 04 s2.4 says for that entity), with no ring, reconcile, empty-tank cut or `render_state`; it is drawn from NetSimView.
+- P10 A refused or unanswered COMMAND(POSSESS) sent while flying returns to PREDICTING: the server still holds the old unit (unless its RELEASED or DEATH arrived meanwhile, then NONE).
+
 ## Test entry points
 
+- `test/net/test_ground_input.gd`: possessed tower (slews, fires) and ground unit (drives, elevates, stops) at TARGET, never bridged; release and hand-over send nothing stale; ship -> tower -> ship re-seeds; a refused switch.
 - `test/unit/net/test_possess_codec.gd`: sizes vs catalogue, round trips, malformed table, epoch wrap, 100,000 mutations per id (0x89, 0x8A, 0x83).
 - `test/unit/net/test_predict_parts.gd`: PredictCorrect (kept bit for bit / rounding-edge slack / band clamp / ORI tolerance), PredictPilot A-178 stamps, PredictLatch, PredictSmooth, PredictRing, pinned LandingController ordinals.
 - `test/net/test_prediction.gd` (prediction_test): Dart full-stick at 150 ms RTT (clean, and with the 04 s5.3 3 % loss) and TARGET, towing Hauler (A-178) through turns, a drop and a hook: p95 < 1 m, no hard snap.
@@ -138,7 +147,8 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 
 ## Open items
 
-- `Prediction` drops a POSSESS_ACK for a non-ship (ground unit, tower), so an online client sends no INPUT for one and the server flies it as a silent pilot (LINK_BRIDGE after 10 ticks).
+- While REQUESTED no INPUT is sent. The 10-tick decay covers a refused switch up to about 300 ms RTT; above that, or when a POSSESS accepted at intake turns invalid before the step (2 s timeout), the held unit flies LINK_BRIDGE until the stream resumes.
+- A possessed ground unit or tower is drawn at the NetSimView render tick: its response lags by the round trip plus the interpolation delay (not predicted, 04 s5.2).
 - WELCOME carries `DOCTRINE_HIDDEN` for every player today, so a doctrine-modified ship predicts with base defs until the own team's doctrine is sent.
 - `busy` (NET-39) = the server's `AutoDock._pick_pad` rule over TEAM_DETAIL pads (occupant or queue head is another ship), plus another ship seen DOCKED inside the pad radius (the occupant before the next 2 Hz row).
 - F_BUILDING is not on the wire (04 s5.6 PENDING, R0 A-117): the client pad pick cannot skip a construction site with a pad, which `AutoDock._nearest_pad` does; reconciliation corrects the rare mismatch.

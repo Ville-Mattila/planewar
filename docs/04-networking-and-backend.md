@@ -586,6 +586,7 @@ stateDiagram-v2
   NONE --> REQUESTED : send COMMAND(POSSESS) ; camera transition starts (0.5 s)
   REQUESTED --> PREDICTING : POSSESS_ACK(epoch) ; seed state ring from ack ; input_tick set
   REQUESTED --> NONE : COMMAND_RESULT(REJECTED) or 2 s timeout
+  REQUESTED --> PREDICTING : COMMAND_RESULT(REJECTED) or 2 s timeout while the previous unit is still possessed
   PREDICTING --> PREDICTING : each tick: push input, step_ship, send INPUT ; each snapshot: reconcile (5.3)
   PREDICTING --> RELEASING : send COMMAND(RELEASE) or RELEASE button ; keep predicting until RELEASED
   PREDICTING --> DEAD_HOLD : DEATH event for own entity ; camera holds 1.5 s on wreck

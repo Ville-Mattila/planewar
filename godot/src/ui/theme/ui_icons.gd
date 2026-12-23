@@ -89,6 +89,7 @@ static func region(icon_id: String) -> Rect2:
 	return Rect2()
 
 
+## Keep the returned texture for as long as it is drawn: one freed right after `_draw` renders as a solid square.
 static func texture(icon_id: String) -> AtlasTexture:
 	if not has(icon_id):
 		return null
