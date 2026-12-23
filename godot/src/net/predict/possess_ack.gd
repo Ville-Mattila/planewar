@@ -14,7 +14,7 @@ var ammo: int = 0                           ## u16
 var bombs: int = 0                          ## u8
 var rockets: int = 0                        ## u8
 var hp: int = 0                             ## u16, hull points
-var saved_order_kind: int = 0               ## u8 (OrderSpec.Kind of the saved head; the HUD's "resumes on release")
+var saved_order_kind: int = 0               ## u8 (OrderSpec.Kind of the saved head, 255 = none; the HUD's "resumes on release")
 
 
 func copy_from(o: PossessAck) -> void:
