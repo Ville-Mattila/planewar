@@ -146,10 +146,7 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 
 func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
-	p.c_live.clear()
-	for s: int in cl.c_set:                     # as of the last C tick: an entity that moved up since is in a / b now
-		if cl.tier_of(s) == InterestClient.Tier.C and interest.present(s) and interest.visible(s, cl.team) and cl.in_roster(s):
-			var _c: bool = p.c_live.push_back(s)
+	cl.live_c(interest, p.c_live)
 	var _n: int = p.refresh.pick(p.c_live, t, p.refresh_out)
 	var pilot: PilotBlock = null
 	if own_id != EntityId.NULL_ID and filler.pilot_block(world, own_id, p.pilot):

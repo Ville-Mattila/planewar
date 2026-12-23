@@ -43,6 +43,7 @@ var b_tick: bool; var c_tick: bool
 func _init(schedule_key: int = 0, team_id: int = 0) -> void
 func reset() -> void                                   # keyframe / reconnect: forget roster and tiers
 func in_roster(s: int) -> bool;  func tier_of(s: int) -> int;  func roster_count() -> int
+func live_c(it: Interest, out: PackedInt32Array) -> void   # c_set still in tier C, in the roster and visible (rolling refresh pool)
 func assign(it: Interest) -> void                      # called by Interest.assign
 
 class_name ProjectileMembers extends RefCounted        # interest/projectile_members.gd: an InterestClient's projectile entities (A-112)
