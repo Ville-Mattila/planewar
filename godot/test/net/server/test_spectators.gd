@@ -264,7 +264,6 @@ func test_a_seated_player_gets_no_spectator_view_of_its_own_match() -> void:
 	var early: ClientSession = s.add(token)
 	s.step(6)
 	assert_int(early.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
-	s.rig.session.tokens = _tokens()                                # not reserved: seated, then refused
 	var _a: ClientSession = s.rig.add_client(2, 1, true, PackedByteArray(), JoinTokenKit.bytes(_d, "player"))
 	var _j: int = s.rig.join_all(100)
 	var late: ClientSession = s.add(token)

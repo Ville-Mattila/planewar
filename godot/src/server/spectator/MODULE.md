@@ -52,7 +52,7 @@ governor observes: the transport under the buffer).
 
 1. SP1: a SPECTATOR HELLO with `ServerSession.tokens` needs a token of role SPECTATOR and slot 255; a spectator token never
    seats a player and a player token never admits a spectator (TOKEN_INVALID). Over `max_count` live links: MATCH_FULL.
-   A token of a `MatchConfig` player or a seated user is SEATED_USER (wire TOKEN_INVALID) until that user LEAVE(QUIT)s.
+   A token of a `MatchConfig` player, joined or not, is SEATED_USER (wire TOKEN_INVALID) until that user LEAVE(QUIT)s.
 2. SP2: no seat, no `add_player`, no session id or reconnect secret (WELCOME carries zeros), slot 255, team 255.
 3. SP3 (A-194, A-205): the token is pending until the link's LOADED; the same token replaces the link until then; LOADED,
    LEAVE(QUIT) and a kick burn it, at the moment it happens. A spectator that drops after LOADED needs a new token.

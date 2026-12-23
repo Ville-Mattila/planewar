@@ -18,7 +18,7 @@ const _BURNT: int = -1
 
 var _nonces: Dictionary[PackedByteArray, int] = {}   ## nonce -> the slot it is pending on, or _BURNT
 var _slots: Dictionary[int, PackedByteArray] = {}    ## slot -> user_id that claimed it
-var _players: Dictionary[PackedByteArray, bool] = {}  ## the MatchConfig's players, seated or not
+var _players: Dictionary[PackedByteArray, bool] = {}  ## the MatchConfig's players, seated or not (`reserve`)
 var _gave_up: Dictionary[PackedByteArray, bool] = {}  ## users who left their seat with LEAVE(QUIT)
 
 
@@ -101,7 +101,7 @@ func forfeit(slot: int) -> void:
 
 
 func _holds_seat(user_id: PackedByteArray) -> bool:
-	return not _gave_up.has(user_id) and (_players.has(user_id) or _slots.values().has(user_id))
+	return _players.has(user_id) and not _gave_up.has(user_id)
 
 
 ## The wire REFUSE reason of a failed check (RefuseReason has no finer values for the rest).
