@@ -20,6 +20,7 @@ class Run:
 	var life: MatchLifecycle
 	var phases: PackedInt32Array = PackedInt32Array()
 	var nonces: int = 0
+	var match_ends: Array[PackedByteArray] = []   ## every MATCH_END any client received
 
 	func _init(cfg: MatchConfig) -> void:
 		config = cfg
@@ -27,7 +28,14 @@ class Run:
 		life = MatchLifecycle.new(rig.session, content)
 
 	func join(slot: int) -> ClientSession:
-		return rig.add_client(slot, config.team_of(slot), false, content.content_hash, token(slot, config.match_id))
+		var cs: ClientSession = rig.add_client(slot, config.team_of(slot), false, content.content_hash,
+				token(slot, config.match_id))
+		var _c: int = rig.endpoints[-1].packet.connect(_on_packet)
+		return cs
+
+	func _on_packet(_conn: int, _channel: int, bytes: PackedByteArray) -> void:
+		if not bytes.is_empty() and bytes[0] == Protocol.MATCH_END:
+			match_ends.append(bytes)
 
 	# A signed JoinToken (TEST KEYS ONLY) for `slot` of match `match_id`, fresh nonce each time.
 	func token(slot: int, match_id: String) -> PackedByteArray:
@@ -103,6 +111,8 @@ func test_scripted_lifecycle_fills_bots_runs_to_the_hard_end_and_sends_match_end
 	assert_bool(run.until(Protocol.SessionPhase.COUNTDOWN)).is_true()
 	assert_int(run.rig.session.world().tick()).is_equal(0)          # no sim before PLAYING
 	var countdown_from: int = run.rig.steps
+	# only the bot's team (1) gets structures, so the hard end has a winner
+	assert_bool(run.rig.session.world().spawn_start_kit(2, Vector3(0.0, 0.0, 1.0), Vector3.ZERO)).is_true()
 	assert_bool(run.until(Protocol.SessionPhase.PLAYING)).is_true()
 	assert_int(run.rig.steps - countdown_from).is_between(29, 31)
 	assert_int(cs.phase).is_equal(Protocol.SessionPhase.COUNTDOWN)
@@ -119,7 +129,11 @@ func test_scripted_lifecycle_fills_bots_runs_to_the_hard_end_and_sends_match_end
 	run.step(3)
 	assert_int(cs.state).is_equal(ClientSession.State.ENDED)
 	assert_int(cs.end_reason).is_equal(Protocol.MatchEndReason.HARD_END_VALUE)
-	assert_int(run.life.match_end.size()).is_greater(SessionCodec.MATCH_END_HEAD_BYTES)
+	run.step(30)
+	assert_int(run.match_ends.size()).is_equal(1)                   # once, to the one client
+	assert_array(Array(run.match_ends[0])).is_equal(Array(run.life.match_end))
+	assert_int(run.life.result.winner_team).is_equal(1)
+	assert_int(run.match_ends[0][1]).is_equal(1)
 	run.life.mark_reported()
 	assert_int(run.life.phase).is_equal(Protocol.SessionPhase.REPORTED)
 	assert_int(run.rig.session.phase).is_equal(Protocol.SessionPhase.REPORTED)
@@ -228,6 +242,8 @@ func test_allocate_sets_every_validator_and_session_field_from_the_config() -> v
 	assert_bool(r1.rig.session.validator().ranked).is_true()
 	var debug: MatchConfig = _config(PackedInt32Array([0]))
 	debug.debug_commands = true
+	assert_bool(Run.new(_config(PackedInt32Array([0]))).life.allocate(debug)).is_false()   # it has a match_id
+	debug.match_id = ""
 	var r2: Run = Run.new(debug)
 	var _b: bool = r2.life.allocate(debug)
 	assert_bool(r2.rig.session.validator().debug_commands).is_true()

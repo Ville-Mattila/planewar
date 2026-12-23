@@ -32,6 +32,13 @@ class MatchConfigSchema(unittest.TestCase):
         self.assertEqual(self.errors(config(players=[{"slot": 0, "team": 0, "doctrine": 255}])), [])
         self.assertEqual(self.errors(config(core_exposure_s=None, hard_end_s=None)), [])
 
+    def test_the_shared_cases_are_accepted_and_refused_like_by_the_parser(self):
+        cases = json.loads((REPO / "godot/test/net/server/fixtures/match_config_cases.json").read_text(encoding="utf-8"))
+        for row in cases["good"]:
+            self.assertEqual(self.errors({**cases["base"], **row["set"]}), [], row["name"])
+        for row in cases["bad"]:
+            self.assertTrue(self.errors({**cases["base"], **row["set"]}), row["name"])
+
     def test_bot_tier_enum_is_the_bot_profiles_tier_ids(self):
         rows = json.loads((REPO / "godot/content/defs/bot_profiles.json").read_text(encoding="utf-8"))
         ids = [r["id"] for r in rows["bot_profiles"] if not r["id"].startswith("adjutant_")]

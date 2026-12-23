@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 
 
 static func _dict() -> Dictionary:
-	return {"match_id": "abc", "mode": "pvp_1v1", "map_id": "cradle", "team_count": 2.0, "slots": [0.0, 2.0],
+	return {"match_id": "3f2b8c1e-9a4d-4e6f-8b21-5c7d9e0a1b2c", "mode": "pvp_1v1", "map_id": "cradle", "team_count": 2.0, "slots": [0.0, 2.0],
 			"caps_profile": "standard", "core_exposure_s": 1200.0, "hard_end_s": 1800.0, "join_window_s": 60.0,
 			"load_timeout_s": 60.0, "countdown_s": 5.0, "reconnect_grace_s": 120.0, "doctrine_pick_s": 20.0,
 			"adjutant_policy": "economy", "bot_tier": "brutal", "vs_bot": true, "rating_weight": 0.5,
@@ -15,7 +15,7 @@ func test_from_dict_reads_every_field_and_skips_spectators() -> void:
 	var c: MatchConfig = MatchConfig.from_dict(_dict(), WorldTestKit.content())
 	assert_array(Array(c.errors)).is_empty()
 	assert_bool(c.ok()).is_true()
-	assert_str(c.match_id).is_equal("abc")
+	assert_str(c.match_id).is_equal("3f2b8c1e-9a4d-4e6f-8b21-5c7d9e0a1b2c")
 	assert_int(c.team_count).is_equal(2)
 	assert_array(Array(c.slots)).contains_exactly([0, 2])
 	assert_float(c.doctrine_pick_s).is_equal(20.0)
@@ -42,6 +42,32 @@ func test_bad_values_are_named_in_errors() -> void:
 	var missing: Dictionary = _dict()
 	var _e: bool = missing.erase("hard_end_s")
 	assert_array(Array(MatchConfig.from_dict(missing, WorldTestKit.content()).errors)).contains(["missing hard_end_s"])
+
+
+func test_the_shared_cases_are_accepted_and_refused_like_by_the_schema() -> void:
+	var cases: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://test/net/server/fixtures/match_config_cases.json"))
+	for key: String in ["good", "bad"]:
+		for row: Dictionary in cases[key]:
+			var d: Dictionary = (cases["base"] as Dictionary).duplicate(true)
+			d.merge(row["set"] as Dictionary, true)
+			var c: MatchConfig = MatchConfig.from_dict(d, WorldTestKit.content())
+			assert_bool(c.ok()).override_failure_message("%s: %s %s" % [key, row["name"], c.errors]).is_equal(key == "good")
+
+
+func test_validate_range_checks_a_config_built_in_code() -> void:
+	var content: ContentSet = WorldTestKit.content()
+	for change: Array in [["join_window_s", 1e300], ["reconnect_grace_s", -1.0], ["hard_end_s", -5.0], ["countdown_s", INF],
+			["rating_weight", 7.0], ["spectators_max", 100000], ["match_id", "not-a-uuid"]]:
+		var c: MatchConfig = MatchConfig.for_mode(&"pvp_1v1", "cradle", 2, content)
+		c.set(str(change[0]), change[1])
+		assert_array(Array(c.validate(content))).override_failure_message(str(change)).is_not_empty()
+
+
+func test_tiny_test_is_a_debug_build_map_only() -> void:
+	assert_bool(MatchConfig.map_allowed("tiny_test", true)).is_true()
+	assert_bool(MatchConfig.map_allowed("tiny_test", false)).is_false()
+	assert_bool(MatchConfig.map_allowed("cradle", false)).is_true()
+	assert_bool(MatchConfig.map_allowed("moon", true)).is_false()
 
 
 func test_the_schema_tier_enum_is_the_bot_profiles_tier_ids() -> void:
