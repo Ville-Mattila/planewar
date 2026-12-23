@@ -110,7 +110,7 @@ func set_script(slot: int, script_id: StringName) -> void       # campaign bot s
 func set_offline_profile(lite: bool) -> void                     # offline web/mobile: think 15 ticks, 3.5 ms budget (s10)
 func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void
 func serialize() -> PackedByteArray                               # appended to SimWorld.serialize() (03 invariant S4, ADR-10)
-func deserialize(bytes: PackedByteArray) -> void
+func deserialize(bytes: PackedByteArray) -> bool                  # false = refused, driver left fresh; the world load then fails with HOOK_REFUSED (R0 B.41 A-198)
 func stats() -> Dictionary                                        # think/act µs, counts; for perf tests
 
 # src/sim_ai/command_sink.gd
@@ -1254,3 +1254,4 @@ Revised 2026-10-10 against `reviews/R0-resolution-register.md` and 01 v1.1.
 | R0 B.34 A-166..A-169 (CONTRACT-0 amendments 28, 2026-11-28) | PM-07 (AI-45 PR #204 and AI-24 PR #193 reviews): s6.2 DOCKED keeps the service-pause memory until the ship flies; s3.2 RETURN is completed by `Docking` at `SERVICED` or `LAUNCHED` (BUG-7); s7.3 `affordable` subtracts what the team already owes (AI-52) and `foundry_standard`'s contested pair is a deferred tail at `t>=300` (CONTENT-6) | s3.2, s6.2, s7.3 |
 | R0 B.36 A-171, A-172 (CONTRACT-0 amendments 30, 2026-12-01) | PM-09 (AI-52 PR #229, CONTENT-8 PR #234): s7.3 `affordable` also leaves out the cost of the `build` / `produce` commands the same host had ACCEPTED earlier in the think; s4.4 `guidance` has nine keys, `hold_orbit_speed_mps` required with the block (the s3.2 HOLD / GUARD orbit speed) | s3.2, s4.4, s7.3 |
 | R0 A-186 (Architect ruling, 2026-12-12) | AI-15 (PR #285), AI-20 (PR #276): SC-35 names its start state and defines a ferry; s6.5 TOW_SCAN skips a wreck whose remaining life cannot cover the tow, SC-54 appended; s2.5 the saved progress is the PATROL leg index only and the auto-dock assist starts from a fresh landing state at possession | s2.5, s6.5, s11.2 |
+| R0 B.41 A-198 (PM-02 ruling on the AI-33b PR #330 review, 2026-12-23) | s1.3: `AiDriver.deserialize` returns `bool`; a refusal fails the world load (`SimSerialize.Status.HOOK_REFUSED`) instead of loading units without AI. Code follows in APP-04 | 1.3 |
