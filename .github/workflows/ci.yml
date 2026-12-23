@@ -86,6 +86,19 @@ jobs:
       - name: CI helper scripts parse
         run: python -m py_compile .github/scripts/*.py
 
+  fleet-manager:
+    name: fleet-manager (node tests; NET-28)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: contract and JoinToken tests (no npm install; node built-ins only)
+        working-directory: server-ops/fleet-manager
+        run: npm test
+
   bake-check:
     name: bake-check (re-bake every map recipe; TA-17, 03 s8.6)
     runs-on: ubuntu-latest

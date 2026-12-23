@@ -4594,7 +4594,7 @@
     "title": "Spectator role: token role and delayed flag, all-seeing roster, follow/free camera hints, 300-tick delay buffer, cap 4",
     "lane": "net+server",
     "tier": "Sonnet",
-    "size_days": 1,
+    "size_days": 1.5,
     "depends_on": [
       "NET-08",
       "NET-14",
@@ -4606,7 +4606,8 @@
       "04 s13.3",
       " 04 NET-26"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from R0 A-194 (#338): `server/token/MODULE.md` J4 rewritten and `JoinTokenVerifier.confirm(slot)` appended, contract tests first; `server_ingress.gd`; the client's first-join retry with token and newest secret; the spectator link follows the same pending rule. Tests: WELCOME lost with its link once and three times in a row ends in PLAYING; the token after LOADED is `REPLAYED`; WELCOME arrives, link lost, rejoin by secret, LOADED, then the token is `REPLAYED`; another user's token for the claimed slot is `SLOT_TAKEN`; `LEAVE(QUIT)` before LOADED, then the token is `REPLAYED`; an expired token on a pending seat is `TOKEN_EXPIRED` while the pending secret is accepted."
   },
   {
     "id": "NET-27",
@@ -4645,8 +4646,11 @@
       " R0 C1-22",
       " 04 NET-28"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-22 (#323): ServerMain ticks MatchLifecycle.tick(); MatchConfig requires a unique UUID user_id per player and refuses a config without it"
+    "status": "done",
+    "acceptance_append": "; from NET-22 (#323): ServerMain ticks MatchLifecycle.tick(); MatchConfig requires a unique UUID user_id per player and refuses a config without it",
+    "merged": "2026-12-23",
+    "pr": 337,
+    "notes": "FleetManager service"
   },
   {
     "id": "NET-29",
@@ -4665,7 +4669,8 @@
       " R0 C1-12",
       " 04 NET-29"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)"
   },
   {
     "id": "NET-30",
@@ -4683,7 +4688,8 @@
       "04 s9.3-9.4",
       " 04 NET-30"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right"
   },
   {
     "id": "OPS-04",
@@ -4726,7 +4732,7 @@
       " 04 NET-31"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here"
+    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job"
   },
   {
     "id": "NET-32",
@@ -4959,7 +4965,7 @@
       " 04 NET-46"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession; from NET-22 (#323): the doctrine pick time is a def (doctrine_pick_s), the client decodes the per-player tail of MATCH_END, and an empty WELCOME `config` is handled"
+    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession; from NET-22 (#323): the doctrine pick time is a def (doctrine_pick_s), the client decodes the per-player tail of MATCH_END, and an empty WELCOME `config` is handled; from R0 A-201 (#338): the lobby seat rules for a dropped human, with the tests its row names"
   },
   {
     "id": "NET-38",
@@ -5281,7 +5287,8 @@
     "depends_on": [
       "GD-29",
       "UX-36",
-      "AI-34"
+      "AI-34",
+      "GD-64"
     ],
     "milestone": "M5",
     "acceptance": "The 02 s16.2 tutorial acceptance table (shared with UX-36) passes; fail conditions trigger in negative runs",
@@ -5291,7 +5298,7 @@
       " 02 GD-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md"
+    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`."
   },
   {
     "id": "GD-31",
@@ -5305,7 +5312,8 @@
       "AI-34",
       "GD-33",
       "GD-23",
-      "HUM-17"
+      "HUM-17",
+      "GD-64"
     ],
     "milestone": "M5",
     "acceptance": "Each completable by the scripted test player with and without the assist option; assist caps the medal at silver; M5 base crosses into night at 9:00 +-5 s (Sonnet review)",
@@ -6405,7 +6413,8 @@
       "04 s11",
       " 01 ADR-13"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; review the A-194 pending-nonce window"
   },
   {
     "id": "ANA-01",
@@ -10030,6 +10039,26 @@
     "notes": "AiSession.make from content; bot_profiles.json perception/threat/opening_book; last_error on every null path; 1v1 cradle: no cross-team hit in 9,000 ticks (needs AI-27 military manager); commit-order waiver (not precedent)"
   },
   {
+    "id": "AI-59",
+    "title": "Order completion for MOVE and ATTACK: brains call complete_head / fail_head, a lone MOVE stands (R0 A-199); a damaged AI section refuses the save (A-198)",
+    "lane": "sim_ai+sim/control",
+    "tier": "Opus",
+    "size_days": 2.5,
+    "depends_on": [
+      "AI-33b"
+    ],
+    "milestone": "M3",
+    "acceptance": "`ControlOrders.complete_head` returns false and changes nothing for a MOVE head with no standing order behind it (sim/control C4 rewritten, contract tests first, with a grant for `sim/control/control_orders.gd` and its MODULE.md); every brain (Dart, Lancer, Bomber, Scout, Crawler, Harvester, Hauler, Tower) calls `complete_head` on MOVE arrival (`arrival_radius_ship_m` / `arrival_radius_ground_m`) and when an ATTACK is over (entity target dead; on a point a Bomber's full salvo or `attack_gun_duration_s` of gun fire), and `fail_head` with INVALID_TARGET after `ghost_timeout_s` unseen and NO_AMMO; a Dart or Lancer whose passes are flown on a standing entity target repeats the run while it has ammunition; `B_RUN_DONE` no longer keeps a finished ATTACK as the head; the Bomber's RETURN follows in the same think; a brain whose `complete_head` / `fail_head` returned true treats the next head as new whatever its `issue_tick` and clears its arrival and run flags; ESCORT and HARVEST_HERE are audited against the 05 s3.2 table and fixed or reported. Tests, each for a ship and a ground unit: MOVE, MOVE, ATTACK queued with QUEUE runs to the ATTACK with ORDER_DONE per completed MOVE, once with the orders one tick apart and once all issued in the same tick; a lone MOVE is still the head after 300 s with no ORDER_DONE, the ship on its hold orbit (`hold_orbit_radius_m`) and the ground unit inside `arrival_radius_ground_m`; arrival is remembered once reached and not re-tested by distance, so queuing an order behind a MOVE whose ship is already orbiting completes it at the next think; an ATTACK on a dead target completes and the unit is AUTO or on the next head; an Autocannon with ATTACK a, ATTACK b takes b when a dies; a possessed unit completes nothing and resumes its queue on release; save / load mid-queue is byte-identical for 300 ticks. SC-47, the raid and siege scenarios, soak and `perf_tick` stay green, or the PR names each scenario whose expectation changed and why; `SquadRunner`, `ExpansionJob`, `MilitaryManager.reserved` and the director's `held` are checked against units whose ATTACK now completes, with a note in the PR; the 'completion is the sim's' comment in `dart_modes.gd` and the open item in `sim/control/MODULE.md` are corrected; `SimSerialize.FORMAT` is bumped once for both parts of this task; Opus review",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.41 A-198, A-199",
+      "docs/05-ai-autonomy-and-control.md s1.3, s3.2",
+      "godot/src/sim_ai/MODULE.md",
+      "godot/src/sim/control/MODULE.md"
+    ],
+    "status": "todo",
+    "acceptance_append": "; the R0 A-198 build, contract tests first, with a grant for sim/sim_ai_hook.gd, sim/serialize.gd, load_bytes in app/match_controller.gd, the Save/Load line and the twelve test files that override deserialize -> void: the optional Adjutant section becomes announced in the bytes (count or presence bit, with the `SimSerialize.FORMAT` bump) so that a legally absent section is told from a cut one; AI bytes cut by 5, cut inside each section in turn, or altered give null with `HOOK_REFUSED` and, through `MatchController.load_file`, `ok = false` with the running world byte-identical; a save without hook bytes loads; one locale key (EN + FI) on the Save/Load screen, screenshot. The smallest form is to always write the Adjutant section length, 0 = none (AiDriver.FORMAT 3 -> 4); ai_driver.gd is at its 400-line limit, so move something out first"
+  },
+  {
     "id": "AI-50",
     "title": "sim_ai: OpeningBook default when = affordable, a funds wait is never a stall; SC-41 exempts only an Expansion pair that waits on the clock (R0 B.33 A-162, A-163)",
     "lane": "sim_ai",
@@ -10486,6 +10515,27 @@
     "notes": "R0 A-189: D13 ratified, P8 pilot launch takes no rally MOVE"
   },
   {
+    "id": "GD-64",
+    "title": "Mission entities: SimWorld.spawn_placed, mission schema `entities`, placement host, mission save, start stock (R0 A-195, A-196, A-200)",
+    "lane": "sim+content+campaign+app+tools",
+    "tier": "Opus",
+    "size_days": 3,
+    "depends_on": [
+      "GD-29",
+      "AI-34"
+    ],
+    "milestone": "M4",
+    "acceptance": "`SimWorld.spawn_placed` per A-196 (1), appended to `sim/MODULE.md`, contract tests first, with tests per def class, a docked Dart that can be possessed and launched, a blocked footprint, S4 after placement and a perf note; `mission.schema.json` gets `entities` (with `alt_m` on ships and place-only entries) and `rules.start_kit` as null or a slot list; `MissionDef.entities` with its errors; the cross-file rules of A-195 (5) in `validate_content.py` (`check_mission_scripts` reads `entities`); `campaign` `MissionPlaces` resolver; `MissionRuntime.serialize` / `deserialize`; `app` `MissionSpawner`, placing due entries immediately before `world.step()`; `MatchRules.start_ore` / `start_ice` (int, -1 = economy.json) read by `add_player` and copied from the mission by the host, not added to `SimSerialize._RULES_STATE` and with no `FORMAT` change for them, the two schema keys typed `integer` and a fraction a `MissionDef` error, with tests for the mission value, for -1 and that save bytes do not move; `MissionSpawner` returns and takes back its saved state (entity ids, due flags, death ticks), which the fixture uses and APP-03 puts in the header; a placed or respawned unit does not advance a `PRODUCE` objective (test); the 02 s16.3 JSON example gains `entities` once the schema accepts it. Fixture mission run headless: one team with `start_kit: []`, a timed, an `after` and a `respawn_s` entry; save and load mid-mission byte-identical for 300 ticks; a save on the very tick an entry is placed, loaded and run 30 ticks, has the same registered units and world bytes as the uninterrupted run.; Opus review",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.41 A-195, A-196, A-200",
+      "docs/02-game-design.md s16.2, s16.3",
+      "godot/src/sim/MODULE.md",
+      "godot/src/campaign/MODULE.md"
+    ],
+    "status": "todo",
+    "acceptance_append": "; Godot's JSON reads every number as a float, so MissionDef tests start_ore / start_ice for a whole value, not for the type int"
+  },
+  {
     "id": "UX-68",
     "title": "ui: ChaseHud/FlightInstruments polish from the dev match — hide FUEL/flight-only readouts for ground units, landing-assist bars clear of the pitch ladder and the ship",
     "lane": "ui",
@@ -10699,7 +10749,8 @@
       "AI-34",
       "UX-65",
       "APP-01",
-      "APP-04"
+      "APP-04",
+      "GD-64"
     ],
     "milestone": "M5",
     "acceptance": "starting a mission from the campaign screen loads its MissionDef, builds the match setup (map, start state, players, script id for AiDriver.set_script) and runs MissionRuntime on the drained events each tick; objectives and fail conditions reach the HUD, and win / fail / medal reach the Results screen; the UX-36 prompter and card run as its MODULE.md Open items describe, gated per mission, with input-class changes live; save and load keep the mission state (MissionSnapshot) and the prompter state; skirmish and online matches are unchanged; tests: a fixture mission is won, failed and saved / loaded headless through the real MatchController, and the prompter escalates at 20 / 45 / 90 s in it; a screenshot of a prompt in a mission; app MODULE.md current; Opus review",
@@ -10711,7 +10762,7 @@
       "godot/src/app/MODULE.md"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test"
+    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197)."
   },
   {
     "id": "APP-04",

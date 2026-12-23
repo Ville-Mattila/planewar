@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+USER = "3f2b8c1e-9a4d-4e6f-8b21-5c7d9e0a1b2c"
 sys.path.insert(0, str(REPO / "tools"))
 
 from schemalite import SchemaStore, Validator, check_schema
@@ -29,7 +30,7 @@ class MatchConfigSchema(unittest.TestCase):
 
     def test_schema_is_well_formed_and_accepts_a_full_config(self):
         self.assertEqual(check_schema(self.store, "match_config.schema.json"), [])
-        self.assertEqual(self.errors(config(players=[{"slot": 0, "team": 0, "doctrine": 255}])), [])
+        self.assertEqual(self.errors(config(players=[{"slot": 0, "team": 0, "doctrine": 255, "user_id": USER}])), [])
         self.assertEqual(self.errors(config(core_exposure_s=None, hard_end_s=None)), [])
 
     def test_the_shared_cases_are_accepted_and_refused_like_by_the_parser(self):

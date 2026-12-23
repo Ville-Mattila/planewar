@@ -25,6 +25,7 @@ var player_slot: PackedInt32Array = PackedInt32Array()
 var player_team: PackedInt32Array = PackedInt32Array()
 var player_doctrine: PackedInt32Array = PackedInt32Array()   ## index into doctrines.json; 255 = pick in LOBBY
 var player_name: PackedStringArray = PackedStringArray()
+var player_user_id: PackedStringArray = PackedStringArray()   ## UUID, unique per player (the JoinToken's user)
 var caps_profile: StringName = &"standard"
 var core_exposure_s: float = -1.0            ## -1 = JSON null (never fires)
 var hard_end_s: float = -1.0
@@ -96,12 +97,15 @@ static func for_mode(mode_id: StringName, map: String, player_count: int, conten
 	return c
 
 
-## Seats a human: player `slot` on `team`, `doctrine` an index into doctrines.json or 255.
-func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void:
+## Seats a human: player `slot` on `team`, `doctrine` an index into doctrines.json or 255. `user_id` is required by
+## `validate`: a UUID no other player of the match has.
+func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "",
+		user_id: String = "") -> void:
 	var _a: bool = player_slot.push_back(slot)
 	var _b: bool = player_team.push_back(team)
 	var _c: bool = player_doctrine.push_back(doctrine)
 	var _d: bool = player_name.push_back(display_name)
+	var _e: bool = player_user_id.push_back(user_id)
 
 
 ## The team of `slot`: the player's, else by position in the sorted slot layout (equal consecutive blocks, R0 B.6).
@@ -171,7 +175,12 @@ func _validate_numbers(out: PackedStringArray) -> void:
 
 func _validate_players(out: PackedStringArray, content: ContentSet) -> void:
 	var seen: Dictionary[int, bool] = {}
+	var users: Dictionary[String, bool] = {}
 	for i: int in player_slot.size():
+		var user: String = player_user_id[i].to_lower()
+		if not MatchConfigShape.is_uuid(user) or users.has(user):
+			var _u: bool = out.push_back("player user_id is not a unique UUID")
+		users[user] = true
 		var s: int = player_slot[i]
 		if not slots.has(s) or seen.has(s):
 			var _a: bool = out.push_back("player slot %d is not a free slot of the match" % s)
@@ -255,7 +264,8 @@ func _read(d: Dictionary) -> void:
 		if str(p.get("role", "player")) != "player":
 			continue
 		add_player(_int(p.get("slot", -1)), _int(p.get("team", -1)),
-				_int(p.get("doctrine", DOCTRINE_PICK_IN_LOBBY)), str(p.get("display_name", "")))
+				_int(p.get("doctrine", DOCTRINE_PICK_IN_LOBBY)), str(p.get("display_name", "")),
+				str(p.get("user_id", "")))
 
 
 static func _max_rank(m: ModeDef) -> int:

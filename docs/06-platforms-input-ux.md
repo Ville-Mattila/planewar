@@ -1012,6 +1012,8 @@ Landing in every mission is tail-down (01 s3.1.4): the Dart pitches nose-up, hov
 
 Later missions teach ice, Haulers, power and hand-over (02 s16.2). The campaign map shows the assist toggles (C3-10): a Commander-assist option on M4a-M8 and a Pilot-assist option on M3 and M6; using one caps that mission's medals at silver.
 
+**Beats that are not objectives** (R0 B.41 A-197; 02 s16.2). The M1 alert jump (`client:alert_jump`) and the M2 "Flip!" (`event:lock_broken`) are prompt beats only: the card shows and escalates them and the funnel logs them `done` or `passed`, but the mission file has no objective for either and the mission completes without them. Every other "Success" cell that names an objective is a 02 s16.3 objective of the mission file.
+
 Targets: M1 median completion 8 min, fast players 6 min; >= 80 % of starters reach the landing beat; >= 65 % finish M1 (UX-36 funnel); M2 and M3 funnel events are tracked with the same step logging.
 
 ---
@@ -1176,3 +1178,4 @@ Revised 2026-10-10 against R0 (binding), the owner decisions and 01 v1.1.
 | R0 B.31 A-153, A-154 (CONTRACT-0 amendments 25, 2026-11-19) | s3.2 ground row and the Barrel paragraph: `pitch` = barrel elevation rate (+ raises, 0 holds); barrel controls per input class; ground mapper UX-48 |
 | UX-57 (PR #241, Architect ack 2026-12-01) | s4.3 Landing guide row: (0, +82), 220 x 64 -> (0, +77), 220 x 74 (y 210-284; bottom edge unchanged). Measured: three label-over-bar rows need 73 du in EN and FI at 12 du text (`test_compact_guide_text_fits_and_clears_in_every_shipped_locale`); mirrors `hud.json` `landing_guide_h_du` 74, `landing_guide_dy_du` 77 |
 | UX-02 dependency (Architect gate ruling, `backlog.json` bb2ba94; mirrored 2026-12-07 by PM-10) | Backlog table, UX-02 row: depends on TA-23, TA-24, UX-10 instead of TA-25; the S-UX-2 constants are provisional until UX-59 (re-check on Android-mid, the 3 GB Android and Deck with the TA-25 REPORT). The S-UX-2 pass criteria do not change |
+| R0 B.41 A-197 (PM-02 ruling on the UX-36 PR #331 question, 2026-12-23) | s12: the M1 alert jump and the M2 flip are prompt beats, not mission objectives (new paragraph above "Targets"); no objective kind is added |
