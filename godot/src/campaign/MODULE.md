@@ -62,6 +62,31 @@ static func step_events(st: ObjectiveState, ctx: MissionContext) -> void
 static func step_state(st: ObjectiveState, ctx: MissionContext) -> void
 ```
 
+```gdscript
+class_name OnboardingBridge extends RefCounted                               # UX-36: objective states and result -> ui/tutorial prompter
+static func sync(prompter: OnboardingPrompter, states: Array[ObjectiveState], result: MissionRuntime.Result) -> void
+```
+
+## Tutorial acceptance table (GD-30 + UX-36, 02 s16.2)
+
+The machine-readable rows are `missions[].objectives` in `godot/content/ui/onboarding.json`. A mission file must carry the
+same ids, kinds, listed params and `optional` flags (GD-30 adds gate positions, radius, filters, fail, triggers, medals);
+`test_onboarding_beats.gd` checks every mission file that exists.
+
+| Mission | Required (in beat order) | Optional / constraint | Pass (02 s16.2) |
+|---|---|---|---|
+| `m01_landfall` | `o_take_off`, `o_rings` (3 gates), `o_uplink` (1500 then below 1200), `o_dock` (LAND any), `o_release` (2 releases), `o_camera` (commander) | `opt_manual_land`, `opt_ace_land`; par 480 s | scripted player <= 10 min; novice median <= 12 min; >= 80 % dock within 3 tries |
+| `m02_two_kill_speeds` | `o_drones` 4, `o_beacons` 3, `o_rearm`, `o_intercept` 2 | `o_harvester` PROTECT | scripted player; gun kill, bomb kill and flip each by >= 90 % of novices |
+| `m03_hands_off` | `o_release`, `o_solar`, `o_turret`, `o_queue`, `o_raiders` 3, `o_bomber_1`, `o_escort`, `o_bomber_2` (cumulative 2) | `o_convoy` PROTECT 2 | scripted player; fail conditions in negative runs; median first session <= 25 min |
+
+No objective kind covers the M1 alert jump or the M2 flip lock-break: the prompts wait for `client:alert_jump` and
+`event:lock_broken`, which do not decide the mission.
+
+Notes for GD-30. `o_rings` must list exactly 3 gates, and `assist` must match the row. Objectives are evaluated concurrently:
+`o_intercept` (DESTROY 2 Darts) would complete on the first two `o_drones` kills, so give it an `owner` filter. `o_release`
+counts 2 (06 s12: release, then the emergency release; 02 s16.2 names one). `LOCK_BROKEN` (the M2 flip prompt) comes only
+from the pre-launch seeker while the shooter holds its trigger, so script the training shooter to do that.
+
 ## Invariants
 
 - C1: the runtime reads only `SimView` and `SimEvent`s and writes only `Command`s through its sink; it holds no sim reference.
@@ -98,6 +123,7 @@ Not on a hot path: one call per tick on the host; O(live entities) for the snaps
 
 `godot/test/unit/campaign/test_mission_def.gd`, `godot/test/unit/campaign/test_objective_events.gd`,
 `godot/test/unit/campaign/test_objective_states.gd`, `godot/test/unit/campaign/test_mission_fails.gd`
+`godot/test/unit/campaign/test_onboarding_bridge.gd`
 `tools/tests/test_mission_schema.py` (the mission schema under tools/schemas, checked by validate_content on the campaign content dir)
 (helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
 
@@ -109,5 +135,5 @@ New objective kind: add the name to `MissionDef.OBJECTIVE_KINDS` (append), its r
 ## Open items
 
 - GD-30 / GD-31 mission files; `ContentDB.missions` / `mission(id)` loader (content, N8) is not wired yet: `MissionDef.from_json` is the entry.
-- UX-36 consumes `objective_states()` and calls `on_camera_tier`; AI-34 `ScriptedDirector` runs the `bots[].script` ids.
+- UX-36 (`OnboardingBridge`) consumes `objective_states()`; `app` calls `on_camera_tier`; AI-34 `ScriptedDirector` runs the `bots[].script` ids.
 - FEAT-37: SL-2 wingmen scoring `pilot` objectives (the credit rule here is the hook).

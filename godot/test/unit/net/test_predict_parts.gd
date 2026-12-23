@@ -166,3 +166,19 @@ func test_ring_inputs_and_mirrored_ordinals() -> void:
 	assert_bool(ring.sent(71)).is_false()
 	assert_int(PredictStep.PHASE_TRANSITION).is_equal(LandingController.Phase.TRANSITION)
 	assert_int(PredictStep.ABORT_PAD_INVALID).is_equal(LandingController.Abort.PAD_INVALID)
+
+
+func test_stream_masks_the_reuse_zeroes_an_empty_tank_and_flags_the_release_edge() -> void:
+	var stream: PredictStream = PredictStream.new()
+	var sender: InputSender = InputSender.new()
+	var i: PilotInput = PilotInput.new()
+	i.thrust = 1.0
+	i.buttons = PilotInput.BRAKE | PilotInput.FIRE1 | PilotInput.RELEASE
+	var q: PilotInput = stream.push(sender, 10, i, false)
+	assert_int(q.buttons).is_equal(i.buttons)
+	assert_bool(stream.release_edge).is_true()
+	assert_int(stream.push(sender, 11, null, false).buttons).is_equal(PilotInput.BRAKE)   # A-44
+	assert_bool(stream.release_edge).is_false()
+	assert_float(stream.push(sender, 12, i, true).thrust).is_equal(0.0)
+	stream.reset()
+	assert_int(stream.push(sender, 13, null, false).buttons).is_equal(0)                  # nothing to reuse
