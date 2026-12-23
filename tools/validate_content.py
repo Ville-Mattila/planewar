@@ -782,6 +782,15 @@ def run_dup_sweep(rep: Report, root: Path, skip: set[str]) -> None:
             load_json(path, rep, rel)
 
 
+def check_campaign(val: Validator, rep: Report, root: Path, stems: set[str]) -> None:
+    """GD-29: godot/content/campaign/*.json (MissionDef, 02 s16.3) against mission.schema.json; no files is fine."""
+    for path in sorted((root / "godot/content/campaign").glob("*.json")):
+        rel = path.relative_to(root).as_posix()
+        data = load_json(path, rep, rel)
+        if data is not None and "mission" in stems:
+            validate(val, rep, rel, data, "mission")
+
+
 def run(root: Path) -> Report:
     rep = Report()
     schema_dir = root / "tools/schemas"
@@ -797,6 +806,7 @@ def run(root: Path) -> Report:
     check_ui_schema(val, rep, root, stems, CAMERA_JSON, "camera")
     check_ui_schema(val, rep, root, stems, VFX_PREWARM_JSON, "vfx_prewarm")
     check_icons(val, rep, root, stems)
+    check_campaign(val, rep, root, stems)
     run_dup_sweep(rep, root, {AI_TAGS_JSON, SCREENS_JSON, ALERTS_JSON, PINGS_JSON, GLYPHS_JSON, CAMERA_JSON, VFX_PREWARM_JSON, ICONS_JSON, ICON_ATLAS_JSON,
                               "godot/content/biome_ramps.json"})
     run_examples(val, rep, root, stems)
