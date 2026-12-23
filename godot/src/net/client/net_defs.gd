@@ -14,6 +14,11 @@ var pad: PackedByteArray = PackedByteArray()              ## 1 = structure with 
 var gravity_def: PackedByteArray = PackedByteArray()      ## 1 = projectile def with gravity (SnapshotDecoder.gravity_def)
 var kind: PackedInt32Array = PackedInt32Array()           ## NetSimView.K_* or -1
 var hauler: PackedByteArray = PackedByteArray()           ## 1 = ship def of the Hauler class (`cargo_ice` or `tow_slots` > 0; ClassFlags, NET-63)
+var factory: PackedByteArray = PackedByteArray()          ## 1 = structure some ship or ground unit is `produced_at` (NET-39)
+var tower: PackedByteArray = PackedByteArray()            ## 1 = structure with a tower ammo pool (supply01)
+var extractor: PackedByteArray = PackedByteArray()        ## 1 = structure with an Ice buffer (its `link` end is not replicated)
+var unit_defs: PackedInt32Array = PackedInt32Array()      ## ship then ground unit def_ids (the replenish roster's domain)
+var doctrine_ids: PackedStringArray = PackedStringArray() ## content.doctrines ids, by WELCOME doctrine index
 var dome: PackedByteArray = PackedByteArray()             ## 1 = structure def with a dome (`shield` or `integrated_shield` block; ClassFlags, NET-66)
 ## 1 = the def carries the def-gated tier-A byte: a ground barrel (`barrel_def`) or a dome (`dome`: charge / cap, lo 0, hi 1;
 ## NET-66, PROTOCOL_VERSION 5). SnapshotDecoder.barrel_def, KeyframeCodec and FrameFiller gate on this table. No def has both.
@@ -36,6 +41,7 @@ func _init(content: ContentSet = null) -> void:
 	var _f: int = gravity_def.resize(n)
 	var _g: int = kind.resize(n)
 	var e: int = barrel_def.resize(n) | barrel_lo.resize(n) | barrel_hi.resize(n) | hauler.resize(n) | dome.resize(n) | held_def.resize(n)
+	e = factory.resize(n) | tower.resize(n) | extractor.resize(n)
 	assert(e == OK)
 	kind.fill(-1)
 	dome.fill(0)
@@ -51,14 +57,24 @@ func _init(content: ContentSet = null) -> void:
 	for k: int in content.ships.size():
 		var s: ShipDef = content.ships[k]
 		_unit(content, DefRanges.SHIP_BASE + k, NetSimView.K_SHIP, float(s.hp), s.bounding_radius, s.possessable, s.requires)
+		var _u: bool = unit_defs.push_back(DefRanges.SHIP_BASE + k)
 		fuel_s[DefRanges.SHIP_BASE + k] = s.fuel_s
 		hauler[DefRanges.SHIP_BASE + k] = 1 if s.cargo_ice > 0 or s.tow_slots > 0 else 0
 	for k: int in content.ground_units.size():
 		var g: GroundUnitDef = content.ground_units[k]
 		_unit(content, DefRanges.GROUND_BASE + k, NetSimView.K_GROUND, float(g.hp), g.bounding_radius, g.possessable, g.requires)
+		var _u: bool = unit_defs.push_back(DefRanges.GROUND_BASE + k)
 		_barrel(DefRanges.GROUND_BASE + k, g.raw)
 	for k: int in content.structures.size():
 		_structure(content, DefRanges.STRUCTURE_BASE + k, content.structures[k])
+	for d: int in unit_defs:
+		var at: StringName = content.ships[d - DefRanges.SHIP_BASE].produced_at if d < DefRanges.GROUND_BASE \
+				else content.ground_units[d - DefRanges.GROUND_BASE].produced_at
+		var f: int = content.entity_index.get(at, -1)
+		if f >= 0:
+			factory[f] = 1
+	for d: DoctrineDef in content.doctrines:
+		var _dn: bool = doctrine_ids.push_back(String(d.id))
 	for k: int in content.projectiles.size():
 		gravity_def[DefRanges.PROJECTILE_BASE + k] = 1 if content.projectiles[k].gravity else 0
 		radius[DefRanges.PROJECTILE_BASE + k] = content.projectiles[k].radius_m     # projectile entities (A-112)
@@ -91,6 +107,8 @@ func _structure(content: ContentSet, d: int, sd: StructureDef) -> void:
 	pad[d] = 1 if pad_r > 0.0 else 0
 	dome[d] = 1 if not sd.shield.is_empty() or not sd.integrated_shield.is_empty() else 0
 	held_def[d] = dome[d]
+	tower[d] = 1 if sd.is_tower() and Def.num(sd.tower.get("ammo_pool", 0.0)) > 0.0 else 0
+	extractor[d] = 1 if sd.buffer_ice > 0 else 0
 	barrel_lo[d] = 0.0                                    # the dome byte is round(charge / cap * 255), Codec.quantize_barrel over [0, 1]
 	barrel_hi[d] = 1.0 if dome[d] != 0 else 0.0
 

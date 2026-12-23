@@ -7,12 +7,12 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 
 | Field | Value |
 |---|---|
-| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). Prediction runs inside `tick` (NET-18: `ClientSession.prediction`, contract in `net/predict/MODULE.md`; INPUT on channel 1, POSSESS_ACK / RELEASED / COMMAND_RESULT routed to it, the input-lead feed of 04 s5.1). Not here: TEAM_DETAIL accessors (NET-39), reconnect retry (NET-20), the server half (ServerSession NET-15). |
+| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). TEAM_DETAIL / PLAYER_STATUS decoding and storage: `net/team_detail/MODULE.md` (NET-39). Prediction runs inside `tick` (NET-18: `ClientSession.prediction`, contract in `net/predict/MODULE.md`; INPUT on channel 1, POSSESS_ACK / RELEASED / COMMAND_RESULT routed to it, the input-lead feed of 04 s5.1). Not here: reconnect retry (NET-20), the server half (ServerSession NET-15). |
 | Lane owner tier | Opus |
-| May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`, `RosterSync`, `RosterCodec`, `SnapshotDecoder`, `BaselineStore`, `BaselineFrame`, `DeadReckon`, `PilotBlock`, `Transport`, `LocalTransport`, `LocalClock`, `KeyframeCodec`, `EventCodec`, `WireEvent`, `CommandCodec`), `net/predict` (`Prediction`, `PossessAck`, `PossessCodec`, NET-18); named `sim` types `SimView`, `Command`, `PilotInput`, `Terrain` (A-27) |
+| May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`, `RosterSync`, `RosterCodec`, `SnapshotDecoder`, `BaselineStore`, `BaselineFrame`, `DeadReckon`, `PilotBlock`, `Transport`, `LocalTransport`, `LocalClock`, `KeyframeCodec`, `EventCodec`, `WireEvent`, `CommandCodec`), `net/team_detail` (`TeamDetailState`, `TeamDetailWire`, `TeamDetailCodec`, `PlayerStatusCodec`), `net/predict` (`Prediction`, `PossessAck`, `PossessCodec`, NET-18); named `sim` types `SimView`, `Command`, `PilotInput`, `Terrain` (A-27), `OrderSpec`, `TeamStateView`, `PlayerStateView` (A-111) |
 | Must never touch | Nodes, `await`, `Thread`, `WorkerThreadPool` (web is single-threaded, 03 s11); other `sim` types (`EntityStore` / `Spatial` constants are mirrored and pinned by `test_net_sim_view.gd`); `server/`, `presentation`, `ui` |
 | Autoloads used | None |
-| Status | implemented (NET-17); `team_state` / `player_state` / `order_head` / `pending_order` are NET-39's (R0 B.22 A-111). |
+| Status | implemented (NET-17; TEAM_DETAIL accessors NET-39) |
 
 ## Public API
 
@@ -46,14 +46,15 @@ func advance(now_ms: float) -> void;  func stalled(now_ms: float) -> bool;  func
 class_name NetSimView extends SimView                 # net/client/net_sim_view.gd (04 s5.6, s3.7); every SimView accessor overridden except the ones listed below
 const K_STRUCTURE: int; const K_SHIP: int; const K_GROUND: int; const K_WRECK: int; const F_ALIVE: int; const F_DOCKED: int; const F_POSSESSABLE: int; const F_TETHERED: int   # EntityStore mirrors
 const MASK_PROJECTILE: int; const BOOST_MASK: int; const SERVICE_DOCKED: int; const BYTE_MAX: float; const FUEL_DS: float; const NONE: int; const TEAMS: int
-var team_id: int; var slot_id: int; var possessed_index: int; var render_tick: float; var stale: bool; var team_wire: TeamStateWire; var pose: NetPose; var tow: NetTow
+var team_id: int; var slot_id: int; var possessed_index: int; var render_tick: float; var stale: bool; var team_wire: TeamStateWire; var pose: NetPose; var tow: NetTow; var detail: TeamDetailState; var players: NetPlayers
 var roster: Roster; var decoder: SnapshotDecoder; var defs: NetDefs; var terrain: Terrain
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void;  func bind(net_defs: NetDefs, map_terrain: Terrain) -> void
 func sample(at_render_tick: float) -> void            # R0 C2-12 signature
+func on_team_message(b: PackedByteArray, at_tick: int) -> bool   # TEAM_STATE / TEAM_DETAIL / PLAYER_STATUS
 func set_possessor(index: int, player: int) -> void;  func set_team_state(w: TeamStateWire) -> void
 func on_roster_remove(index: int) -> void             # NET-63: ROSTER_REMOVE ends the removed wreck's pair / voids a removed ship's count
 func on_tow(wreck_index: int, ship_index: int, tethered: bool, at_tick: int) -> void   # NET-63: TETHERED / UNTETHERED / WRECK_SALVAGED / wreck DEATH from ClientSession, applied by sample
-func link(id: int) -> int                             # NET-63: a wreck's towing ship from a TETHERED pair; 0 otherwise (the ship / pad ends are NET-39's)
+func link(id: int) -> int                             # a wreck's towing ship (TETHERED pair); ship <-> pad from DOCKED / LAUNCHED and own-team TEAM_DETAIL pads (A-116); else 0
 func team_flags(t: int) -> int;  func team_flags_known(t: int) -> bool;  func own_index() -> int;  func flags_byte(i: int) -> int   # NET-62: the sampled flags byte (was private, NetOwnReads.dock_state reads it)
 func unknown(id: int) -> bool;  func field_unknown(id: int, accessor: StringName) -> bool   # 04 s3.7 unknown bit: any field / one accessor (NetUnknown)
 func index_of(id: int) -> int;  func entry_of(id: int) -> int;  func live(i: int) -> bool;  func id_at(i: int) -> int   # roster index of a live unit / structure / wreck id (-1); of any live id incl. projectile entities (A-112); replicated entry; EntityId of an index
@@ -65,9 +66,11 @@ func ships() -> PackedInt32Array;  func structures() -> PackedInt32Array;  func 
 func visible_enemy_ships(t: int, out: PackedInt32Array) -> int;  func ids_in_cell(cell: int) -> PackedInt32Array;  func ids_near(p: Vector3, r: float, mask: int) -> PackedInt32Array;  func projectiles_near(p: Vector3, r: float, team_mask: int) -> PackedInt32Array
 func nearest_friendly_pad(id: int) -> int;  func tech_available(t: int, d: int) -> bool;  func stockpile(t: int) -> Vector3;  func stockpile_cap(t: int) -> Vector2i;  func power_balance(t: int) -> Vector2;  func unit_count(player: int) -> int
 func read_poses(ids: PackedInt32Array, out_pos: PackedVector3Array, out_rot: PackedVector4Array) -> int   # R0 B.11 A-56 over the sampled mirror
-# inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, pad_queue, pad_occupant, order_head, order_issuer,
-#   pending_order, field_remaining, path_grid_version, supply01, production_queue,
-#   production_progress01, auto_replenish_target, player_score, landing_grade_last, team_owed (GD-57, A-169), team_state, player_state, match_arc, match_phase
+func order_head(id: int) -> OrderSpec;  func pending_order(id: int) -> OrderSpec;  func order_issuer(id: int) -> int;  func pad_occupant(pad: int) -> int;  func pad_queue(pad: int) -> PackedInt32Array
+func production_queue(factory: int) -> PackedInt32Array;  func production_progress01(factory: int) -> float;  func auto_replenish_target(player: int, d: int) -> int;  func supply01(id: int) -> float
+func field_remaining(node: int) -> int;  func player_score(slot: int) -> Vector2i;  func team_state(t: int) -> TeamStateView;  func player_state(slot: int) -> PlayerStateView
+# inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, path_grid_version,
+#   landing_grade_last, team_owed (GD-57, A-169), match_arc, match_phase
 
 class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int, dome_up: bool = false) -> int   # net/client/class_flags.gd (NET-63): flags bit 6 per def class; NET-66: a dome def = shield up
 
@@ -80,8 +83,28 @@ func on_remove(i: int) -> void
 func pair_of(w: int) -> int;  func tows(s: int) -> bool;  func tethered(i: int, flag_b: int) -> bool;  func link_unknown(w: int, flag_b: int) -> bool
 
 class_name NetUnknown                                 # net/client/net_unknown.gd; static: which accessor of which entity is not received
-const NEVER: PackedStringArray; const PILOT: PackedStringArray
-static func field(v: NetSimView, i: int, accessor: StringName) -> bool
+const NEVER: PackedStringArray; const PENDING: PackedStringArray; const DETAIL: PackedStringArray; const CARRIED: PackedStringArray; const PILOT: PackedStringArray
+static func field(v: NetSimView, i: int, accessor: StringName) -> bool;  static func any_carried(v: NetSimView, i: int) -> bool
+
+class_name NetTeamReads                               # net/client/net_team_reads.gd (NET-39); static TEAM_DETAIL / TEAM_STATE / player reads
+static func order_head(v: NetSimView, id: int) -> OrderSpec;  static func pending_order(v: NetSimView, id: int) -> OrderSpec;  static func order_issuer(v: NetSimView, id: int) -> int
+static func pad_occupant(v: NetSimView, pad: int) -> int;  static func pad_queue(v: NetSimView, pad: int) -> PackedInt32Array;  static func production_queue(v: NetSimView, factory: int) -> PackedInt32Array
+static func production_progress01(v: NetSimView, factory: int) -> float;  static func auto_replenish_target(v: NetSimView, player: int, def_id: int) -> int;  static func supply01(v: NetSimView, id: int) -> float
+static func field_remaining(v: NetSimView, node: int) -> int;  static func player_score(v: NetSimView, slot: int) -> Vector2i;  static func linked_index(v: NetSimView, i: int) -> int;  static func link(v: NetSimView, id: int) -> int
+static func team_state(v: NetSimView, t: int, out: TeamStateView) -> TeamStateView;  static func player_state(v: NetSimView, slot: int, out: PlayerStateView) -> PlayerStateView
+
+class_name NetPlayers extends RefCounted              # net/client/net_players.gd (NET-39): the player table (WELCOME, PLAYER_STATUS, POSSESSED)
+const SLOTS: int
+var listed: PackedByteArray; var kind: PackedInt32Array; var team: PackedInt32Array; var doctrine: PackedInt32Array; var status: PackedInt32Array; var status_tick: PackedInt32Array; var possessed: PackedInt32Array
+func _init() -> void;  func clear() -> void;  func set_welcome(w: WelcomeInfo) -> void;  func on_status(slot: int, value: int, at_tick: int) -> void;  func set_possessed(index: int, player: int) -> void
+
+class_name NetDefReads extends RefCounted             # net/client/net_def_reads.gd: def-scaled reads moved out of NetSimView
+func _init() -> void;  func barrel_elevation(v: NetSimView, id: int) -> float;  func shield01(v: NetSimView, id: int) -> float
+static func hp01(v: NetSimView, id: int) -> float;  static func flags(v: NetSimView, id: int) -> int;  static func wreck_ore(v: NetSimView, id: int) -> float
+
+class_name NetLiveLists extends RefCounted            # net/client/net_live_lists.gd: per-kind roster indices, rebuilt on Roster.entity_revision
+var ships: PackedInt32Array; var structures: PackedInt32Array; var wrecks: PackedInt32Array
+func refresh(v: NetSimView) -> void;  static func ids(v: NetSimView, indices: PackedInt32Array) -> PackedInt32Array
 
 class_name NetRosterQueries                           # net/client/net_roster_queries.gd; static roster walks of NetSimView's list accessors
 static func of_kinds(v: NetSimView, mask: int) -> PackedInt32Array;  static func visible_ids(v: NetSimView, t: int) -> PackedInt32Array
@@ -108,6 +131,7 @@ class_name NetDefs extends RefCounted                 # net/client/net_defs.gd: 
 var tick_hz: int; var gravity: float; var hp: PackedFloat32Array; var fuel_s: PackedFloat32Array; var radius: PackedFloat32Array; var possessable: PackedByteArray; var pad: PackedByteArray; var gravity_def: PackedByteArray; var kind: PackedInt32Array
 var barrel_def: PackedByteArray; var barrel_lo: PackedFloat64Array; var barrel_hi: PackedFloat64Array   # NET-61: BarrelSlew's def rule, radians
 var hauler: PackedByteArray                           # NET-63: 1 = ship def with cargo_ice or tow_slots (ClassFlags)
+var factory: PackedByteArray; var tower: PackedByteArray; var extractor: PackedByteArray; var unit_defs: PackedInt32Array; var doctrine_ids: PackedStringArray   # NET-39
 var dome: PackedByteArray                             # NET-66: 1 = structure def with a `shield` / `integrated_shield` block (ClassFlags)
 var held_def: PackedByteArray                         # NET-66: 1 = barrel def or dome def (the def-gated tier-A byte; SnapshotDecoder.barrel_def, FrameFiller)
 func barrel_byte(def_id: int, e: float) -> int;  func barrel_rad(def_id: int, held: int) -> float   # -1 no barrel (SnapshotFrame.set_barrel); 0.0 when not held
@@ -174,11 +198,15 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   float dr(t) equals `Codec.dequantize_pos(shown_levels)` within one quantum. No allocation per entity.
   A projectile-block index shows no frame older than its roster generation's first FULL (`SnapshotDecoder.born`), and
   nothing between its ENTITY_META and that FULL: a recycled slot's previous occupant is never shown (NET-58).
-- CS8: `field_unknown(id, accessor)` is true exactly for what the client does not receive (`NetUnknown`: never-carried
-  accessors, pilot-block fields off the own possessed unit, C-tier basis / vel, other teams' ai_tag, a wreck's radius,
-  which shows the def radius per A-114, a barrel def's barrel_elevation while no tier-A value is held: NET-61, R0 B.31 A-152);
-  such an accessor returns the SimView default. `unknown(id)` = any field unknown: true for every entity while
-  `NetUnknown.NEVER` is non-empty. Late / reordered snapshots and reliable KEYFRAMEs never feed the clock.
+- CS8: two sets (A-117). `NetUnknown.NEVER` = not replicated (overlay, cargo, cargo_kind, path_grid_version, team_owed,
+  wreck_life_s); `PENDING` = rows whose decoder has not landed (landing_grade_last, the uncarried flags bits).
+  `field_unknown(id, accessor)` is the per-field query: true for both sets, for TEAM_DETAIL accessors of another team or
+  before the first TEAM_DETAIL, pilot-block fields off the own possessed unit, C-tier basis / vel, other teams' ai_tag, a
+  wreck's radius (def radius, A-114), a def-gated byte not held (barrel_elevation, shield01) and an unresolved `link` end
+  (tow, Extractor, a ship docked before it entered the roster); such an accessor returns the SimView default.
+  `unknown(id)` = OR over the carried accessors only (`CARRIED`), received or not: false for the own possessed unit and an
+  own-team tier-A ship, true for a C blip and another team's entity. Late / reordered snapshots and reliable KEYFRAMEs
+  never feed the clock.
 - CS6: `NetSimView` passes TEST-02 (`factories/net_sim_view_factory.gd`); its `exempt()` names exactly the failing clauses,
   each with a 04 s5.6 / s3.7 reason or an Open item (`test_factory_exempts_exactly_the_failing_clauses`).
 - CS7: no Nodes, `await`, `Thread` or `WorkerThreadPool`; `tick()` is the only per-frame entry (web single-threaded).
@@ -208,9 +236,8 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 - CQ-6 closed by R0 B.25 A-133: on a live projectile id both views answer `def_id` (ProjectileDef id), `owner` / `team`
   (the shooter's), `radius` (def `radius_m`) and `def_kind` -1. `NetSimView` does (ENTITY_META, `test_net_sim_view_projectiles.gd`);
   **GD-45** aligns `LocalSimView` and adds the TEST-02 clause for both views.
-- CQ-2 closed by A-111: net may name `TeamStateView`, `PlayerStateView`, `OrderSpec`; `team_state` / `player_state` /
-  `order_head` / `pending_order` are NET-39's (exempt "NET-39, A-111"). CORE_SHIELD_UP travels meanwhile in TEAM_STATE
-  (`team_flags`).
+- CQ-2 closed by A-111, landed in NET-39: `team_state` (own team from TEAM_STATE + TEAM_DETAIL players; others the
+  default view with `unknown`), `player_state`, `order_head`, `pending_order`.
 - CQ-3 closed by A-113 (TEST-5): the scene's CONTROL is 2 and the factory's `tolerance` is one wire quantum (1 / 255)
   for the u8 fields of 04 s3.3; `control_state` and `flip_cooldown01` pass the contract unexempted.
 - CQ-4 closed by A-114: a split wreck's radius is the def radius with `field_unknown(radius)` (hull / n is not sent).
@@ -220,7 +247,7 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   Hauler is not TETHERED); a pair ends when either roster entry leaves (ROSTER_REMOVE: the events that would end it are roster scope and
   dropped), and re-entry falls back to bit 6; no join / KEYFRAME replay of pairs, so a reconnecting player's own towing ship reads
   TETHERED clear until a new event; a wreck with bit 6 and no pair reads TETHERED, link 0, `field_unknown(link)` true (a late joiner). The ship / pad
-  ends (DOCKED / LAUNCHED, TEAM_DETAIL) stay NET-39's: `field_unknown(link)` is true for every non-wreck.
+  ends come from DOCKED / LAUNCHED and own-team TEAM_DETAIL pads (NET-39, A-116).
 - A-115: every 03 budget row is p95; `test_client_session_perf.gd` gates p95 through PerfGate (report-only off the pinned
   runner). Dev box: ClientSession.tick p50 0.49-0.60 ms, p95 1.09-1.30 ms (hosted CI 0.92 / 1.97 ms; tier-C ticks);
   no row re-priced. NET-18 adds prediction to the same row.
@@ -235,5 +262,6 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   is its Ore, `hp01` = Ore / that hp clamped): within hp / 255, saturating at the from-def hp, 0.0 for non-wrecks; exempt in the
   factory only because the scene's wreck is not visible to team 0. `test/net/test_wreck_shield_parity.gd` pins both against
   `LocalSimView` (hook prompt included; partial-charge dome through ServerRig + FrameFiller).
-- TEAM_DETAIL-sourced accessors (`supply01`, `pad_occupant`, `order_head`, `order_issuer`, `auto_replenish_target`) land
-  with NET-39; other teams' `stockpile` / `unit_count` / `visible_enemy_ships` are not received by design (04 s3.7).
+- Other teams' `stockpile` / `unit_count` / `visible_enemy_ships` are not received by design (04 s3.7).
+- `field_remaining` needs `detail.field_capacity` (Ore per field of the loaded map), set by the app; 0 until then. The
+  server must likewise give `TeamDetailSender` capacities and a visibility predicate.

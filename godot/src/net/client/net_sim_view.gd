@@ -28,14 +28,21 @@ var stale: bool = false                     ## render_tick is more than 3 ticks 
 var team_wire: TeamStateWire = TeamStateWire.new()
 var pose: NetPose
 var tow: NetTow                             ## NET-63: wreck <-> towing ship pairs from TETHERED / UNTETHERED
+var detail: TeamDetailState               ## TEAM_DETAIL rows and DOCKED pairs (NET-39)
+var players: NetPlayers = NetPlayers.new()
 var roster: Roster
 var decoder: SnapshotDecoder
 var defs: NetDefs = NetDefs.new()
 var terrain: Terrain = null
 var _possessor: PackedByteArray = PackedByteArray()
 var _possessor_gen: PackedInt32Array = PackedInt32Array()
-var _dome_last: PackedFloat32Array = PackedFloat32Array()   ## per roster index: the last dome charge seen from a held byte (NET-66), -1 none
-var _dome_gen: PackedInt32Array = PackedInt32Array()
+var _def_reads: NetDefReads = NetDefReads.new()
+var _lists: NetLiveLists = NetLiveLists.new()
+var _team_view: TeamStateView = TeamStateView.new()
+var _team_other: TeamStateView = TeamStateView.new()
+var _player_views: Array[PlayerStateView] = []
+var _team_in: TeamStateWire = TeamStateWire.new()
+var _status_in: PackedInt32Array = PackedInt32Array()
 
 
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void:
@@ -44,11 +51,12 @@ func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void:
 	pose = NetPose.new(decoder.store, roster)
 	pose.decoder = decoder
 	tow = NetTow.new(roster_ref)
+	detail = TeamDetailState.new(roster_ref)
+	for _s: int in NetPlayers.SLOTS:
+		_player_views.append(PlayerStateView.new())
 	var _a: int = _possessor.resize(Roster.CAPACITY)
 	_possessor.fill(NONE)
 	var _b: int = _possessor_gen.resize(Roster.CAPACITY)
-	var _c: int = _dome_last.resize(Roster.CAPACITY) | _dome_gen.resize(Roster.CAPACITY)
-	_dome_last.fill(-1.0)
 
 
 ## Defs (gravity and barrel tables, radii, hp) and the map's terrain; the decoder's gravity, dt and barrel table follow.
@@ -78,9 +86,25 @@ func on_tow(wreck_index: int, ship_index: int, tethered: bool, at_tick: int) -> 
 	tow.queue(wreck_index, ship_index, tethered, at_tick)
 
 
-## ROSTER_REMOVE of roster index `index` (ClientSession): its tow pair ends, a removed ship's count is voided (NetTow.on_remove).
+## ROSTER_REMOVE of roster index `index` (ClientSession): its tow and dock pairs end (NetTow.on_remove).
 func on_roster_remove(index: int) -> void:
 	tow.on_remove(index)
+	detail.on_remove(index)
+
+
+## TEAM_STATE, TEAM_DETAIL or PLAYER_STATUS (received at `at_tick`); false when malformed (nothing changes).
+func on_team_message(b: PackedByteArray, at_tick: int) -> bool:
+	if b[0] == Protocol.TEAM_DETAIL:
+		return detail.receive(b)
+	if b[0] == Protocol.PLAYER_STATUS:
+		if not PlayerStatusCodec.decode(b, _status_in):
+			return false
+		players.on_status(_status_in[0], _status_in[1], at_tick)
+		return true
+	if not TeamStateCodec.decode(b, _team_in):
+		return false
+	set_team_state(_team_in)
+	return true
 
 
 ## POSSESSED (player) / RELEASED (player NONE) for roster index `index`; the own slot's possession follows.
@@ -89,6 +113,7 @@ func set_possessor(index: int, player: int) -> void:
 		return
 	_possessor[index] = player & 0xFF
 	_possessor_gen[index] = roster.generation_of(index)
+	players.set_possessed(index, player if player != NONE else -1)
 	if player != NONE and player == slot_id:
 		possessed_index = index
 	elif possessed_index == index:
@@ -105,10 +130,10 @@ func team_flags(t: int) -> int:
 	return team_wire.flags if t == team_id and team_wire.tick > 0 else 0
 
 
-## Any SimView field of `id` not received (04 s3.7 / s5.6 bit) or `id` not live; every entity while NetUnknown.NEVER is non-empty.
+## The 04 s3.7 `unknown` bit (R0 B.23 A-117): a carried accessor of `id` is not received, or `id` is not live.
 func unknown(id: int) -> bool:
 	var i: int = index_of(id)
-	return i < 0 or not NetUnknown.NEVER.is_empty() or NetUnknown.field(self, i, &"basis") or i != _own()
+	return i < 0 or NetUnknown.any_carried(self, i)
 
 
 ## True when accessor `accessor` of `id` is not received (it returns the SimView default); true for a dead id.
@@ -199,16 +224,7 @@ func team(id: int) -> int:
 	return _u8(roster.team_of(i)) if i >= 0 else -1
 
 
-func hp01(id: int) -> float:
-	var i: int = index_of(id)
-	if i < 0:
-		return 0.0
-	if i == _own():
-		var m: float = defs.hp[roster.def_of(i)] if defs.valid(roster.def_of(i)) else 0.0
-		return clampf(float(decoder.pilot.hull) / m, 0.0, 1.0) if m > 0.0 else 0.0
-	var f: BaselineFrame = pose.frame()
-	return Codec.dequantize_hp(f.hp[i]) if f != null else 0.0
-
+func hp01(id: int) -> float: return NetDefReads.hp01(self, id)
 
 func fuel01(id: int) -> float: return NetOwnReads.fuel01(self, id)
 
@@ -236,27 +252,11 @@ func ai_tag(id: int) -> int:
 	return f.ai[i] if i >= 0 and f != null and roster.team_of(i) == team_id else 0
 
 
-func flags(id: int) -> int:
-	var i: int = index_of(id)
-	if i < 0:
-		return 0
-	var out: int = F_ALIVE
-	if (flags_byte(i) & Codec.FLAG_DOCKED) != 0:
-		out |= F_DOCKED
-	var d: int = roster.def_of(i)
-	if defs.valid(d) and defs.possessable[d] != 0 and defs.kind_of(d, i) != K_WRECK:
-		out |= F_POSSESSABLE
-	if tow.tethered(i, flags_byte(i)):
-		out |= F_TETHERED
-	return out
+func flags(id: int) -> int: return NetDefReads.flags(self, id)
 
 
-## The towing ship of a wreck from a TETHERED pair (R0 B.34 A-165); 0 for a free wreck, a late joiner's towed wreck (field_unknown)
-## and every other entity (the pad end of a ship's link is NET-39's).
-func link(id: int) -> int:
-	var i: int = index_of(id)
-	var s: int = tow.pair_of(i) if i >= 0 else NetTow.NONE
-	return id_at(s) if s >= 0 else 0
+## A wreck's towing ship (R0 B.34 A-165), else the pad <-> docked ship pair (R0 B.23 A-116); 0 otherwise.
+func link(id: int) -> int: return NetTeamReads.link(self, id)
 
 
 func radius(id: int) -> float:
@@ -286,39 +286,11 @@ func service_state(id: int) -> int:
 	return SERVICE_DOCKED if i >= 0 and (flags_byte(i) & Codec.FLAG_DOCKED) != 0 else 0
 
 
-## R0 B.31 A-152 (NET-61): the barrel byte held from tier A (BaselineFrame.barrel); 0.0 + field_unknown at tier B / C or after a
-## KEYFRAME, 0.0 known without a barrel. The possessing client shows this replicated value too (no barrel prediction).
-func barrel_elevation(id: int) -> float:
-	var i: int = index_of(id)
-	var f: BaselineFrame = pose.frame()
-	var d: int = roster.def_of(i) if i >= 0 else -1
-	return defs.barrel_rad(d, f.barrel[i]) if f != null and defs.valid(d) and defs.barrel_def[d] != 0 else 0.0
+func barrel_elevation(id: int) -> float: return _def_reads.barrel_elevation(self, id)
 
+func shield01(id: int) -> float: return _def_reads.shield01(self, id)
 
-## NET-66: a dome def's charge / cap (0..1) from its tier-A byte (within 1 / 255 of the sim); 0.0 when flags bit 6 ("shield up",
-## ClassFlags) is clear, for a collapsed / removed dome and for any entity without a dome. Bit 6 up with no byte held (tier B / C,
-## after a KEYFRAME) reads the last charge this view saw from a byte (or 1.0 when none) with `field_unknown` true (NetUnknown).
-func shield01(id: int) -> float:
-	var i: int = index_of(id)
-	var d: int = roster.def_of(i) if i >= 0 else -1
-	if i < 0 or not defs.valid(d) or defs.dome[d] == 0 or (flags_byte(i) & Codec.FLAG_CLASS_BIT) == 0:
-		return 0.0
-	var f: BaselineFrame = pose.frame()
-	if _dome_gen[i] != roster.generation_of(i):
-		_dome_gen[i] = roster.generation_of(i)
-		_dome_last[i] = -1.0
-	if f != null and f.barrel[i] != 0:
-		_dome_last[i] = defs.barrel_rad(d, f.barrel[i])
-	return _dome_last[i] if _dome_last[i] >= 0.0 else 1.0
-
-
-## NET-66: the Ore of a live wreck from its hp byte (the sim's wreck hp is the Ore, `hp01` = Ore / the from-def hp, clamped) x the
-## from-def hp: within one hp quantum, saturating at the from-def hp; 0.0 for any other entity or a dead id.
-func wreck_ore(id: int) -> float:
-	var i: int = index_of(id)
-	var d: int = roster.def_of(i) if i >= 0 else -1
-	return hp01(id) * defs.hp[d] if i >= 0 and defs.valid(d) and defs.kind_of(d, i) == K_WRECK else 0.0
-
+func wreck_ore(id: int) -> float: return NetDefReads.wreck_ore(self, id)
 
 func incoming_rockets(id: int) -> int: return NetOwnReads.incoming_rockets(self, id)
 
@@ -328,11 +300,17 @@ func match_clock_s() -> float: return maxf(render_tick, 0.0) / float(defs.tick_h
 
 func terrain_height(dir: Vector3) -> float: return terrain.height_at(dir) if terrain != null else 0.0
 
-func ships() -> PackedInt32Array: return NetRosterQueries.of_kinds(self, 1 << K_SHIP)
+func ships() -> PackedInt32Array:
+	_lists.refresh(self)
+	return NetLiveLists.ids(self, _lists.ships)
 
-func structures() -> PackedInt32Array: return NetRosterQueries.of_kinds(self, 1 << K_STRUCTURE)
+func structures() -> PackedInt32Array:
+	_lists.refresh(self)
+	return NetLiveLists.ids(self, _lists.structures)
 
-func wrecks() -> PackedInt32Array: return NetRosterQueries.of_kinds(self, 1 << K_WRECK)
+func wrecks() -> PackedInt32Array:
+	_lists.refresh(self)
+	return NetLiveLists.ids(self, _lists.wrecks)
 
 func visible_ids(t: int) -> PackedInt32Array: return NetRosterQueries.visible_ids(self, t)
 
@@ -359,6 +337,30 @@ func nearest_friendly_pad(id: int) -> int:
 
 func tech_available(t: int, d: int) -> bool:
 	return NetRosterQueries.tech_available(self, t, d)
+
+
+## TEAM_DETAIL reads delegate to NetTeamReads (own team only).
+func order_head(id: int) -> OrderSpec: return NetTeamReads.order_head(self, id)
+func pending_order(id: int) -> OrderSpec: return NetTeamReads.pending_order(self, id)
+func order_issuer(id: int) -> int: return NetTeamReads.order_issuer(self, id)
+func pad_occupant(pad: int) -> int: return NetTeamReads.pad_occupant(self, pad)
+func pad_queue(pad: int) -> PackedInt32Array: return NetTeamReads.pad_queue(self, pad)
+func production_queue(factory: int) -> PackedInt32Array: return NetTeamReads.production_queue(self, factory)
+func production_progress01(factory: int) -> float: return NetTeamReads.production_progress01(self, factory)
+func auto_replenish_target(player: int, d: int) -> int: return NetTeamReads.auto_replenish_target(self, player, d)
+func supply01(id: int) -> float: return NetTeamReads.supply01(self, id)
+func field_remaining(node: int) -> int: return NetTeamReads.field_remaining(self, node)
+func player_score(slot: int) -> Vector2i: return NetTeamReads.player_score(self, slot)
+
+func team_state(t: int) -> TeamStateView:
+	if t < 0 or t >= TEAMS:
+		return null
+	return NetTeamReads.team_state(self, t, _team_view if t == team_id else _team_other)
+
+func player_state(slot: int) -> PlayerStateView:
+	if slot < 0 or slot >= NetPlayers.SLOTS:
+		return null
+	return NetTeamReads.player_state(self, slot, _player_views[slot])
 
 
 ## TEAM_STATE reads delegate to NetOwnReads (own team only; other teams ZERO / unknown).
