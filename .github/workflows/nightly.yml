@@ -84,6 +84,34 @@ jobs:
             golden-out
             golden-out.log
 
+  dual-listener:
+    name: dual_listener under netem TARGET (NET-24)
+    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: ./.github/actions/setup-godot
+      - run: godot --headless --path godot --import
+      - name: netem module
+        run: sudo modprobe sch_netem || { sudo apt-get update && sudo apt-get install -y "linux-modules-extra-$(uname -r)" && sudo modprobe sch_netem; }
+      - name: dual_listener (TARGET, 60 s)
+        run: |
+          mkdir -p perf
+          timeout 300 tools/netem.sh run TARGET -- godot --headless --path godot res://test/net/dual_listener_test.tscn -- --preset=TARGET --history | tee dual_listener.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dual-listener
+          path: |
+            perf/history.jsonl
+            dual_listener.log
+      - name: clear netem (a SIGKILL skips the script's trap)
+        if: always()
+        run: tools/netem.sh clear
+
   perf-pinned:
     name: perf on the pinned runner (TA-42)
     # Skipped until TA-42 registers a runner with the labels below and sets repository variable PERF_RUNNER=true.
