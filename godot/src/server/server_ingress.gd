@@ -1,6 +1,7 @@
 class_name ServerIngress extends RefCounted
 ## Steps 2-3 of ServerSession.tick() (04 s7, s2.2; NET-15), static: everything a peer's ClientLink queued since the last
-## tick, applied in a fixed order. `pump_link`: HELLO -> WELCOME (a free human seat) or REFUSE (VERSION, CONTENT_HASH,
+## tick, applied in a fixed order. `pump_link`: HELLO -> WELCOME (a free human seat; with `ServerSession.tokens`, the
+## JoinToken's seat) or REFUSE (VERSION, CONTENT_HASH, TOKEN_INVALID, TOKEN_EXPIRED,
 ## MATCH_ENDED, MATCH_FULL: no seat, or a SPECTATOR / ADMIN role until NET-26); LOADED -> join (fresh peer state, keyframe
 ## policy started, link PLAYING); control (INTEREST_HINT -> interest knobs, REQUEST_KEYFRAME -> KeyframePolicy.request,
 ## LEAVE -> close; CHAT, QUICK_PING, DOCTRINE_PICK, SPECTATE_FOLLOW are NET-21 / NET-22 / NET-26's and are dropped here);
@@ -37,7 +38,12 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 		reason = Protocol.RefuseReason.MATCH_ENDED
 	elif h.role != Protocol.Role.PLAYER:
 		reason = Protocol.RefuseReason.MATCH_FULL
-	var seat: int = ServerSession.NO_SEAT if reason >= 0 else s.claim_seat(p)
+	if reason < 0 and s.tokens != null:
+		reason = _token_refusal(s.tokens, h)
+	var claims: JoinToken = s.tokens.claims if reason < 0 and s.tokens != null else null
+	var seat: int = ServerSession.NO_SEAT
+	if reason < 0:
+		seat = s.claim_seat(p) if claims == null else s.claim_slot(p, claims.slot)
 	if reason < 0 and seat == ServerSession.NO_SEAT:
 		reason = Protocol.RefuseReason.MATCH_FULL
 	if reason >= 0:
@@ -57,6 +63,19 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 	_players(s, w)
 	if not p.link.accept(w, now_ms):
 		s.seat_key[seat] = 0
+	elif claims != null:
+		s.tokens.commit(claims)
+
+
+## -1 when the HELLO's JoinToken seats a player, else the REFUSE reason. A token for another role than PLAYER never does
+## (spectator and admin seats are NET-26's).
+static func _token_refusal(tokens: JoinTokenVerifier, h: HelloMsg) -> int:
+	var r: JoinTokenVerifier.Outcome = tokens.check(h.token, tokens.now_s())
+	if r != JoinTokenVerifier.Outcome.OK:
+		return JoinTokenVerifier.refuse_reason(r)
+	if tokens.claims.role != Protocol.Role.PLAYER:
+		return Protocol.RefuseReason.TOKEN_INVALID
+	return -1
 
 
 ## WELCOME players[]: every human seat (doctrine hidden until the LOBBY_STATE reveal) and every bot, by slot.
