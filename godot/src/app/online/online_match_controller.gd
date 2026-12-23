@@ -147,12 +147,14 @@ func removed_is_death(id: int) -> bool:
 	return _dead.has(id)
 
 
-## The possessed ship comes from the prediction (R0 C1-07); anything else from the two-tick interpolation.
+## The possessed ship comes from the prediction (R0 C1-07); anything else, and a unit the prediction gives no state for
+## (NET-68: ground units and towers), from the two-tick interpolation of the view.
 func render_pose(a: float) -> Transform3D:
 	var p: Prediction = client.prediction if client != null else null
 	if p != null and p.flying() and p.entity == possessed_id and p.ring.has(p.newest):
 		var s: ShipState = p.render_state(a)
-		return Transform3D(Basis(s.fwd.cross(s.up), s.up, -s.fwd), s.p)
+		if s != null:
+			return Transform3D(Basis(s.fwd.cross(s.up), s.up, -s.fwd), s.p)
 	return super(a)
 
 
