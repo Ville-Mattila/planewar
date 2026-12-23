@@ -23,7 +23,7 @@ func _wave(n: int, when: String = "t>=1", extra: Dictionary = {}) -> Dictionary:
 func _rig(script: OpeningBook, darts: int = 0, books: Array[OpeningBook] = []) -> Dictionary:
 	var w: SimWorld = Ai23Kit.world(34, &"cradle", true)
 	var cb: CommanderBrain = Ai23Kit.commander(&"cradle", books if not books.is_empty() else Ai23Kit.books())
-	cb.director = ScriptedDirector.new(Ai23Kit.params(), Ai23Kit.sites(), HZ)
+	cb.director = ScriptedDirector.new(Ai23Kit.params(), Ai23Kit.sites(), HZ, _legs())
 	cb.director.add_script(script)
 	var d: AiDriver = Ai14Kit.driver(w, true, 3)
 	d.set_brain(15, cb, true)
@@ -34,6 +34,10 @@ func _rig(script: OpeningBook, darts: int = 0, books: Array[OpeningBook] = []) -
 	for k: int in darts:
 		var _a: bool = ids.push_back(IntelKit.spawn(w, &"dart", SLOT, 1, IntelKit.at(w, base, 100.0 + 80.0 * float(k), 100.0, 250.0)))
 	return {"w": w, "cb": cb, "d": d, "darts": ids}
+
+
+func _legs() -> ScriptRoute:
+	return ScriptRoute.from_rules(Ai23Kit.content().order_rules.raw)
 
 
 func _run(r: Dictionary, seconds: float) -> void:
@@ -103,41 +107,109 @@ func test_a_stalled_wave_is_skipped_and_a_held_unit_is_not_taken_twice() -> void
 	assert_int(cb.director.slot_of(SLOT).run.outcome[1]).is_equal(BookRun.SKIPPED_STALL)
 
 
-func test_a_route_is_flown_as_queued_legs_over_the_cap() -> void:
+# Steps the world until `run.issued` reaches `legs` or the first step closes, then one tick more (the command applies on
+# the next one); false after `seconds`.
+func _until_legs(r: Dictionary, run: BookRun, legs: int, seconds: float = 300.0) -> bool:
+	var w: SimWorld = r["w"]
+	for _t: int in roundi(seconds * HZ):
+		if run.issued >= legs or run.outcome[0] != BookRun.PENDING:
+			w.step()
+			var _x: Array[SimEvent] = w.drain_events()
+			return true
+		w.step()
+		var _e: Array[SimEvent] = w.drain_events()
+	return false
+
+
+func test_a_route_is_flown_leg_by_leg_and_ends_in_the_attack() -> void:
 	var r: Dictionary = _rig(_compile([_wave(2, "t>=1", {"route": ["contested_field", "core"]})]), 2)
 	var cb: CommanderBrain = r["cb"]
 	var w: SimWorld = r["w"]
-	var d: AiDriver = r["d"]
-	var most: int = 0
-	for _t: int in 6 * HZ:
+	var run: BookRun = cb.director.slot_of(SLOT).run
+	var first: int = r["darts"][0]
+	var legs: Array[Vector3] = []
+	var seen: int = 0
+	for _t: int in 600 * HZ:
 		w.step()
 		var _e: Array[SimEvent] = w.drain_events()
-		most = maxi(most, int(d.stats()["submits"]))
-	assert_int(most).is_less_equal(Ai23Kit.params().cmds_per_think[1])
-	assert_int(cb.director.st_waves).is_equal(1)
+		if run.outcome[0] != BookRun.PENDING:
+			break
+		if run.issued > seen:
+			seen = run.issued
+			w.step()   # the command applies on the next tick
+			var _x: Array[SimEvent] = w.drain_events()
+			var head: OrderSpec = w.view().order_head(first)
+			assert_int(head.kind).is_equal(OrderSpec.Kind.MOVE)
+			if not legs.is_empty():   # the leg before was reached: a member is at its point
+				var near: float = INF
+				for id: int in r["darts"]:
+					near = minf(near, Guidance.ground_dist(w.view().pos(id), legs[-1]))
+				assert_float(near).is_less_equal(_legs().ship_m)
+			legs.append(head.point)
+	assert_int(legs.size()).is_equal(2)
+	assert_int(run.outcome[0]).is_equal(BookRun.DONE)
+	w.step()
+	for id: int in r["darts"]:
+		var attack: OrderSpec = w.view().order_head(id)
+		assert_int(attack.kind).is_equal(OrderSpec.Kind.ATTACK)
 	assert_int(cb.host.st_accepted).is_equal(3)
-	var head: OrderSpec = w.view().order_head(r["darts"][0])
-	assert_int(head.kind).is_equal(OrderSpec.Kind.MOVE)
 
 
-func test_a_member_possessed_between_legs_leaves_the_wave() -> void:
-	var r: Dictionary = _rig(_compile([_wave(2, "t>=1", {"route": ["contested_field", "core", "contested_field"]})]), 2)
+func test_a_leg_longer_than_the_stall_time_is_not_skipped() -> void:
+	var script: OpeningBook = _compile([_wave(1, "t>=1", {"route": ["contested_field"]})])
+	var r: Dictionary = _rig(script, 1)
+	var cb: CommanderBrain = r["cb"]
+	var p: BookParams = Ai23Kit.params()
+	p.stall_s = 3.0
+	var director: ScriptedDirector = ScriptedDirector.new(p, Ai23Kit.sites(), HZ, _legs())
+	director.add_script(script)
+	assert_bool(director.bind_script(SLOT, script.id)).is_true()
+	cb.director = director
+	var run: BookRun = director.slot_of(SLOT).run
+	assert_bool(_until_legs(r, run, 1)).is_true()
+	var w: SimWorld = r["w"]
+	var start: int = w.view().tick()
+	assert_bool(_until_legs(r, run, 2)).is_true()
+	assert_float(float(w.view().tick() - start) / HZ).is_greater(p.stall_s + 2.0)
+	assert_int(run.outcome[0]).is_equal(BookRun.DONE)
+
+
+func test_a_member_that_dies_on_the_way_leaves_the_wave() -> void:
+	var r: Dictionary = _rig(_compile([_wave(2, "t>=1", {"route": ["contested_field", "core"]})]), 2)
+	var cb: CommanderBrain = r["cb"]
+	var w: SimWorld = r["w"]
+	var slot: ScriptSlot = cb.director.slot_of(SLOT)
+	assert_bool(_until_legs(r, slot.run, 1)).is_true()
+	var lost: int = r["darts"][0]
+	w._applier.kill(EntityId.slot(lost))
+	assert_bool(_until_legs(r, slot.run, 3)).is_true()
+	assert_int(slot.run.outcome[0]).is_equal(BookRun.DONE)
+	assert_int(w.view().order_head(r["darts"][1]).kind).is_equal(OrderSpec.Kind.ATTACK)
+	assert_bool(slot.held.has(lost)).is_false()
+
+
+func test_a_possessed_then_released_member_is_no_longer_reserved() -> void:
+	var r: Dictionary = _rig(_compile([_wave(2, "t>=1", {"route": ["contested_field", "core"]}), _wave(1)]), 2)
 	var cb: CommanderBrain = r["cb"]
 	var w: SimWorld = r["w"]
 	w.add_player(3, 1, &"vanguard", PlayerTable.KIND_HUMAN)
-	var run: BookRun = cb.director.slot_of(SLOT).run
-	for _t: int in 3 * HZ:
-		if run.issued > 0:
+	var slot: ScriptSlot = cb.director.slot_of(SLOT)
+	assert_bool(_until_legs(r, slot.run, 1)).is_true()
+	var taken: int = r["darts"][0]
+	assert_int(w.apply_command(Command.possess(3, taken)).code).is_equal(CommandResult.Code.ACCEPTED)
+	_run(r, 3.0)
+	assert_bool(slot.wave.has(taken)).is_false()
+	assert_bool(slot.held.has(taken)).is_false()
+	assert_int(w.apply_command(Command.release(3)).code).is_equal(CommandResult.Code.ACCEPTED)
+	for _t: int in 600 * HZ:
+		if slot.run.done:
 			break
 		w.step()
 		var _e: Array[SimEvent] = w.drain_events()
-	assert_int(run.issued).override_failure_message("the legs do not span thinks").is_between(1, 3)
-	assert_int(w.apply_command(Command.possess(3, r["darts"][0])).code).is_equal(CommandResult.Code.ACCEPTED)
-	_run(r, 3.0)
-	assert_int(run.outcome[0]).is_equal(BookRun.DONE)
-	assert_int(cb.host.st_accepted).is_equal(4)
+	assert_int(slot.run.outcome[0]).is_equal(BookRun.DONE)
+	assert_int(slot.run.outcome[1]).is_equal(BookRun.DONE)   # the released Dart was free again
+	assert_int(cb.director.st_waves).is_equal(2)
 	assert_int(cb.host.st_gated[CommandGovernor.Verdict.LOCKED]).is_equal(0)
-	assert_int(cb.host.st_cmds).is_equal(4)
 
 
 func test_tagged_orders_target_only_what_the_team_knows_and_pings_drain() -> void:
@@ -210,7 +282,7 @@ func test_script_state_round_trips_and_needs_the_same_assignment() -> void:
 	var bytes: PackedByteArray = cb.serialize()
 	assert_int(bytes[0]).is_equal(CommanderBrain.FORMAT_SCRIPT)
 	var other: CommanderBrain = Ai23Kit.commander()
-	other.director = ScriptedDirector.new(Ai23Kit.params(), Ai23Kit.sites(), HZ)
+	other.director = ScriptedDirector.new(Ai23Kit.params(), Ai23Kit.sites(), HZ, _legs())
 	other.director.add_script(script)
 	assert_bool(other.set_bot_script(SLOT, script.id)).is_true()
 	assert_bool(other.deserialize(bytes)).is_true()
@@ -225,7 +297,7 @@ func test_script_state_round_trips_and_needs_the_same_assignment() -> void:
 func test_without_a_script_the_bytes_stay_format_4() -> void:
 	var w: SimWorld = Ai23Kit.world(34, &"cradle", false)
 	var cb: CommanderBrain = Ai23Kit.commander()
-	cb.director = ScriptedDirector.new(Ai23Kit.params(), Ai23Kit.sites(), HZ)
+	cb.director = ScriptedDirector.new(Ai23Kit.params(), Ai23Kit.sites(), HZ, _legs())
 	var d: AiDriver = Ai14Kit.driver(w, true, 3)
 	d.set_brain(15, cb, true)
 	d.schedule_bot(0, 1)

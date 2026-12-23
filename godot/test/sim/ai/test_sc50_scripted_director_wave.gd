@@ -114,19 +114,22 @@ func test_a_mid_wave_save_restores_without_set_tag() -> void:
 		var _e: Array[SimEvent] = w.drain_events()
 	assert_int(slot.run.issued).is_greater(0)
 	assert_int(slot.wave.size()).is_equal(2)
-	var bytes: PackedByteArray = w.serialize()
+	var bytes: PackedByteArray = w.serialize()   # between legs: the first is sent, its point not yet behind them
 	var d2: AiDriver = _midwave_driver(w)
 	var w2: SimWorld = SimWorld.deserialize(bytes, c, d2)
 	assert_object(w2).is_not_null()
 	assert_bool(w2.serialize() == bytes).is_true()
-	for k: int in 300:
+	for k: int in 300 * 30:
+		if slot.run.outcome[1] != BookRun.PENDING and k >= 300:
+			break
 		w.step()
 		w2.step()
 		var _x: Array[SimEvent] = w.drain_events()
 		var _y: Array[SimEvent] = w2.drain_events()
-		if w2.serialize() != w.serialize():
+		if k % 30 == 0 and w2.serialize() != w.serialize():
 			assert_int(k).override_failure_message("diverges at +%d" % k).is_equal(-1)
 			break
+	assert_bool(w2.serialize() == w.serialize()).is_true()
 	var cb2: CommanderBrain = d2.bot_brain() as CommanderBrain
 	assert_int(cb2.director.slot_of(2).run.outcome[1]).is_equal(BookRun.DONE)
 	assert_int(cb2.director.drain_pings().size()).is_equal(1)

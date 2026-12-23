@@ -1,7 +1,7 @@
 # sim_ai/commander/scripted - MODULE.md
 
 Contract for the campaign bot scripts (05 s7.10, AI-34). Sub-module of `sim_ai/commander` (R0 B.9 A-21 split pattern): the
-four files sit in `commander/` and are documented here. Allowed deps and rules are `commander/MODULE.md`'s. A change to
+six files sit in `commander/` and are documented here. Allowed deps and rules are `commander/MODULE.md`'s. A change to
 "Public API" or "Invariants" is a contract change (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines.
 
 | Field | Value |
@@ -15,6 +15,7 @@ four files sit in `commander/` and are documented here. Allowed deps and rules a
 ```gdscript
 # owns: godot/src/sim_ai/commander/script_place.gd, godot/src/sim_ai/commander/script_step.gd
 # owns: godot/src/sim_ai/commander/script_slot.gd, godot/src/sim_ai/commander/scripted_director.gd
+# owns: godot/src/sim_ai/commander/script_route.gd, godot/src/sim_ai/commander/script_marks.gd
 class_name ScriptPlace extends RefCounted          # `tag:<name>`, `enemy_start` or an s7.3 location token
 const TAG_PREFIX: String;  const ENEMY_START: String
 var tag: StringName;  var enemy_start: bool;  var token: SiteToken
@@ -31,9 +32,19 @@ var slot: int;  var book: OpeningBook;  var run: BookRun;  var held: PackedInt32
 func _init(bot_slot: int, script: OpeningBook) -> void
 func reset() -> void;  func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
 
+class_name ScriptRoute extends RefCounted          # arrival test of a route leg (`order_rules.json` arrival radii)
+var ship_m: float;  var ground_m: float
+func _init(ship_radius_m: float, ground_radius_m: float) -> void;  static func from_rules(raw: Dictionary) -> ScriptRoute
+func arrived(v: SimView, ids: PackedInt32Array, point: Vector3) -> bool        # any member within its radius (ground distance)
+
+class_name ScriptMarks extends RefCounted          # the mission tags and undrained pings (S4: `write` / `read`)
+var pings: Array[Dictionary]
+func set_tag(tag: StringName, id: int, dir: Vector3) -> void;  func id_of(tag: StringName) -> int;  func dir_of(tag: StringName) -> Vector3
+func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
+
 class_name ScriptedDirector extends RefCounted     # one per session, on `CommanderBrain.director`
 var st_waves: int;  var st_tasks: int;  var st_pings: int
-func _init(params: BookParams, sites: MapSites, tick_hz: int) -> void
+func _init(params: BookParams, sites: MapSites, tick_hz: int, route: ScriptRoute) -> void
 func add_script(script: OpeningBook) -> void;  func bind_script(slot: int, script_id: StringName) -> bool
 func set_tag(tag: StringName, id: int, dir: Vector3) -> void   # a mission entity (id 0: a location only)
 func has_scripts() -> bool;  func slot_of(slot: int) -> ScriptSlot;  func drain_pings() -> Array[Dictionary]   # {slot, ping, dir}
@@ -53,12 +64,16 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
   runs before the book, on the same cap. A step's commands count against `cmds_per_think`; a ping is no command.
 - SD3 (no cheating): a tagged entity is targeted by id only while the bot's team owns or knows it, else the order goes to
   the tag's mission position. Placement data (`set_tag`) is the mission's, never read from the sim.
-- SD4: a wave is exact: it goes out only when every class has its count free (one ORDER of <= 32 ids per leg; `route` legs
-  MOVE, then ATTACK, queued; legs may span thinks, `BookRun.issued` = legs sent). A unit is free when own, not POSSESSED,
-  not in a squad, not held, not flying home and not under another player's order inside the lock. Undocked units first. A
-  member that dies, is possessed or takes another player's order between legs leaves the wave; the others fly on.
-- SD5: units a script ordered are `held` while alive with an order: `MilitaryManager.reserved` keeps squads off them and
-  no later step takes them again.
+- SD4: a wave is exact: it goes out only when every class has its count free (one ORDER of <= 32 ids per leg). A unit is
+  free when own, not POSSESSED, not in a squad, not held, not flying home and not under another player's order inside the
+  lock. Undocked units first. A `route` is flown leg by leg: one MOVE per point, then the ATTACK, none queued. The sim
+  completes no MOVE, so the next leg goes out once any member is within the arrival radius of `order_rules.json` (150 m
+  ships, 40 m ground; ground distance to the leg point). Flight time is outside `stall_s`, the step's `when` and
+  `skip_if_have` are not re-read after the first leg, and later steps wait for the ATTACK. `BookRun.issued` = legs sent,
+  `BookRun.cand_k` = legs reached (both S4). A member that dies, is possessed, takes another player's order or is flying
+  home leaves the wave and the reservation; the others fly on; an empty wave fails the step.
+- SD5: units a script ordered are `held` while alive with an order and not possessed or ordered by another player:
+  `MilitaryManager.reserved` keeps squads off them and no later step takes them again.
 - SD6 (S4): `CommanderBrain.serialize` writes FORMAT 5 (FORMAT 4 plus the director section) only when a script is bound,
   else FORMAT 4 bytes are unchanged. The director section holds the slots, the mission tags (entity ids come from the
   original spawn; a load spawns nothing) and the undrained pings. Scripts and assignments are session configuration:
