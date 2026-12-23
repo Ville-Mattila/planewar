@@ -96,4 +96,5 @@ less often) `director.drain_pings` to relay as quick pings.
 ## Perf
 
 05 s10 Commander row: a script step is at most one pass over the team's own list per unit picked (<= 32) with a squad
-scan, only on the thinks a `wave` or `order` step is due; a waiting wave costs the same pass once per think. No per-tick work.
+scan, only on the thinks a `wave` or `order` step is due; a waiting wave costs the same pass once per think, a wave on its
+route one distance test over its <= 32 members per think. No per-tick work.
