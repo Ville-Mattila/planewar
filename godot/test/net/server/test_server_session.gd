@@ -135,7 +135,7 @@ func test_ai_runs_only_inside_step_and_add_bot_forwards_to_the_driver() -> void:
 	var cs: ClientSession = rig.add_client(0, 0)
 	var t0: int = w.tick()
 	var _n: int = rig.join_all()
-	cs.send_command(Command.possess(0, _darts(w, 0)[0]))
+	var _seq: int = cs.send_command(Command.possess(0, _darts(w, 0)[0]))
 	rig.step(90)
 	assert_int(spy.calls).is_equal(w.tick() - t0)
 	assert_int(spy.events_seen).is_greater(0)

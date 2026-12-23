@@ -2,7 +2,8 @@ class_name ServerIngress extends RefCounted
 ## Steps 2-3 of ServerSession.tick() (04 s7, s2.2; NET-15), static: everything a peer's ClientLink queued since the last
 ## tick, applied in a fixed order. `pump_link`: HELLO -> WELCOME (a free human seat; with `ServerSession.tokens`, the
 ## JoinToken's seat) or REFUSE (VERSION, CONTENT_HASH, TOKEN_INVALID, TOKEN_EXPIRED,
-## MATCH_ENDED, MATCH_FULL: no seat, or a SPECTATOR / ADMIN role until NET-26); LOADED -> join (fresh peer state, keyframe
+## MATCH_ENDED, MATCH_FULL: no seat, or a SPECTATOR / ADMIN role until NET-26; RATE_LIMIT: kicked < 60 s ago; a
+## reconnect by session id + secret or by the bound user's token takes its seat back, NET-20); LOADED -> join (fresh peer state, keyframe
 ## policy started, link PLAYING); control (INTEREST_HINT -> interest knobs, REQUEST_KEYFRAME -> KeyframePolicy.request,
 ## LEAVE -> close; CHAT, QUICK_PING, DOCTRINE_PICK, SPECTATE_FOLLOW are NET-21 / NET-22 / NET-26's and are dropped here);
 ## COMMANDs -> SimWorld.apply_command. `pump_inputs`: INPUT -> InputBuffer, SNAPSHOT_ACK / INPUT ack -> BaselineStore.ack,
@@ -40,12 +41,20 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 		reason = Protocol.RefuseReason.MATCH_ENDED
 	elif h.role != Protocol.Role.PLAYER:
 		reason = Protocol.RefuseReason.MATCH_FULL
-	if reason < 0 and s.tokens != null:
+	# A valid session id + secret is the proof of a reconnect and needs no token (the join token is one-shot and short).
+	var back: int = s.reconnect.slot_of(h) if reason < 0 else ReconnectFlow.NO_SLOT
+	if reason < 0 and back < 0 and s.tokens == null and h.session_id != 0:
+		reason = Protocol.RefuseReason.TOKEN_INVALID          # a used or wrong secret never claims a seat
+	var by_token: bool = back < 0 and s.tokens != null
+	if reason < 0 and by_token:
 		reason = _token_refusal(s.tokens, h)
-	var claims: JoinToken = s.tokens.claims if reason < 0 and s.tokens != null else null
+	var claims: JoinToken = s.tokens.claims if reason < 0 and by_token else null
 	var seat: int = ServerSession.NO_SEAT
+	var want: int = claims.slot if claims != null else back
+	if reason < 0 and s.reconnect.banned(s, want, now_ms):
+		reason = Protocol.RefuseReason.RATE_LIMIT
 	if reason < 0:
-		seat = s.claim_seat(p) if claims == null else s.claim_slot(p, claims.slot)
+		seat = s.claim_seat(p) if want < 0 else s.reconnect.seize(s, p, want)
 	if reason < 0 and seat == ServerSession.NO_SEAT:
 		reason = Protocol.RefuseReason.MATCH_FULL
 	if reason >= 0:
@@ -56,8 +65,9 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 	w.conn_id = p.link.conn & 0xFFFF
 	w.slot = s.seat_slot[seat]
 	w.team = s.seat_team[seat]
-	w.session_id = p.key
-	w.secret = Crypto.new().generate_random_bytes(Protocol.SECRET_BYTES)
+	p.reconnecting = p.reconnecting or back >= 0
+	w.session_id = s.reconnect.issue(w.slot, h.secret if back >= 0 else PackedByteArray())
+	w.secret = s.reconnect.secret_of(w.slot)
 	w.tick = tick
 	w.server_ms = now_ms & 0xFFFFFFFF
 	w.map_id = s.map_id
@@ -97,6 +107,7 @@ static func _players(s: ServerSession, w: WelcomeInfo) -> void:
 
 static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
 	HandoffFlow.rejoin(s, p)
+	s.reconnect.joined(s, p)
 	p.begin_play(p.link.slot, p.link.team, tick)
 	p.inputs.begin_epoch(s.epoch_of(p.link.slot))
 	p.link.start_playing()
@@ -114,6 +125,7 @@ static func _control(p: ServerPeer, b: PackedByteArray, tick: int) -> void:
 				var _ok: bool = p.keyframes.request(b[1], tick)
 		Protocol.LEAVE:
 			if b.size() == LEAVE_BYTES:
+				p.quit = b[1] == Protocol.LeaveReason.QUIT
 				p.link.transport.close(p.link.conn, Transport.DisconnectReason.LOCAL_CLOSE)
 				p.link.on_transport_closed()
 

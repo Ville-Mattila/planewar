@@ -146,7 +146,7 @@ func until(k: int, state: int, n: int) -> int:
 ## Client k possesses `id` and flies it.
 func possess(k: int, id: int) -> bool:
 	unit = id
-	rig.clients[k].send_command(Command.possess(rig.slots[k], id))
+	var _seq: int = rig.clients[k].send_command(Command.possess(rig.slots[k], id))
 	return until(k, Prediction.State.PREDICTING, 60) >= 0
 
 

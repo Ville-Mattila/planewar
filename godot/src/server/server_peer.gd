@@ -27,6 +27,12 @@ var max_unreliable: int = 0                 ## largest packet sent on channels 1
 var snapshot_ticks: int = 0                 ## ticks with a SNAPSHOT (bandwidth denominators)
 var keyframes_sent: int = 0
 var playing_since: int = 0                  ## server tick of the join keyframe
+var governor: RateGovernor = RateGovernor.new()   ## 04 s4.2 (NET-09): applied in ServerFeed.assign, observed per tick
+var detail: TeamDetailSender = null         ## TEAM_DETAIL change tracking (TeamDetailFeed; NET-20)
+var replaced: bool = false                  ## a reconnect took this connection's seat: its close is no disconnect
+var reconnecting: bool = false              ## HELLO carried the seat's secret, or took a live link's seat
+var quit: bool = false                      ## LEAVE(QUIT): no grace (04 NQ5)
+var status_told: bool = false               ## the PLAYER_STATUS table was sent after the join
 
 
 func _init(p_key: int, p_link: ClientLink) -> void:

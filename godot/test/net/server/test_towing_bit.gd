@@ -18,7 +18,7 @@ func _world() -> SimWorld:
 
 
 func _possess(rig: ServerRig, id: int) -> void:
-	rig.clients[0].send_command(Command.possess(rig.slots[0], id))
+	var _seq: int = rig.clients[0].send_command(Command.possess(rig.slots[0], id))
 	for _i: int in 10:
 		rig.step()
 		if rig.session.possessed_of(rig.slots[0]) == id:

@@ -37,7 +37,7 @@ func test_rejected_request_and_unanswered_request_fall_back_to_none() -> void:
 	var enemy: int = WorldTestKit.spawn(w, &"dart", 1, 1, WorldTestKit.at(700.0, 300.0), Vector3(0.0, 100.0, 0.0))
 	var r: PredictionRig = PredictionRig.new(w, _rtt150())
 	assert_bool(r.join()).is_true()
-	r.cs.send_command(Command.possess(0, enemy))
+	var _seq: int = r.cs.send_command(Command.possess(0, enemy))
 	assert_int(r.cs.prediction.state).is_equal(Prediction.State.REQUESTED)
 	assert_int(_steps_until(r, Prediction.State.NONE, 20)).is_greater(0)          # COMMAND_RESULT rejected
 	r.cs.prediction.request(999)                                                   # a COMMAND the server never answers

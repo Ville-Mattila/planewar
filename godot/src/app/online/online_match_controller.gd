@@ -199,7 +199,7 @@ func submit(cmd: Command) -> CommandResult:
 		r.code = CommandResult.Code.REJECTED_PHASE
 		return r
 	cmd.player = setup.local_slot
-	client.send_command(cmd)
+	var _seq: int = client.send_command(cmd)
 	return r
 
 
