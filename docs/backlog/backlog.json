@@ -4993,7 +4993,8 @@
       "UX-24",
       "NET-36",
       "NET-46",
-      "APP-02"
+      "APP-02",
+      "APP-04"
     ],
     "milestone": "M4",
     "acceptance": "Party notice shows the leader's class; 20 s blind doctrine window; countdown 5 s; Auto economy tag visible to opponents",
@@ -5002,7 +5003,8 @@
       " R0 C2-16",
       " 06 UX-26"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport"
   },
   {
     "id": "UX-31",
@@ -5285,7 +5287,7 @@
       " 02 GD-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step"
+    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md"
   },
   {
     "id": "GD-31",
@@ -5366,7 +5368,10 @@
       " R0 C2-19",
       " 06 UX-36"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 331,
+    "notes": "Onboarding prompts"
   },
   {
     "id": "UX-30",
@@ -10598,7 +10603,10 @@
       "godot/src/net/predict/MODULE.md",
       "godot/src/server/handoff/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 332,
+    "notes": "Ground and tower input online"
   },
   {
     "id": "NET-67",
@@ -10678,7 +10686,8 @@
       "UX-36",
       "AI-34",
       "UX-65",
-      "APP-01"
+      "APP-01",
+      "APP-04"
     ],
     "milestone": "M5",
     "acceptance": "starting a mission from the campaign screen loads its MissionDef, builds the match setup (map, start state, players, script id for AiDriver.set_script) and runs MissionRuntime on the drained events each tick; objectives and fail conditions reach the HUD, and win / fail / medal reach the Results screen; the UX-36 prompter and card run as its MODULE.md Open items describe, gated per mission, with input-class changes live; save and load keep the mission state (MissionSnapshot) and the prompter state; skirmish and online matches are unchanged; tests: a fixture mission is won, failed and saved / loaded headless through the real MatchController, and the prompter escalates at 20 / 45 / 90 s in it; a screenshot of a prompt in a mission; app MODULE.md current; Opus review",
@@ -10688,6 +10697,29 @@
       "godot/src/campaign/MODULE.md",
       "godot/src/ui/tutorial/MODULE.md",
       "godot/src/app/MODULE.md"
+    ],
+    "status": "todo",
+    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test"
+  },
+  {
+    "id": "APP-04",
+    "title": "app: start a real match from the main menu in an exported build: Skirmish setup -> LOADING -> MATCH -> Results -> menu, with the match host online matches and missions reuse",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "APP-01",
+      "APP-02",
+      "UX-39"
+    ],
+    "milestone": "M3",
+    "acceptance": "SetupScreen.start_requested has a listener: Skirmish setup builds the match config (map, players, bot difficulty) and the registered LOADING and MATCH screens run it through MatchController and MatchView; LOADING shows progress and hands over only when the view is warm (first frames drawn), so no stall reaches a running match; pause, quit and match end return to Results or the menu and free the match (three matches in a row leak no nodes); saved games load from the menu; one public entry starts any match source, so UX-26 (online) and APP-03 (missions) call it and add no second path; dev_match uses it too; nothing exported depends on a script the export presets exclude, checked by a test or tool; tests run menu -> match -> results -> menu headless through the real screens; the CI export smoke starts a skirmish and logs no script error; screenshot; app MODULE.md current; Opus review",
+    "docs": [
+      "docs/03-technical-architecture.md s10.2",
+      "docs/06-platforms-input-ux.md",
+      "godot/src/app/MODULE.md",
+      "godot/src/app/boot/MODULE.md",
+      "godot/src/ui/screens/MODULE.md"
     ],
     "status": "todo"
   }

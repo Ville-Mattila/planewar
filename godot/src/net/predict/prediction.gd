@@ -4,7 +4,8 @@ class_name Prediction extends RefCounted
 ## reconciles the newest complete snapshot tick (PredictCorrect: an indistinguishable prediction is kept, else moved
 ## into the quantisation band and replayed; > HARD_SNAP_M or outside the ring is a hard snap), then predicts to the
 ## input tick (PredictStep: step 4 claim / latch / auto-dock + step_ship) and pushes the inputs to the InputSender.
-## DOCKED (A-119) holds the parked pose until flags bit 2 clears and LAUNCHED arrived. No Nodes, no signals (03 s11).
+## DOCKED (A-119) holds the parked pose until flags bit 2 clears and LAUNCHED arrived. A ground unit or structure is not
+## predicted (`predicted`): only its inputs are sent, it is drawn from NetSimView. No Nodes, no signals (03 s11).
 
 enum State { NONE, REQUESTED, PREDICTING, RELEASING, DEAD_HOLD, HANDING_OVER, FORCED_OUT, SUSPENDED }
 
@@ -22,6 +23,7 @@ var newest: int = -1                        ## newest predicted tick (the input 
 var first_input_tick: int = -1              ## first tick with a pilot input (earlier ticks are the server's bridge)
 var release_reason: int = -1                ## RELEASED.reason of the last release (HUD line on FORCED_OUT)
 var release_pressed: bool = false           ## this update pushed a RELEASE edge: the session sends COMMAND(RELEASE)
+var predicted: bool = false                 ## the acknowledged unit is a ship: ring, reconcile and render_state apply
 var smooth: PredictSmooth = PredictSmooth.new()   ## render_state's blend and smoothing offset
 var sender: InputSender = InputSender.new()
 var ring: PredictRing = PredictRing.new()
@@ -37,8 +39,8 @@ var _timer: int = 0
 var _req_seq: int = -1
 var _st: ShipState = ShipState.new()
 var _in: PilotInput = PilotInput.new()
-var _last: PilotInput = PilotInput.new()
-var _has_last: bool = false
+var _stream: PredictStream = PredictStream.new()
+var _held: bool = false                     # REQUESTED while the server still has our previous possession
 var _anchor: int = -1                       # newest tick whose ring state is the server's (or consistent with it)
 var _dirty: int = -1                        # oldest tick to replay from on the next flush, -1 none
 var _dock_tick: int = -1
@@ -63,7 +65,7 @@ func set_doctrine(slot: int, doctrine: int) -> void:
 	physics.set_doctrine(slot, doctrine)
 
 
-## PREDICTING, RELEASING or HANDING_OVER: the client steps the unit and sends INPUT.
+## PREDICTING, RELEASING or HANDING_OVER: the client sends INPUT (and steps the unit when `predicted`).
 func flying() -> bool:
 	return state == State.PREDICTING or state == State.RELEASING or state == State.HANDING_OVER
 
@@ -71,13 +73,14 @@ func flying() -> bool:
 ## COMMAND(POSSESS) sent with sequence `seq` (camera transition starts). Switching from a flown unit stops predicting it.
 func request(seq: int) -> void:
 	if state != State.DEAD_HOLD and state != State.SUSPENDED:
+		_held = flying() or (state == State.REQUESTED and _held)
 		_go(State.REQUESTED)
 		_req_seq = seq
 
 
 func on_command_result(seq: int, code: int) -> void:
 	if state == State.REQUESTED and seq == _req_seq and code != Protocol.ResultCode.ACCEPTED:
-		_go(State.NONE)
+		_go(State.PREDICTING if _held else State.NONE)    # a refused switch: the held unit is still ours
 
 
 func on_release_sent() -> void:
@@ -91,13 +94,13 @@ func on_handover_sent() -> void:
 
 
 func suspend() -> void:
-	if flying():
+	if flying() or (state == State.REQUESTED and _held):
 		_go(State.SUSPENDED)
 
 
 ## POSSESS_ACK: seed the ring from the ack state at its tick, reset the input stream to the new epoch (stale-epoch inputs
 ## then die at the server's InputBuffer), start the landing record fresh (A-186.4). An ACK of an older epoch, a repeat of
-## the current one while flying, or an entity that is not a ship this content knows is dropped. An ACK whose entity has
+## the current one while flying, or an entity that is no ship, ground unit or structure this content knows is dropped. An ACK whose entity has
 ## no ENTITY_META yet waits (retried by `update`) for up to REQUEST_TIMEOUT_TICKS.
 func on_possess_ack(a: PossessAck) -> void:
 	if epoch >= 0 and (PossessCodec.epoch_older(a.epoch, epoch) or (a.epoch == epoch and a.entity == entity and flying())):
@@ -111,16 +114,21 @@ func on_possess_ack(a: PossessAck) -> void:
 			_pending_ticks = 0
 		return
 	_pending_ticks = -1
-	if i < 0 or not physics.bind(a.entity, r.def_of(i), r.owner_of(i), r.team_of(i)):
+	var ship: bool = i >= 0 and physics.bind(a.entity, r.def_of(i), r.owner_of(i), r.team_of(i))
+	if i < 0 or not (ship or _view.defs.kind_of(r.def_of(i), i) in [NetSimView.K_GROUND, NetSimView.K_STRUCTURE]):
 		stats.stale_dropped += 1
 		return
+	predicted = ship
 	entity = a.entity
 	index = i
 	epoch = a.epoch
 	ack_tick = a.tick
 	sender.reset(epoch)
-	ring.seed(a, physics.def, physics.landing, _st)
-	pilot.reset(a.tick, a.fuel_s == 0)
+	if predicted:
+		ring.seed(a, physics.def, physics.landing, _st)
+	else:
+		ring.clear()                            # nothing to step: `_step_tick` finds no state
+	pilot.reset(a.tick, predicted and a.fuel_s == 0)   # no tank to run dry on a ground unit or structure
 	latch.reset()
 	newest = ack_tick
 	first_input_tick = -1
@@ -128,17 +136,21 @@ func on_possess_ack(a: PossessAck) -> void:
 	_dirty = -1
 	docked = false
 	_launched = -1
-	_has_last = false
+	_stream.reset()
 	smooth.reset()
 	_go(State.PREDICTING)
 
 
 ## RELEASED of the current epoch and entity; anything else is stale.
 func on_released(released: int, rel_epoch: int, reason: int) -> void:
-	if released != entity or rel_epoch != epoch or not (flying() or state == State.SUSPENDED):
+	var switching: bool = state == State.REQUESTED and _held
+	if released != entity or rel_epoch != epoch or not (flying() or switching or state == State.SUSPENDED):
 		stats.stale_dropped += 1
 		return
 	release_reason = reason
+	if switching:
+		_held = false                           # the old unit is gone; the request is still open
+		return
 	if reason == Protocol.ReleaseReason.DEATH:
 		_go(State.DEAD_HOLD)
 	elif reason == Protocol.ReleaseReason.PLAYER or reason == Protocol.ReleaseReason.HANDOVER \
@@ -152,8 +164,10 @@ func on_released(released: int, rel_epoch: int, reason: int) -> void:
 func on_event(e: WireEvent) -> void:
 	if index < 0 or e.v.size() < 2:
 		return
-	if e.kind == Protocol.EventKind.DEATH and e.v[0] == index and flying():
-		_go(State.DEAD_HOLD)
+	if e.kind == Protocol.EventKind.DEATH and e.v[0] == index:
+		_held = false
+		if flying():
+			_go(State.DEAD_HOLD)
 	elif e.kind == Protocol.EventKind.LAUNCHED and e.v[0] == index:
 		_launched = maxi(_launched, e.tick)
 	elif e.kind == Protocol.EventKind.TETHERED and e.v[1] == index and flying() and PredictLatch.edge(ring, e.tick):
@@ -173,7 +187,9 @@ func _go(s: int) -> void:
 
 func _timers() -> void:
 	_timer += 1
-	if (state == State.REQUESTED and _timer > REQUEST_TIMEOUT_TICKS) or (state == State.DEAD_HOLD and _timer >= DEAD_HOLD_TICKS) \
+	if state == State.REQUESTED and _timer > REQUEST_TIMEOUT_TICKS:
+		_go(State.PREDICTING if _held else State.NONE)
+	elif (state == State.DEAD_HOLD and _timer >= DEAD_HOLD_TICKS) \
 			or (state == State.FORCED_OUT and _timer > 1) or (state == State.SUSPENDED and _timer > SUSPEND_GRACE_TICKS):
 		_go(State.NONE)
 
@@ -194,12 +210,13 @@ func update(target: int, input: PilotInput, fresh: bool) -> int:
 			on_possess_ack(_pending)
 	if not flying() or newest < 0:
 		return 0
-	pilot.intake(_decoder.pilot_tick, _decoder.pilot)
-	physics.refresh()
-	var s: int = _decoder.store.complete_tick
-	if s > _anchor and s >= ack_tick:
-		reconcile(s, _decoder.store.frame_at(s), index)
-	_flush()
+	if predicted:
+		pilot.intake(_decoder.pilot_tick, _decoder.pilot)
+		physics.refresh()
+		var s: int = _decoder.store.complete_tick
+		if s > _anchor and s >= ack_tick:
+			reconcile(s, _decoder.store.frame_at(s), index)
+		_flush()
 	if first_input_tick < 0:
 		while newest + 1 < target and newest - ack_tick < PredictRing.SIZE - 2:
 			_new_tick(newest + 1, null, false)
@@ -240,10 +257,10 @@ func reconcile(s: int, f: BaselineFrame, i: int) -> void:
 		_mark_dirty(s + 1)
 
 
-## The predicted pose for presentation (PredictSmooth): ticks newest - 1 and newest blended by `alpha`
-## (Engine.get_physics_interpolation_fraction(), R0 C1-07) plus the decaying smoothing offset. A reused scratch.
+## The predicted pose (PredictSmooth): ticks newest - 1 and newest blended by `alpha` (physics interpolation fraction,
+## R0 C1-07) plus the smoothing offset. A reused scratch; null when not `predicted` (drawn from NetSimView then).
 func render_state(alpha: float) -> ShipState:
-	return smooth.render(ring, newest, alpha)
+	return smooth.render(ring, newest, alpha) if predicted else null
 
 
 ## Predicted state at the end of tick `t` into `out`; false when the ring does not hold it.
@@ -263,30 +280,14 @@ func _new_tick(t: int, input: PilotInput, sent: bool) -> void:
 		PredictStep.neutral(_in)
 		ring.set_input(t, _in, false)
 	else:
-		_take_input(input)
-		var prev: int = _last.buttons if _has_last else 0
-		var q: PilotInput = sender.push(t, _in)
+		var q: PilotInput = _stream.push(sender, t, input, pilot.fuel_empty)
 		ring.set_input(t, q, true)
-		PredictStep.copy_input(q, _last)
-		_has_last = true
 		latch.note_input(t, q.buttons)
-		if (q.buttons & PilotInput.RELEASE) != 0 and (prev & PilotInput.RELEASE) == 0 and state == State.PREDICTING:
+		if _stream.release_edge and state == State.PREDICTING:
 			_go(State.RELEASING)
 			release_pressed = true
 	_step_tick(t, true)
 	newest = t
-
-
-func _take_input(input: PilotInput) -> void:
-	if input != null:
-		PredictStep.copy_input(input, _in)
-	elif _has_last:
-		PredictStep.copy_input(_last, _in)
-		_in.buttons &= InputBuffer.KEEP_BUTTONS              # A-44: a momentary action is never replayed
-	else:
-		PredictStep.neutral(_in)
-	if pilot.fuel_empty:
-		_in.thrust = 0.0                                      # 04 s5.2: the server's empty tank, from the pilot block
 
 
 # Step 4 + 5 of tick `t` from the ring state of t - 1. `first`: the tick's first prediction (its claim is taken here and
