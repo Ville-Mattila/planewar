@@ -9,7 +9,7 @@ class_name ServerSession extends RefCounted
 ##     one PILOT_INPUT per possessing human slot whose input for the tick being simulated arrived (HandoffFlow.feed_pilot;
 ##     a silent pilot is the sim's, 05 C13).
 ##   4 SIM: SimWorld.step() only. The AiDriver is attached once with set_ai_hook in _init and runs inside step() (R0 B.5
-##     steps 3-4, C2-04); the session never calls it, except `add_bot`, which forwards to AiDriver.schedule_bot.
+##     steps 3-4, C2-04); the session never calls it, except `add_bot`, which forwards to AiDriver.add_bot.
 ##   5-6 INTEREST, SNAPSHOTS, EVENTS (ServerFeed): drain events once, fill the frame, prepare_tick once, interest per peer
 ##     with ENTITY_META, then KEYFRAME blocks / SNAPSHOTs, then RELEASED / POSSESS_ACK (HandoffFlow),
 ##     then EVENTS + PROJECTILE_BATCH and ROSTER_REMOVE. Events are
@@ -19,20 +19,18 @@ class_name ServerSession extends RefCounted
 ## Determinism: peers are kept in connection order; time is the LocalClock of a LocalTransport listener, else the engine's.
 
 const SLOTS: int = 8
-## Stopgap until AiDriver.add_bot (AI-28, R0 A-181); deleted by NET-22. AiDriver.schedule_bot tier 0..3 in ordinal order.
-const _BOT_TIERS: Array[StringName] = [&"easy", &"normal", &"hard", &"brutal"]
 const TRANSPORT_SHIFT: int = 16
 const NO_SEAT: int = -1
 
 var budget: TickBudget = TickBudget.new()
 var feed: ServerFeed
 var handoff: HandoffFlow = HandoffFlow.new()    ## POSSESS_ACK / RELEASED, silent pilot, disconnect (NET-19, server/handoff)
-var phase: int = Protocol.SessionPhase.PLAYING  ## NET-22 drives LOBBY .. ENDED; the world steps only while PLAYING
+var phase: int = Protocol.SessionPhase.PLAYING  ## MatchLifecycle drives it (NET-22); the world steps only while PLAYING
 var limits: LinkLimits
 var reconnect: ReconnectFlow                    ## session secrets, grace timers, PLAYER_STATUS (NET-20, server/reconnect)
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
 var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
-var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any, until NET-22 wires it)
+var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
 var map_id: String = "tiny_test"
 var map_hash: PackedByteArray = PackedByteArray()
 var last_events: Array[SimEvent] = []       ## the tick's drained events (tests, replay)
@@ -42,6 +40,7 @@ var commands_rejected: int = 0
 var seat_slot: PackedInt32Array = PackedInt32Array()     ## human seats in claim order (add_human_seat)
 var seat_team: PackedInt32Array = PackedInt32Array()
 var seat_key: PackedInt32Array = PackedInt32Array()      ## the peer holding the seat, 0 = free
+var slot_name: PackedStringArray = PackedStringArray()   ## per slot: WELCOME players[].name of a human ("" none)
 var bot_slot: PackedInt32Array = PackedInt32Array()
 var bot_tier: PackedInt32Array = PackedInt32Array()
 var possessed: PackedInt32Array = PackedInt32Array()     ## per slot: EntityId the slot possesses, 0 none (POSSESSED / RELEASED)
@@ -64,6 +63,7 @@ func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, de
 	_world = sim_world
 	_content = content
 	_ai = driver if driver != null else AiDriver.new()
+	_ai.bind_profiles(content)
 	_world.set_ai_hook(_ai)
 	feed = ServerFeed.new(content, defs)
 	limits = LinkLimits.from_defs(content.rules, content.match_rules)
@@ -71,6 +71,7 @@ func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, de
 	var _h: int = map_hash.resize(Protocol.HASH_BYTES)
 	var _a: int = possessed.resize(SLOTS)
 	var _b: int = epoch.resize(SLOTS)
+	var _n: int = slot_name.resize(SLOTS)
 
 
 func world() -> SimWorld:
@@ -127,15 +128,15 @@ func add_human_seat(slot: int, team: int) -> void:
 	_note_slot(slot)
 
 
-## Bot `slot` of `difficulty` (a bot_profiles.json tier id: easy, normal, hard, brutal): forwards to AiDriver.schedule_bot
-## until AiDriver.add_bot exists (04 s8; R0 C2-04, A-181). Bots have no ClientLink; their commands go through the sim's
-## CommandSink inside step(). A bad slot or unknown difficulty is a caller bug: Log.error and no change (R0 A-180).
+## Bot `slot` of `difficulty` (a bot_profiles.json tier id: easy, normal, hard, brutal): forwards to AiDriver.add_bot
+## (04 s8; R0 C2-04, A-181). Bots have no ClientLink; their commands go through the sim's CommandSink inside step().
+## A bad slot or unknown difficulty is a caller bug: Log.error and no change (R0 A-180).
 func add_bot(slot: int, difficulty: StringName) -> void:
-	var tier: int = _BOT_TIERS.find(difficulty)
-	if tier < 0 or slot < 0 or slot >= SLOTS:
+	if not MatchConfig.is_tier(difficulty, _content) or slot < 0 or slot >= SLOTS:
 		Log.error(&"server", "add_bot: bad slot %d or difficulty %s" % [slot, difficulty])
 		return
-	_ai.schedule_bot(slot, tier)
+	_ai.add_bot(slot, difficulty)
+	var tier: int = ProductionParams.TIERS.find(String(difficulty))
 	var i: int = bot_slot.find(slot)
 	if i >= 0:
 		bot_tier[i] = tier
@@ -143,6 +144,15 @@ func add_bot(slot: int, difficulty: StringName) -> void:
 		var _a: bool = bot_slot.push_back(slot)
 		var _b: bool = bot_tier.push_back(tier)
 	_note_slot(slot)
+
+
+## Withdraws `slot`'s unclaimed human seat (slot filling: a player who never joined is replaced by a bot).
+func drop_human_seat(slot: int) -> void:
+	var i: int = seat_slot.find(slot)
+	if i >= 0 and seat_key[i] == 0:
+		seat_slot.remove_at(i)
+		seat_team.remove_at(i)
+		seat_key.remove_at(i)
 
 
 ## Session milliseconds (link timers): the LocalTransport clock, else the engine's monotonic clock.

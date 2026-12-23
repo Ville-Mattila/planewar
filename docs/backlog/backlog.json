@@ -4534,8 +4534,11 @@
       " R0 C2-17",
       " 04 NET-22"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): ServerSession.add_bot forwards to AiDriver.add_bot(slot, difficulty) and the private _BOT_TIERS list is deleted; the spy-driver test asserts the forwarded profile id; MatchConfig bot difficulty is schema-checked against the bot_profiles.json tier ids; from NET-16 (#312): set ServerSession.validator() adjutant_policy, ranked and debug_commands from MatchConfig (permissive defaults until then), with a test per field; from NET-27 (#320): the lifecycle builds session.tokens from JoinKeys.from_env() and the allocated match_id (ServerMain.start exits 3 without usable keys, S10), with a test"
+    "status": "done",
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): ServerSession.add_bot forwards to AiDriver.add_bot(slot, difficulty) and the private _BOT_TIERS list is deleted; the spy-driver test asserts the forwarded profile id; MatchConfig bot difficulty is schema-checked against the bot_profiles.json tier ids; from NET-16 (#312): set ServerSession.validator() adjutant_policy, ranked and debug_commands from MatchConfig (permissive defaults until then), with a test per field; from NET-27 (#320): the lifecycle builds session.tokens from JoinKeys.from_env() and the allocated match_id (ServerMain.start exits 3 without usable keys, S10), with a test",
+    "merged": "2026-12-23",
+    "pr": 323,
+    "notes": "Match lifecycle"
   },
   {
     "id": "NET-23",
@@ -4638,7 +4641,8 @@
       " R0 C1-22",
       " 04 NET-28"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-22 (#323): ServerMain ticks MatchLifecycle.tick(); MatchConfig requires a unique UUID user_id per player and refuses a config without it"
   },
   {
     "id": "NET-29",
@@ -4951,7 +4955,7 @@
       " 04 NET-46"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession"
+    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession; from NET-22 (#323): the doctrine pick time is a def (doctrine_pick_s), the client decodes the per-player tail of MATCH_END, and an empty WELCOME `config` is handled"
   },
   {
     "id": "NET-38",
@@ -4989,7 +4993,8 @@
       "UX-24",
       "NET-36",
       "NET-46",
-      "APP-02"
+      "APP-02",
+      "APP-04"
     ],
     "milestone": "M4",
     "acceptance": "Party notice shows the leader's class; 20 s blind doctrine window; countdown 5 s; Auto economy tag visible to opponents",
@@ -4998,7 +5003,8 @@
       " R0 C2-16",
       " 06 UX-26"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport"
   },
   {
     "id": "UX-31",
@@ -10674,7 +10680,8 @@
       "UX-36",
       "AI-34",
       "UX-65",
-      "APP-01"
+      "APP-01",
+      "APP-04"
     ],
     "milestone": "M5",
     "acceptance": "starting a mission from the campaign screen loads its MissionDef, builds the match setup (map, start state, players, script id for AiDriver.set_script) and runs MissionRuntime on the drained events each tick; objectives and fail conditions reach the HUD, and win / fail / medal reach the Results screen; the UX-36 prompter and card run as its MODULE.md Open items describe, gated per mission, with input-class changes live; save and load keep the mission state (MissionSnapshot) and the prompter state; skirmish and online matches are unchanged; tests: a fixture mission is won, failed and saved / loaded headless through the real MatchController, and the prompter escalates at 20 / 45 / 90 s in it; a screenshot of a prompt in a mission; app MODULE.md current; Opus review",
@@ -10684,6 +10691,28 @@
       "godot/src/campaign/MODULE.md",
       "godot/src/ui/tutorial/MODULE.md",
       "godot/src/app/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "APP-04",
+    "title": "app: start a real match from the main menu in an exported build: Skirmish setup -> LOADING -> MATCH -> Results -> menu, with the match host online matches and missions reuse",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "APP-01",
+      "APP-02",
+      "UX-39"
+    ],
+    "milestone": "M3",
+    "acceptance": "SetupScreen.start_requested has a listener: Skirmish setup builds the match config (map, players, bot difficulty) and the registered LOADING and MATCH screens run it through MatchController and MatchView; LOADING shows progress and hands over only when the view is warm (first frames drawn), so no stall reaches a running match; pause, quit and match end return to Results or the menu and free the match (three matches in a row leak no nodes); saved games load from the menu; one public entry starts any match source, so UX-26 (online) and APP-03 (missions) call it and add no second path; dev_match uses it too; nothing exported depends on a script the export presets exclude, checked by a test or tool; tests run menu -> match -> results -> menu headless through the real screens; the CI export smoke starts a skirmish and logs no script error; screenshot; app MODULE.md current; Opus review",
+    "docs": [
+      "docs/03-technical-architecture.md s10.2",
+      "docs/06-platforms-input-ux.md",
+      "godot/src/app/MODULE.md",
+      "godot/src/app/boot/MODULE.md",
+      "godot/src/ui/screens/MODULE.md"
     ],
     "status": "todo"
   }
