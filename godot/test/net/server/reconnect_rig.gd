@@ -17,9 +17,9 @@ func _init(w: SimWorld, model: FaultModel = null) -> void:
 	rig.session.reconnect.on_takeover = func(slot: int, at_once: bool) -> void: takeovers.append(Vector2i(slot, int(at_once)))
 
 
-func add_client(slot: int, team: int) -> ClientSession:
+func add_client(slot: int, team: int, token: PackedByteArray = PackedByteArray([1, 2, 3])) -> ClientSession:
 	var k: int = rig.clients.size()
-	var cs: ClientSession = rig.add_client(slot, team)
+	var cs: ClientSession = rig.add_client(slot, team, true, PackedByteArray(), token)
 	var _o: bool = online.push_back(1)
 	var _c: bool = connects.push_back(0)
 	log.append(PackedInt32Array())
@@ -62,6 +62,22 @@ func cut(k: int) -> void:
 	var conn: int = rig.endpoints[k].server_conn_of()
 	sever(k)
 	rig.server.close(conn, Transport.DisconnectReason.TIMEOUT)
+
+
+## Cuts client k's side right after the server built the next WELCOME for `slot`, before the client reads it (the
+## server keeps its link). False when no WELCOME was built within `max_steps`.
+func lose_next_welcome(k: int, slot: int, max_steps: int = 200) -> bool:
+	var before: PackedByteArray = rig.session.reconnect.secret_of(slot).duplicate()
+	for _i: int in max_steps:
+		rig.frozen[k] = 1
+		rig.step()
+		if rig.session.reconnect.secret_of(slot) != before:
+			sever(k)
+			rig.frozen[k] = 0
+			return true
+		rig.frozen[k] = 0
+		rig.clients[k].tick()
+	return false
 
 
 ## Steps until client k is PLAYING; returns the steps taken (or `max_steps`).

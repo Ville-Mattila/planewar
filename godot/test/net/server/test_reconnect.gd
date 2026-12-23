@@ -330,21 +330,6 @@ func test_a_dropped_link_keeps_the_adjutant_waiting_for_the_grace() -> void:
 	assert_bool(hook.driver.adjutant().caretaker(0)).is_false()
 
 
-## Cuts client 0's link right after the server built the next WELCOME for slot 0, before the client reads it.
-func _lose_the_next_welcome(r: ReconnectRig) -> void:
-	var before: PackedByteArray = r.rig.session.reconnect.secret_of(0).duplicate()
-	for _i: int in 200:
-		r.rig.frozen[0] = 1
-		r.step()
-		if r.rig.session.reconnect.secret_of(0) != before:
-			r.sever(0)
-			r.rig.frozen[0] = 0
-			return
-		r.rig.frozen[0] = 0
-		r.rig.clients[0].tick()
-	fail("no new WELCOME within 200 steps")
-
-
 func test_a_welcome_lost_with_its_link_once_or_twice_does_not_lock_the_player_out() -> void:
 	for losses: int in [1, 2]:
 		var r: ReconnectRig = _two()
@@ -352,7 +337,7 @@ func test_a_welcome_lost_with_its_link_once_or_twice_does_not_lock_the_player_ou
 		var first: PackedByteArray = cs.welcome.secret.duplicate()
 		r.sever(0)
 		for _k: int in losses:
-			_lose_the_next_welcome(r)
+			assert_bool(r.lose_next_welcome(0, 0)).is_true()
 			assert_array(Array(cs.welcome.secret)).is_equal(Array(first))     # the client never saw the new one
 		assert_int(r.until_playing(0, 400)).is_less(400)
 		assert_int(cs.refuse_reason).is_equal(-1)

@@ -44,6 +44,8 @@ func allocate(p_config: MatchConfig) -> bool:
 	if terrain_hash.length() == Protocol.HASH_BYTES * 2:
 		session.map_hash = terrain_hash.hex_decode()
 	session.limits.load_timeout_ms = roundi(config.load_timeout_s * 1000.0)
+	session.spectators.max_count = config.spectators_max
+	session.spectators.delay_ticks = config.spectator_delay_ticks
 	session.reconnect.grace_ticks = mini(roundi(config.reconnect_grace_s * float(_content.rules.tick_hz)), 0xFFFF)
 	var adjutant: Adjutant = session.ai().adjutant()
 	if adjutant != null:                        # PLAYER_STATUS and the caretaker read one grace time (05 s9)
@@ -202,7 +204,7 @@ func _connected_mask() -> int:
 func _loaded_mask() -> int:
 	var mask: int = 0
 	for p: ServerPeer in session.peers():
-		if p.link.state == ClientLink.State.PLAYING:
+		if p.link.state == ClientLink.State.PLAYING and not p.spectating:
 			mask |= 1 << p.link.slot
 	return mask
 

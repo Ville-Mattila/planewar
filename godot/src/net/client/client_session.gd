@@ -178,6 +178,12 @@ func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void:
 	_set_state(State.ENDED)
 
 
+## SPECTATE_FOLLOW (NET-26): the spectator camera follows `entity` (an EntityId); 0 = free camera.
+func spectate(entity: int) -> void:
+	if welcome.slot == Protocol.SLOT_SPECTATOR and (state == State.LOADING or state == State.PLAYING):
+		_send(Protocol.CH_CONTROL, SessionCodec.encode_spectate_follow(entity))
+
+
 ## A reconnect's WELCOME (04 s5.7): the server starts this connection from nothing, so the client does too.
 func _reset_world() -> void:
 	roster_sync.reset()
@@ -253,11 +259,17 @@ func now_ms() -> float:
 ## One received message (the transport's `packet` signal; also the fuzz entry). Never throws.
 func receive(channel: int, bytes: PackedByteArray) -> void:
 	packets_in += 1
-	if bytes.is_empty() or Protocol.is_client_to_server(bytes[0]) or not Protocol.channel_allows(channel, bytes[0]) \
+	if bytes.is_empty() or Protocol.is_client_to_server(bytes[0]) or not _channel_ok(channel, bytes[0]) \
 			or bytes.size() > Protocol.max_bytes(bytes[0]) or state == State.ENDED:
 		dropped += 1
 		return
 	_router.route(self, bytes[0], bytes)
+
+
+# The catalogue's channel, plus a delayed spectator's SNAPSHOTs on CH_EVENTS (reliable, ordered; server/spectator).
+func _channel_ok(channel: int, id: int) -> bool:
+	return Protocol.channel_allows(channel, id) or (channel == Protocol.CH_EVENTS and id == Protocol.SNAPSHOT \
+			and welcome.slot == Protocol.SLOT_SPECTATOR)
 
 
 func _now_tick() -> int:
@@ -288,7 +300,7 @@ func _on_disconnected(_c: int, _reason: int) -> void:
 	if state == State.LOADING or state == State.PLAYING:
 		_set_state(State.RECONNECTING)
 	elif state == State.CONNECTING:
-		_set_state(State.ENDED)
+		_set_state(State.RECONNECTING if reconnect.can_retry() else State.ENDED)   # a lost first WELCOME (A-194)
 
 
 func _on_packet(_c: int, channel: int, bytes: PackedByteArray) -> void:

@@ -9,6 +9,7 @@ var team: int = -1
 var player: int = -1
 var possessed_slot: int = -1
 var unfiltered: bool = false
+var all_seeing: bool = false                ## a spectator (NET-26): every team's events, roster rules still apply
 var cells: PackedByteArray = PackedByteArray()
 var outbox: Array[PackedByteArray] = []
 var shot_out: Array[PackedByteArray] = []

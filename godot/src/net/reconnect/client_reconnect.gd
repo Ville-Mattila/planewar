@@ -14,6 +14,7 @@ var attempts: int = 0                       ## connector calls in the current ou
 var used: int = -1                          ## index of the connector of the latest transport, -1 none (> 0: fallback)
 var lost_ms: float = -1.0                   ## session time the outage began, -1 none
 var _next_ms: float = 0.0
+var _greeted: bool = false                  ## a HELLO has left at least once
 
 
 func step(s: ClientSession) -> void:
@@ -44,7 +45,13 @@ func step(s: ClientSession) -> void:
 		s.attach(t)
 
 
+## A link lost before the first WELCOME is retried too (R0 A-194), when a HELLO had left and there is a way back.
+func can_retry() -> bool:
+	return _greeted and not connectors.is_empty()
+
+
 ## The attached transport connected and HELLO left.
 func note_connected(now_ms: float) -> void:
+	_greeted = true
 	if lost_ms >= 0.0:
 		_next_ms = now_ms + HELLO_WAIT_MS

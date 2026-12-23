@@ -33,6 +33,10 @@ var replaced: bool = false                  ## a reconnect took this connection'
 var reconnecting: bool = false              ## HELLO carried the seat's secret, or took a live link's seat
 var quit: bool = false                      ## LEAVE(QUIT): no grace (04 NQ5)
 var status_told: bool = false               ## the PLAYER_STATUS table was sent after the join
+var spectating: bool = false                ## a spectator link (NET-26, server/spectator): no seat, sees everything
+var delayed: DelayedTransport = null        ## its delay buffer (also `link.transport`), null = live
+var nonce: PackedByteArray = PackedByteArray()   ## the spectator token's nonce (empty: tokenless)
+var follow_id: int = EntityId.NULL_ID       ## SPECTATE_FOLLOW target, NULL_ID = free camera
 
 
 func _init(p_key: int, p_link: ClientLink) -> void:

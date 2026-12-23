@@ -45,6 +45,13 @@ static func encode_hello(content_hash: PackedByteArray, join_token: PackedByteAr
 	return b
 
 
+## SPECTATE_FOLLOW: entity u32 (0 = free camera).
+static func encode_spectate_follow(entity: int) -> PackedByteArray:
+	var b: PackedByteArray = PackedByteArray([Protocol.SPECTATE_FOLLOW, 0, 0, 0, 0])
+	b.encode_u32(1, entity & 0xFFFFFFFF)
+	return b
+
+
 static func encode_loaded(map_hash: PackedByteArray) -> PackedByteArray:
 	if map_hash.size() != Protocol.HASH_BYTES:
 		return PackedByteArray()

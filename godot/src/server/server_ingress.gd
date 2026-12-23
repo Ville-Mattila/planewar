@@ -2,10 +2,12 @@ class_name ServerIngress extends RefCounted
 ## Steps 2-3 of ServerSession.tick() (04 s7, s2.2; NET-15), static: everything a peer's ClientLink queued since the last
 ## tick, applied in a fixed order. `pump_link`: HELLO -> WELCOME (a free human seat; with `ServerSession.tokens`, the
 ## JoinToken's seat) or REFUSE (VERSION, CONTENT_HASH, TOKEN_INVALID, TOKEN_EXPIRED,
-## MATCH_ENDED, MATCH_FULL: no seat, or a SPECTATOR / ADMIN role until NET-26; RATE_LIMIT: kicked < 60 s ago; a
+## MATCH_ENDED, MATCH_FULL: no seat, the spectator cap or an ADMIN role; RATE_LIMIT: kicked < 60 s ago; a SPECTATOR
+## role is `server/spectator`'s; a
 ## reconnect by session id + secret or by the bound user's token takes its seat back, NET-20); LOADED -> join (fresh peer state, keyframe
 ## policy started, link PLAYING); control (INTEREST_HINT -> interest knobs, REQUEST_KEYFRAME -> KeyframePolicy.request,
-## LEAVE -> close; CHAT, QUICK_PING, DOCTRINE_PICK, SPECTATE_FOLLOW are NET-21 / NET-22 / NET-26's and are dropped here);
+## LEAVE -> close; SPECTATE_FOLLOW -> a spectator's camera; CHAT, QUICK_PING, DOCTRINE_PICK are NET-21 / NET-22's and
+## are dropped here);
 ## COMMANDs -> SimWorld.apply_command. `pump_inputs`: INPUT -> InputBuffer, SNAPSHOT_ACK / INPUT ack -> BaselineStore.ack,
 ## PING -> PONG, then the possessing slot's PILOT_INPUT for the tick being simulated when it arrived (HandoffFlow).
 
@@ -39,6 +41,9 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 		reason = Protocol.RefuseReason.CONTENT_HASH
 	elif s.phase >= Protocol.SessionPhase.ENDED:
 		reason = Protocol.RefuseReason.MATCH_ENDED
+	elif h.role == Protocol.Role.SPECTATOR:
+		s.spectators.admit(s, p, h, _welcome(s, p, now_ms, tick), now_ms)
+		return
 	elif h.role != Protocol.Role.PLAYER:
 		reason = Protocol.RefuseReason.MATCH_FULL
 	# A valid session id + secret is the proof of a reconnect and needs no token (the join token is one-shot and short).
@@ -61,26 +66,32 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 		s.refused += 1
 		p.link.refuse(reason, Protocol.PROTOCOL_VERSION, "", now_ms)
 		return
-	var w: WelcomeInfo = WelcomeInfo.new()
-	w.conn_id = p.link.conn & 0xFFFF
+	var w: WelcomeInfo = _welcome(s, p, now_ms, tick)
 	w.slot = s.seat_slot[seat]
 	w.team = s.seat_team[seat]
 	p.reconnecting = p.reconnecting or back >= 0
 	w.session_id = s.reconnect.issue(w.slot, h.secret if back >= 0 else PackedByteArray())
 	w.secret = s.reconnect.secret_of(w.slot)
-	w.tick = tick
-	w.server_ms = now_ms & 0xFFFFFFFF
-	w.map_id = s.map_id
-	w.map_hash = s.map_hash
-	_players(s, w)
 	if not p.link.accept(w, now_ms):
 		s.seat_key[seat] = 0
 	elif claims != null:
 		s.tokens.commit(claims)
 
 
+## The fields every WELCOME shares; slot, team and credentials are the caller's.
+static func _welcome(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> WelcomeInfo:
+	var w: WelcomeInfo = WelcomeInfo.new()
+	w.conn_id = p.link.conn & 0xFFFF
+	w.tick = tick
+	w.server_ms = now_ms & 0xFFFFFFFF
+	w.map_id = s.map_id
+	w.map_hash = s.map_hash
+	_players(s, w)
+	return w
+
+
 ## -1 when the HELLO's JoinToken seats a player, else the REFUSE reason. A token for another role than PLAYER never does
-## (spectator and admin seats are NET-26's).
+## (a spectator goes to Spectators.admit).
 static func _token_refusal(tokens: JoinTokenVerifier, h: HelloMsg) -> int:
 	var r: JoinTokenVerifier.Outcome = tokens.check(h.token, tokens.now_s())
 	if r != JoinTokenVerifier.Outcome.OK:
@@ -106,6 +117,11 @@ static func _players(s: ServerSession, w: WelcomeInfo) -> void:
 
 
 static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
+	if p.spectating:
+		s.spectators.join(s, p, tick)
+		return
+	if s.tokens != null:
+		s.tokens.confirm(p.link.slot)           # LOADED retires the seat's token, whatever this link proved (A-194)
 	HandoffFlow.rejoin(s, p)
 	s.reconnect.joined(s, p)
 	p.begin_play(p.link.slot, p.link.team, tick)
@@ -114,7 +130,11 @@ static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
 
 
 static func _control(p: ServerPeer, b: PackedByteArray, tick: int) -> void:
+	if p.spectating and not Spectators.is_own_control(b[0]):
+		return
 	match b[0]:
+		Protocol.SPECTATE_FOLLOW:
+			Spectators.follow(p, b)
 		Protocol.INTEREST_HINT:
 			if b.size() == HINT_BYTES and b[1] <= InterestClient.CameraTier.COMMANDER:
 				p.interest.camera_tier = b[1]
@@ -137,7 +157,9 @@ static func _control(p: ServerPeer, b: PackedByteArray, tick: int) -> void:
 static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, now_ms: int) -> void:
 	var code: int = CommandResult.Code.ACCEPTED
 	var detail: int = 0
-	if p.link.state != ClientLink.State.PLAYING:
+	if p.spectating:
+		code = CommandResult.Code.REJECTED_NO_RIGHTS   # a spectator commands and possesses nothing (04 s13.3)
+	elif p.link.state != ClientLink.State.PLAYING:
 		code = CommandResult.Code.REJECTED_PHASE
 	else:
 		var v: ProtocolValidator = s.validator()
@@ -164,15 +186,16 @@ static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, no
 static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void:
 	var playing: bool = p.link.state == ClientLink.State.PLAYING
 	for b: PackedByteArray in p.link.take_inputs():
-		if not playing:
-			continue
+		if not playing or (p.spectating and b[0] != Protocol.PING):
+			continue                            # a spectator has no input; its delayed stream is not acked
 		if b[0] == Protocol.INPUT:
 			if p.inputs.submit(b, sim_tick) >= 0:
 				p.store.ack(p.inputs.ack_tick)
 		elif b[0] == Protocol.SNAPSHOT_ACK and b.size() == SessionCodec.ACK_BYTES:
 			p.store.ack(b.decode_u32(1))
 		elif b[0] == Protocol.PING and b.size() == SessionCodec.PING_BYTES:
-			p.send(Protocol.CH_INPUT, SessionCodec.encode_pong(b.decode_u32(1), sim_tick - 1, now_ms & 0xFFFFFFFF))
+			var at: int = sim_tick - 1 if p.delayed == null else maxi(sim_tick - 1 - p.delayed.delay_ticks, 0)
+			p.send(Protocol.CH_INPUT, SessionCodec.encode_pong(b.decode_u32(1), at, now_ms & 0xFFFFFFFF))
 	var own: int = s.possessed_of(p.link.slot)
 	if playing and own != EntityId.NULL_ID and s.phase == Protocol.SessionPhase.PLAYING:
 		HandoffFlow.feed_pilot(s, p, sim_tick)

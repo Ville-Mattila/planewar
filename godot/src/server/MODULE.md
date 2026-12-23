@@ -89,6 +89,7 @@ var reconnect: ReconnectFlow                           # NET-20: secrets, grace,
 var tokens: JoinTokenVerifier                         # null = no token (offline / listen); set = HELLO needs a JoinToken (token/MODULE.md)
 var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
 var refused: int; var commands_applied: int; var commands_rejected: int
+var spectators: Spectators                            # NET-26: admission, cap, delay buffers (spectator/MODULE.md)
 var seat_slot: PackedInt32Array; var seat_team: PackedInt32Array; var seat_key: PackedInt32Array; var bot_slot: PackedInt32Array; var bot_tier: PackedInt32Array
 var handoff: HandoffFlow; var possessed: PackedInt32Array; var epoch: PackedInt32Array   # handoff/MODULE.md; per slot: possessed EntityId (0 none), possession epoch u16
 var slot_name: PackedStringArray                     # per slot: WELCOME players[].name of a human
@@ -219,7 +220,7 @@ ServerSession (NET-15; tests in parentheses):
 8. S8: `ReplayWriter.record_tick(codec, tick, Interest.all_ids, roster, events, shots)` with the tick's ShotHarvest buffer
    (NET-51: recordings carry FrameType.PROJECTILES).
 9. S9: HELLO: a version other than `Protocol.PROTOCOL_VERSION` -> REFUSE(VERSION); a set `content_hash` that differs ->
-   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; a non-PLAYER role or no free seat -> MATCH_FULL; else WELCOME with the
+   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; SPECTATOR -> `spectator/MODULE.md`; ADMIN or no free seat -> MATCH_FULL; else WELCOME with the
    first free human seat. With `tokens` set the HELLO needs a valid JoinToken, which names the seat (`token/MODULE.md`).
 10. S10: `ServerMain.start` never ticks a session without a `tokens` verifier holding usable keys: `Log.error`, exit
     `EXIT_NO_KEYS`, no listener added; there is no bypass (`test_server_session_token.gd`). Offline and listen hosts do not use `ServerMain`.
@@ -289,6 +290,6 @@ extend the S4 order test if it is on channel 3.
 
 ## Open items
 
-- needs NET-26: spectators (refused MATCH_FULL today). needs NET-12 / NET-13: the listeners `main.gd` opens.
+- needs NET-12 / NET-13: the listeners `main.gd` opens.
 - `ShotHarvest` derives shots from new ProjectileStore slots: weapon slot = local weapon def index, seed = slot low byte;
   a shot freed in its spawn tick is not sent. `needs sim`: a per-tick shot record with the mount slot would replace it.

@@ -20,6 +20,7 @@ const RETRY_MS: float; const HELLO_WAIT_MS: float; const WINDOW_MS: float   # 20
 var connectors: Array[Callable]; var attempts: int; var used: int; var lost_ms: float
 func step(s: ClientSession) -> void                    # called by ClientSession.tick
 func note_connected(now_ms: float) -> void            # the attached transport connected and HELLO left
+func can_retry() -> bool                              # a HELLO has left and `connectors` is not empty
 ```
 
 ## Invariants
@@ -30,9 +31,12 @@ func note_connected(now_ms: float) -> void            # the attached transport c
 - R4: a reconnect's WELCOME resets roster, baselines, keyframe sequence and view before the join is decoded; a LOADED
   map is re-announced at once. Prediction is SUSPENDED from the loss until POSSESS_ACK, or NONE once PLAYING without one.
 
+- R5 (R0 A-194): a link lost before the first WELCOME is retried too when `can_retry`, with the same token and the newest
+  credentials; without connectors, or if no HELLO ever left, the session is ENDED.
+
 ## Test entry points
 
-`godot/test/net/server/test_reconnect.gd` (reconnect_test) on `reconnect_rig.gd`.
+`godot/test/net/server/test_reconnect.gd` (reconnect_test) and `test_first_join.gd` on `reconnect_rig.gd`.
 
 ## How to add X
 

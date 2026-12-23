@@ -28,6 +28,7 @@ var handoff: HandoffFlow = HandoffFlow.new()    ## POSSESS_ACK / RELEASED, silen
 var phase: int = Protocol.SessionPhase.PLAYING  ## MatchLifecycle drives it (NET-22); the world steps only while PLAYING
 var limits: LinkLimits
 var reconnect: ReconnectFlow                    ## session secrets, grace timers, PLAYER_STATUS (NET-20, server/reconnect)
+var spectators: Spectators                      ## spectator admission and delay buffers (NET-26, server/spectator)
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
 var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
 var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
@@ -68,6 +69,7 @@ func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, de
 	feed = ServerFeed.new(content, defs)
 	limits = LinkLimits.from_defs(content.rules, content.match_rules)
 	reconnect = ReconnectFlow.new(content, _ai)
+	spectators = Spectators.new(content)
 	var _h: int = map_hash.resize(Protocol.HASH_BYTES)
 	var _a: int = possessed.resize(SLOTS)
 	var _b: int = epoch.resize(SLOTS)
@@ -162,6 +164,7 @@ func now_ms() -> int:
 
 func tick() -> void:
 	budget.begin()
+	spectators.advance(self)
 	for t: Transport in _transports:
 		t.poll()
 	budget.mark(TickBudget.Phase.POLL)
@@ -228,6 +231,8 @@ func _housekeeping(now: int) -> void:
 		if p.link.is_closed():
 			HandoffFlow.leave(self, p)
 			reconnect.gone(self, p, now)
+			if p.spectating:
+				spectators.gone(self, p)
 			_release_seat(p)
 			validator().forget_connection(p.key)
 			var _e: bool = _by_key.erase(p.key)

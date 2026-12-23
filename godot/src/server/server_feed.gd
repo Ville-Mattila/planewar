@@ -84,6 +84,8 @@ func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 	var own: int = EntityId.slot(own_id) if own_id != EntityId.NULL_ID else InterestClient.NONE
 	cl.possessed = own if own >= 0 and interest.present(own) and interest.gen[own] == EntityId.gen(own_id) else InterestClient.NONE
 	p.audience.possessed_slot = cl.possessed
+	if p.spectating:
+		cl.follow = Spectators.follow_slot(p, interest)
 	interest.assign(cl)
 	var r: Roster = filler.roster
 	for s: int in cl.added:
@@ -121,7 +123,7 @@ func send_world(p: ServerPeer, world: SimWorld, t: int, own_id: int, slots: Pack
 	var fresh: PackedInt32Array = _fresh_of(p)
 	if not fresh.is_empty():
 		_send_possessed(p, world, t, fresh)
-	if p.playing_since != t and t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD:
+	if not p.spectating and p.playing_since != t and t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD:
 		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # the join tick's left in the keyframe block
 	if p.kf_scope == KeyframePolicy.NONE and TeamDetailFeed.due(p.link.team, t):
 		detail.send(p, world, t, slots, false)
@@ -133,6 +135,7 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 		Log.error(&"server", "KEYFRAME encode refused (records %d)" % p.kf_indices.size())
 		return
 	p.send(Protocol.CH_EVENTS, msg)
+	_self_ack(p, t)
 	p.keyframes_sent += 1
 	p.refresh.note_full(p.kf_indices, t)
 	if p.kf_scope == Protocol.KeyframeScope.ALL:
@@ -140,11 +143,14 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 	if not p.joined:
 		p.joined = true
 		p.playing_since = t
-		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # R0 B.19 A-101: before MATCH_STATE
+		if not p.spectating:                    # TEAM_STATE names no team: a spectator, on none, gets none
+			p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # R0 B.19 A-101: before MATCH_STATE
 		p.send(Protocol.CH_CONTROL, SessionCodec.encode_match_state(Protocol.SessionPhase.PLAYING, t, 0, 0))
 
 
 func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void:
+	if p.delayed != null and not p.delayed.snapshot_due():
+		return                                  # the delay buffer's byte budget (server/spectator)
 	var cl: InterestClient = p.interest
 	cl.live_c(interest, p.c_live)
 	var _n: int = p.refresh.pick(p.c_live, t, p.refresh_out)
@@ -154,7 +160,14 @@ func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void
 	_out.clear()
 	var _k: int = codec.encode(p.store, t, cl.a, cl.b, cl.c, pilot, _out, p.refresh_out)
 	p.send_all(Protocol.CH_SNAPSHOT, _out)
+	_self_ack(p, t)
 	p.snapshot_ticks += 1
+
+
+# A delayed stream is reliable and ordered and its acks come 10 s late: what was queued counts as held by the client.
+func _self_ack(p: ServerPeer, t: int) -> void:
+	if p.delayed != null:
+		p.store.ack(t)
 
 
 ## POSSESSED (EVENTS) for the possessed units among this tick's new roster entries: the client learns a possessor from

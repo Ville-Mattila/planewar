@@ -139,6 +139,8 @@ func gone(s: ServerSession, p: ServerPeer, now_ms: int) -> void:
 		_confirmed[slot] = PackedByteArray()
 		_pending[slot] = PackedByteArray()
 		status[slot] = Protocol.PlayerStatus.LEFT
+		if s.tokens != null:
+			s.tokens.confirm(slot)              # QUIT forfeits every credential of the seat (A-194)
 		_take_over(slot, true)
 	elif status[slot] != Protocol.PlayerStatus.DISCONNECTED_GRACE and status[slot] != Protocol.PlayerStatus.BOT_TAKEOVER:
 		status[slot] = Protocol.PlayerStatus.DISCONNECTED_GRACE
