@@ -168,9 +168,10 @@ jobs:
           # AI-33b: the 10-minute SC-47 skirmish (about 25 s on CI, up to 100 s on a loaded dev box) has its own shard; a, b and c are near 7 min.
           - { name: sim-ai-d, layer: sim, shard: "ai/test_sc47_skirmish_save_load.gd" }
           - { name: sim-rest, layer: sim, shard: rest, dirs: "ai" }
-          # TA-77: net-a names the heavy files of test/net; net-b is every other test/net entry (new files and dirs).
+          # TA-77: net-a names the heavy files of test/net; net-c is the fuzz suites; net-b is every other test/net entry (new files and dirs).
           - { name: net-a, layer: net, shard: "test_projectile_interest.gd+test_barrel_replication.gd+test_client_session.gd+test_replay.gd" }
-          - { name: net-b, layer: net, shard: rest, dirs: "test_projectile_interest.gd test_barrel_replication.gd test_client_session.gd test_replay.gd" }
+          - { name: net-b, layer: net, shard: rest, dirs: "test_projectile_interest.gd test_barrel_replication.gd test_client_session.gd test_replay.gd fuzz" }
+          - { name: net-c, layer: net, shard: "fuzz" }
     steps:
       - uses: actions/checkout@v4
         with:
