@@ -14,6 +14,7 @@ class SpyDriver extends AiDriver:
 	var outside: int = 0
 	var events_seen: int = 0
 	var scheduled: PackedInt32Array = PackedInt32Array()
+	var forwarded: PackedStringArray = PackedStringArray()
 
 	func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void:
 		calls += 1
@@ -26,6 +27,10 @@ class SpyDriver extends AiDriver:
 		if budget == null or budget.current != TickBudget.Phase.SIM:
 			outside += 1
 		super.on_event(ev)
+
+	func add_bot(slot: int, profile_id: StringName) -> void:
+		var _a: bool = forwarded.push_back("%d:%s" % [slot, profile_id])
+		super.add_bot(slot, profile_id)
 
 	func schedule_bot(slot: int, tier: int) -> void:
 		var _p: bool = scheduled.push_back(slot * 10 + tier)
@@ -116,11 +121,13 @@ func test_ai_runs_only_inside_step_and_add_bot_forwards_to_the_driver() -> void:
 	spy.budget = rig.session.budget
 	assert_object(rig.session.ai()).is_same(spy)
 	rig.session.add_bot(2, &"hard")                                  # R0 A-180: -> void
+	assert_array(Array(spy.forwarded)).contains_exactly(["2:hard"])   # R0 A-181: the profile id, not a server tier
 	assert_array(Array(spy.scheduled)).contains_exactly([22])
 	assert_array(Array(rig.session.bot_slot)).contains_exactly([2])
 	assert_array(Array(rig.session.bot_tier)).contains_exactly([2])
 	rig.session.add_bot(3, &"impossible")                            # unknown difficulty: Log.error, no change
 	rig.session.add_bot(ServerSession.SLOTS, &"easy")               # slot out of range: Log.error, no change
+	assert_array(Array(spy.forwarded)).contains_exactly(["2:hard"])
 	assert_array(Array(spy.scheduled)).contains_exactly([22])
 	assert_array(Array(rig.session.bot_slot)).contains_exactly([2])
 	assert_array(Array(rig.session.bot_tier)).contains_exactly([2])

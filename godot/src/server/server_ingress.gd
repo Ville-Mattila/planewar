@@ -89,7 +89,8 @@ static func _players(s: ServerSession, w: WelcomeInfo) -> void:
 	for slot: int in s.match_slots():
 		var seat: int = s.seat_slot.find(slot)
 		if seat >= 0:
-			w.add_player(slot, s.seat_team[seat], Protocol.PlayerKind.HUMAN, Protocol.DOCTRINE_HIDDEN, 0, "")
+			w.add_player(slot, s.seat_team[seat], Protocol.PlayerKind.HUMAN, Protocol.DOCTRINE_HIDDEN, 0,
+					s.slot_name[slot])
 		else:
 			w.add_player(slot, view.player_state(slot).team, Protocol.PlayerKind.BOT, Protocol.DOCTRINE_HIDDEN, 0, "")
 
