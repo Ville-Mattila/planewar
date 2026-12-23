@@ -110,6 +110,7 @@ is an entity reference and masked like any other. A new kind must be classified 
 - E7 (R0 A-192): the duplicate memory of `ShotTracker` has one reference, the newest accepted batch tick, never `accept`'s
   caller clock: keys up to KEY_KEEP_TICKS behind it are kept, a batch older than that is dropped and counted in `late`.
   So no reordering, duplicate or backlog released after a stall spawns a shot twice (900 of 900 after a 1 s stall).
+  There is no reset: use a new `ShotTracker` per match and after a backward replay seek, or every batch counts as `late`.
 - E6: routing is a pure function of (events, audience): the same inputs give byte-identical packets.
 
 ## Data owned

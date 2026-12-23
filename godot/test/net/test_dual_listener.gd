@@ -15,6 +15,8 @@ func _good_report() -> DualListenerRig.Report:
 	r.max_unreliable = Protocol.MAX_UNRELIABLE_BYTES
 	r.snapshot_ratio_min = 0.97
 	r.enet_rtt_min_ms = 100
+	r.ticks = 1800
+	r.wall_s = 60.0
 	return r
 
 
@@ -64,7 +66,9 @@ func test_each_rule_fails_on_its_own_violation() -> void:
 	_assert_one(r, "1 MALFORMED")
 	r = _good_report()
 	r.snapshot_ratio_min = 0.89
-	_assert_one(r, "decoded snapshots on 0.89 of ticks < 0.90")
+	_assert_one(r, "decoded snapshots on 0.890 of ticks < 0.90; the server ran 30.0 of 30 ticks/s (the runner kept up")
+	r.wall_s = 73.5
+	_assert_one(r, "the server ran 24.5 of 30 ticks/s (slow runner")
 	r = _good_report()
 	r.enet_rtt_min_ms = 2
 	_assert_one(r, "not applied", 50.0)

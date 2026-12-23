@@ -21,6 +21,9 @@ const BYTES_PER_S_CAP: float = 30000.0      ## 01 s8.3, 04 s4.6
 ## Least share of window ticks on which a client decodes a snapshot: TARGET (01 ADR-07, 04 s15.1) loses 3 % of packets,
 ## plus margin. Below it the run fails: the other channel-2 packets of a tick must cost no snapshot (R0 A-192, NET-69).
 const SNAPSHOT_RATIO_TARGET: float = 0.9
+## A run below this achieved server tick rate was on an overloaded machine, where the ratio can miss its target with no
+## network defect (0.884 at about 24.5 ticks/s, PR #333 review); the failure line says which of the two it was.
+const HZ_HELD: float = 29.0
 const UDP_IP_BYTES: int = 28
 const WS_EST_BYTES: int = 43
 const ENET_PROTOCOL_HEADER: int = 4         ## per datagram, for the once-per-tick flush estimate
@@ -267,6 +270,11 @@ func close() -> void:
 		ws.shutdown()
 
 
+## Achieved server ticks per second over the measured window.
+static func tick_rate(r: Report) -> float:
+	return float(r.ticks) / r.wall_s if r.wall_s > 0.0 else 0.0
+
+
 ## Why the run does not pass (empty: it does). `latency_ms` is the preset's one-way delay the link must show: with
 ## netem not applied the ENet round trip stays near zero and the run fails rather than passing as TARGET.
 static func failures(r: Report, latency_ms: float = 0.0) -> PackedStringArray:
@@ -283,7 +291,9 @@ static func failures(r: Report, latency_ms: float = 0.0) -> PackedStringArray:
 	if r.malformed > 0:
 		var _e: bool = out.push_back("%d MALFORMED decodes" % r.malformed)
 	if r.snapshot_ratio_min < SNAPSHOT_RATIO_TARGET:
-		var _f: bool = out.push_back("a client decoded snapshots on %.2f of ticks < %.2f" % [r.snapshot_ratio_min, SNAPSHOT_RATIO_TARGET])
+		var _f: bool = out.push_back("a client decoded snapshots on %.3f of ticks < %.2f; the server ran %.1f of %d ticks/s (%s)" % [
+				r.snapshot_ratio_min, SNAPSHOT_RATIO_TARGET, tick_rate(r), HZ,
+				"slow runner, not proof of a network defect" if tick_rate(r) < HZ_HELD else "the runner kept up: suspect the network"])
 	if float(r.enet_rtt_min_ms) < latency_ms * 1.5:
 		var _g: bool = out.push_back("ENet rtt %d ms: the %.0f ms one-way delay is not applied (tools/netem.sh)"
 				% [r.enet_rtt_min_ms, latency_ms])
