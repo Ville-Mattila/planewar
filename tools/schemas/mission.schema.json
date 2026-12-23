@@ -1,0 +1,1584 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mission.schema.json",
+  "title": "MissionDef (godot/content/campaign/mNN_<id>.json)",
+  "$comment": "02 s16.3 mission data; R0 B.1 MissionDef; R0 A-185 rules.sun_axis optional, only \"x\". Mirrors godot/src/content/mission_def.gd (kind tables and required params). Cross-field rules (player_slot on a team, unique objective ids, assist tag listed in assist_options) are checked by MissionDef only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "map",
+    "player_slot",
+    "teams",
+    "objectives",
+    "fail"
+  ],
+  "properties": {
+    "_doc": {
+      "$ref": "#/$defs/doc"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "map": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "player_slot": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "teams": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sun_period_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sun_axis": {
+          "const": "x"
+        },
+        "sun_phase_deg": {
+          "type": "number"
+        },
+        "cold_trap_sunlit_mult": {
+          "type": "number",
+          "minimum": 0
+        },
+        "core_exposure_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hard_end_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "adjutant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_ore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "start_ice": {
+          "type": "number",
+          "minimum": 0
+        },
+        "start_kit": {
+          "type": [
+            "null",
+            "array",
+            "object"
+          ]
+        },
+        "allowed_defs": {
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      }
+    },
+    "assist_options": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/assist"
+      }
+    },
+    "bots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slot",
+          "difficulty"
+        ],
+        "properties": {
+          "slot": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "difficulty": {
+            "type": "string",
+            "minLength": 1
+          },
+          "doctrine": {
+            "type": "string",
+            "minLength": 1
+          },
+          "script": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/objective"
+      }
+    },
+    "fail": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fail_entry"
+      }
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at_s",
+          "do",
+          "key"
+        ],
+        "properties": {
+          "at_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "do": {
+            "$ref": "#/$defs/trigger_kind"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^campaign_"
+          }
+        }
+      }
+    },
+    "medals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "par_s": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "doc": {
+      "type": "string",
+      "$comment": "hash-excluded one-line rationale (ADR-09, 03 s9.4)"
+    },
+    "objective_kind": {
+      "enum": [
+        "TAKE_OFF",
+        "REACH_GATES",
+        "CLIMB_TO",
+        "LAND",
+        "DESTROY",
+        "PROTECT",
+        "BUILD",
+        "PRODUCE",
+        "HAVE_UNITS",
+        "INCOME_RATE",
+        "STOCKPILE",
+        "POWER_RATIO",
+        "CAPTURE",
+        "HOLD",
+        "TOW_SALVAGE",
+        "POSSESS",
+        "RELEASE",
+        "ORDER",
+        "DOCK_IN",
+        "SURVIVE_UNTIL",
+        "NO_EVENT",
+        "CAMERA_TIER"
+      ]
+    },
+    "fail_kind": {
+      "enum": [
+        "CORE_LOST",
+        "ALLY_CORE_LOST",
+        "ENTITY_LOST",
+        "ENEMY_DELIVERS",
+        "POWER_BELOW",
+        "TIME_UP"
+      ]
+    },
+    "trigger_kind": {
+      "enum": [
+        "DIALOGUE"
+      ]
+    },
+    "assist": {
+      "enum": [
+        "economy",
+        "pilot"
+      ]
+    },
+    "land_mode": {
+      "enum": [
+        "auto",
+        "manual",
+        "any"
+      ]
+    },
+    "resource": {
+      "enum": [
+        "ore",
+        "ice"
+      ]
+    },
+    "camera_tier": {
+      "enum": [
+        "chase",
+        "tactical",
+        "commander"
+      ]
+    },
+    "grade": {
+      "enum": [
+        "CRASH",
+        "BENT",
+        "HARD",
+        "FAIR",
+        "CLEAN",
+        "ACE",
+        "AUTO"
+      ]
+    },
+    "order": {
+      "enum": [
+        "MOVE",
+        "PATROL",
+        "ATTACK",
+        "ESCORT",
+        "HARVEST_HERE",
+        "HAUL",
+        "RETURN",
+        "HOLD",
+        "GUARD",
+        "SUPPLY_DROP",
+        "PATROL_ROUTE",
+        "ATTACK_VIA"
+      ]
+    },
+    "event": {
+      "enum": [
+        "SPAWN",
+        "DEATH",
+        "HIT",
+        "BOMB_IMPACT",
+        "DOCKED",
+        "SERVICED",
+        "LAUNCHED",
+        "ORDER_DONE",
+        "ORDER_FAILED",
+        "POSSESSED",
+        "RELEASED",
+        "BUILD_STARTED",
+        "BUILD_DONE",
+        "STRUCTURE_LOST",
+        "LOW_POWER",
+        "ALERT",
+        "CORE_EXPOSURE",
+        "MATCH_END",
+        "CAP_REACHED",
+        "WRECK_SPAWNED",
+        "WRECK_SALVAGED",
+        "CEILING_RELEASE",
+        "HANDOVER",
+        "PLAYER_ELIMINATED",
+        "LOCK_ACQUIRED",
+        "LOCK_BROKEN",
+        "CAPTURE_PROGRESS",
+        "CAPTURED",
+        "SALVAGE_DELIVERED",
+        "LANDING",
+        "SHIELD_COLLAPSE",
+        "POSSESS_REQUESTED",
+        "CANISTER_DEPLOYED",
+        "CANISTER_COLLECTED",
+        "TETHERED",
+        "UNTETHERED"
+      ]
+    },
+    "alert": {
+      "enum": [
+        "CORE_UNDER_ATTACK",
+        "CORE_EXPOSURE_WARNING",
+        "CORE_EXPOSURE",
+        "BASE_UNDER_ATTACK",
+        "STRUCTURE_LOST",
+        "LOW_POWER",
+        "BOMBERS_DETECTED",
+        "HANDOVER_REQUEST",
+        "HARVESTER_ATTACKED",
+        "UNIT_LOST",
+        "ICE_LOW",
+        "POLE_CONTESTED",
+        "TEAMMATE_PING",
+        "BUILD_DONE",
+        "PRODUCTION_BLOCKED_CAP",
+        "FACTORY_IDLE",
+        "PENDING_ORDER",
+        "LINK_WEAK",
+        "ADJUTANT",
+        "ORDER_OVERRIDDEN",
+        "STORAGE_FULL",
+        "TOWER_OFFLINE",
+        "WAITING_FOR_ICE",
+        "WAITING_FOR_ORE",
+        "RELAY_CONTESTED",
+        "RELAY_CAPTURED",
+        "CORE_SHIELD_DOWN",
+        "SPEND_LOCKED",
+        "METEOR_WARN",
+        "DUSK_WARN",
+        "SUPPLY_AWAY",
+        "WING_STATE"
+      ]
+    },
+    "objective": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/objective_kind"
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "TAKE_OFF"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "REACH_GATES"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "features": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "radius_m"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "features"
+                  ]
+                },
+                {
+                  "required": [
+                    "points"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "CLIMB_TO"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "min_alt_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "below_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "min_alt_m"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "LAND"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {
+                  "$ref": "#/$defs/land_mode"
+                },
+                "min_grade": {
+                  "$ref": "#/$defs/grade"
+                },
+                "near_feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "DESTROY"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "owner": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "near_feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "PROTECT"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "min_alive": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "owner": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from_s": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "min_alive"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "BUILD"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "near_feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "def"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "PRODUCE"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "def"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "HAVE_UNITS"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "owner": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "INCOME_RATE"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "per_min": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "resource": {
+                  "$ref": "#/$defs/resource"
+                },
+                "window_s": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "per_min"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "STOCKPILE"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "resource": {
+                  "$ref": "#/$defs/resource"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "resource",
+                "amount"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "POWER_RATIO"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "from_s": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "to_s": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "min",
+                "from_s",
+                "to_s"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "CAPTURE"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "near_feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "HOLD"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "near_feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "def",
+                "seconds"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "TOW_SALVAGE"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "amount": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "amount"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "POSSESS"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "RELEASE"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "ORDER"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "order": {
+                  "$ref": "#/$defs/order"
+                },
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "order"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "DOCK_IN"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "near_feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "SURVIVE_UNTIL"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "s": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "s"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "NO_EVENT"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "event": {
+                  "$ref": "#/$defs/event"
+                },
+                "alert": {
+                  "$ref": "#/$defs/alert"
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "event"
+                  ]
+                },
+                {
+                  "required": [
+                    "alert"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assist": {
+              "$ref": "#/$defs/assist"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "CAMERA_TIER"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "tier": {
+                  "$ref": "#/$defs/camera_tier"
+                },
+                "before_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "tier"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "fail_entry": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/fail_kind"
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "CORE_LOST"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "ALLY_CORE_LOST"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "slot": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "ENTITY_LOST"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "kind": {
+              "const": "ENEMY_DELIVERS"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "def": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "near_feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "def",
+                "count"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "kind": {
+              "const": "POWER_BELOW"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ratio": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "seconds": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "after_s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "ratio",
+                "seconds"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "params"
+          ],
+          "properties": {
+            "kind": {
+              "const": "TIME_UP"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "s": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "s"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
