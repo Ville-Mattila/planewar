@@ -2831,7 +2831,10 @@
       " R0 C3-07",
       " 05 AI-29"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 327,
+    "notes": "Adjutant"
   },
   {
     "id": "AI-30",
@@ -4913,7 +4916,8 @@
       "NET-24",
       "NET-18",
       "NET-07",
-      "NET-09"
+      "NET-09",
+      "NET-69"
     ],
     "milestone": "M4",
     "acceptance": "S-NET-1 pass criteria met (<= 30 KB/s per client; reconcile p95 < 1 m at 150 ms RTT; no packet > 1,200 B; stalls counted) or the report names the failing criterion and fix; 04 s4.6 estimates updated",
@@ -4924,7 +4928,7 @@
       " 04 NET-45"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.40 A-192 / A-193 (PR #328), step 0 before any measurement, may land as its own first PR with contract tests and MODULE.md (net, net/enet, net/events, net/client) in the same PR: (a) Protocol.CHANNEL_MODE[CH_SNAPSHOT] = ChannelMode.UNRELIABLE (enum unchanged, no PROTOCOL_VERSION bump, per-send flush kept); update the test_protocol.gd pin, the test_transport_enet.gd flag mapping and test_transport_local.gd test_sequenced_channel_never_goes_backwards_and_no_duplicates; (b) SnapshotDecoder.decode runs the receipt check (repeated packet index of a tick -> STALE) before _parse and the baseline lookup, right after the stale-tick check, with a test that a duplicate arriving after the ROSTER_REMOVE of an index it names is STALE, is not held and causes no ROSTER_GAP or KEYFRAME; (c) ShotTracker.accept drops and counts a batch whose tick is more than KEY_KEEP_TICKS older than the newest batch tick accepted, and _prune_keys prunes against that same newest accepted batch tick, never now_tick; tests: one late second copy spawns 300 of 300, and a 1 s stall released in order (30 batches of 30 shots, each sent twice) spawns 900 of 900; (d) net/client gains the invariant and a test that an older TEAM_STATE after a newer one is ignored and a duplicate is idempotent; (e) a LocalTransport test at TARGET with SNAPSHOT + TEAM_STATE + 2 PROJECTILE_BATCH per tick keeps a decoded-snapshot ratio >= 0.9, and dual_listener_rig turns its GAP line into a failure at the same target; (f) FaultModel.preset latency_ms is half the stated RTT (GOOD 20, TARGET 50, BAD 125; MOBILE_SWITCH and TAB_STALL follow), same halves in tools/netem.sh, test/net/presets.gd, test_fault_presets.gd, tools/tests/test_netem.py, test_client_session.gd:142 (it hard-codes 3 ticks) and the net/MODULE.md presets line; the 150 ms column is latency_ms 75; (g) re-run every suite that uses a preset and put in REPORT.md the re-measured NET-18 TARGET rows (reconcile and truth p95, corrections, hard snaps, render CV, flight and auto-dock predict_us), a 150 ms RTT prediction case with 3 % loss (04 s5.3) and client CS4; no report labels a pre-step-0 run as 100 / 250 ms RTT; (h) remove the [planned: NET-45 step 0] markers from 04 s2.1 and s15.1 and fix the two text nits of the #328 round-2 review (A-192 \"Version\" wording, nested backticks in the 04 s15.1 marker); from NET-24 (#324): 04 s15.2 also asks for a hosted base-vs-head comparison of the server tick, which the dual-listener job does not do: add it to that job or record in 04 why the pinned runner is enough"
+    "acceptance_append": "; step 0 (R0 B.40 A-192 / A-193) is its own task NET-69 and lands first; from NET-24 (#324): 04 s15.2 also asks for a hosted base-vs-head comparison of the server tick, which the dual-listener job does not do: add it to that job or record in 04 why the pinned runner is enough"
   },
   {
     "id": "NET-46",
@@ -4944,7 +4948,7 @@
       " 04 NET-46"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test"
+    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession"
   },
   {
     "id": "NET-38",
@@ -4981,7 +4985,8 @@
     "depends_on": [
       "UX-24",
       "NET-36",
-      "NET-46"
+      "NET-46",
+      "APP-02"
     ],
     "milestone": "M4",
     "acceptance": "Party notice shows the leader's class; 20 s blind doctrine window; countdown 5 s; Auto economy tag visible to opponents",
@@ -5178,7 +5183,8 @@
       "NET-31",
       "UX-26",
       "UX-35",
-      "HUM-07"
+      "HUM-07",
+      "APP-02"
     ],
     "milestone": "M4",
     "acceptance": "Report with RTT/loss/reconcile telemetry (NET-40 rows), top 10 issues filed; no desync or lost match in the session",
@@ -5835,7 +5841,8 @@
       "R0 C3-10",
       " 08 FEAT-37"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from AI-29 (#327): campaign assist mode starts the Adjutant through set_adjutant(assist), passes the mission's objective tags to it and applies the silver medal cap, with a mission test"
   },
   {
     "id": "AI-31",
@@ -10594,7 +10601,7 @@
     "size_days": 1,
     "depends_on": [
       "NET-17",
-      "NET-45"
+      "NET-69"
     ],
     "milestone": "M4",
     "acceptance": "ClientSession._on_world routes PROJECTILE_BATCH to ShotTracker (accept, remove_hit on HIT, take_due_bursts, expire) instead of counting it as dropped; the live shots are read through an appended NetSimView accessor, not SimView (batch slugs have no EntityId and stay out of projectiles_near, R0 A-112); a LocalTransport test at TARGET and a dual-listener case show every remote shot exactly once, removed on HIT or expiry; presentation grant for godot/src/presentation/pools/projectile_pools.gd: ProjectilePools.sync draws them like local shots (tracer, flak burst) with a unit test and a screenshot, and the local pilot's own shots are not drawn twice; no per-shot allocation per frame; net/client, net/events and presentation MODULE.md current; Opus review",
@@ -10603,6 +10610,53 @@
       "docs/reviews/R0-resolution-register.md B.40 A-192",
       "godot/src/net/events/MODULE.md",
       "godot/src/net/client/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "NET-69",
+    "title": "net: channel 2 unsequenced with receiver-side newest-wins checks, and fault presets at half the stated RTT (R0 A-192 / A-193, former NET-45 step 0)",
+    "lane": "net",
+    "tier": "Opus",
+    "size_days": 1,
+    "depends_on": [
+      "NET-24",
+      "NET-19",
+      "NET-39"
+    ],
+    "milestone": "M4",
+    "acceptance": "R0 B.40 A-192 / A-193 (PR #328), the former NET-45 step 0, with contract tests and MODULE.md (net, net/enet, net/events, net/client) in the same PR: (a) Protocol.CHANNEL_MODE[CH_SNAPSHOT] = ChannelMode.UNRELIABLE (enum unchanged, no PROTOCOL_VERSION bump, per-send flush kept); update the test_protocol.gd pin, the test_transport_enet.gd flag mapping and test_transport_local.gd test_sequenced_channel_never_goes_backwards_and_no_duplicates; (b) SnapshotDecoder.decode runs the receipt check (repeated packet index of a tick -> STALE) before _parse and the baseline lookup, right after the stale-tick check, with a test that a duplicate arriving after the ROSTER_REMOVE of an index it names is STALE, is not held and causes no ROSTER_GAP or KEYFRAME; (c) ShotTracker.accept drops and counts a batch whose tick is more than KEY_KEEP_TICKS older than the newest batch tick accepted, and _prune_keys prunes against that same newest accepted batch tick, never now_tick; tests: one late second copy spawns 300 of 300, and a 1 s stall released in order (30 batches of 30 shots, each sent twice) spawns 900 of 900; (d) net/client gains the invariant and a test that an older TEAM_STATE after a newer one is ignored and a duplicate is idempotent; (e) a LocalTransport test at TARGET with SNAPSHOT + TEAM_STATE + 2 PROJECTILE_BATCH per tick keeps a decoded-snapshot ratio >= 0.9, and dual_listener_rig turns its GAP line into a failure at the same target; (f) FaultModel.preset latency_ms is half the stated RTT (GOOD 20, TARGET 50, BAD 125; MOBILE_SWITCH and TAB_STALL follow), same halves in tools/netem.sh, test/net/presets.gd, test_fault_presets.gd, tools/tests/test_netem.py, test_client_session.gd:142 (it hard-codes 3 ticks) and the net/MODULE.md presets line; the 150 ms column is latency_ms 75; (g) re-run every suite that uses a preset and put in REPORT.md the re-measured NET-18 TARGET rows (reconcile and truth p95, corrections, hard snaps, render CV, flight and auto-dock predict_us), a 150 ms RTT prediction case with 3 % loss (04 s5.3) and client CS4; no report labels a pre-step-0 run as 100 / 250 ms RTT; (h) remove the [planned: NET-45 step 0] markers from 04 s2.1 and s15.1 and fix the two text nits of the #328 round-2 review (A-192 \"Version\" wording, nested backticks in the 04 s15.1 marker)",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.40",
+      "docs/04-networking-and-backend.md s2.1, s15.1",
+      "godot/src/net/MODULE.md",
+      "godot/src/net/events/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "APP-02",
+    "title": "app: play an online match in the real client: MatchController and MatchView run on ClientSession and NetSimView, with a dev connect entry",
+    "lane": "app",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "NET-17",
+      "NET-18",
+      "NET-19",
+      "NET-27",
+      "NET-39",
+      "UX-65",
+      "UX-67"
+    ],
+    "milestone": "M4",
+    "acceptance": "MatchController gains an online source next to the offline one (03 s10.2 frame loop): it drives ClientSession.tick at 30 Hz, view() returns NetSimView, the possessed ship renders from the prediction's pose, pilot input goes to ClientSession.set_pilot_input and commands to send_command, and events reach the HUD, VFX, audio and alert drains; MatchView, ChaseHud, build and drawer screens need no online special case beyond that source; world() / save / load / pause are refused or hidden online; connection loss, refusal and MATCH_END reach the screen flow with their reason; a dev entry (excluded from export presets like dev_match) connects by address with a join token signed by local dev keys and never logs the token; tests: a headless loopback match over LocalTransport possesses, flies, builds and releases through MatchController, the same MatchView step-order test passes on both sources, and offline behaviour is unchanged (all existing match_controller and match_view suites green); a dev_match-style screenshot of an online match; app MODULE.md current; Opus review",
+    "docs": [
+      "docs/03-technical-architecture.md s10.2",
+      "docs/04-networking-and-backend.md s5",
+      "godot/src/app/MODULE.md",
+      "godot/src/net/client/MODULE.md",
+      "godot/src/net/predict/MODULE.md"
     ],
     "status": "todo"
   }

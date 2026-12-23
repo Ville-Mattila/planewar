@@ -26,6 +26,12 @@ func end_overlay(_id: int) -> void:
 	pass
 
 
+## AI-29 (05 s8 Feed): an Adjutant action by slot `player` of `team` with the queued or placed def `def_id` at `pos`:
+## the sim emits `ALERT(AlertKind.ADJUTANT, b = def_id)` with `player` in `extra[0]`. The base does nothing.
+func adjutant_alert(_team: int, _player: int, _def_id: int, _pos: Vector3) -> void:
+	pass
+
+
 ## The world's Pathing (R0 B.11 A-55): `sim_ai`'s only route to request / status / result / release. A request is a
 ## write (it queues work that step 3b advances under the tick budget), hence the sink and not the read-only SimView.
 ## The base has none (null).

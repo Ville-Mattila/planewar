@@ -15,10 +15,13 @@ const STALE: int = -2                       ## _req_pilot marker of a request th
 const NO_ENTITY: int = EntityId.NULL_ID
 const POLICY_OFF: StringName = &"off"
 const POLICY_ECONOMY: StringName = &"economy"
+const PROFILE_CARETAKER: int = 1              ## SET_ADJUTANT.profile values (05 s8)
+const PROFILE_ECONOMY: int = 2
 
 ## Set by the match config (NET-22); defaults are the most permissive so the sim's own rules stay the final word.
 var adjutant_policy: StringName = &"full"   ## V-ADJ: off | economy (pvp_*: profile 2 only) | full
 var ranked: bool = false                    ## V-ADJ: the ranked ladder allows no Adjutant
+var auto_economy_slots: int = 0             ## V-ADJ: bit per slot whose lobby carries the "Auto economy" tag (`set_auto_economy`)
 var debug_commands: bool = false            ## V-DBG: rules.debug_commands
 var ghosts: GhostMemory
 var order_rules: OrderRules
@@ -114,7 +117,7 @@ func _route(cmd: Command, slot: int, team: int, tick: int, phase: int, local: bo
 		Command.Kind.SURRENDER:
 			return _surrender(cmd, slot)
 		Command.Kind.SET_ADJUTANT:
-			return _adjutant(cmd)
+			return _adjutant(cmd, slot)
 		Command.Kind.DEBUG_SPAWN, Command.Kind.DEBUG_SET:
 			if debug_commands and local:
 				return CommandResult.Code.ACCEPTED
@@ -325,13 +328,21 @@ func _one_v_one() -> bool:
 	return count == 2
 
 
-## V-ADJ: layout (enabled 0-1, profile 0-2, toggles bits 0-3), then the policy; a refusal is never a strike.
-func _adjutant(cmd: Command) -> int:
+## V-ADJ (R0 O-6): the lobby tag of `slot`; under the `economy` policy (pvp_*) only a tagged slot may enable profile 2.
+func set_auto_economy(slot: int, on: bool) -> void:
+	if slot >= 0 and slot < SLOTS:
+		auto_economy_slots = (auto_economy_slots | (1 << slot)) if on else (auto_economy_slots & ~(1 << slot))
+
+
+## V-ADJ: layout (enabled 0-1, profile 0-2, toggles bits 0-3), then the policy; a refusal is never a strike. Profile 1
+## (caretaker) is system only (05 s8): never accepted from a client.
+func _adjutant(cmd: Command, slot: int) -> int:
 	var b: PackedByteArray = cmd.payload
 	if b.size() != 3 or b[0] > 1 or b[1] > 2 or b[2] > 15:
 		return _strike(CommandResult.Code.REJECTED_MALFORMED)
 	if b[0] == 0:
 		return CommandResult.Code.ACCEPTED
-	if ranked or adjutant_policy == POLICY_OFF or (adjutant_policy == POLICY_ECONOMY and b[1] != 2):
+	if ranked or adjutant_policy == POLICY_OFF or b[1] == PROFILE_CARETAKER \
+			or (adjutant_policy == POLICY_ECONOMY and (b[1] != PROFILE_ECONOMY or (auto_economy_slots & (1 << slot)) == 0)):
 		return CommandResult.Code.REJECTED_NO_RIGHTS
 	return CommandResult.Code.ACCEPTED

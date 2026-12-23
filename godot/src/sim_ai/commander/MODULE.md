@@ -4,12 +4,12 @@ Contract for `godot/src/sim_ai/commander/**`: the Commander bot's opening book (
 (`BuildPlanner.resolve_site`, ADR-05 radius, 02 AR-1 Outpost presence and spacing) and the bot think that runs them;
 AI-23; the military manager (squads, raids, sieges, 05 s7.6) AI-27; the reactive economy and TowerPlacer (05 s7.5) AI-25. Sub-module of `sim_ai` (R0 B.9 A-21 split pattern):
 `sim_ai/MODULE.md` keeps `AiBrain` / `AiDriver`. The production manager (05 s7.7) is AI-26; the
-the `CommandGovernor` (05 s7.8) is AI-28; the Adjutant (AI-29) lands here later. A change to "Public API" or "Invariants" is a contract change: contract tests first, same PR (ADR-11);
+the `CommandGovernor` (05 s7.8) is AI-28; the Adjutant (AI-29) is `sim_ai/adjutant`. A change to "Public API" or "Invariants" is a contract change: contract tests first, same PR (ADR-11);
 `tools/gen_module_api.py --check` must pass; <= 300 lines (ADR-14).
 
 | Field | Value |
 |---|---|
-| Responsibility | Compile a `build_orders.json` entry into an `OpeningBook`, run it step by step for one bot slot (`BookRun`), resolve its location tokens to placeable sites, and turn each action into `Command`s through the `CommandSink`. The military manager (AI-27): squads, the raid and siege planners, the defence response and a muster stand-in. The reactive economy (AI-25): Harvesters, Ice, Power, Storage, Expansion, Pads, Defence (TowerPlacer). Not here: the rosters (AI-26), the rate governor (AI-28), the Adjutant profiles (AI-29). |
+| Responsibility | Compile a `build_orders.json` entry into an `OpeningBook`, run it step by step for one bot slot (`BookRun`), resolve its location tokens to placeable sites, and turn each action into `Command`s through the `CommandSink`. The military manager (AI-27): squads, the raid and siege planners, the defence response and a muster stand-in. The reactive economy (AI-25): Harvesters, Ice, Power, Storage, Expansion, Pads, Defence (TowerPlacer). Not here: the rosters (AI-26), the rate governor (AI-28), the Adjutant profiles (`sim_ai/adjutant`). |
 | Lane owner tier | Opus (Commander); Sonnet for recipes against this file |
 | May depend on | `core`, `content`, `sim`, `sim_ai` (Perception) (`tools/deps.json` row `sim_ai`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`; no `await`, signals, `Thread`, autoloads; never an entity the team does not see |
@@ -99,7 +99,7 @@ func think(run: BookRun, ctx: BookContext, host: BookHost, tick: int, hz: int, p
 class_name CommanderHost extends BookHost            # the bot's actions: Commands through the CommandSink, verdict -> Out
 func ore_cost(def_id: int) -> int                                  # AI-26: the doctrine Ore cost of `def_id` for the bound slot (0 unknown)
 const WAIT_REJECTS: PackedInt32Array
-var planner: BuildPlanner; var cmds_left: int; var military: MilitaryManager; var governor: CommandGovernor; var tier: int; var st_gated: PackedInt32Array   # AI-28: every `submit` passes the governor; st_gated by Verdict
+var planner: BuildPlanner; var cmds_left: int; var military: MilitaryManager; var governor: CommandGovernor; var tier: int; var st_gated: PackedInt32Array; var ore_floor: float; var ice_floor: float; var idle_only: bool; var announce: bool   # AI-28: every `submit` passes the governor; st_gated by Verdict; AI-29: floors are never spent, `idle_only` orders only units with no order head, `announce` raises adjutant_alert
 func submit(cmd: Command) -> CommandResult                                     # AI-27: one command on this think's cap
 var power_low: float; var power_stop: float                                    # AI-25: the economy's power band (0: off)
 func build_dir(def_id: int, dir: Vector3) -> int;  func power_full(def_id: int) -> bool   # AI-25: a reactive BUILD at a resolved site; OB7
@@ -114,7 +114,7 @@ const FORMAT: int                                                              #
 var st_thinks: int; var host: CommanderHost; var military: MilitaryManager; var economy: EconomyManager; var governor: CommandGovernor
 func set_economy(e: EconomyManager) -> void;  func planner() -> BuildPlanner;  func set_governor(g: CommandGovernor) -> void   # AI-25; AI-28: null = the stand-in cap
 func _init(content: ContentSet, params: BookParams, sites: MapSites, tick_hz: int) -> void
-func set_military(m: MilitaryManager) -> void                                  # AI-27; also the host's `raid` receiver
+func set_military(m: MilitaryManager) -> void;  static func enemy_hint(plan: BuildPlanner, sites: MapSites, perc: Perception, view: SimView, slot: int, team: int) -> Vector3   # AI-27: also the host's `raid` receiver; AI-29: shared with the Adjutant (05 s7.3 approach:nearest_enemy)
 func set_books(books: Array[OpeningBook]) -> void;  func pick_book(doctrine: StringName) -> OpeningBook
 func bind_rng(rng: Rng) -> void;  func bind_intel(intel: TeamIntel) -> void;  func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink) -> void
 func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
@@ -157,7 +157,7 @@ var n: int; var id: PackedInt32Array; var def: PackedInt32Array; var pos: Packed
 var fuel: PackedFloat32Array; var taken: PackedByteArray; var have: PackedInt32Array; var first: PackedInt32Array; var stats_reads: int
 func _init(prm: MilitaryParams) -> void
 func load(perc: Perception, v: SimView, slot: int, tick: int, busy: PackedInt32Array, lock_ticks: int) -> void
-func is_free(oid: int, v: SimView, slot: int, tick: int, lock_ticks: int) -> bool
+func is_free(oid: int, v: SimView, slot: int, tick: int, lock_ticks: int) -> bool;  static func nearest(perc: Perception, v: SimView, classes: PackedInt32Array, site: Vector3, slot: int, tick: int, lock_ticks: float, min_fuel01: float, idle_only: bool) -> int
 func strength(mask: int, only: int) -> float;  func reach_max(mask: int, full: bool) -> float;  func def_of(oid: int) -> int
 func pick(at: Vector3, dist_m: float, mask: int, only: int, need: float, min_n: int, max_n: int, siege: bool, out: PackedInt32Array) -> int
 
@@ -188,7 +188,7 @@ var st_aborts: PackedInt32Array; var st_musters: PackedInt32Array; var st_guards
 var st_aborts_strike: PackedInt32Array                                       # of `st_aborts`, the ones fired in STRIKE
 func _init(params: MilitaryParams, sites: MapSites, lock_s: float, tick_hz: int, index: Dictionary) -> void
 func request_raid(slot: int, target: StringName, with: StringName) -> void;  func squads_of(slot: int) -> Array[Squad]
-func think(slot: int, team: int, tier: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, handed_over: bool) -> void
+func think(slot: int, team: int, tier: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, handed_over: bool) -> void;  func defend_only(slot: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, since: int) -> int   # AI-29 caretaker: the defence response only; GUARDed id or 0
 func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
 
 class_name EconomyParams extends RefCounted         # AI-25: block `economy` + its def ids (session configuration; seconds -> ticks)
