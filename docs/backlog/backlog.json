@@ -3888,7 +3888,7 @@
       " 07 ART-13"
     ],
     "status": "todo",
-    "acceptance_append": "; from TA-35 (#308) review: the low-tier golden scenes (w10_z1_low, w11_z5_low, w12_z8_low) show ~540 px of run-to-run renderer noise (suspected: chunk_build_ms_cap 2.0 ms changes chunk build order); make the low-tier shot deterministic (e.g. settle the build queue before the shot) and remove the per-scene compare override in test/golden/world/world12.json; swap the redundant w09_z5_medium (byte-identical to w05_z5_high) for a Z2 medium scene; add world12.json and tools/golden_world.py to the planet MODULE.md Tests section"
+    "acceptance_append": "; from TA-35 (#308) review: the low-tier golden scenes (w10_z1_low, w11_z5_low, w12_z8_low) show ~540 px of run-to-run renderer noise (suspected: chunk_build_ms_cap 2.0 ms changes chunk build order); make the low-tier shot deterministic (e.g. settle the build queue before the shot) and remove the per-scene compare override in test/golden/world/world12.json; swap the redundant w09_z5_medium (byte-identical to w05_z5_high) for a Z2 medium scene; add world12.json and tools/golden_world.py to the planet MODULE.md Tests section; from TA-77 (#321): w10_z1_low draws a faint dotted line across the ground in some nightly runs (possible chunk seam, absent from the committed baseline): find the cause together with the low-tier noise above"
   },
   {
     "id": "ART-16",
@@ -5041,7 +5041,7 @@
       " 06 UX-42"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test"
+    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open"
   },
   {
     "id": "GD-29",
@@ -10552,7 +10552,10 @@
       "03 s12.4",
       "docs/10-agent-coordination.md s3.3"
     ],
-    "status": "todo",
-    "acceptance_append": "; from TA-35 (#308): the nightly 'golden screenshots' job has failed since 2026-12-20 because the 12 world scenes have no baseline for the CI adapter 'llvmpipe (LLVM 22.1.2, 256 bits)': take the images from two nightly artifacts, look at each one, check the two runs agree inside the compare limits, commit one set as the baselines (LFS), and show a green workflow_dispatch nightly; do not loosen a threshold or drop --require-baselines"
+    "status": "done",
+    "acceptance_append": "; from TA-35 (#308): the nightly 'golden screenshots' job has failed since 2026-12-20 because the 12 world scenes have no baseline for the CI adapter 'llvmpipe (LLVM 22.1.2, 256 bits)': take the images from two nightly artifacts, look at each one, check the two runs agree inside the compare limits, commit one set as the baselines (LFS), and show a green workflow_dispatch nightly; do not loosen a threshold or drop --require-baselines",
+    "merged": "2026-12-23",
+    "pr": 321,
+    "notes": "CI shards, nightly baselines"
   }
 ]
