@@ -134,14 +134,15 @@
       "id": "m05_marrow_dusk",
       "status": "core",
       "tags": [],
-      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M5: Marrow (Normal, Bulwark) with the reactive managers on and no opening book; the dusk assault of about 14:00 (t=840) as two waves on the player's start slot (the Bomber apart, so a missing one does not hold the Darts).",
+      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M5: Marrow (Normal, Bulwark) with the reactive managers on and no opening book; the dusk assault of about 14:00 as two Dart waves (t=840, t=870) on the player's start slot. Darts only: under campaign rules (Core Exposure off, match arc OPEN) the Normal roster holds 3 Darts and no Bomber, so the script queues 5 more at 12:00.",
       "doctrine": null,
       "mode": "replace",
       "reactive": true,
       "steps": [
-        {"do": "wave", "defs": {"dart": 4}, "target": "enemy_start", "when": "t>=840"},
-        {"do": "ping", "ping": "ATTACK_HERE", "to": "enemy_start", "when": "t>=840"},
-        {"do": "wave", "defs": {"bomber": 1}, "target": "enemy_start", "when": "t>=840"}
+        {"do": "produce", "def": "dart", "n": 5, "when": "t>=720"},
+        {"do": "wave", "defs": {"dart": 3}, "target": "enemy_start", "when": "t>=840"},
+        {"do": "ping", "ping": "ATTACK_HERE", "to": "enemy_start"},
+        {"do": "wave", "defs": {"dart": 3}, "target": "enemy_start", "when": "t>=870"}
       ]
     }
   ]

@@ -3,8 +3,8 @@ class_name ScriptedDirector extends RefCounted
 ## `build_orders.json` entry with `mode`; its steps run through `OpeningBook` against the slot's `CommanderHost`, so every
 ## command takes the `CommandGovernor` and the tier's cap like the bot's own. `wave`, `ping` and tagged `order` steps
 ## come back here (`act`). Reads own units from the team's `Perception`; a tagged entity is targeted by id only while the
-## team knows it (otherwise its mission position), so a script sees no more than the bot does. S4: the slots (`serialize`);
-## scripts, assignments and tags are session configuration (restore with the same ones).
+## team knows it (otherwise its mission position), so a script sees no more than the bot does. S4: the slots, the mission
+## tags and the undrained pings (`serialize`); scripts and assignments are session configuration (restore with the same ones).
 
 var st_waves: int = 0
 var st_tasks: int = 0
@@ -16,7 +16,7 @@ var _scripts: Array[OpeningBook] = []
 var _slots: Array[ScriptSlot] = []
 var _tag_ids: Dictionary = {}                  ## tag -> EntityId (0: a location only)
 var _tag_dirs: Dictionary = {}                 ## tag -> unit direction
-var _pings: Array[Dictionary] = []             ## undrained pings (presentation only, not S4)
+var _pings: Array[Dictionary] = []             ## undrained pings
 var _spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.MOVE)
 var _ids: PackedInt32Array = PackedInt32Array()
 # the think being run (set by `think`)
@@ -123,7 +123,7 @@ func _wave(step: ScriptStep, host: CommanderHost) -> int:
 	if run.issued == 0 and not _gather_wave(step, host):
 		return OpeningBook.Out.WAIT
 	while run.issued <= step.route.size():
-		_prune(_cur.wave)
+		_drop_unavailable(_cur.wave)
 		if _cur.wave.is_empty():
 			return OpeningBook.Out.FAIL
 		if host.cmds_left <= 0:
@@ -235,24 +235,30 @@ func _take(defs: PackedInt32Array, only: int, n: int, near: Vector3, host: Comma
 
 # 05 s7.9: own, not POSSESSED, not under a human's order inside the lock; and not flying home, held or in a squad.
 func _free(id: int, military: MilitaryManager) -> bool:
-	if _v.owner(id) != _cur.slot or _v.possessor(id) != -1 or _cur.held.has(id):
+	if _v.owner(id) != _cur.slot or _cur.held.has(id) or _taken(id):
 		return false
 	if military != null and military.in_squad(_cur.slot, id):
 		return false
 	var h: OrderSpec = _v.order_head(id)
-	if h == null:
-		return true
-	if h.kind == OrderSpec.Kind.RETURN:
-		return false
-	return h.issuer == -1 or h.issuer == _cur.slot or float(_tick - h.issue_tick) >= _p.lock_s * float(_hz)
+	return h == null or h.kind != OrderSpec.Kind.RETURN
 
 
-func _prune(ids: PackedInt32Array) -> void:
+# Between legs a member may die, be possessed or take a teammate's order: it leaves the wave, or the governor would hold
+# the whole ORDER (05 s7.9).
+func _drop_unavailable(ids: PackedInt32Array) -> void:
 	var i: int = ids.size() - 1
 	while i >= 0:
-		if not _v.alive(ids[i]):
+		if not _v.alive(ids[i]) or _taken(ids[i]):
 			ids.remove_at(i)
 		i -= 1
+
+
+# POSSESSED, or under another player's order inside the human-order lock.
+func _taken(id: int) -> bool:
+	if _v.possessor(id) != -1:
+		return true
+	var h: OrderSpec = _v.order_head(id)
+	return h != null and h.issuer != -1 and h.issuer != _cur.slot and float(_tick - h.issue_tick) < _p.lock_s * float(_hz)
 
 
 # The tagged entity's id while the team owns or knows it, else 0 (the order goes to the point).
@@ -298,18 +304,35 @@ func _point(dir: Vector3, agl_m: float) -> Vector3:
 	return dir * (Sphere.PLANET_RADIUS + _v.terrain_height(dir) + agl_m)
 
 
+## The slots, the tags (sorted by name: the mission binds their ids at spawn, a load spawns nothing) and the pings.
 func serialize() -> PackedByteArray:
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.put_u32(_slots.size())
 	for s: ScriptSlot in _slots:
 		s.write(b)
+	var names: PackedStringArray = PackedStringArray()
+	for tag: StringName in _tag_ids:
+		var _a: bool = names.push_back(String(tag))
+	names.sort()
+	b.put_u32(names.size())
+	for n: String in names:
+		var id: int = _tag_ids[StringName(n)]
+		var dir: Vector3 = _tag_dirs[StringName(n)]
+		_put_entry(b, n, id, dir)
+	b.put_u32(_pings.size())
+	for p: Dictionary in _pings:
+		var slot: int = p["slot"]
+		var at: Vector3 = p["dir"]
+		_put_entry(b, str(p["ping"]), slot, at)
 	return b.data_array
 
 
-## Empty bytes restart every script; false (scripts restarted) for bytes that are malformed or name other assignments.
+## Empty bytes restart every script and drop the pings (the tags stay); other bytes replace slots, tags and pings. False
+## (scripts restarted) for bytes that are malformed or name other assignments.
 func deserialize(bytes: PackedByteArray) -> bool:
 	for s: ScriptSlot in _slots:
 		s.reset()
+	_pings.clear()
 	if bytes.is_empty():
 		return true
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -322,10 +345,55 @@ func deserialize(bytes: PackedByteArray) -> bool:
 		var s: ScriptSlot = slot_of(b.get_32())
 		if s == null or b.get_utf8_string() != String(s.book.id) or not s.read(b):
 			return _refuse()
+	return _read_tags(b) and _read_pings(b) and b.get_available_bytes() == 0 or _refuse()
+
+
+static func _put_entry(b: StreamPeerBuffer, name: String, value: int, dir: Vector3) -> void:
+	b.put_utf8_string(name)
+	b.put_64(value)
+	for c: int in 3:
+		b.put_float(dir[c])
+
+
+# [name, value, dir], empty when truncated.
+static func _get_entry(b: StreamPeerBuffer) -> Array:
+	if b.get_available_bytes() < 4:
+		return []
+	var name: String = b.get_utf8_string()
+	if b.get_available_bytes() < 20:
+		return []
+	var value: int = b.get_64()
+	return [name, value, Vector3(b.get_float(), b.get_float(), b.get_float())]   # arguments evaluate left to right
+
+
+func _read_tags(b: StreamPeerBuffer) -> bool:
+	_tag_ids.clear()
+	_tag_dirs.clear()
+	if b.get_available_bytes() < 4:
+		return false
+	for _i: int in b.get_u32():
+		var e: Array = _get_entry(b)
+		if e.is_empty():
+			return false
+		var tag: StringName = StringName(str(e[0]))
+		_tag_ids[tag] = e[1]
+		_tag_dirs[tag] = e[2]
+	return true
+
+
+func _read_pings(b: StreamPeerBuffer) -> bool:
+	if b.get_available_bytes() < 4:
+		return false
+	for _i: int in b.get_u32():
+		var e: Array = _get_entry(b)
+		if e.is_empty():
+			return false
+		_pings.append({"slot": e[1], "ping": StringName(str(e[0])), "dir": e[2]})
 	return true
 
 
 func _refuse() -> bool:
 	for s: ScriptSlot in _slots:
 		s.reset()
+	_pings.clear()
 	return false

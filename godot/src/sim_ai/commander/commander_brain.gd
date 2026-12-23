@@ -225,7 +225,7 @@ static func enemy_hint(plan: BuildPlanner, sites: MapSites, perc: Perception, vi
 
 
 func serialize() -> PackedByteArray:
-	if _slots.is_empty():
+	if _slots.is_empty() and (director == null or not director.has_scripts()):
 		return PackedByteArray()
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	var with_scripts: bool = director != null and director.has_scripts()
