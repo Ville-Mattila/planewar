@@ -1358,7 +1358,7 @@
       " 03 TA-22"
     ],
     "status": "todo",
-    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision"
+    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side"
   },
   {
     "id": "TA-23",
@@ -4153,7 +4153,8 @@
       "02 s18.2",
       " 02 GD-25"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; in the same PR, as its own commit: add the missing .gd.uid files (24 scripts on main had none at NET-26, and every fresh worktree generates them) and a check in tools that fails when a tracked .gd file has no tracked .uid"
   },
   {
     "id": "TA-41",
@@ -4606,8 +4607,11 @@
       "04 s13.3",
       " 04 NET-26"
     ],
-    "status": "todo",
-    "acceptance_append": "; from R0 A-194 (#338): `server/token/MODULE.md` J4 rewritten and `JoinTokenVerifier.confirm(slot)` appended, contract tests first; `server_ingress.gd`; the client's first-join retry with token and newest secret; the spectator link follows the same pending rule. Tests: WELCOME lost with its link once and three times in a row ends in PLAYING; the token after LOADED is `REPLAYED`; WELCOME arrives, link lost, rejoin by secret, LOADED, then the token is `REPLAYED`; another user's token for the claimed slot is `SLOT_TAKEN`; `LEAVE(QUIT)` before LOADED, then the token is `REPLAYED`; an expired token on a pending seat is `TOKEN_EXPIRED` while the pending secret is accepted.; from R0 B.42 (#341): the named test: in the 04 s4.5 scene (2,000 live slugs, 60 replicated projectiles) the link stays up for 900 ticks, no snapshot gap passes `MAX_SKIP_TICKS`, no stale keyframe, gaps even within a tier-C period, every DEATH and MATCH_END arrives; plus the items of the difference list above, the forced `pvp_*` delay, the refusal of a player's spectator token before and after that player joins, a second account served delayed, the ack-measured backlog close on a throttled `LocalTransport`, the stride and the pause with a forced small cap (no stale keyframe in the pause), a lobby of 600 ticks before the PONG test, delivery of every DEATH, and a measured perf number for 4 spectators"
+    "status": "done",
+    "acceptance_append": "; from R0 A-194 (#338): `server/token/MODULE.md` J4 rewritten and `JoinTokenVerifier.confirm(slot)` appended, contract tests first; `server_ingress.gd`; the client's first-join retry with token and newest secret; the spectator link follows the same pending rule. Tests: WELCOME lost with its link once and three times in a row ends in PLAYING; the token after LOADED is `REPLAYED`; WELCOME arrives, link lost, rejoin by secret, LOADED, then the token is `REPLAYED`; another user's token for the claimed slot is `SLOT_TAKEN`; `LEAVE(QUIT)` before LOADED, then the token is `REPLAYED`; an expired token on a pending seat is `TOKEN_EXPIRED` while the pending secret is accepted.; from R0 B.42 (#341): the named test: in the 04 s4.5 scene (2,000 live slugs, 60 replicated projectiles) the link stays up for 900 ticks, no snapshot gap passes `MAX_SKIP_TICKS`, no stale keyframe, gaps even within a tier-C period, every DEATH and MATCH_END arrives; plus the items of the difference list above, the forced `pvp_*` delay, the refusal of a player's spectator token before and after that player joins, a second account served delayed, the ack-measured backlog close on a throttled `LocalTransport`, the stride and the pause with a forced small cap (no stale keyframe in the pause), a lobby of 600 ticks before the PONG test, delivery of every DEATH, and a measured perf number for 4 spectators",
+    "merged": "2026-12-23",
+    "pr": 340,
+    "notes": "Spectators join with their own token, watch 10 s late, see everything, at most 4 per match."
   },
   {
     "id": "NET-27",
@@ -6384,7 +6388,8 @@
       " 03 s4.3",
       " 03 s12.1"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; take the 8 players + 4 spectators tick figures from TA-22 / NET-64 as one of the rows to bring inside the budget"
   },
   {
     "id": "QA-09",
@@ -6424,7 +6429,7 @@
       " 01 ADR-13"
     ],
     "status": "todo",
-    "acceptance_append": "; review the A-194 pending-nonce window"
+    "acceptance_append": "; review the A-194 pending-nonce window; from NET-26 (#340): a spectator that forges SNAPSHOT_ACK can hide its send backlog (about 27 MB per spectator in 40 minutes, 60 MB at worst); add a hard stop that does not depend on the client's acks"
   },
   {
     "id": "ANA-01",
@@ -9043,7 +9048,7 @@
       "03 s4.2"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-18 (#318): the same pinned-runner run also records the full 03 s10.2 client row (test_client_session_perf + test_prediction_perf, flight and auto-dock, p50 / p95) in perf/history.jsonl; if that row is > 1.0 ms p95 the REPORT names the A-115 L1 tier-C stagger first and the NetSimView live-kind index second"
+    "acceptance_append": "; from NET-18 (#318): the same pinned-runner run also records the full 03 s10.2 client row (test_client_session_perf + test_prediction_perf, flight and auto-dock, p50 / p95) in perf/history.jsonl; if that row is > 1.0 ms p95 the REPORT names the A-115 L1 tier-C stagger first and the NetSimView live-kind index second; from NET-26 (#340): the same pinned-runner run also covers 8 players + 4 delayed spectators"
   },
   {
     "id": "NET-65",
@@ -10757,7 +10762,8 @@
       "docs/02-game-design.md s12.1",
       "godot/src/server/MODULE.md"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-26 (#340): drop the unused stride 3 and correct its line in R0 A-202; let claim_seat give a newcomer a seat nobody has used before one that is in its grace (test: match without tokens, another seat free); server/MODULE.md is at 299 of 300 lines, so move or shorten text there before adding any (spectator/MODULE.md already exists)"
   },
   {
     "id": "APP-02",
