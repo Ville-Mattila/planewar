@@ -5054,8 +5054,11 @@
       " R0 C2-19",
       " 02 GD-29"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-185: the mission schema keeps rules.sun_axis as an optional key whose only accepted value is \"x\"; MissionRuntime (or the mission loader) fails the load with a named error for any other value, with a unit test; sun_phase_deg and cold_trap_sunlit_mult map to the MatchRules fields of GD-33"
+    "status": "done",
+    "acceptance_append": "; R0 A-185: the mission schema keeps rules.sun_axis as an optional key whose only accepted value is \"x\"; MissionRuntime (or the mission loader) fails the load with a named error for any other value, with a unit test; sun_phase_deg and cold_trap_sunlit_mult map to the MatchRules fields of GD-33",
+    "merged": "2026-12-23",
+    "pr": 314,
+    "notes": "mission schema and MissionRuntime"
   },
   {
     "id": "AI-34",
@@ -5252,7 +5255,8 @@
       " R0 C2-19",
       " 02 GD-30"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step"
   },
   {
     "id": "GD-31",
