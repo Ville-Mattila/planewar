@@ -1,7 +1,7 @@
 # app - MODULE.md
 
 Contract for `godot/src/app/**` (01 s9.3, 06 s8). UX-24 lands the screen state machine; boot flow,
-`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`. A change to "Public API" or
+`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`, the online source (APP-02) in `app/online/MODULE.md`. A change to "Public API" or
 "Invariants" is a contract change: update the contract tests first, in the same PR; `tools/gen_module_api.py --check`
 must pass; <= 300 lines.
 
@@ -146,7 +146,7 @@ var ctx: AssistContext; var predictor: BombPredictor
 func _init(content: ContentSet) -> void
 func on_possess(id: int, view: SimView) -> void  # reads the ship def: secondary_is_bomb; 0 = released
 func ship_id() -> StringName                      # UX-62: def id of the possessed ship, &"" while none
-func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void   # valid only for a live ship possessed by `slot`
+func fill(id: int, slot: int, view: SimView, terrain: Terrain, own: ShipState = null) -> void   # own: the predicted pose (online), else the view's   # valid only for a live ship possessed by `slot`
 class_name ChaseCameraDriver extends Node   # UX-60: Chase tier while the local slot possesses, OrbitController otherwise; hard cut both ways (UX-14 adds the transition)
 var chase: ChaseController; var camera: Camera3D; var orbit: CameraIntentDriver; var match_ctl: MatchController
 func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, content: ContentSet) -> void   # turns orbit_driver's own _process off; this node steps it
@@ -187,6 +187,7 @@ func possess(id: int) -> CommandResult;  func release() -> CommandResult;  func 
 func is_paused() -> bool;  func set_paused(on: bool) -> void
 const CHASE_HUD_SCENE: String;  var hud_host: ChaseHudHost               # UX-54
 func attach_hud(root: HudRoot) -> ChaseHudHost   # single-call (a second call returns the existing host, no duplicate HUD or connections); instantiates chase_hud.tscn under root; feeds view / possessed_id / shield_until_s on possession_changed and on start / load; layout on root.resized, set_profile on profile_changed; bind_input(router, bindings)
+func ai() -> AiDriver;  func removed_is_death(id: int) -> bool             # APP-02: null / event-based on the online source (`OnlineMatchController`, app/online)
 func apply_settings(prefs: Dictionary) -> void                          # AssistProfile.build_tuned from the content's assists.json snapshot -> InputRouter.set_assist_profile; also on input_class_changed
 func assist_profile() -> AssistProfile                                   # UX-62: the live profile; theta_trim_deg is set for the possessed ship on every possess
 class_name MatchView extends Node3D          # UX-65: the 03 s10.2 client frame loop of a running match (mount scene `scenes/app/match.tscn`: a plain Node3D, no script, because a script-bearing scene makes the exporter load the whole sim script graph and leak it at exit; the app adds `MatchView.new()` under it); builds sky, planet, pools, audio; _process drives them
@@ -207,7 +208,9 @@ const BOT_SLOTS: Array[int]; const LOCAL_SLOT: int; const DOCTRINE: StringName
 var map_id: StringName; var bots: int; var difficulty: StringName; var seed_value: int; var hud: bool; var warp_ticks: int; var possess: StringName; var altitude_m: float; var frames: int; var seconds: float; var shot_path: String; var reduced: bool; var stage: bool; var sun_period_s: float
 static func parse(args: PackedStringArray) -> DevMatchOptions;  func to_setup() -> MatchSetup   # --map --bots --difficulty --seed --hud=0 --warp --possess=dart|crawler --alt --frames --seconds --shot
 class_name DevMatchPick extends RefCounted      # UX-66: static SimView lookups for the dev keys
-static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) -> int;  static func own_structure(view: SimView, slot: int, def_id: int) -> int
+static func under_ray(view: SimView, origin: Vector3, dir: Vector3) -> int;  static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) -> int
+class_name MatchQueries extends RefCounted     # APP-02: shipped SimView lookups (never in a dev_match* file)
+static func own_structure(view: SimView, slot: int, def_id: int) -> int   # first live finished one, 0 = none
 class_name DevMatchProduction extends RefCounted   # UX-66: content/ui/dev_match.json PRODUCE list through MatchController.submit
 var accepted: int; var spawned: int; var rejected: PackedStringArray
 func queue_all(mc: MatchController, content: ContentSet, file: String = FILE) -> int   # REJECTED_PREREQ + spawn_if_prereq_missing falls back to a debug spawn beside the factory
@@ -221,7 +224,7 @@ func start(o: DevMatchOptions, content: ContentSet = null) -> Result;  func on_k
 class_name MatchSun extends RefCounted          # UX-69: the moving sun (MatchRules.sun_period_s / sun_phase_deg)
 static func dir_at(rules: MatchRules, tick: int) -> Vector3;  static func economy_of(driver: AiDriver) -> EconomyManager;  static func tell_bots(driver: AiDriver, rules: MatchRules) -> bool;  static func apply_earth_clock(rules: MatchRules, tick: int) -> void   # EconomyManager.set_sun; FEAT-32 EarthClock.apply (MatchView per frame, reset in _exit_tree)
 class_name GhostWatcher extends RefCounted      # UX-69: offline ROSTER_REMOVE: visible enemies that leave the viewer's set alive = OUT_OF_VISION (ghost), dead = DEATH
-var tracker: GhostTracker; var team: int;  func observe(view: SimView, now_s: float) -> void
+var tracker: GhostTracker; var team: int;  func observe(view: SimView, now_s: float, is_death: Callable = Callable()) -> void   # is_death(id): MatchController.removed_is_death
 class_name GhostMarkers extends Node3D          # UX-69: a pool of 32 hollow rings at the ghosts' last positions, alpha GhostTracker.alpha
 const POOL: int; var tracker: GhostTracker; var shown: int;  func update(now_s: float) -> void
 class_name MatchUiHost extends Node             # UX-69: AlertFeedView (4 Hz) + AlertJump -> rig.jump_to, GhostWatcher + GhostMarkers, ReembodimentChooserView after death_cam_done, Quick Fly (Intents.QUICK_FLY); UX-70: RosterPanel (open_roster, toggle_roster on Intents.ROSTER, on_pause_item(&"players"), a pick possesses, the chooser's Roster choice opens it)
@@ -230,7 +233,17 @@ var feed_view: AlertFeedView; var chooser_view: ReembodimentChooserView; var wat
 var quality: QualityManager; var pip: PipView; var pip_cam: PipCamera; var pip_policy: PipPolicy      # UX-15: top-left PiP; pip_requested shows the alert 10 s; tap cycles (Chase) / jumps
 func apply_prefs(prefs: Dictionary) -> void                                                          # pip_2d / battery_saver force the 2D PiP
 func bind(mc: MatchController, p_rig: CameraRig, hud_root: Control, world: Node3D, p_content: ContentSet) -> void;  func on_jump(item: AlertItem) -> void;  func quick_fly() -> int;  var roster_panel: RosterPanel;  func open_roster() -> void;  func toggle_roster() -> void;  func on_pause_item(id: StringName) -> bool
-class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_match.tscn; loads dev_match.gd at run time (no sim graph in the scene script)
+class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_match.tscn; loads dev_match.gd at run time (no sim graph in the scene script); APP-02: `--connect=<host:port|ws://>` loads DevMatchOnline, `--serve=<port>` DevMatchServer
+class_name DevMatchOnline extends DevMatch       # APP-02 dev connect entry: OnlineMatchController + the DevMatch view once PLAYING; `--slot`, `--team`
+const BUILD_WAIT_FRAMES: int; var online: OnlineMatchController; var flow: ScreenFlow; var built: bool
+func connect_dev(o: DevMatchOptions, args: PackedStringArray, keys: JoinKeys, content: ContentSet = null) -> Result;  func join_match(transport: Transport, slot: int, token: PackedByteArray) -> Result;  static func arg_of(args: PackedStringArray, name: String, fallback: String) -> String;  static func open_transport(address: String) -> Transport
+func on_key(code: Key) -> void;  func ai_capture(_id: int) -> String
+class_name DevMatchServer extends Node           # APP-02 dev ENet match on 127.0.0.1, tokens from PW_JOIN_KEY_CURRENT, one Dart for slot 0
+const DART_ALT_M: float; const DART_OFFSET_RAD: float; const BIND: String; var session: ServerSession; var transport: ENetTransport
+func start(o: DevMatchOptions, port: int, content: ContentSet) -> Result
+class_name DevMatchToken extends RefCounted      # APP-02: signs a dev JoinToken; key and token are never logged
+const MATCH_ID: String
+static func match_id() -> PackedByteArray;  static func sign(keys: JoinKeys, slot: int, team: int, content_hash: PackedByteArray, now_s: int) -> PackedByteArray
 ```
 
 ## Invariants
@@ -275,5 +288,5 @@ class_name DevMatchLauncher extends Node        # UX-66: the only script of dev_
 - TA-31: APP-01 hosts `QualityManager.start_benchmark` in the pre-warm window (and feeds `apply_prefs` from the settings store); UX-33 owns mobile battery saver / thermal; the benchmark, p90, core-cap and downshift values live in `quality_tiers.json` `benchmark` (`QualityBenchmarkDef`), the Deck scale in the MEDIUM row.
 - UX-39: `MatchWorldBuilder._mark_cold_traps` is a stopgap, removed by GD-61. The frame fill with no peer or replay is measured by TA-41. `Prediction.render_state` (NET-18) replaces `LocalRenderPose`.
 - C1 (UX-60, UX-67 hosts it in `CameraRig`): `ChaseCameraDriver` owns the Camera3D transform and fov while the local slot possesses a live entity (Chase tier: ships FLIGHT, ground units GROUND, towers TURRET; D0 and dive stretch from that unit's def, tuning from camera.json) and is fed `render_pose(alpha())`, never a raw tick; on release or death the OrbitController pose is applied again (hard cut, `reset()` on every possess; the rig plays the moves). The orbit driver is stepped by the chase driver, not by its own `_process`. Binding point: UX-66 (dev match entry) constructs and `bind`s the driver, and UX-65's MatchView feeds `pool.set_local_override` from `render_pose(alpha())`.
-- D1 (UX-66): `dev_match.tscn`, `dev_match*.gd` and `content/ui/dev_match.json` are excluded from every export preset (`exclude_filter`); the scene is a plain Node with the launcher script only. A Siege Crawler needs an Outpost (`requires`), which the start kit lacks, so its PRODUCE is REJECTED_PREREQ and the dev list falls back to a debug spawn (`needs content` if a PRODUCE-able list is wanted).
+- D1 (UX-66, APP-02): `dev_match.tscn`, `dev_match*.gd` and `content/ui/dev_match.json` are excluded from every export preset (`exclude_filter`); the scene is a plain Node with the launcher script only. A Siege Crawler needs an Outpost (`requires`), which the start kit lacks, so its PRODUCE is REJECTED_PREREQ and the dev list falls back to a debug spawn (`needs content` if a PRODUCE-able list is wanted).
 - UX-69: `needs input`: no mapper emits `Intents.QUICK_FLY` yet (dev_match F4 emits it). `MatchSun.economy_of` reads `AiDriver.bot_brain()` (AI-28). `needs presentation`: the Roster screen (the PiP for Chase alert rows landed with UX-15) (the chooser's Roster falls back to Tactical over the Core).

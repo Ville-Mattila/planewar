@@ -75,6 +75,7 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
    score_pilot u32, score_commander u32), little-endian. MATCH_END layout: `match_end_msg.gd`; medals are cut to fit 640 B.
 8. M8: every timer and limit is the config's (`load_timeout_s` also sets the links' LOADED timeout); `for_mode` takes them
    from modes.json / match_rules.json. `validator().adjutant_policy` / `ranked` / `debug_commands` are the config's.
+   `reconnect_grace_s` also sets `session.reconnect.grace_ticks` and the Adjutant caretaker's `prm.grace_ticks` (NET-20).
 9. M9: a config with a `match_id` sets `session.tokens` from `JoinKeys.from_env()`, that id
    and the content hash (NET-27); without one the session keeps `tokens` null, which `ServerMain.start` refuses (S10).
 

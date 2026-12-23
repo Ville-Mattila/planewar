@@ -22,6 +22,19 @@ var _last_request: int = -REQUEST_MIN_TICKS
 var _overflow: bool = false
 
 
+## A new connection (NET-20): the roster and every held record are dropped.
+func reset() -> void:
+	roster.clear()
+	_snap_tick.clear()
+	_arrival.clear()
+	_bytes.clear()
+	_missing.clear()
+	_last_request = -REQUEST_MIN_TICKS
+	_overflow = false
+	removed_slots.clear()
+	added_slots.clear()
+
+
 func held_count() -> int:
 	return _snap_tick.size()
 

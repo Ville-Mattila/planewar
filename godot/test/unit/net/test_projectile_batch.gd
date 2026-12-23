@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## NET-10 projectile_batch_test (R0 C2-35): PROJECTILE_BATCH round trip incl. the flak fuse byte, direction
 ## quantisation, roster filtering, the one-tick re-send, client dedupe by (shooter, seed, tick), flak burst at its
-## fuse tick, HIT retirement, malformed rejection.
+## fuse tick, HIT retirement, malformed rejection; R0 A-192 (c): a late copy and a stall released in order.
 
 var _rig: EventRig
 
@@ -78,6 +78,64 @@ func test_duplicate_batch_never_spawns_twice() -> void:
 	assert_int(spawned).is_equal(4)                      # tick 50 x2 shots + tick 51 x2 shots; the resend and repeats add nothing
 	assert_int(tracker.count()).is_equal(4)
 	assert_int(tracker.duplicates).is_greater(0)
+
+
+## `n` (<= ProjectileBatch.COUNT_MAX) shots of one shooter fired on `tick`, as the packet the server sends.
+func _volley(tick: int, n: int) -> PackedByteArray:
+	var s: ShotBuffer = ShotBuffer.new()
+	s.clear(tick)
+	var refs: PackedInt32Array = PackedInt32Array()
+	for i: int in n:
+		s.add_q(EventRig.id(5), 1, i & 0xFF, 0, 0)
+		var _a: bool = refs.push_back(5)
+	return ProjectileBatch.encode(tick, s, refs, 0, n)
+
+
+## R0 A-192 (c): 300 shots of ticks 99 and 100, polled at client tick 110; the second copy of tick 100 comes last. The keys
+## are aged by the newest accepted batch, not by the client clock (which has aged them all out).
+func test_one_late_second_copy_spawns_300_of_300() -> void:
+	var tracker: ShotTracker = ShotTracker.new()
+	var spawned: int = 0
+	for k: int in 2:
+		spawned += tracker.accept(_volley(99 + k, 150), 110)
+	assert_int(tracker.accept(_volley(100, 150), 110)).is_equal(0)
+	assert_int(spawned).is_equal(300)
+	assert_int(tracker.count()).is_equal(300)
+	assert_int(tracker.duplicates).is_equal(150)
+	assert_int(tracker.late).is_equal(0)
+
+
+## A 1 s stall released in order (WebSocket): 30 batches of 30 shots, each sent twice, all polled at the same clock.
+func test_a_1_s_stall_released_in_order_spawns_900_of_900() -> void:
+	var tracker: ShotTracker = ShotTracker.new()
+	var spawned: int = 0
+	for t: int in range(100, 131):
+		if t < 130:
+			spawned += tracker.accept(_volley(t, 30), 131)
+		if t > 100:
+			spawned += tracker.accept(_volley(t - 1, 30), 131)
+	assert_int(spawned).is_equal(900)
+	assert_int(tracker.count()).is_equal(900)
+	assert_int(tracker.duplicates).is_equal(900)
+	assert_int(tracker.late).is_equal(0)
+
+
+## The guard and the key memory end at the same tick: KEY_KEEP_TICKS behind the newest accepted batch is still
+## deduplicated, one more is dropped and counted, whatever the caller's clock says.
+func test_a_batch_older_than_the_key_memory_is_dropped_and_counted() -> void:
+	var tracker: ShotTracker = ShotTracker.new()
+	var edge: int = 100 - ShotTracker.KEY_KEEP_TICKS
+	assert_int(tracker.accept(_volley(edge - 1, 1), 0)).is_equal(1)
+	assert_int(tracker.accept(_volley(edge, 1), 0)).is_equal(1)
+	assert_int(tracker.accept(_volley(99, 150), 0)).is_equal(150)
+	assert_int(tracker.accept(_volley(100, 150), 0)).is_equal(150)                   # 302 keys: over the prune threshold
+	assert_int(tracker.accept(_volley(edge, 1), 0)).is_equal(0)
+	assert_int(tracker.duplicates).is_equal(1)
+	assert_int(tracker.accept(_volley(edge - 1, 1), 0)).is_equal(0)
+	assert_int(tracker.accept(_volley(edge - 1, 1), 100000)).is_equal(0)
+	assert_int(tracker.late).is_equal(2)
+	assert_int(tracker.rejected).is_equal(0)
+	assert_int(tracker.count()).is_equal(302)
 
 
 func test_flak_bursts_at_its_fuse_tick() -> void:

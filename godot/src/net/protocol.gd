@@ -58,14 +58,14 @@ const S2C_WEBRTC_LAST: int = 0xFF
 # region channels (04 s2.1, 01 s9.4)
 const CH_CONTROL: int = 0                   # reliable, ordered
 const CH_INPUT: int = 1                     # unreliable, unsequenced
-const CH_SNAPSHOT: int = 2                  # unreliable, sequenced (newest wins)
+const CH_SNAPSHOT: int = 2                  # unreliable, unsequenced; newest wins per message in the receiver (R0 A-192)
 const CH_EVENTS: int = 3                    # reliable, ordered
 const CHANNEL_COUNT: int = 4
 
 enum ChannelMode { RELIABLE_ORDERED, UNRELIABLE, UNRELIABLE_SEQUENCED }
 ## Indexed by channel. ENetTransport (an ENetConnection host) maps RELIABLE_ORDERED -> FLAG_RELIABLE, UNRELIABLE ->
-## FLAG_UNSEQUENCED, UNRELIABLE_SEQUENCED -> no flag, i.e. unreliable sequenced (04 s2.1).
-const CHANNEL_MODE: PackedInt32Array = [0, 1, 2, 0]
+## FLAG_UNSEQUENCED, UNRELIABLE_SEQUENCED (used by no channel since R0 A-192) -> no flag (04 s2.1).
+const CHANNEL_MODE: PackedInt32Array = [0, 1, 1, 0]
 # endregion
 
 # region framing limits (04 s2.1-s2.4, s3)

@@ -1,7 +1,8 @@
 class_name LocalPipe extends RefCounted
 ## One direction of a LocalTransport link (04 s6.2, s15.1): the impairment pipeline and the pending queue.
 ## Reliable-ordered channels are delayed, never lost, and delivered in send order; unreliable channels may be
-## lost, duplicated and reordered; unreliable-sequenced channels drop anything older than the newest delivered.
+## lost, duplicated and reordered. A channel in mode UNRELIABLE_SEQUENCED (none since R0 A-192) would also drop anything
+## older than the newest delivered.
 
 const REORDER_RELEASE_MS: float = 200.0
 const RELIABLE_RETRY_MS: float = 33.4

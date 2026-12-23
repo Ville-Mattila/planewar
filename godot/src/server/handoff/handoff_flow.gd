@@ -108,7 +108,8 @@ static func feed_pilot(s: ServerSession, p: ServerPeer, sim_tick: int) -> void:
 
 ## C12: the connection of `p` is gone. The sim releases its unit (SAFETY, RELEASED(DISCONNECT)) in its next step.
 static func leave(s: ServerSession, p: ServerPeer) -> void:
-	s.world().remove_player(p.link.slot)
+	if not p.replaced:                          # NET-20: a reconnect took the seat over; the player never left
+		s.world().remove_player(p.link.slot)
 
 
 ## A connection took the seat of a player the sim holds as disconnected: connected again, same team, kind and doctrine.

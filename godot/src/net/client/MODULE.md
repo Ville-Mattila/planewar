@@ -7,7 +7,7 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 
 | Field | Value |
 |---|---|
-| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). TEAM_DETAIL / PLAYER_STATUS decoding and storage: `net/team_detail/MODULE.md` (NET-39). Prediction runs inside `tick` (NET-18: `ClientSession.prediction`, contract in `net/predict/MODULE.md`; INPUT on channel 1, POSSESS_ACK / RELEASED / COMMAND_RESULT routed to it, the input-lead feed of 04 s5.1). Not here: reconnect retry (NET-20), the server half (ServerSession NET-15). |
+| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). TEAM_DETAIL / PLAYER_STATUS decoding and storage: `net/team_detail/MODULE.md` (NET-39). Prediction runs inside `tick` (NET-18: `ClientSession.prediction`, contract in `net/predict/MODULE.md`; INPUT on channel 1, POSSESS_ACK / RELEASED / COMMAND_RESULT routed to it, the input-lead feed of 04 s5.1). Reconnect retry loop: `net/reconnect/MODULE.md` (NET-20). Not here: the server half (ServerSession NET-15). |
 | Lane owner tier | Opus |
 | May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`, `RosterSync`, `RosterCodec`, `SnapshotDecoder`, `BaselineStore`, `BaselineFrame`, `DeadReckon`, `PilotBlock`, `Transport`, `LocalTransport`, `LocalClock`, `KeyframeCodec`, `EventCodec`, `WireEvent`, `CommandCodec`), `net/team_detail` (`TeamDetailState`, `TeamDetailWire`, `TeamDetailCodec`, `PlayerStatusCodec`), `net/predict` (`Prediction`, `PossessAck`, `PossessCodec`, NET-18); named `sim` types `SimView`, `Command`, `PilotInput`, `Terrain` (A-27), `OrderSpec`, `TeamStateView`, `PlayerStateView` (A-111) |
 | Must never touch | Nodes, `await`, `Thread`, `WorkerThreadPool` (web is single-threaded, 03 s11); other `sim` types (`EntityStore` / `Spatial` constants are mirrored and pinned by `test_net_sim_view.gd`); `server/`, `presentation`, `ui` |
@@ -24,6 +24,8 @@ const ACK_EVERY_TICKS: int; const PING_EVERY_TICKS: int   # 3 (SNAPSHOT_ACK 10/s
 var state: int; var local_player: int; var team: int; var phase: int; var welcome: WelcomeInfo; var clock: ClientClock; var roster_sync: RosterSync
 var decoder: SnapshotDecoder; var keyframes: KeyframeCodec; var refuse_reason: int; var end_reason: int; var events: Array[WireEvent]; var pilot_input: PilotInput
 var prediction: Prediction; var predict_us: int        # NET-18: the possessed unit's prediction; time of its last update (03 s10.2 row share)
+var command_results: Array[Vector3i]                  # this tick's COMMAND_RESULTs (seq, Protocol.ResultCode, detail); non-ACCEPTED = refused
+var match_result: MatchEndInfo                        # the whole MATCH_END once it arrived, else null
 var ticks: int; var last_tick_us: int; var packets_in: int; var dropped: int; var malformed: int; var snapshots_ok: int; var held: int; var keyframes_applied: int; var acks_sent: int; var last_ack: int
 func _init(transport: Transport, player: int) -> void
 func configure(content: ContentSet, terrain: Terrain) -> void;  func configure_defs(defs: NetDefs, terrain: Terrain) -> void
@@ -31,8 +33,26 @@ func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform:
 func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED once, in LOADING
 func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick()), input-lead feed, prediction.update + INPUT
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
-func send_command(cmd: Command) -> void;  func set_pilot_input(input: PilotInput) -> void;  func leave() -> void
+func send_command(cmd: Command) -> int;  func set_pilot_input(input: PilotInput) -> void
+# send_command: the seq its COMMAND_RESULT names (`command_results`.x), -1 when nothing was sent (ENDED, null, unencodable)
+func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void   # sends LEAVE when connected, then ENDED
+var reconnect: ClientReconnect                        # NET-20: retry loop, `net/reconnect/MODULE.md`
+func attach(transport: Transport) -> void             # NET-20: swap the transport (the old one is closed)
+func set_credentials(session_id: int, secret: PackedByteArray) -> void   # a restarted client's reconnect HELLO
 func receive(channel: int, bytes: PackedByteArray) -> void   # transport packet entry; the fuzz entry; never throws
+
+class_name MatchEndCodec extends RefCounted           # net/client/match_end_codec.gd: total decoder of the whole MATCH_END
+const NO_WINNER: int; const TEAMS_MAX: int; const PLAYERS_MAX: int; const ROW_FIXED_BYTES: int; const PILOT_CLASSES: int   # 255; 8; 8; 44; 5
+static func decode(b: PackedByteArray, out: MatchEndInfo) -> bool
+class_name MatchEndInfo extends RefCounted            # net/client/match_end_info.gd
+var winner_team: int; var reason: int; var tick: int; var result_hash: PackedByteArray; var structure_value: PackedInt64Array; var players: Array[MatchEndRow]
+class_name MatchEndRow extends RefCounted             # net/client/match_end_row.gd
+var slot: int; var score_pilot: int; var score_commander: int; var kills: int; var deaths: int; var structures_built: int; var structures_destroyed: int
+var manual_landings: int; var sorties: int; var ore_mined: int; var ore_spent: int; var ice_delivered: int; var pilot_time_s: PackedInt32Array; var medals: PackedByteArray
+
+class_name ClientRoute extends RefCounted             # net/client/client_route.gd: the session's message routing, one per session
+func route(s: ClientSession, id: int, b: PackedByteArray) -> void   # a message receive() let through
+func replay_held(s: ClientSession) -> void      # held snapshot records whose ENTITY_META arrived
 
 class_name ClientClock extends RefCounted             # net/client/client_clock.gd (04 s5.1)
 const INTERP_DELAY_TICKS: int; const INPUT_LEAD_TICKS: int; const DRIFT_ALPHA: float; const RTT_ALPHA: float   # 3, 1, 0.05, 0.2
@@ -50,6 +70,7 @@ var team_id: int; var slot_id: int; var possessed_index: int; var render_tick: f
 var roster: Roster; var decoder: SnapshotDecoder; var defs: NetDefs; var terrain: Terrain
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void;  func bind(net_defs: NetDefs, map_terrain: Terrain) -> void
 func sample(at_render_tick: float) -> void            # R0 C2-12 signature
+func reset_state() -> void                            # NET-20: a new connection; defs, terrain, field capacities stay
 func on_team_message(b: PackedByteArray, at_tick: int) -> bool   # TEAM_STATE / TEAM_DETAIL / PLAYER_STATUS
 func set_possessor(index: int, player: int) -> void;  func set_team_state(w: TeamStateWire) -> void
 func on_roster_remove(index: int) -> void             # NET-63: ROSTER_REMOVE ends the removed wreck's pair / voids a removed ship's count
@@ -174,8 +195,8 @@ client_ms u32, server_tick u32, server_ms u32. MATCH_STATE: id, phase u8 (`Sessi
 loaded_mask u8. REFUSE: id, reason u8 (`RefuseReason`), server_version u16, text str8 (<= 120). WELCOME: id, conn_id u16, slot u8
 (0-7, 255 spectator), team u8, session_id u64, reconnect_secret 16, tick u32, server_ms u32, map_id str8 (<= 64), map_hash 32,
 config bytes16 (<= 256, opaque MatchConfig), player_count u8 (<= 8), players[] x (slot u8 0-7, team u8, kind u8 `PlayerKind`,
-doctrine u8, input_class u8, name str8 <= 24); <= 700 B. MATCH_END: only the head (winner u8, reason u8 `MatchEndReason`, tick u32,
-result_hash 32) is validated, the tail is bounded by 640 B. Wire text (map_id, names, REFUSE text) must be UTF-8 without NUL.
+doctrine u8, input_class u8, name str8 <= 24); <= 700 B. MATCH_END: the head (winner u8, reason u8 `MatchEndReason`, tick u32,
+result_hash 32) ends the session; `MatchEndCodec` decodes the whole message into `match_result` (a bad tail: none, counted). Wire text (map_id, names, REFUSE text) must be UTF-8 without NUL.
 TEAM_STATE (channel 2, <= 72 B): id, tick u32 (> 0), ore, ice, ore_cap, ice_cap u32, power_supply, power_demand, unit_cap,
 structure_cap u16, flags u8 (TeamStateView bits: CORE_EXPOSURE 1, LOW_POWER 2, CORE_SHIELD_UP 4 (GD-38), SPEND_LOCK_ACTIVE 8;
 bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_count u16, structure_count u16): 31 + 5n B
@@ -209,6 +230,9 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   never feed the clock.
 - CS6: `NetSimView` passes TEST-02 (`factories/net_sim_view_factory.gd`); its `exempt()` names exactly the failing clauses,
   each with a 04 s5.6 / s3.7 reason or an Open item (`test_factory_exempts_exactly_the_failing_clauses`).
+- CS9 (R0 A-192): `NetSimView.set_team_state` applies a TEAM_STATE only when its tick is not older than the one held: an
+  older one after a newer one is ignored, a duplicate changes nothing. A duplicate SNAPSHOT is STALE before its records are
+  read, so it is never held and causes no ROSTER_GAP request (`test/net/test_channel2_rules.gd`).
 - CS7: no Nodes, `await`, `Thread` or `WorkerThreadPool`; `tick()` is the only per-frame entry (web single-threaded).
 
 ## Performance budget

@@ -29,7 +29,7 @@ func test_estimator_filters_jitter() -> void:
 	var c: ClientClock = ClientClock.new(30)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 5
-	_run(c, 1, 300, 3.0, 0.45, rng)          # TARGET: 100 ms +- 15 ms one way
+	_run(c, 1, 300, 3.0, 0.45, rng)          # 100 ms +- 15 ms one way (twice TARGET)
 	var est: float = c.estimate(299.0 * MS + 3.0 * MS)
 	assert_float(absf(est - 299.0)).is_less(0.2)
 	assert_float(absf(c.clock - est)).is_less(0.2)
@@ -37,7 +37,7 @@ func test_estimator_filters_jitter() -> void:
 
 
 func test_latency_step_converges_within_2_s_without_a_jump() -> void:
-	# TARGET one way 100 ms +- 15 ms; at tick 120 the one-way latency drops by 66 ms (2 ticks). The physics tick
+	# 100 ms +- 15 ms one way (twice TARGET); at tick 120 the one-way latency drops by 66 ms (2 ticks). The physics tick
 	# calls advance at a regular 30 Hz; arrivals are jittered.
 	var c: ClientClock = ClientClock.new(30)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()

@@ -47,14 +47,6 @@ static func nearest_own(view: SimView, slot: int, def_id: int, from: Vector3) ->
 	return best
 
 
-## First live finished structure of `def_id` owned by `slot`; 0 when none.
-static func own_structure(view: SimView, slot: int, def_id: int) -> int:
-	for id: int in view.structures():
-		if view.alive(id) and view.owner(id) == slot and view.def_id(id) == def_id and (view.flags(id) & EntityStore.F_BUILDING) == 0:
-			return id
-	return 0
-
-
 static func _planet_hit(origin: Vector3, dir: Vector3) -> Vector3:
 	var b: float = origin.dot(dir)
 	var disc: float = b * b - (origin.length_squared() - Sphere.PLANET_RADIUS * Sphere.PLANET_RADIUS)

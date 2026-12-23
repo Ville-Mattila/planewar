@@ -18,15 +18,12 @@ const CLIENTS: int = 8
 const HZ: int = 30
 const TICK_USEC: int = 33333
 const BYTES_PER_S_CAP: float = 30000.0      ## 01 s8.3, 04 s4.6
-## Target share of window ticks a client decodes a snapshot: 01 ADR-07 / 04 s15.3 TARGET loses 3 % of packets
-## (0.97 measured with loss and no jitter), plus margin. A miss is a KNOWN GAP (`gaps`), not yet a failure: the
-## back-to-back channel-2 packets of one tick (SNAPSHOT, then PROJECTILE_BATCH) reorder and ENet's sequenced mode
-## drops the overtaken one. NET-45 step 0 (R0 A-192)
-## fixes that and moves this rule into `failures`.
+## Least share of window ticks on which a client decodes a snapshot: TARGET (01 ADR-07, 04 s15.1) loses 3 % of packets,
+## plus margin. Below it the run fails: the other channel-2 packets of a tick must cost no snapshot (R0 A-192, NET-69).
 const SNAPSHOT_RATIO_TARGET: float = 0.9
-const SNAPSHOT_GAP_CAUSE: String = "channel-2 sequencing; R0 A-192, fixed in NET-45 step 0"
-## Hard floor: a client below this has stopped getting snapshots (a failure, whatever the gap above).
-const SNAPSHOT_RATIO_STARVED: float = 0.25
+## A run below this achieved server tick rate was on an overloaded machine, where the ratio can miss its target with no
+## network defect (0.884 at about 24.5 ticks/s, PR #333 review); the failure line says which of the two it was.
+const HZ_HELD: float = 29.0
 const UDP_IP_BYTES: int = 28
 const WS_EST_BYTES: int = 43
 const ENET_PROTOCOL_HEADER: int = 4         ## per datagram, for the once-per-tick flush estimate
@@ -65,6 +62,7 @@ var clients: Array[ClientSession] = []
 var links: Array[Transport] = []
 var last_server_us: int = 0
 var _hinted: PackedByteArray = PackedByteArray()
+var _decoded: PackedInt32Array = PackedInt32Array()     ## per client: distinct snapshot ticks decoded
 var _next_due: int = 0
 
 
@@ -118,6 +116,7 @@ func _add_client(k: int, content: ContentSet, ws_port: int) -> bool:
 	clients.append(cs)
 	links.append(link)
 	var _h: bool = _hinted.push_back(0)
+	var _d: bool = _decoded.push_back(0)
 	return true
 
 
@@ -133,12 +132,23 @@ func step() -> void:
 	last_server_us = Time.get_ticks_usec() - t0
 	for k: int in clients.size():
 		var cs: ClientSession = clients[k]
+		var newest: int = cs.decoder.store.newest_tick
 		cs.tick()
+		_decoded[k] += ticks_decoded(cs.decoder.store, newest)
 		if cs.state == ClientSession.State.LOADING:
 			if _hinted[k] == 0:
 				_hinted[k] = 1
 				links[k].send(1, Protocol.CH_CONTROL, CanonicalScene.hint(cs.team), true)   # a client's only conn is 1
 			cs.mark_loaded(ServerRig.zero_hash())
+
+
+## Distinct ticks after `after_tick` that `store` (a client's) holds a decoded frame of: a tick split over several packets
+## counts once, a tick overtaken by a newer one never.
+static func ticks_decoded(store: BaselineStore, after_tick: int) -> int:
+	var n: int = 0
+	for t: int in range(maxi(after_tick, store.newest_tick - BaselineStore.DEPTH) + 1, store.newest_tick + 1):
+		n += 1 if store.frame_at(t) != null else 0
+	return n
 
 
 func playing_count() -> int:
@@ -171,13 +181,11 @@ func measure(ticks: int) -> Report:
 	var n: int = peers.size()
 	var bytes0: PackedInt64Array = PackedInt64Array()
 	var packets0: PackedInt64Array = PackedInt64Array()
-	var ok0: PackedInt32Array = PackedInt32Array()
+	var decoded0: PackedInt32Array = _decoded.duplicate()
 	for p: ServerPeer in peers:
 		var _b: bool = bytes0.push_back(_sum(p.bytes_out))
 		var _c: bool = packets0.push_back(_sum(p.packets_out))
 		var _k: bool = r.kinds.push_back(String(p.link.transport.kind()))
-	for cs: ClientSession in clients:
-		var _s: bool = ok0.push_back(cs.snapshots_ok)
 	var _d0: int = _pop_host(ENetConnection.HOST_TOTAL_SENT_DATA)
 	var _g0: int = _pop_host(ENetConnection.HOST_TOTAL_SENT_PACKETS)
 	var times: PackedInt32Array = PackedInt32Array()
@@ -233,7 +241,7 @@ func measure(ticks: int) -> Report:
 	r.snapshot_ratio_min = 1.0
 	for k: int in clients.size():
 		var cs: ClientSession = clients[k]
-		var ratio: float = float(cs.snapshots_ok - ok0[k]) / float(ticks)
+		var ratio: float = float(_decoded[k] - decoded0[k]) / float(ticks)
 		var _q: bool = r.snapshot_ratios.push_back(ratio)
 		r.snapshot_ratio_min = minf(r.snapshot_ratio_min, ratio)
 		r.malformed += cs.malformed + cs.decoder.malformed + cs.keyframes.malformed
@@ -262,6 +270,11 @@ func close() -> void:
 		ws.shutdown()
 
 
+## Achieved server ticks per second over the measured window.
+static func tick_rate(r: Report) -> float:
+	return float(r.ticks) / r.wall_s if r.wall_s > 0.0 else 0.0
+
+
 ## Why the run does not pass (empty: it does). `latency_ms` is the preset's one-way delay the link must show: with
 ## netem not applied the ENet round trip stays near zero and the run fails rather than passing as TARGET.
 static func failures(r: Report, latency_ms: float = 0.0) -> PackedStringArray:
@@ -277,20 +290,13 @@ static func failures(r: Report, latency_ms: float = 0.0) -> PackedStringArray:
 		var _d: bool = out.push_back("unreliable packet of %d B > %d" % [r.max_unreliable, Protocol.MAX_UNRELIABLE_BYTES])
 	if r.malformed > 0:
 		var _e: bool = out.push_back("%d MALFORMED decodes" % r.malformed)
-	if r.snapshot_ratio_min < SNAPSHOT_RATIO_STARVED:
-		var _f: bool = out.push_back("a client decoded snapshots on %.2f of ticks < %.2f" % [r.snapshot_ratio_min, SNAPSHOT_RATIO_STARVED])
+	if r.snapshot_ratio_min < SNAPSHOT_RATIO_TARGET:
+		var _f: bool = out.push_back("a client decoded snapshots on %.3f of ticks < %.2f; the server ran %.1f of %d ticks/s (%s)" % [
+				r.snapshot_ratio_min, SNAPSHOT_RATIO_TARGET, tick_rate(r), HZ,
+				"slow runner, not proof of a network defect" if tick_rate(r) < HZ_HELD else "the runner kept up: suspect the network"])
 	if float(r.enet_rtt_min_ms) < latency_ms * 1.5:
 		var _g: bool = out.push_back("ENet rtt %d ms: the %.0f ms one-way delay is not applied (tools/netem.sh)"
 				% [r.enet_rtt_min_ms, latency_ms])
-	return out
-
-
-## Named known gaps of a run: printed as `DUAL_LISTENER GAP ..`, never a failure.
-static func gaps(r: Report) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
-	if r.snapshot_ratio_min < SNAPSHOT_RATIO_TARGET:
-		var _a: bool = out.push_back("snapshot_ratio=%.2f target=%.2f (%s)"
-				% [r.snapshot_ratio_min, SNAPSHOT_RATIO_TARGET, SNAPSHOT_GAP_CAUSE])
 	return out
 
 

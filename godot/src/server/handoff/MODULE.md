@@ -70,5 +70,6 @@ sequence case to `test_handoff.gd`.
 
 - needs sim: WRECK_SPAWNED never reaches a team's client. It has roster scope (04 s3.6), and a wreck made in step 9 has no
   `hash_cell` until the next step 7, so Vision cannot see it in its spawn tick. The wreck itself arrives by ENTITY_META.
-- NET-20: grace timer, Adjutant takeover, PLAYER_STATUS, reconnect by secret.
+- The grace timer, takeover, PLAYER_STATUS and reconnect by secret are `server/reconnect` (NET-20); `leave` skips a
+  peer a reconnect `replaced`.
 - A round trip above about 330 ms gives one LINK_WEAK per possession: the first input arrives after DECAY_TICKS.

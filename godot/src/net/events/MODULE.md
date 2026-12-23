@@ -58,7 +58,8 @@ class_name ShotTracker extends RefCounted                      # client: dedupe 
 const KEY_KEEP_TICKS: int; const MAX_LIVE: int
 var shooter: PackedInt32Array; var weapon_slot: PackedInt32Array; var seed_byte: PackedInt32Array; var yaw_q: PackedInt32Array
 var pitch_q: PackedInt32Array; var spawn_tick: PackedInt32Array; var burst_tick: PackedInt32Array; var duplicates: int; var rejected: int
-func count() -> int;  func accept(bytes: PackedByteArray, now_tick: int) -> int;  func take_due_bursts(now_tick: int, out: PackedInt32Array) -> void
+var late: int                                                 # batches dropped as older than the key memory (E7)
+func count() -> int;  func accept(bytes: PackedByteArray, _now_tick: int) -> int;  func take_due_bursts(now_tick: int, out: PackedInt32Array) -> void
 func remove_hit(attacker_ref: int, seed_value: int) -> bool;  func expire(now_tick: int, max_age_ticks: int) -> void
 ```
 
@@ -106,6 +107,10 @@ is an entity reference and masked like any other. A new kind must be classified 
 - E3: `EventCodec.decode` and `ProjectileBatch.decode` validate the whole packet, return -1 on anything malformed, append nothing, never throw.
 - E4: no EVENTS or PROJECTILE_BATCH packet exceeds 1,200 B; events keep sim order inside and across packets.
 - E5: a shot batch is sent on its tick and once on the next (not while `resend_shots` is false); `ShotTracker` registers a (shooter, seed, tick) once; a flak shot is due at `tick + fuse`.
+- E7 (R0 A-192): the duplicate memory of `ShotTracker` has one reference, the newest accepted batch tick, never `accept`'s
+  caller clock: keys up to KEY_KEEP_TICKS behind it are kept, a batch older than that is dropped and counted in `late`.
+  So no reordering, duplicate or backlog released after a stall spawns a shot twice (900 of 900 after a 1 s stall).
+  There is no reset: use a new `ShotTracker` per match and after a backward replay seek, or every batch counts as `late`.
 - E6: routing is a pure function of (events, audience): the same inputs give byte-identical packets.
 
 ## Data owned
@@ -125,7 +130,7 @@ packets; measured numbers in the NET-10 PR perf note.
 ## Test entry points
 
 `godot/test/unit/net/test_event_codec.gd` (E2, E3), `godot/test/unit/net/test_event_router.gd` (E1, E4, E6),
-`godot/test/unit/net/test_projectile_batch.gd` (E3, E5), `godot/test/net/test_event_stream.gd` (reliable order and shot
+`godot/test/unit/net/test_projectile_batch.gd` (E3, E5, E7), `godot/test/net/test_event_stream.gd` (reliable order and shot
 re-send over a LocalTransport BAD preset). Helper: `godot/test/unit/net/event_rig.gd`.
 
 ## How to add X (recipes for the cheapest tier)
