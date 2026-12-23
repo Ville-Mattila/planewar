@@ -1,0 +1,113 @@
+# campaign - MODULE.md
+
+Contract for `godot/src/campaign/**` (02 s16.3; GD-29). A change to "Public API" or "Invariants" is a contract change: update
+the contract tests first, in the same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines. GD-29 lands the
+runtime; GD-30 / GD-31 add the mission JSON files, UX-36 the tutorial beats, AI-34 the bot scripts.
+
+| Field | Value |
+|---|---|
+| Responsibility | Runs one campaign mission: objective states, fail conditions, dialogue triggers and the assist options. Reads `SimView` and the tick's `SimEvent`s; acts only through `Command`s on a `CommandSinkBase`. Does not own the mission files' schema class (`MissionDef`, content), bot scripts (`sim_ai` `ScriptedDirector`), strings (`ui/i18n`), medals' scoring or the mission-select screen. |
+| Lane owner tier | Sonnet (runtime) / Haiku (mission JSON) |
+| May depend on | `core`, `content`, `ui`; sim types `Command`, `CommandResult`, `SimEvent`, `SimView`, `CommandSinkBase` (`tools/deps.json`) |
+| Must never touch | `sim` internals, `sim_ai`, `net`; no Nodes, no signals, no `await` |
+| Autoloads used | `ContentDB` (def name -> id, `rules.tick_hz`; both overridable for tests) |
+| Status | GD-29 implemented: 22 objective kinds, 6 fail kinds, DIALOGUE triggers, Commander-assist (Adjutant) command, Pilot-assist credit rule |
+
+## Public API
+
+Anything not listed is private (prefix `_`). The kinds, params and names are 02 s16.3; `MissionDef` (content/MODULE.md) validates them.
+
+```gdscript
+class_name MissionRuntime extends RefCounted                                 # 02 s16.3 (R0 C2-04)
+enum Result { RUNNING, WON, LOST }
+func _init(mission: MissionDef, sink: CommandSinkBase) -> void               # a def with errors never runs: result() LOST, load_error() set
+func on_tick(view: SimView, events: Array[SimEvent]) -> void                 # once per tick, after the sim step, with that tick's events
+func objective_states() -> Array[ObjectiveState]
+func result() -> MissionRuntime.Result
+func set_assists(enabled: PackedStringArray) -> void                         # "economy", "pilot": only options the mission offers count; before the first tick
+func set_features(features: Dictionary) -> void                              # StringName -> Vector3 world position of a map feature
+func set_def_resolver(resolver: Callable) -> void                            # StringName -> int; default ContentDB.def_index
+func on_camera_tier(tier: StringName) -> void                                # ui reports "chase" / "tactical" / "commander" (CAMERA_TIER)
+func load_error() -> String
+func lost_by() -> StringName                                                 # fail kind or required objective id that lost the mission
+func assist_used() -> bool                                                   # an offered assist option is on: medal caps at silver (C3-10)
+func elapsed_s() -> float
+func take_dialogue() -> PackedStringArray                                    # keys of DIALOGUE triggers fired since the last call
+class_name ObjectiveState extends RefCounted                                 # what the "Mission objectives" widget reads
+enum Status { PENDING, DONE, FAILED }
+var id: StringName; var kind: StringName; var optional: bool; var assist: StringName; var constraint: bool
+var status: Status; var progress: float; var done_at_s: float; var params: Dictionary
+var count: int; var index: int; var acc_s: float; var phase: int; var seen: Dictionary   # evaluator scratch
+func is_pending() -> bool;  func complete(t_s: float) -> void;  func fail() -> void
+func set_ratio(have: float, need: float) -> void
+class_name MissionContext extends RefCounted                                 # one tick's inputs for the evaluators
+var view: SimView; var events: Array[SimEvent]; var t_s: float; var dt_s: float; var tick_hz: int; var slot: int; var team: int
+var teams: PackedInt32Array; var features: Dictionary; var def_resolver: Callable; var camera_tier: StringName
+var tiers_seen: Dictionary; var pilot_assist: bool; var snap: MissionSnapshot; var stock: Vector3; var prev_stock: Vector3; var has_prev: bool
+func def_id_of(name: Variant) -> int;  func def_param(p: Dictionary, key: String) -> int;  func feature(name: Variant) -> Vector3
+func near(p: Dictionary, at: Vector3) -> bool;  func num(p: Dictionary, key: String, fallback: float) -> float
+func count_param(p: Dictionary) -> int;  func altitude(at: Vector3) -> float
+func owner_of(id: int) -> int;  func def_of_id(id: int) -> int;  func possessed_ships() -> PackedInt32Array
+class_name MissionSnapshot extends RefCounted                                # def / owner / team of live entities as of the previous tick (a dead id is unknown to the view)
+var info: Dictionary; var poss: Dictionary; var cargo: Dictionary; var prev_cargo: Dictionary; var ids: PackedInt32Array
+func refresh(view: SimView, teams: PackedInt32Array) -> void
+func has(id: int) -> bool;  func def_of(id: int) -> int;  func owner_of(id: int) -> int;  func team_of(id: int) -> int
+func possessor_of(id: int) -> int;  func count(def_id: int, team: int, owner: int) -> int
+class_name ObjectiveEvents extends RefCounted                                # TAKE_OFF LAND DESTROY BUILD PRODUCE CAPTURE POSSESS RELEASE DOCK_IN TOW_SALVAGE NO_EVENT CAMERA_TIER
+static func step(st: ObjectiveState, ctx: MissionContext) -> void
+class_name ObjectiveStates extends RefCounted                                # REACH_GATES CLIMB_TO PROTECT HAVE_UNITS INCOME_RATE STOCKPILE POWER_RATIO HOLD ORDER SURVIVE_UNTIL
+static func step(st: ObjectiveState, ctx: MissionContext) -> void
+class_name MissionFails extends RefCounted                                   # CORE_LOST ALLY_CORE_LOST ENTITY_LOST ENEMY_DELIVERS POWER_BELOW TIME_UP
+static func step_events(st: ObjectiveState, ctx: MissionContext) -> void
+static func step_state(st: ObjectiveState, ctx: MissionContext) -> void
+```
+
+## Invariants
+
+- C1: the runtime reads only `SimView` and `SimEvent`s and writes only `Command`s through its sink; it holds no sim reference.
+- C2: `DONE` and `FAILED` latch; a result other than `RUNNING` latches and `on_tick` then does nothing.
+- C3: a tripped fail entry or a failed required objective loses; a fail wins over a win in the same tick; the mission is won when
+  every required non-constraint objective is `DONE` (constraints PROTECT / NO_EVENT then settle `DONE`). Optional objectives never lose.
+- C4: any objective with `before_s` that is still pending after that second is `FAILED`.
+- C5 (C3-10): `assist: "economy"` objectives are completed by the same state tests; the option only turns the Adjutant on (one
+  `SET_ADJUTANT` Command, profile assist, economy + replenish + expand). A `pilot`-tagged DESTROY credits only kills by a unit the
+  player possessed, unless the Pilot-assist option is on (then any kill by the player's team). `assist_used()` is the medal-cap input.
+- C6 (R0 A-185): `rules.sun_axis` is "x" or absent; any other value is the `sun_axis_unsupported` error in `MissionDef.errors`, and
+  `MissionRuntime` then reports `LOST` with `load_error()` set. `sun_phase_deg`, `cold_trap_sunlit_mult` (and `sun_period_s`,
+  `core_exposure_s`, `hard_end_s`) are `MissionDef` fields named as the `MatchRules` fields of GD-33; the host copies them.
+- C7: DEATH events are judged against the previous tick's `MissionSnapshot` (the view no longer knows a dead id). The snapshot is the
+  union of every mission team's `visible_ids` plus `ships()` and `structures()`, so a victim or hauler an enemy team cannot be seen
+  by is still known through its own team's list.
+- C8: INCOME_RATE is a lower bound (positive stock increments per window; same-tick spending nets against income).
+- C9: ENEMY_DELIVERS needs `def` and never counts a structure (an Ice Extractor emptying its buffer is not a delivery).
+
+## Data owned
+
+Objective and fail states, the fired-trigger set, the dialogue queue, the snapshot. Mission files: `godot/content/campaign/` (GD-30).
+
+## Events emitted / consumed
+
+Consumes `SimEvent` kinds LAUNCHED, LANDING (extra: grade, q, flags bit0 manual), DEATH, BUILD_DONE, SPAWN, ALERT, POSSESSED, RELEASED,
+DOCKED, SALVAGE_DELIVERED, PLAYER_ELIMINATED, and any kind NO_EVENT names. Emits one `Command` (SET_ADJUTANT) with Commander-assist.
+
+## Performance budget
+
+Not on a hot path: one call per tick on the host; O(live entities) for the snapshot only when an objective or fail needs it.
+
+## Test entry points
+
+`godot/test/unit/campaign/test_mission_def.gd`, `godot/test/unit/campaign/test_objective_events.gd`,
+`godot/test/unit/campaign/test_objective_states.gd`, `godot/test/unit/campaign/test_mission_fails.gd`
+`tools/tests/test_mission_schema.py` (the mission schema under tools/schemas, checked by validate_content on the campaign content dir)
+(helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
+
+## How to add X (recipes for the cheapest tier)
+
+New objective kind: add the name to `MissionDef.OBJECTIVE_KINDS` (append), its required params to `REQUIRED`, a `match` arm in
+`ObjectiveEvents.step` or `ObjectiveStates.step`, a scripted-view test, and a line in 02 s16.3.
+
+## Open items
+
+- GD-30 / GD-31 mission files; `ContentDB.missions` / `mission(id)` loader (content, N8) is not wired yet: `MissionDef.from_json` is the entry.
+- UX-36 consumes `objective_states()` and calls `on_camera_tier`; AI-34 `ScriptedDirector` runs the `bots[].script` ids.
+- FEAT-37: SL-2 wingmen scoring `pilot` objectives (the credit rule here is the hook).

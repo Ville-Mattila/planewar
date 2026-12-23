@@ -136,6 +136,16 @@ class_name BarkDef extends Def          # FEAT-01: one barks.json entry (08 SL-3
 static func from_dict(d: Dictionary) -> BarkDef
 class_name SupplyCanisterDef extends Def  # FEAT-01: commander_verbs.json `supply_canister` (08 SL-5, candidate)
 static func from_dict(d: Dictionary) -> SupplyCanisterDef
+class_name MissionDef extends Def          # GD-29: campaign/mNN_<id>.json (02 s16.3); errors are "<code>: <detail>", codes below; ContentDB wiring (N8) still open
+const ERR_SUN_AXIS: String; const ERR_KIND: String; const ERR_PARAM: String; const ERR_ASSIST: String; const ERR_DUPLICATE: String; const ERR_SHAPE: String
+const OBJECTIVE_KINDS: PackedStringArray; const FAIL_KINDS: PackedStringArray; const TRIGGER_KINDS: PackedStringArray; const ASSIST_TAGS: PackedStringArray
+const LAND_MODES: PackedStringArray; const RESOURCES: PackedStringArray; const CAMERA_TIERS: PackedStringArray; const GRADE_NAMES: PackedStringArray
+const ORDER_NAMES: PackedStringArray; const EVENT_NAMES: PackedStringArray; const ALERT_NAMES: PackedStringArray; const REQUIRED: Dictionary; const SPEC: Dictionary
+var map: StringName; var player_slot: int; var teams: Array; var rules: Dictionary; var assist_options: PackedStringArray; var bots: Array
+var objectives: Array; var fail: Array; var triggers: Array; var medals: Dictionary
+var sun_period_s: float; var sun_phase_deg: float; var cold_trap_sunlit_mult: float; var core_exposure_s: float; var hard_end_s: float   # = the GD-33 MatchRules fields
+static func from_dict(d: Dictionary) -> MissionDef;  static func from_json(text: String) -> MissionDef
+func is_valid() -> bool;  func error_of(code: String) -> String
 
 class_name ResolvedDefs extends RefCounted
 var doctrine_id: StringName; var ships: Array[ShipDef]; var ground_units: Array[GroundUnitDef]; var structures: Array[StructureDef]
