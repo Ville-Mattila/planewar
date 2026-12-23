@@ -151,7 +151,7 @@ func test_hand_over_of_a_tower_moves_the_input_stream_to_the_new_epoch() -> void
 	h.step(20)
 	var _seq: int = h.rig.clients[B].send_command(ControlTestKit.request(MATE, id))
 	h.step(10)
-	var _seq: int = h.rig.clients[A].send_command(CommandPayload.handover(0, id, MATE))
+	var _seq2: int = h.rig.clients[A].send_command(CommandPayload.handover(0, id, MATE))
 	h.pilots[B] = _stick_of(0.0, -0.3)
 	assert_int(h.until(B, Prediction.State.PREDICTING, 40)).is_greater(0)
 	assert_int(h.until(A, Prediction.State.NONE, 40)).is_greater_equal(0)

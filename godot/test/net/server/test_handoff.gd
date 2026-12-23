@@ -218,7 +218,7 @@ func _handover_in_a_dive(name: String, model: FaultModel) -> void:
 	h.step(4)
 	var epoch_a: int = h.rig.session.epoch_of(0)
 	h.clear_log()
-	var _seq: int = h.rig.clients[A].send_command(CommandPayload.handover(0, h.unit, MATE))
+	var _seq2: int = h.rig.clients[A].send_command(CommandPayload.handover(0, h.unit, MATE))
 	assert_int(h.client_state(A)).is_equal(Prediction.State.HANDING_OVER)
 	h.pilots[B] = _stick(1.0, 0.8, PilotInput.BOOST)
 	assert_int(h.until(B, Prediction.State.PREDICTING, 20)).is_greater(0)

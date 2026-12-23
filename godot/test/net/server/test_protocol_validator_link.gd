@@ -46,12 +46,12 @@ func test_layout_abuse_is_rejected_before_the_sim_and_struck() -> void:
 	var rig: ServerRig = _rig()
 	var pad: int = WorldTestKit.def_id(&"pad")
 	var _seq: int = rig.clients[0].send_command(Command.build(0, pad, 1234, 3))              # fine: reaches Build.can_place
-	var _seq: int = rig.clients[0].send_command(CommandPayload.cancel_build(0, EntityId.make(900, 5)))   # dead target: no strike
+	var _seq2: int = rig.clients[0].send_command(CommandPayload.cancel_build(0, EntityId.make(900, 5)))   # dead target: no strike
 	var enemy_core: int = rig.world.view().structures()[0]
 	for id: int in rig.world.view().structures():
 		if rig.world.view().team(id) == 1:
 			enemy_core = id
-	var _seq: int = rig.clients[0].send_command(Command.set_rally(0, enemy_core, WorldTestKit.at(300.0)))   # a foreign factory: strike
+	var _seq3: int = rig.clients[0].send_command(Command.set_rally(0, enemy_core, WorldTestKit.at(300.0)))   # a foreign factory: strike
 	rig.step(3)
 	assert_int(_link(rig).strikes).is_equal(1)
 	assert_int(rig.session.commands_rejected).is_equal(3)
@@ -74,7 +74,7 @@ func test_twenty_strikes_inside_a_minute_kick_the_link() -> void:
 	assert_int(link.strikes).is_equal(19)
 	assert_int(link.state).is_equal(ClientLink.State.PLAYING)           # 19: not yet
 	assert_int(_notices).is_equal(0)
-	var _seq: int = rig.clients[0].send_command(Command.set_rally(0, enemy_core, WorldTestKit.at(300.0)))
+	var _seq2: int = rig.clients[0].send_command(Command.set_rally(0, enemy_core, WorldTestKit.at(300.0)))
 	rig.step(2)
 	assert_int(link.strikes).is_equal(20)
 	assert_int(link.close_reason).is_equal(ClientLink.CloseReason.KICKED)
@@ -108,10 +108,10 @@ func test_competing_requests_do_not_make_an_honest_handover_forged() -> void:
 	rig.step(2)
 	var _seq: int = rig.clients[1].send_command(CommandPayload.simple(3, Command.Kind.REQUEST_POSSESS, ship))
 	rig.step(2)
-	var _seq: int = rig.clients[2].send_command(CommandPayload.simple(4, Command.Kind.REQUEST_POSSESS, ship))   # the sim refuses: A holds it
+	var _seq2: int = rig.clients[2].send_command(CommandPayload.simple(4, Command.Kind.REQUEST_POSSESS, ship))   # the sim refuses: A holds it
 	rig.step(2)
 	var link: ClientLink = rig.session.peer_of_slot(0).link
-	var _seq: int = rig.clients[0].send_command(CommandPayload.handover(0, ship, 3))
+	var _seq3: int = rig.clients[0].send_command(CommandPayload.handover(0, ship, 3))
 	rig.step(3)
 	assert_int(link.strikes).is_equal(0)
 	assert_int(w.view().possessor(ship)).is_equal(3)
