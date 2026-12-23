@@ -83,7 +83,7 @@ PLAYER_STATUS 0x8D (6 B): id, slot u8 (0-7), status u8 (`PlayerStatus`), grace_t
 - TD2: the first build and the first after `reset` are FULL (on the first message only when split); later builds carry
   only rows that changed for that client. A row equal to the default is sent only to overwrite a non-default one.
 - TD3: rows describe own-team entities only, except players (all slots; `early` for own members only) and fields (only
-  those `field_visible` accepts). An order target is named only while `visible_to(team, target)`. An entity that leaves the own set while alive (capture) gets its default row.
+  those `field_visible` accepts). An entity that leaves the own set while alive (capture) gets its default row.
 - TD4: client rows bind to the roster generation: a recycled index never shows the previous entity's row.
 - TD5: DOCKED / LAUNCHED pairs apply in channel order with TEAM_DETAIL; `on_launched` also clears the pad's occupant.
 

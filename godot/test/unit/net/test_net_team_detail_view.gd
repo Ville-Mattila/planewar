@@ -296,7 +296,7 @@ func test_an_entity_that_changes_team_gets_its_blank_rows() -> void:
 			Array(TeamDetailRows.empty(TeamDetailWire.FACTORIES, yard)))
 
 
-func test_an_order_row_drops_a_target_the_team_no_longer_sees() -> void:
+func test_an_order_row_keeps_a_target_that_leaves_the_team_s_vision() -> void:
 	var s: SimViewScene = SimViewScene.build()
 	var w: SimWorld = s.world
 	var free: int = WorldTestKit.spawn(w, &"dart", 0, 0, WorldTestKit.at(700.0, 100.0), Vector3(0.0, 110.0, 0.0))
@@ -306,4 +306,4 @@ func test_an_order_row_drops_a_target_the_team_no_longer_sees() -> void:
 	var seen: PackedByteArray = TeamDetailRows.order(w.view(), free)
 	assert_int(seen.decode_u16(6)).is_equal(EntityId.slot(s.b))
 	w.store().visible_mask[EntityId.slot(s.b)] = 0
-	assert_int(TeamDetailRows.order(w.view(), free).decode_u16(6)).is_equal(TeamDetailCodec.NO_INDEX)
+	assert_int(TeamDetailRows.order(w.view(), free).decode_u16(6)).is_equal(EntityId.slot(s.b))   # V-ORD: still attackable
