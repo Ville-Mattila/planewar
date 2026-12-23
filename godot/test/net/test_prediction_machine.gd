@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
-## NET-18 state machine of 04 s5.2 end to end (ServerSession + ClientSession over LocalTransport, 150 ms RTT; the rig
-## sends the POSSESS_ACK / RELEASED NET-19 will send): a rejected or unanswered request falls back to NONE; a stale ACK or
+## NET-18 state machine of 04 s5.2 end to end (ServerSession + ClientSession over LocalTransport, 150 ms RTT, the
+## server's own POSSESS_ACK / RELEASED, NET-19): a rejected or unanswered request falls back to NONE; a stale ACK or
 ## RELEASED is dropped; a server-side re-possession makes the old epoch's inputs die at the server (rejected_epoch) until
-## the new ACK resets the stream; RELEASE pressed -> RELEASING + COMMAND(RELEASE); DEATH holds 1.5 s; CEILING is a forced
-## release; a disconnect suspends and an ACK of the same entity resumes; a stall reuses the last input under the A-44
+## the new ACK resets the stream; RELEASE pressed -> RELEASING + COMMAND(RELEASE); a DEATH holds 1.5 s; the ceiling is a
+## forced release; a disconnect suspends and a new ACK of the same entity resumes; a stall reuses the last input under the A-44
 ## mask; a teleport is one hard snap.
 
 
@@ -35,24 +35,24 @@ func _steps_until(r: PredictionRig, s: int, n: int) -> int:
 func test_rejected_request_and_unanswered_request_fall_back_to_none() -> void:
 	var w: SimWorld = WorldTestKit.world()
 	var enemy: int = WorldTestKit.spawn(w, &"dart", 1, 1, WorldTestKit.at(700.0, 300.0), Vector3(0.0, 100.0, 0.0))
-	var own: int = WorldTestKit.spawn(w, &"dart", 0, 0, WorldTestKit.at(700.0), Vector3(0.0, 100.0, 0.0))
 	var r: PredictionRig = PredictionRig.new(w, _rtt150())
 	assert_bool(r.join()).is_true()
 	r.cs.send_command(Command.possess(0, enemy))
 	assert_int(r.cs.prediction.state).is_equal(Prediction.State.REQUESTED)
 	assert_int(_steps_until(r, Prediction.State.NONE, 20)).is_greater(0)          # COMMAND_RESULT rejected
-	r.cs.send_command(Command.possess(0, own))                                     # accepted, but no ACK ever comes
+	r.cs.prediction.request(999)                                                   # a COMMAND the server never answers
+	assert_int(r.cs.prediction.state).is_equal(Prediction.State.REQUESTED)
 	var n: int = _steps_until(r, Prediction.State.NONE, 90)
 	assert_int(n).is_greater_equal(Prediction.REQUEST_TIMEOUT_TICKS)
-	assert_int(r.rig.session.possessed_of(0)).is_equal(own)
+	assert_int(r.rig.session.possessed_of(0)).is_equal(EntityId.NULL_ID)
 
 
 func test_stale_ack_and_released_are_dropped() -> void:
 	var r: PredictionRig = _flying()
 	var p: Prediction = r.cs.prediction
 	var e: int = p.epoch
-	r.send_ack(-1)
-	r.send_released(Protocol.ReleaseReason.PLAYER, (e - 1) & 0xFFFF)
+	r.inject_ack(-1)
+	r.inject_released(Protocol.ReleaseReason.PLAYER, (e - 1) & 0xFFFF)
 	for _k: int in 10:
 		r.fly(PilotInput.new())
 	assert_int(p.stats.stale_dropped).is_equal(2)
@@ -66,18 +66,13 @@ func test_old_epoch_inputs_die_at_the_server_until_the_new_ack() -> void:
 	var other: int = WorldTestKit.spawn(w, &"dart", 0, 0, WorldTestKit.at(700.0, 400.0), Vector3(0.0, 100.0, 0.0))
 	r.fly(PilotInput.new())
 	var ib: InputBuffer = r.rig.session.peer_of_slot(0).inputs
-	var _c: CommandResult = w.apply_command(Command.possess(0, other))             # server-side switch: epoch + 1
-	for _k: int in 12:
-		r.fly(PredictionRig.stick(3))
-	assert_int(r.rig.session.possessed_of(0)).is_equal(other)
-	var stale: int = ib.rejected_epoch
-	assert_int(stale).is_greater(0)                                                # the old stream is dropped whole
 	var old_epoch: int = r.cs.prediction.epoch
-	r.send_released(Protocol.ReleaseReason.INVALID, old_epoch)
+	var _c: CommandResult = w.apply_command(Command.possess(0, other))             # server-side switch: epoch + 1
 	r.unit = other
-	r.send_ack()
 	for _k: int in 30:
 		r.fly(PredictionRig.stick(5))
+	assert_int(ib.rejected_epoch).is_greater(0)                                    # the old stream was dropped whole
+	assert_int(r.cs.prediction.epoch).is_equal(old_epoch + 1)
 	assert_int(r.cs.prediction.entity).is_equal(other)
 	assert_int(r.cs.prediction.epoch).is_equal(r.rig.session.epoch_of(0))
 	assert_int(r.cs.prediction.state).is_equal(Prediction.State.PREDICTING)
@@ -94,21 +89,21 @@ func test_release_button_then_released_player_returns_to_none() -> void:
 	i.buttons = PilotInput.RELEASE
 	r.fly(i)
 	assert_int(r.cs.prediction.state).is_equal(Prediction.State.RELEASING)
-	for _k: int in 10:
-		r.fly(PilotInput.new())
-	assert_int(r.rig.session.possessed_of(0)).is_equal(EntityId.NULL_ID)            # COMMAND(RELEASE) went out
-	r.send_released(Protocol.ReleaseReason.PLAYER)
-	assert_int(_steps_until(r, Prediction.State.NONE, 10)).is_greater(0)
+	assert_int(_steps_until(r, Prediction.State.NONE, 12)).is_greater(0)            # COMMAND(RELEASE) out, RELEASED back
+	assert_int(r.rig.session.possessed_of(0)).is_equal(EntityId.NULL_ID)
+	assert_int(r.cs.prediction.release_reason).is_equal(Protocol.ReleaseReason.PLAYER)
 
 
 func test_death_holds_then_none_and_ceiling_is_forced() -> void:
 	var r: PredictionRig = _flying()
-	r.send_released(Protocol.ReleaseReason.DEATH)
+	var _k: CommandResult = r.w.apply_command(CommandPayload.debug_set(0, r.unit, CommandPayload.SET_KILL, 1.0))
 	assert_int(_steps_until(r, Prediction.State.DEAD_HOLD, 10)).is_greater(0)
+	assert_int(r.cs.prediction.release_reason).is_equal(Protocol.ReleaseReason.DEATH)
 	var n: int = _steps_until(r, Prediction.State.NONE, 60)
 	assert_int(n).is_between(Prediction.DEAD_HOLD_TICKS - 2, Prediction.DEAD_HOLD_TICKS + 1)
 	var q: PredictionRig = _flying()
-	q.send_released(Protocol.ReleaseReason.CEILING)
+	var s: int = EntityId.slot(q.unit)
+	q.w.store().pos[s] = q.w.store().pos[s].normalized() * (Sphere.PLANET_RADIUS + Sphere.CEILING_HARD + 1.0)
 	assert_int(_steps_until(q, Prediction.State.FORCED_OUT, 10)).is_greater(0)
 	assert_int(q.cs.prediction.release_reason).is_equal(Protocol.ReleaseReason.CEILING)
 	assert_int(_steps_until(q, Prediction.State.NONE, 3)).is_greater_equal(0)
@@ -118,7 +113,7 @@ func test_suspend_then_ack_of_the_same_entity_resumes() -> void:
 	var r: PredictionRig = _flying()
 	r.cs.prediction.suspend()
 	assert_int(r.cs.prediction.state).is_equal(Prediction.State.SUSPENDED)
-	r.send_ack()
+	r.rig.session.peer_of_slot(0).acked_epoch = HandoffFlow.NOT_ACKED               # what a new connection starts with (NET-20)
 	assert_int(_steps_until(r, Prediction.State.PREDICTING, 10)).is_greater(0)
 
 

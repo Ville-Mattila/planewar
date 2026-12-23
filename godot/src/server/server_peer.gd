@@ -15,6 +15,7 @@ var keyframes: KeyframePolicy = KeyframePolicy.new()
 var refresh: RollingRefresh = RollingRefresh.new()
 var inputs: InputBuffer = InputBuffer.new()
 var pilot: PilotBlock = PilotBlock.new()
+var acked_epoch: int = HandoffFlow.NOT_ACKED   ## epoch of the last POSSESS_ACK sent on this connection (NET-19)
 var joined: bool = false                    ## the join KEYFRAME(ALL) has been sent
 var kf_scope: int = KeyframePolicy.NONE     ## the keyframe due this tick (set in the interest phase, sent right after META)
 var kf_indices: PackedInt32Array = PackedInt32Array()
@@ -54,6 +55,7 @@ func begin_play(slot: int, team: int, tick: int) -> void:
 	refresh.reset()
 	keyframes.start(tick)
 	joined = false
+	acked_epoch = HandoffFlow.NOT_ACKED
 
 
 ## Sends on `channel` (reliable on the reliable channels, as the channel mode decides) and counts the bytes.
