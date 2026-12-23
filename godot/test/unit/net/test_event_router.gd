@@ -189,3 +189,16 @@ func test_routing_is_deterministic() -> void:
 	EventRouter.new().route(7, evs, a1)
 	EventRouter.new().route(7, evs, a2)
 	assert_array(r1.aud.outbox[0]).is_equal(r2.aud.outbox[0])
+
+
+## AI-29 (05 s8 Feed): the ADJUTANT alert's subject is a def id, not an entity, so it arrives unmasked; the subject of
+## any other alert is still an entity reference.
+func test_the_adjutant_alert_carries_its_def_id() -> void:
+	var def_id: int = 37   # no roster entry has it: as an entity reference it would be masked
+	var adj: SimEvent = EventRig.ev(SimEvent.Kind.ALERT, AlertKind.Kind.ADJUTANT, def_id, 0.0, 0, PackedByteArray([2]), _rig.site)
+	var other: SimEvent = EventRig.ev(SimEvent.Kind.ALERT, AlertKind.Kind.BUILD_DONE, _enemy(), 0.0, 0)
+	var out: Array[WireEvent] = _route([adj, other])
+	assert_int(out.size()).is_equal(2)
+	assert_int(out[0].v[0]).is_equal(AlertKind.Kind.ADJUTANT)
+	assert_int(out[0].v[1]).is_equal(def_id)
+	assert_int(out[1].v[1]).is_equal(EventCodec.NONE_REF)

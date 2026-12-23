@@ -94,3 +94,71 @@ func test_sc45_economy_builds_no_towers_or_outposts_and_keeps_the_power() -> voi
 		assert_bool(produces.has(id)).is_false()
 	assert_bool(produces.has(&"harvester")).override_failure_message("the lost Harvester was not replaced").is_true()
 	assert_float(float(d["power01"])).is_greater_equal(0.9)
+
+
+## The campaign assist mode (05 s8: `expand` on) with an Expansion job that really starts, beside own Darts and Scouts.
+## The home fields are made to read as depleted, so the trigger does not depend on 15 minutes of mining.
+func _expand_world(hook: Ai29Kit.Hook) -> SimWorld:
+	var w: SimWorld = Ai29Kit.world(hook)
+	w.economy().economy.credit(0, 2000, 1000)
+	var at: Vector3 = w.view().pos(Ai29Kit.first_of(w, 0, Ai29Kit.def(&"core")))
+	var up: Vector3 = at.normalized()
+	var side: Vector3 = up.cross(Vector3.UP).normalized()
+	for k: int in 2:
+		var cls: StringName = &"dart" if k == 0 else &"scout"
+		var _s: CommandResult = w.apply_command(CommandPayload.debug_spawn(0, Ai29Kit.def(cls), 0, 0,
+				at + up * 250.0 + side * (60.0 * k), side * 60.0, side))
+	var _a: int = Ai29Kit.run(w, 2)
+	hook.driver.adjutant().economy.prm.expand_field_frac = 2.0
+	return w
+
+
+func _workers(w: SimWorld) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for live: PackedInt32Array in [w.store().ships, w.store().ground]:
+		for s: int in live:
+			if w.store().owner[s] == 0 and w.store().def_id[s] in [Ai29Kit.def(&"harvester"), Ai29Kit.def(&"hauler")]:
+				var _a: bool = out.push_back(w.store().id_of(s))
+	return out
+
+
+# Every id of every ORDER the Adjutant submitted (the autopilot's PREPEND returns are not its own).
+func _ordered(rec: Ai29Kit.Recorder) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for c: Command in rec.cmds:
+		if c.kind == Command.Kind.ORDER and (c.payload[1] & OrderSpec.FLAG_PREPEND) == 0:
+			for i: int in c.payload[3]:
+				var _a: bool = out.push_back(c.payload.decode_u32(4 + 4 * i))
+	return out
+
+
+func test_sc45_expand_orders_only_harvesters_and_haulers() -> void:
+	var hook: Ai29Kit.Hook = Ai29Kit.Hook.new()
+	var w: SimWorld = _expand_world(hook)
+	var on: CommandResult = w.apply_command(Command.set_adjutant(0, true, AdjutantParams.ASSIST, AdjutantParams.TOGGLES_ALL))
+	assert_int(on.code).is_equal(CommandResult.Code.ACCEPTED)
+	var moved: PackedInt32Array = PackedInt32Array()
+	for _t: int in 30 * HZ:
+		var _a: int = Ai29Kit.run(w, 1)
+		for id: int in _ordered(hook.rec):
+			if not moved.has(id):
+				var _b: bool = moved.push_back(id)
+				assert_array([Ai29Kit.def(&"harvester"), Ai29Kit.def(&"hauler")]) \
+						.override_failure_message("an ORDER to a unit that is not a Harvester or Hauler").contains([w.store().def_id[EntityId.slot(id)]])
+	assert_int(hook.driver.adjutant().economy.expansion.st_started[0]).is_greater(0)
+	assert_int(moved.size()).override_failure_message("no MOVE issued: the leg proves nothing").is_greater(0)
+
+
+func test_sc45_expand_leaves_a_worker_with_the_players_standing_order() -> void:
+	var hook: Ai29Kit.Hook = Ai29Kit.Hook.new()
+	var w: SimWorld = _expand_world(hook)
+	var mine: PackedInt32Array = _workers(w)
+	assert_int(mine.size()).is_greater(0)
+	var spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.MOVE)
+	spec.point = w.view().pos(mine[0]).rotated(Vector3.UP, 0.5)
+	assert_int(w.apply_command(Command.order(0, mine, spec)).code).is_equal(CommandResult.Code.ACCEPTED)
+	var _on: CommandResult = w.apply_command(Command.set_adjutant(0, true, AdjutantParams.ASSIST, AdjutantParams.TOGGLES_ALL))
+	var _a: int = Ai29Kit.run(w, 15 * HZ)
+	assert_int(hook.driver.adjutant().economy.expansion.st_started[0]).is_greater(0)
+	for id: int in _ordered(hook.rec):
+		assert_bool(mine.has(id)).override_failure_message("the Adjutant took a unit under the player's order").is_false()

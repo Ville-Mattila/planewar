@@ -75,7 +75,7 @@ PROJECTILE_BATCH: 04 s2.3 row; direction is yaw / pitch i8 in 0.5 degree steps a
 `a`, `b` EntityIds (or small ints where the 04 payload is a player / def / order kind), `value` damage, ore, ratio
 (0-1), progress or severity, `team` the scope team (-1 = all), `extra` bytes. Per kind: SPAWN a, b = def (owner from the
 roster); DEATH a, b = killer, extra[0] = cause; HIT a = target, b = attacker, value = damage, extra[0] = part,
-extra[1] = seed; BOMB_IMPACT a = owner, b = projectile def, pos; ALERT a = `AlertKind`, b = subject, pos, value = severity;
+extra[1] = seed; BOMB_IMPACT a = owner, b = projectile def, pos; ALERT a = `AlertKind`, b = subject (an entity; for ADJUTANT a def id, sent raw: AI-29), pos, value = severity;
 STRUCTURE_LOST a, b = killer, extra[0..1] = def u16 LE; BUILD_STARTED extra[0] = player; ORDER_FAILED / SERVICED /
 DEATH / RELEASED extra[0] = reason, what; HANDOVER b = the new pilot, extra[0] = the old one (sim/control CM4);
 LANDING a, b = pad, extra = grade, q, flags, v_vert, v_horiz;
