@@ -4,33 +4,23 @@ class_name ServerCanon extends RefCounted
 ## (~20 % replicated bombs / rockets, so ~60 at the default 300). World: the perf_tick world (8 players on 8 teams around
 ## the R0 B.6 start slots, flat datum), whose orbit-and-fire hook runs inside the session's AiDriver (CanonDriver), so the
 ## AI still runs only inside step(). 8 ClientSessions over LocalTransport (slot k, team k), each with an INTEREST_HINT
-## (Tactical camera) on its base cell. NET-24 owns the nightly canonical fixture; this is the in-process one.
+## (Tactical camera) on its base cell. The scene itself is CanonicalScene (NET-24).
 
-const SHIPS: int = 320
-const GROUND: int = 160
-const STRUCTURES: int = 640
-const WRECKS: int = 150
-const PROJECTILES: int = 300
+const SHIPS: int = CanonicalScene.FULL_SHIPS
+const GROUND: int = CanonicalScene.FULL_GROUND
+const STRUCTURES: int = CanonicalScene.FULL_STRUCTURES
+const WRECKS: int = CanonicalScene.FULL_WRECKS
+const PROJECTILES: int = CanonicalScene.FULL_PROJECTILES
 const CLIENTS: int = 8
 
 var world: PerfTickWorld
 var rig: ServerRig
 
 
-class CanonDriver extends AiDriver:
-	var orbit: SimAiHook = null
-
-	func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void:
-		orbit.on_tick(tick, view, sink)
-		super.on_tick(tick, view, sink)
-
-
 ## Builds the scene, joins `clients` clients and sends their hints; false when a client did not join in 40 ticks.
 func build(clients: int = CLIENTS) -> bool:
-	world = PerfTickWorld.new(SHIPS, GROUND, STRUCTURES, WRECKS, PROJECTILES, &"")
-	var driver: CanonDriver = CanonDriver.new()
-	driver.orbit = _orbit(world)
-	rig = ServerRig.new(world.world, WorldTestKit.content(), driver)
+	world = CanonicalScene.full_world()
+	rig = ServerRig.new(world.world, WorldTestKit.content(), CanonicalScene.driver(world))
 	for k: int in clients:
 		var _c: ClientSession = rig.add_client(k, k)
 	var joined: bool = rig.join_all(40) < 40
@@ -57,26 +47,5 @@ func bytes_per_peer() -> PackedInt64Array:
 	return out
 
 
-static func base_dir(t: int) -> Vector3:
-	return Sphere.from_lat_lon(0.0, deg_to_rad(Sphere.SLOT_LON0_DEG + Sphere.SLOT_SPACING_DEG * t), 1.0)
-
-
-## INTEREST_HINT (0x09): Tactical camera on team t's base cell, altitude 400 m, radius 600 m.
 static func hint(t: int) -> PackedByteArray:
-	var cell: int = Codec.pos_cell(Codec.quantize_pos(base_dir(t) * (Sphere.PLANET_RADIUS + 10.0)))
-	var b: PackedByteArray = PackedByteArray([Protocol.INTEREST_HINT, InterestClient.CameraTier.TACTICAL, 0, 0, 0, 0, 0, 0])
-	b.encode_u16(2, cell)
-	b.encode_u16(4, 400)
-	b.encode_u16(6, 600)
-	return b
-
-
-static func _orbit(pw: PerfTickWorld) -> SimAiHook:
-	var h: PerfTickWorld.OrbitHook = PerfTickWorld.OrbitHook.new()
-	h.ships = pw.ships
-	h.fire = pw.fire
-	h.towers = pw.towers
-	h.path_load = pw.path_load
-	for t: int in PerfTickWorld.TEAMS:
-		h.bases.push_back(base_dir(t))
-	return h
+	return CanonicalScene.hint(t)
