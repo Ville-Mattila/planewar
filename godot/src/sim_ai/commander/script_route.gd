@@ -28,17 +28,12 @@ static func from_content(c: ContentSet) -> ScriptRoute:
 	return out
 
 
-## Metres over the reference sphere between two places (positions or directions).
-static func arc_m(from: Vector3, to: Vector3) -> float:
-	return from.angle_to(to) * Sphere.PLANET_RADIUS
-
-
-## The first leg's length: from the member farthest from `to`.
+## A leg's length in metres over the reference sphere: from the member farthest from `to` (position or direction).
 func farthest_m(v: SimView, ids: PackedInt32Array, to: Vector3) -> float:
 	var out: float = 0.0
 	for id: int in ids:
 		if v.alive(id):
-			out = maxf(out, arc_m(v.pos(id), to))
+			out = maxf(out, v.pos(id).angle_to(to) * Sphere.PLANET_RADIUS)
 	return out
 
 

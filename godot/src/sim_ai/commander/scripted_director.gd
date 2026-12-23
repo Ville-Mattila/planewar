@@ -160,14 +160,11 @@ func _wave(step: ScriptStep, host: CommanderHost) -> int:
 	return OpeningBook.Out.DONE
 
 
-# Metres of leg `k`: from the route point before it; the first leg from the farthest member.
+# Metres of leg `k`, from the farthest member at issue: after a skipped leg nobody is at the point before it.
 func _leg_m(step: ScriptStep, k: int, host: CommanderHost) -> int:
 	if k >= step.route.size():
 		return 0   # the ATTACK is not waited on
-	var to: Vector3 = _dir(step.route[k], host)
-	if k == 0:
-		return roundi(_route.farthest_m(_v, _cur.wave, to))
-	return roundi(ScriptRoute.arc_m(_dir(step.route[k - 1], host), to))
+	return roundi(_route.farthest_m(_v, _cur.wave, _dir(step.route[k], host)))
 
 
 # Sends leg `k` to the wave: a MOVE to `route[k]`, after the last one the ATTACK on the target.
