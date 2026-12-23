@@ -4918,7 +4918,8 @@
       " 01 App. A S-NET-1",
       " 04 NET-45"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; R0 B.40 A-192 / A-193 (PR #328), step 0 before any measurement, may land as its own first PR with contract tests and MODULE.md (net, net/enet, net/events, net/client) in the same PR: (a) Protocol.CHANNEL_MODE[CH_SNAPSHOT] = ChannelMode.UNRELIABLE (enum unchanged, no PROTOCOL_VERSION bump, per-send flush kept); update the test_protocol.gd pin, the test_transport_enet.gd flag mapping and test_transport_local.gd test_sequenced_channel_never_goes_backwards_and_no_duplicates; (b) SnapshotDecoder.decode runs the receipt check (repeated packet index of a tick -> STALE) before _parse and the baseline lookup, right after the stale-tick check, with a test that a duplicate arriving after the ROSTER_REMOVE of an index it names is STALE, is not held and causes no ROSTER_GAP or KEYFRAME; (c) ShotTracker.accept drops and counts a batch whose tick is more than KEY_KEEP_TICKS older than the newest batch tick accepted, and _prune_keys prunes against that same newest accepted batch tick, never now_tick; tests: one late second copy spawns 300 of 300, and a 1 s stall released in order (30 batches of 30 shots, each sent twice) spawns 900 of 900; (d) net/client gains the invariant and a test that an older TEAM_STATE after a newer one is ignored and a duplicate is idempotent; (e) a LocalTransport test at TARGET with SNAPSHOT + TEAM_STATE + 2 PROJECTILE_BATCH per tick keeps a decoded-snapshot ratio >= 0.9, and dual_listener_rig turns its GAP line into a failure at the same target; (f) FaultModel.preset latency_ms is half the stated RTT (GOOD 20, TARGET 50, BAD 125; MOBILE_SWITCH and TAB_STALL follow), same halves in tools/netem.sh, test/net/presets.gd, test_fault_presets.gd, tools/tests/test_netem.py, test_client_session.gd:142 (it hard-codes 3 ticks) and the net/MODULE.md presets line; the 150 ms column is latency_ms 75; (g) re-run every suite that uses a preset and put in REPORT.md the re-measured NET-18 TARGET rows (reconcile and truth p95, corrections, hard snaps, render CV, flight and auto-dock predict_us), a 150 ms RTT prediction case with 3 % loss (04 s5.3) and client CS4; no report labels a pre-step-0 run as 100 / 250 ms RTT; (h) remove the [planned: NET-45 step 0] markers from 04 s2.1 and s15.1 and fix the two text nits of the #328 round-2 review (A-192 \"Version\" wording, nested backticks in the 04 s15.1 marker)"
   },
   {
     "id": "NET-46",
@@ -10577,6 +10578,26 @@
       "docs/04-networking-and-backend.md s2.4, s5.3, s5.4",
       "godot/src/net/predict/MODULE.md",
       "godot/src/server/handoff/MODULE.md"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "NET-67",
+    "title": "net: remote shots visible online: ClientSession routes PROJECTILE_BATCH through ShotTracker, NetSimView exposes the live shots, ProjectilePools draws them",
+    "lane": "net",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "NET-17",
+      "NET-45"
+    ],
+    "milestone": "M4",
+    "acceptance": "ClientSession._on_world routes PROJECTILE_BATCH to ShotTracker (accept, remove_hit on HIT, take_due_bursts, expire) instead of counting it as dropped; the live shots are read through an appended NetSimView accessor, not SimView (batch slugs have no EntityId and stay out of projectiles_near, R0 A-112); a LocalTransport test at TARGET and a dual-listener case show every remote shot exactly once, removed on HIT or expiry; presentation grant for godot/src/presentation/pools/projectile_pools.gd: ProjectilePools.sync draws them like local shots (tracer, flak burst) with a unit test and a screenshot, and the local pilot's own shots are not drawn twice; no per-shot allocation per frame; net/client, net/events and presentation MODULE.md current; Opus review",
+    "docs": [
+      "docs/04-networking-and-backend.md s3.6, s3.7",
+      "docs/reviews/R0-resolution-register.md B.40 A-192",
+      "godot/src/net/events/MODULE.md",
+      "godot/src/net/client/MODULE.md"
     ],
     "status": "todo"
   }
