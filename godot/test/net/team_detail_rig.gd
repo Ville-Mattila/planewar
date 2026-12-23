@@ -1,4 +1,6 @@
 class_name TeamDetailRig extends RefCounted
+## Timing here is measurement only (build_us is printed, never asserted):
+## timing: runaway guards only (R0 B.17 A-97)
 ## NET-39 helper: one TeamDetailSender feeding one client TeamDetailState through the codec, with the client roster kept
 ## in step with the sim's own-team entities (the ENTITY_META stand-in), plus the comparison against the server's rows.
 
