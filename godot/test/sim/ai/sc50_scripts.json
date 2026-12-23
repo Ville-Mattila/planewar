@@ -1,0 +1,16 @@
+{
+  "_doc": "SC-50 script (05 s7.10).",
+  "build_orders": [
+    {
+      "id": "sc50_wave",
+      "status": "core",
+      "tags": [],
+      "doctrine": null,
+      "mode": "replace",
+      "reactive": false,
+      "steps": [
+        {"do": "wave", "defs": {"dart": 3}, "target": "tag:relay_east", "when": "t>=60"}
+      ]
+    }
+  ]
+}

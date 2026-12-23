@@ -76,7 +76,7 @@ func presence(_tok: SiteToken, _def_id: int) -> bool;  func affordable(_kind: in
 func build(_def_id: int, _tok: SiteToken, _k: int, _issued: int) -> int;  func produce(_def_id: int, _count: int) -> int
 func replenish(_def_id: int, _n: int) -> int;  func order(_kind: int, _classes: PackedInt32Array, _tok: SiteToken) -> int
 func raid(_target: StringName, _with: StringName) -> int
-func power_full(_def_id: int) -> bool                                           # AI-25: a power build that would only add surplus (OB7); base false
+func script_step(_step: ScriptStep) -> int;  func power_full(_def_id: int) -> bool   # AI-34: base FAIL; AI-25: a power build that would only add surplus (OB7); base false
 
 class_name BookRun extends RefCounted                # one bot's progress; S4 bytes
 const PENDING: int; const DONE: int; const SKIPPED_HAVE: int; const SKIPPED_REJECTS: int; const SKIPPED_STALL: int; const SKIPPED_FAIL: int; const FORMAT: int
@@ -87,10 +87,10 @@ func finish(code: int) -> void
 func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
 
 class_name OpeningBook extends RefCounted            # a compiled build_orders.json entry and its interpreter
-enum Do { BUILD, PRODUCE, SET_REPLENISH, ORDER, RAID }
+enum Do { BUILD, PRODUCE, SET_REPLENISH, ORDER, RAID, WAVE, TASK, PING }   # AI-34: the last three are script steps (scripted/MODULE.md)
 enum Out { DONE, WAIT, REJECT, FAIL }
 const MAX_UNITS_PER_STEP: int
-var id: StringName; var doctrine: StringName; var mode: StringName; var reactive: bool; var weight: float; var n_steps: int
+var id: StringName; var doctrine: StringName; var mode: StringName; var reactive: bool; var weight: float; var scripted: bool; var n_steps: int
 static func compile(e: Dictionary, content: ContentSet, errors: Array[String]) -> OpeningBook     # null + errors on a bad entry
 func kind_of(i: int) -> int;  func def_of(i: int) -> int;  func count_of(i: int) -> int;  func token_of(i: int) -> SiteToken
 func classes_of(i: int) -> PackedInt32Array;  func order_kind_of(i: int) -> int;  func when_of(i: int) -> BookCondition
@@ -99,7 +99,7 @@ func think(run: BookRun, ctx: BookContext, host: BookHost, tick: int, hz: int, p
 class_name CommanderHost extends BookHost            # the bot's actions: Commands through the CommandSink, verdict -> Out
 func ore_cost(def_id: int) -> int                                  # AI-26: the doctrine Ore cost of `def_id` for the bound slot (0 unknown)
 const WAIT_REJECTS: PackedInt32Array
-var planner: BuildPlanner; var cmds_left: int; var military: MilitaryManager; var governor: CommandGovernor; var tier: int; var st_gated: PackedInt32Array   # AI-28: every `submit` passes the governor; st_gated by Verdict
+var director: ScriptedDirector;  func script_step(step: ScriptStep) -> int;  var planner: BuildPlanner; var cmds_left: int; var military: MilitaryManager; var governor: CommandGovernor; var tier: int; var st_gated: PackedInt32Array   # AI-28: every `submit` passes the governor; st_gated by Verdict
 func submit(cmd: Command) -> CommandResult                                     # AI-27: one command on this think's cap
 var power_low: float; var power_stop: float                                    # AI-25: the economy's power band (0: off)
 func build_dir(def_id: int, dir: Vector3) -> int;  func power_full(def_id: int) -> bool   # AI-25: a reactive BUILD at a resolved site; OB7
@@ -110,9 +110,9 @@ func bind_doctrine(slot: int, doctrine: StringName) -> void
 func bind_think(v: SimView, sink: CommandSink, perc: Perception, slot: int, tick: int, cap: int, have_done: PackedInt32Array) -> void
 
 class_name CommanderBrain extends AiBrain            # AiDriver.set_brain(cls, brain, true) + schedule_bot(slot, tier)
-const FORMAT: int                                                              # 4 (AI-27: the military section; AI-25: the economy section; AI-28: the governor section last; 1-3 refused)
-var st_thinks: int; var host: CommanderHost; var military: MilitaryManager; var economy: EconomyManager; var governor: CommandGovernor
-func set_economy(e: EconomyManager) -> void;  func planner() -> BuildPlanner;  func set_governor(g: CommandGovernor) -> void   # AI-25; AI-28: null = the stand-in cap
+const FORMAT_SCRIPT: int;  const FORMAT: int                                   # 5 only with a script bound (AI-34, scripted/MODULE.md SD6); 4 (AI-27: the military section; AI-25: the economy section; AI-28: the governor section last; 1-3 refused)
+var st_thinks: int; var host: CommanderHost; var military: MilitaryManager; var economy: EconomyManager; var governor: CommandGovernor;  var director: ScriptedDirector
+func set_bot_script(slot: int, script_id: StringName) -> bool;  func set_economy(e: EconomyManager) -> void;  func planner() -> BuildPlanner;  func set_governor(g: CommandGovernor) -> void   # AI-25; AI-28: null = the stand-in cap
 func _init(content: ContentSet, params: BookParams, sites: MapSites, tick_hz: int) -> void
 func set_military(m: MilitaryManager) -> void                                  # AI-27; also the host's `raid` receiver
 func set_books(books: Array[OpeningBook]) -> void;  func pick_book(doctrine: StringName) -> OpeningBook
@@ -183,7 +183,7 @@ func step(q: Squad, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, ho
 class_name MilitaryManager extends RefCounted        # one per session, every bot slot; S4 bytes inside CommanderBrain's
 const FORMAT: int; const NO_REQUEST: int
 var prm: MilitaryParams; var runner: SquadRunner; var raids: RaidPlanner; var sieges: SiegePlanner; var pool: ForcePool
-var st_raids: PackedInt32Array; var st_sieges: PackedInt32Array; var st_raid_strikes: PackedInt32Array; var st_siege_strikes: PackedInt32Array
+var reserved: PackedInt32Array;  func in_squad(slot: int, id: int) -> bool;  var st_raids: PackedInt32Array; var st_sieges: PackedInt32Array; var st_raid_strikes: PackedInt32Array; var st_siege_strikes: PackedInt32Array
 var st_aborts: PackedInt32Array; var st_musters: PackedInt32Array; var st_guards: PackedInt32Array
 var st_aborts_strike: PackedInt32Array                                       # of `st_aborts`, the ones fired in STRIKE
 func _init(params: MilitaryParams, sites: MapSites, lock_s: float, tick_hz: int, index: Dictionary) -> void

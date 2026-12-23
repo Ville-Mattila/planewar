@@ -1,0 +1,80 @@
+# sim_ai/commander/scripted - MODULE.md
+
+Contract for the campaign bot scripts (05 s7.10, AI-34). Sub-module of `sim_ai/commander` (R0 B.9 A-21 split pattern): the
+four files sit in `commander/` and are documented here. Allowed deps and rules are `commander/MODULE.md`'s. A change to
+"Public API" or "Invariants" is a contract change (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines.
+
+| Field | Value |
+|---|---|
+| Responsibility | Run a `build_orders.json` entry with `mode` as an extra command source of a Commander bot slot: `wave`, `ping` and tagged `order` steps (the other steps are the s7.3 grammar run by `OpeningBook`). |
+| Lane owner tier | Opus (Commander); Sonnet for recipes against this file |
+| Status | implemented (AI-34). Scripts: `godot/content/defs/build_orders.json` (`m05_marrow_dusk`); cross-file rules in `tools/validate_content.py` (`check_script_keys`, `check_mission_scripts`, `check_ping_names`). |
+
+## Public API
+
+```gdscript
+# owns: godot/src/sim_ai/commander/script_place.gd, godot/src/sim_ai/commander/script_step.gd
+# owns: godot/src/sim_ai/commander/script_slot.gd, godot/src/sim_ai/commander/scripted_director.gd
+class_name ScriptPlace extends RefCounted          # `tag:<name>`, `enemy_start` or an s7.3 location token
+const TAG_PREFIX: String;  const ENEMY_START: String
+var tag: StringName;  var enemy_start: bool;  var token: SiteToken
+static func parse(text: String) -> ScriptPlace     # null outside the grammar
+
+class_name ScriptStep extends RefCounted           # payload of a WAVE / TASK / PING step (compiled by OpeningBook)
+var kind: int;  var defs: PackedInt32Array;  var counts: PackedInt32Array;  var target: ScriptPlace;  var route: Array[ScriptPlace]
+var order_kind: int;  var escort_mode: int;  var escort_slot: int;  var focus: ScriptPlace;  var ping: StringName
+static func needed_for_order(s: Dictionary) -> bool            # false: the plain s7.3 `order move`
+static func read(s: Dictionary, do_kind: int, c: ContentSet, units: Dictionary, where: String, errors: Array[String]) -> ScriptStep
+
+class_name ScriptSlot extends RefCounted           # one bot slot's script, run and held units (S4: `write` / `read`)
+var slot: int;  var book: OpeningBook;  var run: BookRun;  var held: PackedInt32Array;  var wave: PackedInt32Array
+func _init(bot_slot: int, script: OpeningBook) -> void
+func reset() -> void;  func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
+
+class_name ScriptedDirector extends RefCounted     # one per session, on `CommanderBrain.director`
+var st_waves: int;  var st_tasks: int;  var st_pings: int
+func _init(params: BookParams, sites: MapSites, tick_hz: int) -> void
+func add_script(script: OpeningBook) -> void;  func bind_script(slot: int, script_id: StringName) -> bool
+func set_tag(tag: StringName, id: int, dir: Vector3) -> void   # a mission entity (id 0: a location only)
+func has_scripts() -> bool;  func slot_of(slot: int) -> ScriptSlot;  func drain_pings() -> Array[Dictionary]   # {slot, ping, dir}
+func think(slot: int, tick: int, view: SimView, perc: Perception, host: CommanderHost, ctx: BookContext, budget: int) -> void
+func act(step: ScriptStep, host: CommanderHost) -> int         # an OpeningBook.Out
+func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool
+```
+
+## Invariants
+
+- SD1: a script is a `build_orders.json` entry with `mode` (`doctrine` null or absent, `reactive` set); it is never drawn as
+  a doctrine's book. `replace` runs no opening book (the slot's `BookRun` is an empty finished one); `prepend` runs the
+  script to its end, then the doctrine book. `reactive: false` keeps economy, production and military off for the whole
+  match; with `replace` and `reactive: true` they run from the first think beside the script. A script has no
+  `book_end_s` hand-over; OB3's `stall_s` skip applies.
+- SD2: every command goes through `CommanderHost.submit` (governor, tier cap); a script never possesses. Within a think it
+  runs before the book, on the same cap. A step's commands count against `cmds_per_think`; a ping is no command.
+- SD3 (no cheating): a tagged entity is targeted by id only while the bot's team owns or knows it, else the order goes to
+  the tag's mission position. Placement data (`set_tag`) is the mission's, never read from the sim.
+- SD4: a wave is exact: it goes out only when every class has its count free (one ORDER of <= 32 ids per leg; `route` legs
+  MOVE, then ATTACK, queued; legs may span thinks, `BookRun.issued` = legs sent). A unit is free when own, not POSSESSED,
+  not in a squad, not held, not flying home and not under another player's order inside the lock. Undocked units first.
+- SD5: units a script ordered are `held` while alive with an order: `MilitaryManager.reserved` keeps squads off them and
+  no later step takes them again.
+- SD6 (S4): `CommanderBrain.serialize` writes FORMAT 5 (FORMAT 4 plus the director section) only when a script is bound,
+  else FORMAT 4 bytes are unchanged. Scripts, assignments and tags are session configuration: bind them (and `set_tag`)
+  before `SimWorld.deserialize`; bytes naming other assignments are refused. Undrained pings are not saved.
+- SD7: tags are a content error in `validate_content.py`: every `bots[].script` names a script, and each `tag:` it uses is
+  a `tag` under the mission's `rules.start_kit`.
+
+## Session use
+
+`AiSession.make` compiles the scripts into `director`; the bootstrap then calls `AiDriver.set_bot_script(slot, id)` (05 s1.3
+names it `set_script`, which GDScript reserves on `Object`), `director.set_tag` per placed entity, and each tick (or less
+often) `director.drain_pings` to relay as quick pings.
+
+## Test entry points
+
+`godot/test/unit/sim_ai/commander/test_scripted_director.gd` (grammar, SD1-SD6), `godot/test/sim/ai/test_sc50_scripted_director_wave.gd` (SC-50), `tools/tests/test_validate_content.py` `CampaignScripts` (SD7).
+
+## Perf
+
+05 s10 Commander row: a script step is at most one pass over the team's own list per unit picked (<= 32) with a squad
+scan, only on the thinks a `wave` or `order` step is due; a waiting wave costs the same pass once per think. No per-tick work.

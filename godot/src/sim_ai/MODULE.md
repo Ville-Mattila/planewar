@@ -52,7 +52,7 @@ func add(id: int) -> bool;  func remove(id: int) -> bool
 class_name AiBrain extends RefCounted              # per-class brain; base is a no-op
 func think_batch(ids: PackedInt32Array, n: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void
 func act_batch(ids: PackedInt32Array, view: SimView, st: AiState, sink: CommandSink) -> void
-func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink) -> void
+func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink) -> void;  func set_bot_script(_slot: int, _script_id: StringName) -> bool   # AI-34
 func bind_rng(rng: Rng) -> void                    # AI-13: AiDriver binds its Rng.fork(&"ai") stream on set_brain and after deserialize
 func counts_targets() -> bool                      # AI-17: true for the tower brain: AiState.tower_target_count counts its class (the 05 s6.8 crowd term)
 func bind_intel(_intel: TeamIntel) -> void          # AI-14: AiDriver binds its TeamIntel on set_brain and set_intel (null: none); brains only read it
@@ -76,7 +76,7 @@ const BOT_CLASS: int;  static var last_error: String   # 15: the Commander brain
 static func make(content: ContentSet, terrain: Terrain, map_dir: String, rng: Rng, teams: PackedInt32Array) -> AiDriver   # class table; brain + overlay per autopilot (Dart, Lancer, Bomber, Scout, Harvester, Crawler; the Hauler none yet), tower brain, TeamIntel on `teams`, CommanderBrain on build_orders.json; null (reason in `AiSession.last_error`) on a missing block, a def whose autopilot is absent, bad features.json or a book that does not compile. Caller: set_ai_hook, register pre-hook units, schedule_bot
 class_name AiDriver extends SimAiHook              # AI-04
 func _init(rng: Rng = null, think_period_ticks: int = 10, cut_period_ticks: int = 15, bot_periods: PackedInt32Array = PackedInt32Array([90, 30, 30, 30])) -> void
-func think_period() -> int;  func set_offline_profile(lite: bool) -> void;  func set_cut_rung1(on: bool) -> void;  func ai_rng() -> Rng;  func set_brain(cls: int, brain: AiBrain, bot: bool = false) -> void
+func set_bot_script(slot: int, script_id: StringName) -> bool;  func think_period() -> int;  func set_offline_profile(lite: bool) -> void;  func set_cut_rung1(on: bool) -> void;  func ai_rng() -> Rng;  func set_brain(cls: int, brain: AiBrain, bot: bool = false) -> void
 func register(id: int, cls: int) -> bool;  func unregister(id: int) -> bool;  func wake(id: int, tick: int) -> bool;  func on_event(ev: SimEvent) -> void          # SPAWN registers by def class (AI-37, A-71); HIT wakes; DEATH unregisters and wakes hunters; BOMB_IMPACT -> on_impact (AI-18)
 func set_class_table(table: PackedByteArray) -> void                         # AI-37: def id -> class byte (AiClassTable); empty: SPAWN registers nothing
 func schedule_bot(slot: int, tier: int) -> void;  func unschedule_bot(slot: int) -> void;  func bot_due(slot: int, tier: int, tick: int) -> bool
