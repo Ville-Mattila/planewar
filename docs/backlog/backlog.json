@@ -4964,8 +4964,11 @@
       " R0 O-6",
       " 04 NET-46"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession; from NET-22 (#323): the doctrine pick time is a def (doctrine_pick_s), the client decodes the per-player tail of MATCH_END, and an empty WELCOME `config` is handled; from R0 A-201 (#338): the lobby seat rules for a dropped human, with the tests its row names"
+    "status": "done",
+    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession; from NET-22 (#323): the doctrine pick time is a def (doctrine_pick_s), the client decodes the per-player tail of MATCH_END, and an empty WELCOME `config` is handled; from R0 A-201 (#338): the lobby seat rules for a dropped human, with the tests its row names",
+    "merged": "2026-12-23",
+    "pr": 339,
+    "notes": "LOBBY phase protocol"
   },
   {
     "id": "NET-38",
@@ -5014,7 +5017,7 @@
       " 06 UX-26"
     ],
     "status": "todo",
-    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport; from APP-02 (#335) review: the session id and reconnect secret survive a client restart (user:// only, cleared at match end, never logged), so Rejoin works after a crash"
+    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport; from APP-02 (#335) review: the session id and reconnect secret survive a client restart (user:// only, cleared at match end, never logged), so Rejoin works after a crash; from NET-46 (#339): the pick screen reads LOBBY_STATE and sends DOCTRINE_PICK (net/lobby/MODULE.md; countdown 0xFFFF = window not open); a test takes the online source through a server that has a lobby, with and without a pick, to PLAYING; dev_match --serve gets a lobby so the flow can be tried on one machine"
   },
   {
     "id": "UX-31",
