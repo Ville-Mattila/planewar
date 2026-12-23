@@ -1,0 +1,55 @@
+# app/online - MODULE.md
+
+Contract for `godot/src/app/online/**` (APP-02; 03 s10.2, 04 s5): the online source of `MatchController`. A change to
+"Public API" or "Invariants" is a contract change: contract tests first, same PR; `tools/gen_module_api.py --check`
+must pass; <= 300 lines.
+
+| Field | Value |
+|---|---|
+| Responsibility | A match played through `ClientSession` / `NetSimView` behind the `MatchController` calls; wire events back to `SimEvent`; end reasons to the screen flow. |
+| Lane owner tier | Sonnet (Opus review) |
+| May depend on | everything below `app` (`tools/deps.json`) |
+| Must never touch | sim internals; `ClientSession` private members; keys or tokens in logs |
+| Status | APP-02; retry after a lost connection is NET-20 |
+
+## Public API
+
+```gdscript
+class_name OnlineMatchController extends MatchController   # drives ClientSession.tick at rules.tick_hz from _process
+signal online_ready                                        # first PLAYING tick; is_running() is true from then on
+signal match_ended(outcome: StringName, reason: int)       # once
+const LOST: StringName; const REFUSED: StringName; const MATCH_END: StringName; const BAD_MAP: StringName; const FALLBACK_DOCTRINE: StringName
+var client: ClientSession; var outcome: StringName; var reason: int
+func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray) -> Result   # once; the token is sent, not kept
+func leave() -> void                                       # also on _exit_tree; closes the transport
+func advance(delta: float) -> void;  func tick_once() -> void
+func is_running() -> bool;  func start(_setup: MatchSetup, _content_set: ContentSet, _debug_commands: bool = false) -> Result
+func session() -> ServerSession;  func world() -> SimWorld;  func view() -> SimView;  func terrain() -> Terrain;  func events() -> Array[SimEvent]
+func tick() -> int;  func removed_is_death(id: int) -> bool;  func render_pose(a: float) -> Transform3D
+func possess(id: int) -> CommandResult;  func submit(cmd: Command) -> CommandResult      # ACCEPTED = sent
+func is_paused() -> bool;  func set_paused(_on: bool) -> void
+func save_bytes() -> PackedByteArray;  func save_file(_path: String) -> Error
+func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  func load_file(_path: String, content: ContentSet) -> Result
+class_name NetEventAdapter extends RefCounted
+static func to_sim(w: WireEvent, view: NetSimView) -> SimEvent     # inverts EventRouter.SOURCES; unknown reference = 0
+class_name OnlineScreens extends RefCounted
+static func route(flow: ScreenFlow, outcome: StringName, reason: int, slot: int, team: int) -> bool
+```
+
+## Invariants
+
+- N1: one tick is router gestures / RTS tick / `emit_tick` -> `set_pilot_input` (only while possessing) -> `ClientSession.tick`
+  -> events -> map load or PLAYING -> possession follow -> `ticked` -> end check. At most `MAX_CATCH_UP` per frame.
+- N2: `possessed_id` is the predicted ship while the prediction flies, else `player_state(local_slot).possessed`; 0 while the
+  prediction holds a death. A POSSESS the prediction abandons raises `possess_rejected` once (the wire result code is not
+  public: `REJECTED_ALREADY_POSSESSED` when another slot holds the unit, else `REJECTED_NOT_POSSESSABLE`).
+- N3: the flying possessed ship renders from `Prediction.render_state(alpha)`; everything else from the two-tick view poses.
+- N4: `world`, `session`, `ai` are null; save, load, pause and `start` are refused. `App.offline_match` is false.
+- N5: the map WELCOME names is loaded into the Terrain the session already holds, checked against the server's map hash
+  (all zero = unchecked), then LOADED is sent. A missing or different map ends with `BAD_MAP`.
+- N6: end: a refusal gives `Protocol.RefuseReason`, MATCH_END gives `Protocol.MatchEndReason` (also drained as a `MATCH_END`
+  `SimEvent`), a transport loss gives `Transport.DisconnectReason`. The router goes to MENU; nothing is sent afterwards.
+  `OnlineScreens`: MATCH_END -> RESULTS, LOST -> RECONNECTING, anything else restarts at MAIN_MENU.
+
+## Test entry points
+- `godot/test/unit/app/test_online_match.gd` (rig: `online_rig.gd`; loopback over `LocalTransport`)

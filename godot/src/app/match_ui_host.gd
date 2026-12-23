@@ -98,7 +98,7 @@ func _on_ticked(tick: int) -> void:
 		if item != null:
 			var _f: bool = pip_cam.on_alert(item.pos, item.priority)
 	if tick % GHOST_EVERY_TICKS == 0:
-		watcher.observe(controller.view(), now_s)
+		watcher.observe(controller.view(), now_s, controller.removed_is_death)
 		var core: int = _own_core()
 		if core != 0:
 			pip_cam.set_home(controller.view().pos(core))
