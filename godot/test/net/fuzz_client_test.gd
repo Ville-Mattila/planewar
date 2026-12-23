@@ -2,6 +2,7 @@ extends GdUnitTestSuite
 ## NET-23, the server -> client half of fuzz_test.gd (its sweep list is checked there): NetFuzz.MUTATIONS per message id
 ## through the id's decoder and ClientSession.receive, ticking the session and reading NetSimView over whatever roster the
 ## packets leave behind. Zero engine / script errors, a rejected packet writes nothing, no packet slower than STALL_MS.
+## timing: runaway guards only (R0 B.17 A-97)
 
 const CLIENT_TICK_EVERY: int = 256
 const VIEW_EVERY: int = 1024

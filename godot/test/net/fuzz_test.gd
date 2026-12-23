@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## client -> server ids, ClientSession.receive for server -> client ids. Asserted: zero engine / script errors (FuzzLog),
 ## a rejected packet writes nothing, the sim's serialised state is unchanged, no packet takes longer than STALL_MS, and a
 ## garbage flood is kicked at the strike limit. Mutations are seeded (the id), so a failure reproduces.
+## timing: runaway guards only (R0 B.17 A-97)
 
 const PUMP_EVERY: int = 8
 const STALL_MS: int = 500             ## one packet through decoder + entry path (CI runner jitter included)
