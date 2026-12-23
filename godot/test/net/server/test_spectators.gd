@@ -254,6 +254,38 @@ func test_a_kicked_spectator_cannot_come_back_with_its_pending_token() -> void:
 			.is_equal(JoinTokenVerifier.Outcome.REPLAYED)
 
 
+func test_a_hello_in_the_same_tick_as_the_kick_is_refused() -> void:
+	var s: SpectatorRig = _match(_tokens())
+	var token: PackedByteArray = JoinTokenKit.bytes(_d, "spectator")
+	var cs: ClientSession = s.add(token)
+	_server_ticks(s, cs, 6)
+	var old: ServerPeer = s.peer()
+	var back: ClientSession = s.add(token)
+	_server_ticks(s, back, 1)                                   # connected: its HELLO is on the way
+	assert_int(old.link.close_reason).is_not_equal(ClientLink.CloseReason.KICKED)
+	for _i: int in s.rig.session.limits.strike_limit:           # the kick lands as this tick's packets are read
+		s.endpoints[0].send(LocalTransport.CLIENT_CONN, Protocol.CH_CONTROL, PackedByteArray([0x7F]), true)
+	_server_ticks(s, back, 3)
+	assert_int(old.link.close_reason).is_equal(ClientLink.CloseReason.KICKED)
+	assert_int(back.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
+
+
+func test_an_allocated_match_reserves_its_players_against_their_own_spectator_token() -> void:
+	var player: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "player")["claims"])
+	var cfg: MatchConfig = LobbyRig.config_of(PackedInt32Array([0, 2]))
+	cfg.match_id = _d["match_id"]
+	cfg.player_user_id[1] = _d["tokens"][0]["claims"]["user_id"]
+	var run: LobbyRig = LobbyRig.new(cfg)                       # MatchLifecycle.allocate
+	var v: JoinTokenVerifier = run.rig.session.tokens
+	v.keys = JoinTokenKit.keys(_d)
+	v.content_hash = String(_d["content_hash"]).hex_decode()
+	var mine: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "spectator")["claims"])
+	mine.user_id = player.user_id
+	var issued: int = _d["issued_at"]
+	assert_int(v.check(mine.encode(JoinTokenKit.key(_d, "current")), issued + 10)) \
+			.is_equal(JoinTokenVerifier.Outcome.SEATED_USER)
+
+
 func test_a_seated_player_gets_no_spectator_view_of_its_own_match() -> void:
 	var s: SpectatorRig = _match(_tokens())
 	var player: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "player")["claims"])

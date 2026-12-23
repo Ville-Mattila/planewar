@@ -414,3 +414,18 @@ func test_a_seat_in_its_grace_is_not_taken_by_a_stranger_without_a_token_match()
 	r.online[0] = 1
 	assert_int(r.until_playing(0, 400)).is_less(400)
 	assert_int(cs.welcome.slot).is_equal(2)
+
+
+func test_without_a_token_a_lost_first_welcome_does_not_hold_the_seat_against_the_retry() -> void:
+	var r: ReconnectRig = ReconnectRig.new(WorldTestKit.world())
+	var cs: ClientSession = r.add_client(2, 1, PackedByteArray([1, 2, 3]))
+	r.rig.frozen[0] = 1
+	r.step(1)                                                   # connected, HELLO not yet read
+	r.rig.frozen[0] = 0
+	cs.tick()
+	var conn: int = r.rig.endpoints[0].server_conn_of()
+	assert_bool(r.lose_next_welcome(0, 2)).is_true()
+	r.rig.server.close(conn, Transport.DisconnectReason.TIMEOUT)   # both ends know the link is gone
+	assert_int(r.until_playing(0, 600)).is_less(600)
+	assert_int(cs.refuse_reason).is_equal(-1)
+	assert_int(cs.welcome.slot).is_equal(2)

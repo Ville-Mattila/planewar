@@ -102,7 +102,7 @@ func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now
 func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void
 func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.add_bot (R0 A-181); bad slot / difficulty: Log.error, no change
 func drop_human_seat(slot: int) -> void               # removes an unclaimed human seat (slot filling)
-func claim_seat(p: ServerPeer) -> int                 # first free human seat not in reconnect grace, or NO_SEAT
+func claim_seat(p: ServerPeer) -> int                 # first free human seat no `reconnect.held`, or NO_SEAT
 func claim_slot(p: ServerPeer, slot: int) -> int      # the seat of the token's slot, or NO_SEAT
 func tick() -> void
 func validator() -> ProtocolValidator                 # built on first use (NET-16)

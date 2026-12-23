@@ -80,6 +80,12 @@ func issue(slot: int, proven: PackedByteArray) -> int:
 	return _ids[slot]
 
 
+## Whether `slot`'s seat waits for its player: in grace, and that player has sent LOADED once. A seat lost before that
+## has no secret its owner is known to hold, so it stays open to the next HELLO (A-194: tokenless sessions unchanged).
+func held(slot: int) -> bool:
+	return status[slot] == Protocol.PlayerStatus.DISCONNECTED_GRACE and not _confirmed[slot].is_empty()
+
+
 ## The pending secret: what the WELCOME being built carries.
 func secret_of(slot: int) -> PackedByteArray:
 	return _pending[slot]

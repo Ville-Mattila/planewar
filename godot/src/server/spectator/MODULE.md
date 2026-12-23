@@ -6,7 +6,7 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 
 | Field | Value |
 |---|---|
-| Responsibility | The spectator role: admission (token role, `delayed` flag, cap), the join, camera hints, the 10 s delay buffer. Not here: the spectator overlay (06, UX-42), eliminated players as spectators of their own team (ADR-10). |
+| Responsibility | The spectator role: admission (token role, `delayed` flag, cap), the join, camera hints, the 10 s delay buffer. Not here: the spectator overlay (06, UX-42), eliminated players watching in place (A-209, NET-70). |
 | Lane owner tier | Sonnet (Opus review) |
 | May depend on | as `server` |
 | Must never touch | as `server`; no Nodes, `await`, `Thread`; a token in a log or error string |
@@ -80,7 +80,7 @@ governor observes: the transport under the buffer).
 ## Test entry points
 
 `godot/test/net/server/test_spectators.gd` (delay, cap, roles, rights), `test_delayed_transport.gd` (pacing) and
-`test_spectator_load.gd` (the 04 s4.5 load on `spectator_load.gd`), on `spectator_rig.gd` and `delayed_probe.gd`; `test_first_join.gd` (A-194 for seats).
+`../test_spectator_load.gd` (the 04 s4.5 load on `spectator_load.gd`), on `spectator_rig.gd` and `delayed_probe.gd`; `test_first_join.gd` (A-194 for seats).
 
 ## Open items
 

@@ -132,6 +132,43 @@ func test_a_spectator_with_no_hint_that_follows_nothing_gets_no_shots() -> void:
 	assert_int(int(s.ids().get(Protocol.SNAPSHOT, 0))).is_greater(0)
 
 
+# A delay buffer whose skipped snapshot ticks the test chooses.
+class Skipper extends DelayedTransport:
+	var skip: bool = false
+
+	func snapshot_due() -> bool:
+		return not skip
+
+
+func test_a_tier_that_falls_on_a_skipped_tick_goes_out_on_the_next_one() -> void:
+	for period: int in [InterestClient.B_PERIOD, InterestClient.C_PERIOD]:
+		var run: SpectatorLoad = SpectatorLoad.new(100)
+		var p: ServerPeer = run.s.peer()
+		var skipper: Skipper = Skipper.new(p.delayed.inner, DELAY, p.delayed.cap_bytes)
+		p.delayed = skipper
+		p.link.transport = skipper
+		var w: SimWorld = run.canon.world.world
+		for _i: int in 30:
+			run.step()
+		var from: int = w.tick()
+		for _i: int in 90:                                      # every tick of this tier is skipped
+			skipper.skip = posmod(w.tick() + 1 + p.interest.key, period) == 0
+			run.step()
+		var tier: int = InterestClient.Tier.B if period == InterestClient.B_PERIOD else InterestClient.Tier.C
+		var frame: BaselineFrame = p.store.frame_at(p.store.acked_tick)
+		var members: int = 0
+		var fresh: int = 0
+		for id: int in w.view().ships():
+			var slot: int = EntityId.slot(id)
+			if p.interest.tier_of(slot) != tier:
+				continue
+			members += 1
+			fresh += int(frame.etick[slot] > from + 45)
+		print("NET-26 skipped period %d: %d of %d ships updated" % [period, fresh, members])
+		assert_int(members).is_greater(10)
+		assert_int(fresh).is_greater(members >> 1)
+
+
 func test_an_enet_like_link_that_stops_acknowledging_is_closed() -> void:
 	var run: SpectatorLoad = SpectatorLoad.new(300)
 	for _i: int in DELAY + 60:

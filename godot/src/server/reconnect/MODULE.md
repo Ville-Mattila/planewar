@@ -26,6 +26,7 @@ func _init(content: ContentSet, ai: AiDriver) -> void
 func slot_of(h: HelloMsg) -> int                       # the seat a session id + secret prove, else NO_SLOT
 func issue(slot: int, proven: PackedByteArray) -> int  # new pending secret, returns the session id; empty `proven` = start over
 func secret_of(slot: int) -> PackedByteArray           # the pending one
+func held(slot: int) -> bool                          # in grace and the player has sent LOADED once (claim_seat skips it)
 func banned(s: ServerSession, slot: int, now_ms: int) -> bool
 func seize(s: ServerSession, p: ServerPeer, slot: int) -> int   # seat index; closes a live holder as `replaced`
 func joined(s: ServerSession, p: ServerPeer) -> void   # LOADED
