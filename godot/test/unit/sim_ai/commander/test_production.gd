@@ -116,7 +116,7 @@ func test_params_refuse_a_missing_row_an_unknown_class_and_a_structure() -> void
 		assert_object(ProductionParams.from_content(ContentLoader.build(t2, {}))).override_failure_message(bad).is_null()
 	var t3: Dictionary = texts.duplicate()
 	var top3: Dictionary = top.duplicate(true)
-	(top3["bot_profiles"] as Array).pop_back()                                   # no brutal row
+	(top3["bot_profiles"] as Array).remove_at(3)                                 # no brutal row (the adjutant rows follow it)
 	t3["bot_profiles.json"] = JSON.stringify(top3)
 	assert_object(ProductionParams.from_content(ContentLoader.build(t3, {}))).is_null()
 
