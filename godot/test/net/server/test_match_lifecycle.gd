@@ -91,6 +91,7 @@ static func _config(humans: PackedInt32Array, hard_end_s: float = 3.0) -> MatchC
 	c.join_window_s = 2.0
 	c.load_timeout_s = 3.0
 	c.countdown_s = 1.0
+	c.doctrine_pick_s = 0.0             # the pick window is test_lobby.gd's
 	c.reconnect_grace_s = 2.0
 	c.hard_end_s = hard_end_s
 	for slot: int in humans:

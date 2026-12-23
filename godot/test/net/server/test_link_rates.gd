@@ -103,6 +103,20 @@ func test_quick_ping_1_per_s_burst_3() -> void:
 	assert_int(l.on_packet(Protocol.CH_CONTROL, LinkRig.quick_ping(), 1000)).is_equal(ClientLink.Verdict.QUEUED)
 
 
+func test_doctrine_pick_2_per_s_burst_4() -> void:
+	var l: ClientLink = _cmd_link()
+	var ok: int = 0
+	for _i: int in 8:
+		if l.on_packet(Protocol.CH_CONTROL, LobbyState.encode_pick(1, false), 0) == ClientLink.Verdict.QUEUED:
+			ok += 1
+	assert_int(ok).is_equal(4)
+	assert_int(l.on_packet(Protocol.CH_CONTROL, LobbyState.encode_pick(1, true), 500)).is_equal(ClientLink.Verdict.QUEUED)
+	assert_int(l.take_picks().size()).is_equal(5)
+	assert_int(l.take_picks().size()).is_equal(0)
+	assert_int(l.take_control().size()).is_equal(0)
+	assert_int(l.strikes).is_equal(0)
+
+
 func test_request_keyframe_one_per_5s() -> void:
 	var l: ClientLink = _cmd_link()
 	assert_int(l.on_packet(Protocol.CH_CONTROL, LinkRig.keyframe_request(), 0)).is_equal(ClientLink.Verdict.QUEUED)
