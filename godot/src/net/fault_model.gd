@@ -2,6 +2,7 @@ class_name FaultModel extends RefCounted
 ## Deterministic link impairment for LocalTransport (04 s15.1). One model is applied per direction; every random
 ## draw comes from an Rng forked from `seed_value`, so a fixed seed reproduces the identical delivery order.
 ## Ticks are 30 Hz sim ticks of the LocalClock. Reliable channels emulate ENet: delayed, never lost.
+## A preset's 04 s15.1 latency figure is the round trip; `latency_ms` is one way, so it gets half of it (R0 A-193).
 
 enum Preset { LAN, GOOD, TARGET, BAD, MOBILE_SWITCH, TAB_STALL }       # append-only
 
@@ -69,16 +70,16 @@ static func preset(which: Preset, seed_arg: int = 1) -> FaultModel:
 		Preset.LAN:
 			pass
 		Preset.GOOD:
-			_fill(m, 40.0, 5.0, 0.005, 0.0, 0.0)
+			_fill(m, 20.0, 5.0, 0.005, 0.0, 0.0)
 		Preset.TARGET:
-			_fill(m, 100.0, 15.0, 0.03, 0.01, 0.0)
+			_fill(m, 50.0, 15.0, 0.03, 0.01, 0.0)
 		Preset.BAD:
-			_fill(m, 250.0, 40.0, 0.05, 0.02, 0.005)
+			_fill(m, 125.0, 40.0, 0.05, 0.02, 0.005)
 		Preset.MOBILE_SWITCH:
-			_fill(m, 100.0, 15.0, 0.03, 0.01, 0.0)
+			_fill(m, 50.0, 15.0, 0.03, 0.01, 0.0)
 			m.burst_loss.append(Vector2i(MOBILE_SWITCH_TICK, MOBILE_SWITCH_TICK + MOBILE_SWITCH_TICKS))
 		Preset.TAB_STALL:
-			_fill(m, 40.0, 5.0, 0.005, 0.0, 0.0)
+			_fill(m, 20.0, 5.0, 0.005, 0.0, 0.0)
 			m.stall_at(TAB_STALL_TICK, TAB_STALL_MS)
 	return m
 
