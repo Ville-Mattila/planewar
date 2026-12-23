@@ -4,7 +4,6 @@ extends GdUnitTestSuite
 ## client -> server ids, ClientSession.receive for server -> client ids. Asserted: zero engine / script errors (FuzzLog),
 ## a rejected packet writes nothing, the sim's serialised state is unchanged, no packet takes longer than STALL_MS, and a
 ## garbage flood is kicked at the strike limit. Mutations are seeded (the id), so a failure reproduces.
-## CI picks this directory up through its test_*.gd siblings (gdunit_shard.sh selects no top-level file of another name).
 ## timing: runaway guards only (R0 B.17 A-97)
 
 const PUMP_EVERY: int = 8
@@ -39,7 +38,7 @@ func _time(from_us: int) -> void:
 func test_the_log_sees_errors() -> void:
 	var probe: PackedByteArray = PackedByteArray([1])
 	var _s: PackedByteArray = probe.slice(0, 1)
-	push_warning("fuzz_test: probe warning")
+	push_warning("test_fuzz_server: probe warning")
 	assert_int(_log.warnings).is_equal(1)
 	assert_int(_log.errors).is_equal(0)
 
@@ -74,6 +73,7 @@ func test_every_parser_in_the_sources_is_covered() -> void:
 		"client_session.receive", "roster_sync.on_meta", "roster_sync.on_remove",
 		# the HELLO's JoinToken (test_fuzz_join_token)
 		"join_token.decode",
+		"team_detail_codec.decode", "team_detail_state.receive", "player_status_codec.decode",
 		# inside INPUT / SNAPSHOT
 		"pilot_wire.from_wire",
 		# test_ws_transport.test_fuzz_feed_frame_never_throws (100,000)
@@ -189,7 +189,7 @@ func _arm(link: ClientLink, id: int) -> void:
 
 ## 100,000 packets of one client -> server id through decoder, ClientLink and ServerIngress of a live match; the sim is
 ## never stepped, so any change to its serialised state is a packet that reached it. A COMMAND that decodes is a legal
-## command (`test_decodable_commands...` covers those): only the rejected ones are sent here. A well-formed LEAVE is a legal
+## command (test_fuzz_commands.gd covers those): only the rejected ones are sent here. A well-formed LEAVE is a legal
 ## request too (NET-19: the seat leaves in the sim), so it is withheld here and sent by `test_only_a_well_formed_leave_leaves`.
 func _sweep_server(id: int) -> void:
 	var rig: ServerRig = _server_rig()
@@ -312,35 +312,6 @@ func test_fuzz_doctrine_pick() -> void:
 	_sweep_server(Protocol.DOCTRINE_PICK)
 
 
-## Mutations that still decode are legal wire commands with hostile values: the ProtocolValidator and the sim take them.
-func test_decodable_commands_with_hostile_values_never_error() -> void:
-	var rig: ServerRig = _server_rig()
-	var s: ServerSession = rig.session
-	var p: ServerPeer = s.peers()[0]
-	_open(p.link)
-	var from: Array[PackedByteArray] = _seeds.commands()
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 2399
-	var sent: int = 0
-	var i: int = 0
-	while sent < NetFuzz.MUTATIONS:
-		var b: PackedByteArray = FuzzSeeds.next(rng, Protocol.COMMAND, from, i)
-		i += 1
-		if CommandCodec.decode_message(b) == null:
-			continue
-		sent += 1
-		_arm(p.link, Protocol.COMMAND)
-		var _v: int = p.link.on_packet(Protocol.CH_CONTROL, b, i)
-		ServerIngress.pump_link(s, p, i, rig.world.tick())
-		if sent % 512 == 0:
-			rig.step()
-			_arm(p.link, Protocol.COMMAND)
-		if not _clean(Protocol.COMMAND, i, b):
-			return
-	print("FUZZ decodable_commands=%d applied=%d rejected=%d" % [sent, s.commands_applied, s.commands_rejected])
-	assert_int(s.commands_applied + s.commands_rejected).is_greater(sent / 2)
-
-
 ## Default limits (04 s11.4): a flood of garbage costs at most `strike_limit` strikes, then the link is closed and deaf.
 func test_garbage_flood_is_kicked_at_the_strike_limit() -> void:
 	var link: ClientLink = LinkRig.loading_link()
@@ -360,7 +331,7 @@ func test_garbage_flood_is_kicked_at_the_strike_limit() -> void:
 
 ## The sweeps above name their ids one by one; this pins the two lists to the catalogue.
 func test_the_sweeps_name_every_catalogue_id() -> void:
-	var src: String = FileAccess.get_file_as_string("res://test/net/fuzz/fuzz_test.gd") \
+	var src: String = FileAccess.get_file_as_string("res://test/net/fuzz/test_fuzz_server.gd") \
 			+ FileAccess.get_file_as_string("res://test/net/fuzz/test_fuzz_client.gd")
 	for row: int in Protocol.message_count():
 		var id: int = Protocol.CATALOGUE[row * Protocol.CATALOGUE_STRIDE]

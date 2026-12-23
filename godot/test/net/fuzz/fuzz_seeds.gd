@@ -1,12 +1,12 @@
 class_name FuzzSeeds extends RefCounted
 ## Test helper (NET-23): for every message id of Protocol.CATALOGUE the valid packets the fuzz mutates, and the decoder of
 ## that id behind one call, `decode(id, bytes)`. The catalogue drives the sweeps, so a new id without seeds fails
-## fuzz_test.gd. An id with no decoder yet (`NO_DECODER`) is still swept through ClientSession / ClientLink; when a task
+## test_fuzz_server.gd. An id with no decoder yet (`NO_DECODER`) is still swept through ClientSession / ClientLink; when a task
 ## adds its decoder, give it seeds and a `decode` arm here and drop it from the list.
 
-## Ids nothing parses beyond the transport gate yet (NET-21 / NET-22 / NET-26 / NET-39).
+## Ids nothing parses beyond the transport gate yet (NET-21 / NET-22 / NET-26).
 const NO_DECODER: PackedInt32Array = [Protocol.CHAT, Protocol.QUICK_PING, Protocol.SPECTATE_FOLLOW,
-		Protocol.DOCTRINE_PICK, Protocol.CHAT_RELAY, Protocol.PLAYER_STATUS, Protocol.ADMIN_NOTICE, Protocol.TEAM_DETAIL,
+		Protocol.DOCTRINE_PICK, Protocol.CHAT_RELAY, Protocol.ADMIN_NOTICE,
 		Protocol.LOBBY_STATE]
 ## Ids whose payload only the ServerIngress reads (size checked there; no codec of their own).
 const INGRESS_ONLY: PackedInt32Array = [Protocol.LOADED, Protocol.SNAPSHOT_ACK, Protocol.PING, Protocol.INTEREST_HINT,
@@ -27,6 +27,7 @@ var _roster: Roster
 var _events: Array[WireEvent] = []
 var _shots: ShotBuffer = ShotBuffer.new()
 var _team: TeamStateWire = TeamStateWire.new()
+var _detail: TeamDetailWire = TeamDetailWire.new()
 var _ack: PossessAck = PossessAck.new()
 var _welcome: WelcomeInfo = WelcomeInfo.new()
 var _out: PackedInt64Array = PackedInt64Array()
@@ -108,9 +109,9 @@ func _c2s(id: int) -> Array[PackedByteArray]:
 		Protocol.LOADED:
 			return [SessionCodec.encode_loaded(LinkRig.hash32(0))]
 		Protocol.COMMAND:
-			return commands()
+			return FuzzPackets.commands()
 		Protocol.INPUT:
-			return _inputs()
+			return FuzzPackets.inputs()
 		Protocol.SNAPSHOT_ACK:
 			return [SessionCodec.encode_snapshot_ack(40, 2)]
 		Protocol.PING:
@@ -134,7 +135,7 @@ func _c2s(id: int) -> Array[PackedByteArray]:
 func _s2c(id: int) -> Array[PackedByteArray]:
 	match id:
 		Protocol.WELCOME:
-			return [welcome()]
+			return [FuzzPackets.welcome()]
 		Protocol.REFUSE:
 			return [SessionCodec.encode_refuse(Protocol.RefuseReason.MATCH_FULL, 5, "full é")]
 		Protocol.MATCH_STATE:
@@ -157,130 +158,27 @@ func _s2c(id: int) -> Array[PackedByteArray]:
 					PackedInt32Array([0, 1, 2]), rm)
 			return rm
 		Protocol.TEAM_STATE:
-			return [_team_state()]
+			return [FuzzPackets.team_state()]
 		Protocol.EVENTS:
-			return _event_packets()
+			return FuzzPackets.event_packets()
 		Protocol.PROJECTILE_BATCH:
-			return [_batch()]
+			return [FuzzPackets.batch()]
 		Protocol.POSSESS_ACK:
-			return [PossessCodec.encode_ack(_possess_ack())]
+			return [PossessCodec.encode_ack(FuzzPackets.possess_ack())]
 		Protocol.RELEASED:
 			return [PossessCodec.encode_released(EntityId.make(0, 1), 1, 40, Protocol.ReleaseReason.DEATH, Protocol.SLOT_NONE)]
 		Protocol.COMMAND_RESULT:
 			return [PossessCodec.encode_result(3, Protocol.ResultCode.ACCEPTED, 0),
 					PossessCodec.encode_result(4, Protocol.ResultCode.REJECTED_PLACEMENT, 1)]
+		Protocol.PLAYER_STATUS:
+			return [PlayerStatusCodec.encode(3, Protocol.PlayerStatus.DISCONNECTED_GRACE, 900, 3)]
+		Protocol.TEAM_DETAIL:
+			return FuzzPackets.team_detail_packets()
 		_:
 			var raw: PackedByteArray = PackedByteArray()
 			var _s: int = raw.resize(mini(Protocol.max_bytes(id), 24))
 			raw[0] = id
 			return [raw]
-
-
-## WELCOME for team 0, the team the seed SNAPSHOT / KEYFRAME packets are encoded for (own-team records carry ai_tag).
-static func welcome() -> PackedByteArray:
-	var w: WelcomeInfo = LinkRig.welcome()
-	w.team = 0
-	return SessionCodec.encode_welcome(w)
-
-
-## A COMMAND of every wire kind (PILOT_INPUT never travels as one).
-func commands() -> Array[PackedByteArray]:
-	var out: Array[PackedByteArray] = []
-	var q: int = Codec.quantize_pos(Sphere.from_lat_lon(0.3, 1.1, Sphere.PLANET_RADIUS + 50.0))
-	for kind: int in CommandCodec.KIND_COUNT:
-		if kind == Command.Kind.PILOT_INPUT:
-			continue
-		var w: PackedByteArray = PackedByteArray()
-		match kind:
-			Command.Kind.ORDER:
-				var _r: int = w.resize(CommandCodec.order_wire_size(2, 2, false))
-				w[3] = 2
-				w.encode_u32(4, EntityId.make(2, 1))
-				w.encode_u32(8, EntityId.make(3, 1))
-				w[16] = 2
-				w.encode_u64(17, q)
-				w.encode_u64(25, q)
-			Command.Kind.SET_RALLY:
-				var _r: int = w.resize(CommandCodec.SET_RALLY_WIRE_BYTES)
-				w.encode_u64(0, q)
-			Command.Kind.TOGGLE_AUTO_REPLENISH:
-				w = PackedByteArray([1, 0, 1, 2])
-			_:
-				for n: int in CommandCodec.DEBUG_SPAWN_BYTES + 1:
-					var probe: PackedByteArray = PackedByteArray()
-					var _r: int = probe.resize(n)
-					if CommandCodec.decode_payload(kind, 1, probe) != null:
-						w = probe
-						break
-		var head: PackedByteArray = PackedByteArray()
-		var _h: int = head.resize(CommandCodec.HEADER_BYTES)
-		head[0] = Protocol.COMMAND
-		head.encode_u16(CommandCodec.OFF_SEQ, out.size() + 1)
-		head[CommandCodec.OFF_KIND] = kind
-		head.encode_u32(CommandCodec.OFF_TARGET, EntityId.make(2, 1))
-		head.encode_u16(CommandCodec.OFF_LEN, w.size())
-		head.append_array(w)
-		out.append(head)
-	return out
-
-
-func _inputs() -> Array[PackedByteArray]:
-	var ins: Array[PilotInput] = [PilotInput.new(), PilotInput.new(), PilotInput.new()]
-	ins[1].thrust = 1.0
-	ins[2].pitch = -0.5
-	return [InputCodec.encode(5, 40, 38, ins, 3), InputCodec.encode(5, 43, 40, ins, 1)]
-
-
-func _team_state() -> PackedByteArray:
-	var w: TeamStateWire = TeamStateWire.new()
-	w.tick = 40
-	w.ore = 500
-	w.flags = 5
-	w.add_member(0, 3, 4)
-	w.add_member(2, 1, 0)
-	return TeamStateCodec.encode(w)
-
-
-func _possess_ack() -> PossessAck:
-	var a: PossessAck = PossessAck.new()
-	a.entity = EntityId.make(0, 1)
-	a.epoch = 1
-	a.tick = 40
-	a.p = Sphere.from_lat_lon(0.3, 1.1, Sphere.PLANET_RADIUS + 300.0)
-	a.v = Vector3(50.0, 0.0, 0.0)
-	a.fuel_s = 200
-	a.hp = 100
-	return a
-
-
-## One EVENTS packet per four kinds, every kind once.
-func _event_packets() -> Array[PackedByteArray]:
-	var out: Array[PackedByteArray] = []
-	var vals: PackedInt32Array = PackedInt32Array([1, 2, 1, 1, 1, 1, 1])
-	var q: int = Codec.quantize_pos(Sphere.from_lat_lon(0.3, 1.1, Sphere.PLANET_RADIUS))
-	var buf: PackedByteArray = PackedByteArray()
-	var at: int = 0
-	var n: int = 0
-	for kind: int in EventCodec.KIND_COUNT:
-		if not EventCodec.is_valid_kind(kind):
-			continue
-		if n == 0:
-			var _r: int = buf.resize(128)
-			at = EventCodec.write_header(buf, 40)
-		at = EventCodec.write_event(buf, at, kind, vals, q)
-		n += 1
-		buf[5] = n
-		if n == 4 or kind == EventCodec.KIND_COUNT - 1:
-			out.append(buf.slice(0, at))
-			n = 0
-	return out
-
-
-func _batch() -> PackedByteArray:
-	var shots: ShotBuffer = ShotBuffer.new()
-	shots.add_q(1, 0, 7, 3, -3)
-	shots.add_q(2, 1, 8, -100, 100, 40)
-	return ProjectileBatch.encode(40, shots, PackedInt32Array([1, 2]), 0, 2)
 
 
 ## Feeds `b` to message `id`'s decoder: ACCEPTED, REJECTED (nothing written) or DIRTY. Stateful decoders are restored
@@ -318,6 +216,16 @@ func decode(id: int, b: PackedByteArray) -> int:
 			if SessionCodec.decode_welcome(b, _welcome):
 				return ACCEPTED
 			return REJECTED if _welcome.tick == -7 else DIRTY
+		Protocol.TEAM_DETAIL:
+			_detail.tick = -7
+			if TeamDetailCodec.decode(b, _detail):
+				return ACCEPTED
+			return REJECTED if _detail.tick == -7 else DIRTY
+		Protocol.PLAYER_STATUS:
+			var status: PackedInt32Array = PackedInt32Array()
+			if PlayerStatusCodec.decode(b, status):
+				return ACCEPTED
+			return REJECTED if status.is_empty() else DIRTY
 		_:
 			return _fields(id, b)
 

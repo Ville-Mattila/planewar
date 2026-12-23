@@ -110,6 +110,22 @@ func test_a_name_that_is_not_utf8_is_corrupt() -> void:
 	assert_int(_log.errors).is_equal(0)
 
 
+## A small compressed bomb: the inflater stops at the size limit and returns nothing; the default limit holds the longest
+## legitimate replay (04 s13.1: 59 KB/s raw over modes.json hard_end_s 2,400 s).
+func test_a_file_that_inflates_past_the_limit_is_refused() -> void:
+	var zeros: PackedByteArray = PackedByteArray()
+	var _r: int = zeros.resize(4 * 1024 * 1024)
+	var bomb: PackedByteArray = ReplayFormat.gzip(zeros)
+	assert_int(bomb.size()).is_less(64 * 1024)
+	var ok: PackedByteArray = PackedByteArray([1])
+	for limit: int in [0, 1024 * 1024, zeros.size() - 1]:
+		assert_int(ReplayFormat.gunzip(bomb, ok, limit).size()).is_equal(0)
+		assert_int(ok[0]).is_equal(0)
+	assert_int(ReplayFormat.gunzip(bomb, ok, zeros.size()).size()).is_equal(zeros.size())
+	assert_int(ok[0]).is_equal(1)
+	assert_int(ReplayFormat.MAX_RAW_BYTES).is_greater_equal(59 * 1024 * 2400)
+
+
 func test_fuzz_replay_gzip() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 2353

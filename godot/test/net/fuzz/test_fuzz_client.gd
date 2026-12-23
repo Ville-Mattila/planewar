@@ -1,5 +1,5 @@
 extends GdUnitTestSuite
-## NET-23, the server -> client half of fuzz_test.gd (its sweep list is checked there): NetFuzz.MUTATIONS per message id
+## NET-23, the server -> client half of test_fuzz_server.gd (its sweep list is checked there): NetFuzz.MUTATIONS per message id
 ## through the id's decoder and ClientSession.receive, ticking the session and reading NetSimView over whatever roster the
 ## packets leave behind. Zero engine / script errors, a rejected packet writes nothing, no packet slower than STALL_MS.
 ## timing: runaway guards only (R0 B.17 A-97)
@@ -41,7 +41,7 @@ func _client() -> ClientSession:
 	var cs: ClientSession = ClientSession.new(_link, 2)
 	cs.configure(_content, _terrain)
 	cs.decoder.barrel_def[SnapRig.DEF_STRUCTURE] = 1       # the seed scene's def tables (FuzzSeeds._new_decoder)
-	cs.receive(Protocol.CH_CONTROL, FuzzSeeds.welcome())
+	cs.receive(Protocol.CH_CONTROL, FuzzPackets.welcome())
 	cs.mark_loaded(LinkRig.hash32(9))
 	for b: PackedByteArray in _seeds.seeds(Protocol.ENTITY_META):
 		cs.receive(Protocol.CH_EVENTS, b)
@@ -67,6 +67,21 @@ func _read_view(v: NetSimView) -> void:
 		var _d: int = v.flags(id) + v.link(id) + v.team(id) + v.owner(id) + v.def_id(id) + v.def_kind(id) + v.possessor(id) \
 				+ v.nearest_friendly_pad(id) + v.ai_tag(id) + v.dock_state(id)
 		var _e: bool = v.unknown(id) or v.visible_to(1, id)
+		var head: OrderSpec = v.order_head(id)               # NET-39's TEAM_DETAIL accessors, keyed by entity
+		var pending: OrderSpec = v.pending_order(id)
+		var _f: bool = head != null or pending != null
+		var _g: int = v.order_issuer(id) + v.pad_occupant(id)
+		var queues: PackedInt32Array = v.pad_queue(id)
+		queues.append_array(v.production_queue(id))
+		var _h: float = v.production_progress01(id) + v.supply01(id)
+	for slot: int in range(-1, 9):
+		var _i: Vector2i = v.player_score(slot)
+		var _j: PlayerStateView = v.player_state(slot)
+		var _k: int = v.auto_replenish_target(slot, SnapRig.DEF_SHIP)
+	for team: int in range(-1, 3):
+		var _l: TeamStateView = v.team_state(team)
+	for node: int in [-1, 0, 1, 2, 1023, 1024]:
+		var _m: int = v.field_remaining(node)
 	var pos: PackedVector3Array = PackedVector3Array()
 	var rot: PackedVector4Array = PackedVector4Array()
 	var _r: int = pos.resize(ids.size()) | rot.resize(ids.size())
