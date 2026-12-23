@@ -14,7 +14,8 @@ static func from_events(events: Array[SimEvent], view: SimView, slot: int) -> Ar
 				if e.b == slot and view.def_kind(e.a) == KIND_STRUCTURE:
 					out.append(&"event:possessed_tower")
 			SimEvent.Kind.RELEASED:
-				if e.b == slot and view.def_kind(e.a) == KIND_STRUCTURE:
+				var kind: int = view.def_kind(e.a)     # < 0: destroyed; the prompter ignores it unless in a tower
+				if e.b == slot and (kind == KIND_STRUCTURE or kind < 0):
 					out.append(&"event:released_tower")
 			SimEvent.Kind.LOCK_BROKEN:
 				if view.owner(e.b) == slot:     # a = shooter, b = the target that escaped

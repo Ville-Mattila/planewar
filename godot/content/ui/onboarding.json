@@ -81,7 +81,7 @@
         {"id": "turret", "done_on": "objective:o_turret", "icon": "ico_cmd_build", "anchor": "drawer"},
         {"id": "queue", "done_on": "objective:o_queue", "icon": "ico_cmd_build", "anchor": "drawer"},
         {"id": "possess", "done_on": "event:possessed_tower", "icon": "ico_hud_possess", "anchor": "centre"},
-        {"id": "raiders", "done_on": "objective:o_raiders", "icon": "ico_hud_fire", "anchor": "fire", "count": 3, "total": 3},
+        {"id": "raiders", "needs_tower": true, "done_on": "objective:o_raiders", "icon": "ico_hud_fire", "anchor": "fire", "count": 3, "total": 3},
         {"id": "release_tower", "done_on": "event:released_tower", "icon": "ico_hud_release", "anchor": "release"},
         {"id": "bomber", "done_on": "objective:o_bomber_1", "icon": "ico_cmd_attack", "anchor": "centre"},
         {"id": "escort", "done_on": "objective:o_escort", "icon": "ico_cmd_move", "anchor": "centre"},

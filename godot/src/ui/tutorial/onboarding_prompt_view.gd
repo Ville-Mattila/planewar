@@ -73,7 +73,7 @@ static func font_size() -> int:
 
 ## The prompt string now showing, "" when there is no step.
 func text() -> String:
-	var s: OnboardingStep = null if _prompter == null else _prompter.current()
+	var s: OnboardingStep = null if _prompter == null else _prompter.shown()
 	if s == null:
 		return ""
 	return OnboardingText.prompt(_prompter.mission, s, _prompter.have(), _prompter.input_kind, glyph_set, store)
@@ -147,7 +147,7 @@ func _layout() -> void:
 func _refresh() -> void:
 	if _skip == null:
 		return
-	var step: OnboardingStep = null if _prompter == null else _prompter.current()
+	var step: OnboardingStep = null if _prompter == null else _prompter.shown()
 	visible = step != null
 	_icon = null if step == null else UiIcons.texture(step.icon)
 	_skip.visible = visible and _prompter.level() == OnboardingPrompter.Level.SKIP
@@ -157,7 +157,7 @@ func _refresh() -> void:
 
 
 func _draw() -> void:
-	var s: OnboardingStep = null if _prompter == null else _prompter.current()
+	var s: OnboardingStep = null if _prompter == null else _prompter.shown()
 	if s == null:
 		return
 	var card: Rect2 = card_rect(size)

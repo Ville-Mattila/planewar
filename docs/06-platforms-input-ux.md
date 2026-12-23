@@ -243,6 +243,8 @@ Gamepad uses a fixed reticle at screen centre (Halo Wars-style): the map moves u
 | Exit peek | `PEEK` | MAP | View / B | Tab |
 | Roster / scoreboard | `ROSTER` | roster in pause | Menu > Players | P |
 
+**Tutorial skip (s12).** While a tutorial prompt of `m01`-`m03` offers "Skip this step" (90 s idle), holding R3 for `skip_hold_s` (0.6 s, `content/ui/onboarding.json`) skips that step on gamepad, in every camera tier. R3 keeps its other bindings (s3.1 look back, s3.3 ping / ping wheel), which may react to the same hold.
+
 ### 3.4 Menus
 
 Touch: tap; Android back gesture = `BACK`. Gamepad: D-pad/LS focus, A accept, B back, LB/RB tabs, built-in OSK for text. KBM: mouse, Tab/arrows focus, Enter, Esc back, PageUp/PageDown tabs. Every screen is fully navigable by each class alone (Deck Verified, R3 s3).

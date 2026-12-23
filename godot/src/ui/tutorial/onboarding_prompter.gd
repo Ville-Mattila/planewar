@@ -9,6 +9,8 @@ enum Level { NONE, PULSE, ARROW, SKIP }
 const STEP_EVENT: String = "onboarding_step"
 const MISSION_EVENT: String = "onboarding_mission"
 const _RATIO_SLACK: float = 0.001
+const _IN_TOWER: StringName = &"event:possessed_tower"
+const _OUT_OF_TOWER: StringName = &"event:released_tower"
 
 var mission: StringName = &""
 var input_kind: int = InputClass.Kind.POINTER
@@ -27,7 +29,9 @@ var _held_s: float = 0.0
 var _ratio: Dictionary[StringName, float] = {}   ## objective id -> 0..1 (latched)
 var _done: Dictionary = {}           ## objective id -> true (latched)
 var _finished: bool = false
-var _seen: Dictionary[StringName, bool] = {}   ## transient signals that arrived before their step (latched)
+var _seen: Dictionary[StringName, bool] = {}   ## one-off signals that have happened (latched)
+var _in_tower: bool = false
+var _was_in_tower: bool = false
 var _note_left_s: float = 0.0
 
 
@@ -72,16 +76,20 @@ func set_input_class(kind: int) -> void:
 		changed.emit()
 
 
-## A transient signal ("client:alert_jump", "event:possessed_tower", ...). It counts for the current step; one that arrives
-## early is latched and completes the next step that waits for it (once).
+## A transient signal. "event:possessed_tower" / "event:released_tower" set where the player is (a release outside a tower is
+## ignored); any other one ("client:alert_jump", "event:lock_broken") is latched as having happened.
 func notify(name: StringName) -> void:
-	if name == &"event:possessed_tower":
-		var _stale: bool = _seen.erase(&"event:released_tower")     # in a tower again: an earlier release no longer counts
-	var s: OnboardingStep = current()
-	if s != null and s.done_on == name:
-		_set_have(_have + 1)
-	elif not _finished:
+	if name == _IN_TOWER:
+		_in_tower = true
+		_was_in_tower = true
+	elif name == _OUT_OF_TOWER:
+		if not _in_tower:
+			return
+		_in_tower = false
+	else:
 		_seen[name] = true
+	_settle()
+	changed.emit()
 
 
 ## First strong pitch input on the probe step (06 s12 1:00-1:20). True when it pulls the nose down, i.e. the player
@@ -102,12 +110,12 @@ func on_pitch(value: float) -> bool:
 ## Latched progress 0..1 of a mission objective (may arrive before its step).
 func objective_progress(id: StringName, ratio: float) -> void:
 	_ratio[id] = maxf(ratio, _ratio_of(id))
-	_refresh_objective()
+	_settle()
 
 
 func objective_done(id: StringName) -> void:
 	_done[id] = true
-	_refresh_objective()
+	_settle()
 
 
 ## The gamepad "hold to skip" button state; it only acts once the skip offer is showing.
@@ -140,6 +148,17 @@ func current() -> OnboardingStep:
 	if _finished or _index < 0 or _index >= _steps.size():
 		return null
 	return _steps[_index]
+
+
+## The step whose text, icon and anchor are on screen: the current one, except that a step needing a tower shows the
+## "possess" beat again while the player is in none. The funnel keeps counting the current step.
+func shown() -> OnboardingStep:
+	var s: OnboardingStep = current()
+	if s != null and s.needs_tower and not _in_tower:
+		for other: OnboardingStep in _steps:
+			if other.done_on == _IN_TOWER:
+				return other
+	return s
 
 
 func level() -> Level:
@@ -175,16 +194,30 @@ func _enter(i: int) -> void:
 	_settle()
 
 
-## Completes a step the player is already past. An objective step takes its latched progress. A transient step
-## ("input:", "client:", "event:") takes its latched signal, or closes once the next objective step after it is reached.
+## Closes the current step when the state says so. "done": its own objective progress or signal happened. "passed": a
+## transient step ("input:", "client:", "event:") the player is past without doing it, because the next objective step after
+## it is reached or, for "release the tower", the player is in no tower.
 func _settle() -> void:
 	var s: OnboardingStep = current()
 	if s == null:
 		return
 	if s.objective_id() != &"":
-		_refresh_objective()
-	elif _seen.erase(s.done_on) or _next_objective_reached():
+		var reached: int = _reached(s)
+		if reached > _have:
+			_set_have(reached)
+	elif _happened(s.done_on):
 		_set_have(s.count)
+	elif _next_objective_reached() or (s.done_on == _OUT_OF_TOWER and not _in_tower):
+		_end_step("passed")
+
+
+## Whether a transient step's condition holds now. The tower beats follow where the player is; a pitch is never latched.
+func _happened(name: StringName) -> bool:
+	if name == _IN_TOWER:
+		return _in_tower
+	if name == _OUT_OF_TOWER:
+		return _was_in_tower and not _in_tower
+	return _seen.has(name)
 
 
 func _next_objective_reached() -> bool:
@@ -203,19 +236,6 @@ func _reached(s: OnboardingStep) -> int:
 	if s.total <= 1:       # a single step waits for DONE (a climb's ratio is full before the way back)
 		return 0
 	return floori(_ratio_of(id) * float(s.total) + _RATIO_SLACK)
-
-
-func _refresh_objective() -> void:
-	var s: OnboardingStep = current()
-	if s == null:
-		return
-	if s.objective_id() == &"":
-		if _next_objective_reached():
-			_set_have(s.count)
-		return
-	var reached: int = _reached(s)
-	if reached > _have:
-		_set_have(reached)
 
 
 func _ratio_of(id: StringName) -> float:

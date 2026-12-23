@@ -71,7 +71,8 @@
                 "anchor": {"type": "string", "minLength": 1},
                 "count": {"type": "integer", "minimum": 1},
                 "total": {"type": "integer", "minimum": 1},
-                "pitch_probe": {"type": "boolean"}
+                "pitch_probe": {"type": "boolean"},
+                "needs_tower": {"type": "boolean"}
               }
             }
           }
