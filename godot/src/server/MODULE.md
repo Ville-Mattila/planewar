@@ -145,6 +145,8 @@ class_name ProtocolValidator extends RefCounted       # server/protocol_validato
 const TICK_PAST: int; const TICK_FUTURE: int; const PAYLOAD_MAX: int; const BUILD_BYTES: int; const SLOTS: int   # 90; 30; 256; 7; 8
 const NO_ENTITY: int; const POLICY_OFF: StringName; const POLICY_ECONOMY: StringName
 var adjutant_policy: StringName; var ranked: bool; var debug_commands: bool   # V-ADJ / V-DBG inputs; NET-22 sets them from MatchConfig
+var auto_economy_slots: int;  func set_auto_economy(slot: int, on: bool) -> void   # AI-29: the "Auto economy" lobby tag, required under `economy`; profile 1 is never accepted
+const PROFILE_CARETAKER: int; const PROFILE_ECONOMY: int                       # 1; 2
 var ghosts: GhostMemory; var order_rules: OrderRules                          # V-ORD: ghost contacts; order_rules.json classes
 var strikes: int; var detail: int; var checked: int; var rejected: int; var struck: int   # strikes / detail: of the latest check
 func _init(world: SimWorld, content: ContentSet) -> void

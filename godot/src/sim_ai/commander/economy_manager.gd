@@ -220,7 +220,7 @@ func _ice(slot: int, tick: int, run: BookRun, host: CommanderHost) -> int:
 	var dir: Vector3 = _planner.resolve_at(_cnt.extractor, trap, _k_for(slot, _cnt.extractor), 0.0)
 	if dir != Vector3.ZERO:
 		return _verdict(slot, tick, _cnt.extractor, host.build_dir(_cnt.extractor, dir), host, COOL_ICE, _BIT_ICE)
-	if _sites.trap_slot(t) == slot and _cnt.have[_cnt.outpost] == 0 and (expansion.used(slot) & ExpansionJob.SRC_TRAP) == 0 \
+	if (_rules[slot] & RULE_EXPANSION) != 0 and _sites.trap_slot(t) == slot and _cnt.have[_cnt.outpost] == 0 and (expansion.used(slot) & ExpansionJob.SRC_TRAP) == 0 \
 			and expansion.phase_of(slot) == ExpansionJob.Phase.IDLE and host.affordable(OpeningBook.Do.BUILD, _cnt.outpost, 1):
 		expansion.start(slot, ExpansionJob.SRC_TRAP, tick)
 		return expansion.step(slot, tick, run, host)
