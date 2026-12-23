@@ -1029,7 +1029,7 @@ Medals per mission: **bronze** = complete; **silver** = complete + any one optio
   "medals": { "par_s": 1500 } }
 ```
 
-Strings derive from the id (`campaign_m05.title`, `campaign_m05.briefing`); triggers name explicit keys in the same `campaign_<mission>.` domain. `rules.start_kit: null` means the standard kit of Section 8.1 for every slot; an array of slot numbers gives it to those slots only (`[]` = no kit), and everything else a mission starts with is an entry of `entities` (R0 B.41 A-195; a mission no longer lists a kit of its own). `bots[].script` ids are run by 05's `ScriptedDirector` as command sources.
+Strings derive from the id (`campaign_m05.title`, `campaign_m05.briefing`); triggers name explicit keys in the same `campaign_<mission>.` domain. `rules.start_kit: null` means the standard kit of Section 8.1 for every slot (`start_ore` / `start_ice` are whole numbers per player, summed into the team pool; R0 B.41 A-200); an array of slot numbers gives it to those slots only (`[]` = no kit), and everything else a mission starts with is an entry of `entities` (R0 B.41 A-195; a mission no longer lists a kit of its own). `bots[].script` ids are run by 05's `ScriptedDirector` as command sources.
 
 **`entities`** (optional; R0 B.41 A-195, A-196): the units and structures a mission places, and the named places its scripts and objectives refer to. An entry is `{ tag, def, slot, place, at_s, after, delay_s, respawn_s }`; only `place` is always required. Shapes (illustrative; not in the example above until GD-64 extends `mission.schema.json`):
 
