@@ -140,10 +140,10 @@ func test_local_factory_keeps_contract_eps_for_every_accessor() -> void:
 
 
 ## A-113: a replicated view compares u8-encoded fields within one wire quantum (1 / 255, 04 s3.3). With that tolerance
-## the clean view still passes the four fields, and every SimViewMutant (delta +0.25 on floats) still fails its accessor.
+## the clean view still passes these fields, and every SimViewMutant (delta +0.25 on floats) still fails its accessor.
 func test_mutants_on_u8_fields_still_fail_under_one_wire_quantum() -> void:
 	var f: WireQuantumFactory = WireQuantumFactory.new()
-	for n: String in ["hp01", "flip_cooldown01", "supply01", "shield01"]:
+	for n: String in ["hp01", "flip_cooldown01", "supply01", "shield01", "production_progress01"]:
 		var scene: SimViewScene = SimViewScene.build()
 		var clean: SimViewContract = SimViewContract.new()
 		clean.run(scene.world.view(), scene, f)

@@ -25,7 +25,7 @@ const BOOST_CD01: float = 0.25           ## boost_time = -0.75 * boost_cooldown_
 const FLIP_CD01: float = 0.5            ## flip_time = -0.5 * flip_cooldown_s
 const C_SERVICE: Vector3 = Vector3(0.4, 0.5, 0.8)   ## GD-15: docked `c`'s fuel01, rearm line (1 of 2 bombs), hp01
 const C_GRADE: int = LandingGrade.Grade.CLEAN   ## GD-15: `c`'s last landing
-const MOVE_POINT: Vector3 = Vector3(100.0, 200.0, 300.0)
+const MOVE_POINT: Vector3 = Vector3(6100.0, 200.0, 300.0)   ## above the datum: a vec3q can carry it (TEAM_DETAIL, NET-39)
 const EXTRA_STEPS: int = 3
 const BARREL_DEG: float = 17.0          ## NET-61: the Crawler's slewed barrel (a lofted-shot elevation, R0 B.31 A-151)
 

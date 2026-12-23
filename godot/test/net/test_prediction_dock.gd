@@ -187,3 +187,32 @@ func test_the_hook_lost_to_another_hauler_costs_at_most_one_reconciliation() -> 
 	assert_int(p.stats.hard_snaps).is_equal(0)
 	assert_int(p.stats.corrections - before).is_less_equal(1)
 	assert_int(p.stats.assist_ticks).is_greater(0)                          # the predicted assist resumes with the server's
+
+
+## NET-39: the pad's queue head comes through TEAM_DETAIL, so a queued pad reads busy on both ends (AutoDock._pick_pad). The
+## queue is held on the pad's waiting ship (the server's own step 10 would drop it without an AI flying it there) and the
+## rig stands in for ServerFeed's TEAM_DETAIL send (needs server).
+func test_a_queued_pad_reads_busy_like_the_server_with_no_extra_reconciliation() -> void:
+	var c: Dictionary = _scene(&"dart", 80.0, 0)
+	var r: PredictionRig = c["r"]
+	var w: SimWorld = c["w"]
+	var p: Prediction = r.cs.prediction
+	var other: int = DockingTestKit.ship_over(w, &"dart", 2, 0, c["pad"], 600.0, -200.0)
+	var sender: TeamDetailSender = TeamDetailSender.new(NetDefs.new(WorldTestKit.content()))
+	var queue: PadQueue = w.economy().docking.queue
+	var flown: int = 0
+	for k: int in 180:
+		queue.q_pad = PackedInt32Array([c["pad"]])
+		queue.q_ship = PackedInt32Array([other])
+		if k % 15 == 0:
+			for m: PackedByteArray in sender.build(w.view(), 0, w.tick(), PackedInt32Array([0, 1, 2])):
+				r.send(m)
+		r.fly(_dock_input(PilotInput.DOCK if k >= 30 else 0))              # DOCK once the pads row has arrived
+		flown += 1
+	assert_array(Array(r.cs.view().pad_queue(c["pad"]))).is_equal([other])
+	assert_bool(_docked(w, c["id"])).is_false()                             # the server holds: the pad is another's
+	assert_int(p.stats.assist_ticks).is_equal(0)                            # neither side engages a busy pad
+	assert_int(p.stats.hard_snaps).is_equal(0)
+	print("PREDICT dock queued assist=%d corrections=%d p95=%.3f" % [p.stats.assist_ticks, p.stats.corrections,
+			PredictionRig.pct(p.stats.errors, 0.95)])
+	_assert_free_level("queued pad", r, flown)

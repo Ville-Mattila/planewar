@@ -304,6 +304,11 @@ func _capture(rig: NetViewRig, corpus: Array[PackedByteArray], channels: PackedI
 	corpus.append(kc.encode(rig.codec, BaselineStore.new(0), rig.tick, 1, Protocol.KeyframeScope.ALL, all))
 	var _d: bool = channels.push_back(Protocol.CH_EVENTS)
 	corpus.append(rig.team_state_bytes(0))
+	for m: PackedByteArray in TeamDetailSender.new(rig.defs).build(rig.local, 0, 1, rig.match_slots()):
+		corpus.append(m)
+		var _td: bool = channels.push_back(Protocol.CH_EVENTS)
+	corpus.append(PlayerStatusCodec.encode(1, Protocol.PlayerStatus.BOT_TAKEOVER, 0, 1))
+	var _ps: bool = channels.push_back(Protocol.CH_EVENTS)
 	var _e: bool = channels.push_back(Protocol.CH_SNAPSHOT)
 	var ev: PackedByteArray = PackedByteArray()
 	var _r: int = ev.resize(64)
