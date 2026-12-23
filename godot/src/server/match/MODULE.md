@@ -20,8 +20,8 @@ var errors: PackedStringArray
 func ok() -> bool
 static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig   # never throws; `errors` names every problem
 static func for_mode(mode_id: StringName, map: String, player_count: int, content: ContentSet) -> MatchConfig   # defaults from defs
-func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "",
-		adjutant: String = "off") -> void
+func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void
+func set_adjutant(slot: int, preference: String) -> void   # after add_player
 var player_adjutant: PackedStringArray              # preference: off | economy | full (O-6)
 func team_of(slot: int) -> int                       # the player's, else equal consecutive blocks of the sorted slots
 func validate(content: ContentSet) -> PackedStringArray

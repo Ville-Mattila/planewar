@@ -103,14 +103,20 @@ static func for_mode(mode_id: StringName, map: String, player_count: int, conten
 	return c
 
 
-## Seats a human: player `slot` on `team`, `doctrine` an index into doctrines.json or 255, `adjutant` the preference.
-func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "",
-		adjutant: String = "off") -> void:
+## Seats a human: player `slot` on `team`, `doctrine` an index into doctrines.json or 255.
+func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void:
 	var _a: bool = player_slot.push_back(slot)
 	var _b: bool = player_team.push_back(team)
 	var _c: bool = player_doctrine.push_back(doctrine)
 	var _d: bool = player_name.push_back(display_name)
-	var _e: bool = player_adjutant.push_back(adjutant)
+	var _e: bool = player_adjutant.push_back("off")
+
+
+## The Adjutant preference (off | economy | full, O-6) of the player seated at `slot`.
+func set_adjutant(slot: int, preference: String) -> void:
+	var i: int = player_slot.find(slot)
+	if i >= 0:
+		player_adjutant[i] = preference
 
 
 ## The team of `slot`: the player's, else by position in the sorted slot layout (equal consecutive blocks, R0 B.6).
@@ -264,8 +270,8 @@ func _read(d: Dictionary) -> void:
 		if str(p.get("role", "player")) != "player":
 			continue
 		add_player(_int(p.get("slot", -1)), _int(p.get("team", -1)),
-				_int(p.get("doctrine", DOCTRINE_PICK_IN_LOBBY)), str(p.get("display_name", "")),
-				str(p.get("adjutant", "off")))
+				_int(p.get("doctrine", DOCTRINE_PICK_IN_LOBBY)), str(p.get("display_name", "")))
+		player_adjutant[player_adjutant.size() - 1] = str(p.get("adjutant", "off"))
 
 
 # Modes whose doctrines come per slot from the setup or the mission have no window.

@@ -62,8 +62,21 @@ static func _config(humans: PackedInt32Array, mode: StringName = &"pvp_1v1", slo
 	c.join_window_s = 4.0
 	c.countdown_s = 1.0
 	for slot: int in humans:
-		c.add_player(slot, c.team_of(slot), MatchConfig.DOCTRINE_PICK_IN_LOBBY, "p%d" % slot)
+		_seat(c, slot)
 	return c
+
+
+static func _user(slot: int) -> String:
+	return "%08x-0000-4000-8000-000000000000" % (slot + 1)
+
+
+# A human seat with a unique user_id: NET-28 (#337) adds `player_user_id` and requires one, in either merge order.
+static func _seat(c: MatchConfig, slot: int, doctrine: int = MatchConfig.DOCTRINE_PICK_IN_LOBBY) -> void:
+	c.add_player(slot, c.team_of(slot), doctrine, "p%d" % slot)
+	if &"player_user_id" in c:
+		var ids: PackedStringArray = c.get(&"player_user_id")
+		ids[ids.size() - 1] = _user(slot)
+		c.set(&"player_user_id", ids)
 
 
 static func _state(b: PackedByteArray) -> LobbyState:
@@ -90,7 +103,7 @@ func test_the_pick_time_is_the_def_and_only_modes_with_a_pick_have_a_window() ->
 	var allocation: Dictionary = {"mode": "pvp_1v1", "map_id": "cradle", "team_count": 2, "slots": [0, 2],
 			"caps_profile": "standard", "core_exposure_s": 1200, "hard_end_s": 1800, "join_window_s": 60, "load_timeout_s": 60,
 			"countdown_s": 5, "reconnect_grace_s": 120, "adjutant_policy": "economy", "bot_tier": "normal",
-			"players": [{"slot": 0, "team": 0, "adjutant": "economy"}]}
+			"players": [{"slot": 0, "team": 0, "adjutant": "economy", "user_id": _user(0)}]}
 	var parsed: MatchConfig = MatchConfig.from_dict(allocation, content)
 	assert_float(parsed.doctrine_pick_s).is_equal(content.match_rules.doctrine_pick_s)
 	assert_array(Array(parsed.player_adjutant)).contains_exactly(["economy"])
@@ -208,7 +221,7 @@ func test_a_lock_is_final_and_a_bad_or_late_pick_is_ignored_without_a_strike() -
 
 func test_a_custom_host_locked_doctrine_needs_no_pick() -> void:
 	var c: MatchConfig = _config(PackedInt32Array([]), &"custom")
-	c.add_player(0, 0, 2, "p0")
+	_seat(c, 0, 2)
 	var run: Run = Run.new(c)
 	var a: ClientSession = run.join(0)
 	run.step(5)
@@ -222,7 +235,7 @@ func test_coop_picks_are_shown_without_blindness() -> void:
 	var one: int = c.slots[0]
 	var two: int = c.slots[1]
 	for slot: int in [one, two]:
-		c.add_player(slot, c.team_of(slot), MatchConfig.DOCTRINE_PICK_IN_LOBBY, "p%d" % slot)
+		_seat(c, slot)
 	var run: Run = Run.new(c)
 	var a: ClientSession = run.join(one)
 	var b: ClientSession = run.join(two)
@@ -235,8 +248,9 @@ func test_coop_picks_are_shown_without_blindness() -> void:
 
 func test_the_auto_economy_tag_is_shown_permits_set_adjutant_and_starts_the_profile() -> void:
 	var c: MatchConfig = _config(PackedInt32Array([]))
-	c.add_player(0, 0, MatchConfig.DOCTRINE_PICK_IN_LOBBY, "p0", "economy")
-	c.add_player(2, 1, MatchConfig.DOCTRINE_PICK_IN_LOBBY, "p2", "off")
+	_seat(c, 0)
+	_seat(c, 2)
+	c.set_adjutant(0, "economy")
 	var run: Run = Run.new(c)
 	var a: ClientSession = run.join(0)
 	var b: ClientSession = run.join(2)
