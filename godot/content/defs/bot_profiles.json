@@ -288,6 +288,108 @@
         "outposts_allowed": true,
         "military": true
       }
+    },
+    {
+     "id": "adjutant_assist",
+     "status": "core",
+     "tags": [
+      "bot_profile"
+     ],
+     "presentation": {},
+     "_doc": "05 s8 profile table: SET_ADJUTANT profile 0; economy + replenish, towers and Outposts per toggles, no military; Normal cadence, 20 commands/min (R0 B.8 A-6); reserves ore 300 / ice 200 (05 s8 production queue row).",
+     "promise": null,
+     "think_period_ticks": 30,
+     "reaction_delay_s": 2,
+     "max_commands_per_min": 20,
+     "max_commands_per_think": 2,
+     "concurrent_squads": 0,
+     "vision": "team",
+     "ghost_memory_s": 30,
+     "rescout_s": 0,
+     "raid_period_s": 0,
+     "siege_period_s": 0,
+     "human_order_lock_s": 60,
+     "ore_reserve": 300,
+     "ice_reserve": 200,
+     "rosters": {},
+     "books": [],
+     "adjutant": {
+      "economy": true,
+      "replenish": true,
+      "defence": true,
+      "expand": true,
+      "towers_allowed": true,
+      "outposts_allowed": true,
+      "military": false
+     }
+    },
+    {
+     "id": "adjutant_caretaker",
+     "status": "core",
+     "tags": [
+      "bot_profile"
+     ],
+     "presentation": {},
+     "_doc": "05 s8 / s9 disconnect fill-in (system only): economy + replenish + defence towers + the DEFENCE-only military manager, no raids, sieges or Outposts.",
+     "promise": null,
+     "think_period_ticks": 30,
+     "reaction_delay_s": 2,
+     "max_commands_per_min": 20,
+     "max_commands_per_think": 2,
+     "concurrent_squads": 0,
+     "vision": "team",
+     "ghost_memory_s": 30,
+     "rescout_s": 0,
+     "raid_period_s": 0,
+     "siege_period_s": 0,
+     "human_order_lock_s": 60,
+     "ore_reserve": 300,
+     "ice_reserve": 200,
+     "rosters": {},
+     "books": [],
+     "adjutant": {
+      "economy": true,
+      "replenish": true,
+      "defence": true,
+      "expand": false,
+      "towers_allowed": true,
+      "outposts_allowed": false,
+      "military": true
+     }
+    },
+    {
+     "id": "adjutant_economy",
+     "status": "core",
+     "tags": [
+      "bot_profile"
+     ],
+     "presentation": {},
+     "_doc": "05 s8 profile 2 (R0 O-6, C3-07): Harvester count, Solar/Refinery power balance, replenishment; no towers, Outposts, other production or military.",
+     "promise": null,
+     "think_period_ticks": 30,
+     "reaction_delay_s": 2,
+     "max_commands_per_min": 20,
+     "max_commands_per_think": 2,
+     "concurrent_squads": 0,
+     "vision": "team",
+     "ghost_memory_s": 30,
+     "rescout_s": 0,
+     "raid_period_s": 0,
+     "siege_period_s": 0,
+     "human_order_lock_s": 60,
+     "ore_reserve": 300,
+     "ice_reserve": 200,
+     "rosters": {},
+     "books": [],
+     "adjutant": {
+      "economy": true,
+      "replenish": true,
+      "defence": false,
+      "expand": false,
+      "towers_allowed": false,
+      "outposts_allowed": false,
+      "military": false
+     }
     }
   ],
   "perception": {

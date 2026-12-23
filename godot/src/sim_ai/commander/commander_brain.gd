@@ -117,7 +117,7 @@ func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink
 		return
 	if not run.done or eco or scripted:
 		_planner.load_view(perc, view)
-		_planner.enemy_hint = _enemy_hint(perc, view, slot, _teams[i])
+		_planner.enemy_hint = enemy_hint(_planner, _sites, perc, view, slot, _teams[i])
 		_planner.sun_dir = economy.sun_at(tick) if economy != null else Vector3.ZERO
 	_fill(perc, view, _teams[i], tick)
 	var cap: int = governor.grant(slot, tier, tick) if governor != null else _p.cmds_per_think[clampi(tier, 0, _p.cmds_per_think.size() - 1)]
@@ -196,29 +196,29 @@ func _fill(perc: Perception, view: SimView, team: int, tick: int) -> void:
 
 # 05 s7.3 `approach:nearest_enemy`: the nearest known enemy structure, else the nearest start slot of another team's
 # player (the lobby is public), else the nearest other start slot of the map.
-func _enemy_hint(perc: Perception, view: SimView, slot: int, team: int) -> Vector3:
-	var home: Vector3 = _sites.slot_dir(slot)
+static func enemy_hint(plan: BuildPlanner, sites: MapSites, perc: Perception, view: SimView, slot: int, team: int) -> Vector3:
+	var home: Vector3 = sites.slot_dir(slot)
 	var best: Vector3 = Vector3.ZERO
 	var best_a: float = INF
-	for i: int in _planner.foe_n:
-		var a: float = home.angle_to(_planner.foe_dir[i])
+	for i: int in plan.foe_n:
+		var a: float = home.angle_to(plan.foe_dir[i])
 		if a < best_a:
 			best_a = a
-			best = _planner.foe_dir[i]
+			best = plan.foe_dir[i]
 	if best != Vector3.ZERO:
 		return best
 	for pass_other: int in 2:
-		for s: int in _sites.slot_count():
-			if s == slot or not _sites.has_slot(s):
+		for s: int in sites.slot_count():
+			if s == slot or not sites.has_slot(s):
 				continue
 			if pass_other == 0:
 				var ps: PlayerStateView = view.player_state(s)
 				if ps.team == team or ps.kind == PlayerTable.KIND_OPEN:
 					continue
-			var a2: float = home.angle_to(_sites.slot_dir(s))
+			var a2: float = home.angle_to(sites.slot_dir(s))
 			if a2 < best_a:
 				best_a = a2
-				best = _sites.slot_dir(s)
+				best = sites.slot_dir(s)
 		if best != Vector3.ZERO:
 			return best
 	return perc.own_pos[0].normalized() * -1.0 if perc.n_own > 0 else Vector3.ZERO

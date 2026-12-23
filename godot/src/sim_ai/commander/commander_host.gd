@@ -29,6 +29,10 @@ var governor: CommandGovernor = null   ## AI-28: the gate every submit passes (C
 var director: ScriptedDirector = null   ## AI-34: set by `ScriptedDirector.think`; runs the script-only steps
 var tier: int = 0                      ## the bound slot's tier (the brain sets it before `bind_think`)
 var st_gated: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])   ## commands the governor held back, by CommandGovernor.Verdict (PASS slot unused)
+var ore_floor: float = 0.0             ## AI-29: Ore / Ice the host never spends below (the Adjutant row's reserves; 0 for bots)
+var ice_floor: float = 0.0
+var idle_only: bool = false            ## AI-29: `order` picks only units with no order head (the owner's standing orders stay)
+var announce: bool = false             ## AI-29: each accepted BUILD / PRODUCE / ORDER raises `CommandSinkBase.adjutant_alert`
 var power_low: float = 0.0             ## AI-25: EconomyParams.power_low / power_stop (CommanderBrain.set_economy); 0: no power rule
 var power_stop: float = 0.0
 
@@ -138,8 +142,8 @@ func bind_think(v: SimView, sink: CommandSink, perc: Perception, slot: int, tick
 	_team = team
 	var sp: Vector3 = v.stockpile(team)
 	var owed: Vector2 = v.team_owed(team)   # AI-52 (R0 B.34 A-169): the sim prices what it has not yet charged; never summed here
-	_ore = sp.x - owed.x
-	_ice = sp.y - owed.y
+	_ore = sp.x - owed.x - ore_floor
+	_ice = sp.y - owed.y - ice_floor
 	_v = v
 	_sink = sink
 	_perc = perc
@@ -261,6 +265,7 @@ func _place(def_id: int, dir: Vector3) -> int:
 	if r.code == CommandResult.Code.ACCEPTED:
 		_deduct(def_id, 1)
 		planner.add_own(def_id, dir, false)
+		_announce(def_id, _ground(dir))
 		return OpeningBook.Out.DONE
 	if r.code != CommandResult.Code.REJECTED_PLACEMENT:
 		return _wait_or_fail(r.code)
@@ -284,6 +289,7 @@ func produce(def_id: int, count: int) -> int:
 	var r: CommandResult = _submit(Command.produce(_slot, factory, def_id, count))
 	if r.code == CommandResult.Code.ACCEPTED:
 		_deduct(def_id, count)
+		_announce(def_id, _v.pos(factory))
 		return OpeningBook.Out.DONE
 	return _wait_or_fail(r.code)
 
@@ -309,12 +315,14 @@ func order(kind: int, classes: PackedInt32Array, tok: SiteToken) -> int:
 	if dir == Vector3.ZERO:
 		return OpeningBook.Out.FAIL if planner.status == BuildPlanner.Status.UNRESOLVED else OpeningBook.Out.WAIT
 	var site: Vector3 = _ground(dir)
-	var id: int = _pick_unit(classes, site)
+	var id: int = ForcePool.nearest(_perc, _v, classes, site, _slot, _tick, _p.lock_s * float(_hz), pick_fuel01, idle_only)
 	if id == 0 or cmds_left <= 0:
 		return OpeningBook.Out.WAIT
 	_one[0] = id
 	_spec.point = site + dir * _p.move_agl_m
 	var r: CommandResult = _submit(Command.order(_slot, _one, _spec))
+	if r.code == CommandResult.Code.ACCEPTED:
+		_announce(site_def, site)
 	return OpeningBook.Out.DONE if r.code == CommandResult.Code.ACCEPTED else _wait_or_fail(r.code)
 
 
@@ -354,6 +362,11 @@ func _submit(cmd: Command) -> CommandResult:
 	return r
 
 
+func _announce(def_id: int, pos: Vector3) -> void:
+	if announce:
+		_sink.adjutant_alert(_team, _slot, def_id, pos)
+
+
 func _wait_or_fail(code: int) -> int:
 	return OpeningBook.Out.FAIL if code == CommandResult.Code.REJECTED_MALFORMED else OpeningBook.Out.WAIT
 
@@ -371,30 +384,3 @@ func _factory_for(unit_def: int) -> int:
 		if _perc.own_def[i] == f and (_v.flags(_perc.own_id[i]) & EntityStore.F_BUILDING) == 0:
 			return _perc.own_id[i]
 	return 0
-
-
-# The own unit of `classes` nearest to `site` that is free: not POSSESSED, not under a human's order inside the lock. An
-# undocked unit is preferred (a docked one waits for SERVICED, 05 s6 DOCKED row); a docked one only when none else exists.
-func _pick_unit(classes: PackedInt32Array, site: Vector3) -> int:
-	var best: int = 0
-	var best_d: float = INF
-	var dock: int = 0
-	var dock_d: float = INF
-	for i: int in _perc.n_own:
-		var id: int = _perc.own_id[i]
-		if not classes.has(_perc.own_def[i]) or _v.owner(id) != _slot or _v.possessor(id) != -1:
-			continue
-		var h: OrderSpec = _v.order_head(id)
-		if h != null and h.issuer != -1 and h.issuer != _slot and float(_tick - h.issue_tick) < _p.lock_s * float(_hz):
-			continue
-		var d: float = _perc.own_pos[i].distance_squared_to(site)
-		if (_v.flags(id) & EntityStore.F_DOCKED) == 0 and _v.fuel01(id) < pick_fuel01:
-			continue
-		if (_v.flags(id) & EntityStore.F_DOCKED) != 0:
-			if d < dock_d:
-				dock_d = d
-				dock = id
-		elif d < best_d:
-			best_d = d
-			best = id
-	return best if best != 0 else dock

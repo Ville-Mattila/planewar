@@ -21,7 +21,7 @@ func complete_head(id: int) -> bool;  func fail_head(id: int, reason: int) -> bo
 func submit(cmd: Command) -> CommandResult         # via SimSink: validated, rate-limited, applied in step 1 of the next tick
 func drive(id: int, input: PilotInput) -> bool     # false if POSSESSED or dead (S11), slot untouched
 func end_overlay(id: int) -> void                  # TA-59: AiDriver calls it when an overlay ends; clears the replicated overlay byte
-func set_ai_tag(id: int, tag: int) -> void         # replicated ai_tag u8 (05 s6.1); read back as SimView.ai_tag
+func adjutant_alert(team: int, player: int, def_id: int, pos: Vector3) -> void;  func set_ai_tag(id: int, tag: int) -> void   # alert: AI-29 forward; tag: replicated ai_tag u8 (05 s6.1); read back as SimView.ai_tag
 func pathing() -> Pathing                          # inner's Pathing; null when unbound
 var submits: int; var drives: int; var drives_refused: int; var tags: int   # counters for AiDriver.stats()
 class_name AiState extends RefCounted              # AI-04: SoA by entity slot (05 s4.3) + scheduling arrays cls/eid/stagger/last_wake/wake_pending
@@ -80,7 +80,7 @@ func set_bot_script(slot: int, script_id: StringName) -> bool;  func think_perio
 func register(id: int, cls: int) -> bool;  func unregister(id: int) -> bool;  func wake(id: int, tick: int) -> bool;  func on_event(ev: SimEvent) -> void          # SPAWN registers by def class (AI-37, A-71); HIT wakes; DEATH unregisters and wakes hunters; BOMB_IMPACT -> on_impact (AI-18)
 func set_class_table(table: PackedByteArray) -> void                         # AI-37: def id -> class byte (AiClassTable); empty: SPAWN registers nothing
 func schedule_bot(slot: int, tier: int) -> void;  func unschedule_bot(slot: int) -> void;  func bot_due(slot: int, tier: int, tick: int) -> bool
-func add_bot(slot: int, profile_id: StringName) -> void   # AI-28 (R0 A-181): easy / normal / hard / brutal -> schedule_bot; an unknown or `adjutant_*` id or a bad slot: Log.error, no change (AI-29 adds Adjutants)
+func add_bot(slot: int, profile_id: StringName) -> void;  func set_adjutant_runner(a: Adjutant) -> void;  func adjutant() -> Adjutant;  func set_adjutant(slot: int, profile_id: StringName, enabled: bool, toggles: int) -> void   # AI-28 (R0 A-181): easy / normal / hard / brutal -> schedule_bot; an unknown or `adjutant_*` id or a bad slot: Log.error, no change; AI-29: sim_ai/adjutant/MODULE.md; its state is a last, optional section of `serialize`
 func bind_profiles(c: ContentSet) -> void;  func bot_brain() -> AiBrain   # AI-28: the tier ids add_bot resolves (AiSession.make binds them); the Commander brain, read-only (MatchSun.economy_of)
 func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void;  func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> void
 func stats() -> Dictionary;  func reset_stats() -> void;  func set_overlay_params(cls: int, p: OverlayParams) -> void;  func set_terrain(t: Terrain) -> void   # stats: + "overlay_ticks" (AI-08); per-class overlays; the map's Terrain (default flat datum)
@@ -156,7 +156,7 @@ static func tag_name(tag: int) -> StringName;  static func unit_state(st: AiStat
 class_name Overlays extends RefCounted             # AI-08: 05 s2.4 overlays executed in step 3, static
 const NONE: int; const SAFETY: int; const RECOVER_CEILING: int   # = ControlMachine.Overlay ordinals
 static func enter(id: int, v: SimView, st: AiState, p: OverlayParams, tick: int) -> void   # release edge: RECOVER_CEILING at >= ceiling_hard_m, else SAFETY
-static func clear(st: AiState, s: int) -> void
+static func clear(st: AiState, s: int) -> void;  static func scan(ids: PackedInt32Array, view: SimView, state: AiState, op: OverlayParams, tick: int, p: int, out: PackedInt32Array) -> int
 static func run(id: int, v: SimView, st: AiState, p: OverlayParams, terrain: Terrain, sink: CommandSink, tick: int, probe: ProbeResult, out: PilotInput) -> bool   # true: ended
 static func run_safety(id: int, v: SimView, st: AiState, p: OverlayParams, terrain: Terrain, sink: CommandSink, tick: int, probe: ProbeResult, out: PilotInput) -> bool
 static func run_recover_ceiling(id: int, v: SimView, st: AiState, p: OverlayParams, terrain: Terrain, sink: CommandSink, probe: ProbeResult, out: PilotInput) -> bool

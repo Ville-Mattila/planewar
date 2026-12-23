@@ -102,13 +102,25 @@ func think(slot: int, team: int, tier: int, tick: int, v: SimView, perc: Percept
 	var home: Vector3 = _home(slot, perc)
 	if handed_over and tick >= _next_defence[slot]:
 		_next_defence[slot] = tick + prm.defence_ticks
-		_defend(slot, v, perc, tmap, host)
+		var _g: int = _defend(slot, v, perc, tmap, host)
 	if live < prm.squads_of(tier) and host.cmds_left > 0 and (tick >= _next_raid[slot] or _req_def[slot] != NO_REQUEST):
 		_next_raid[slot] = tick + prm.raid_every(tier)
 		_launch(slot, team, tier, tick, v, perc, tmap, home, handed_over)
 	if handed_over and tick >= _next_muster[slot]:
 		_next_muster[slot] = tick + prm.muster_ticks
 		_muster(slot, team, v, host)
+
+
+## AI-29 (05 s9 caretaker): the defence response only, every `defence_period_s`: no squads, raids, sieges or muster.
+## Orders only fighters with no order head or a GUARD this slot gave at or after tick `since` (the owner's standing
+## orders stay). The GUARDed entity when a command went out, else 0.
+func defend_only(slot: int, tick: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, since: int) -> int:
+	if tick < _next_defence[slot]:
+		return 0
+	_next_defence[slot] = tick + prm.defence_ticks
+	_collect(slot)
+	pool.load(perc, v, slot, tick, _busy, _lock_ticks)
+	return _defend(slot, v, perc, tmap, host, since)
 
 
 # One launch turn (the raid cadence): a due siege (MatchArc EXPAND on, `siege_period_s` since the last one, none
@@ -208,12 +220,12 @@ func _home(slot: int, perc: Perception) -> Vector3:
 # 05 s7.6 defence response: the hottest own structure (its cell's pressure / own defence above `defence_ratio`; ties:
 # the more valuable) is GUARDed by the free gun ships within `defence_radius_m` of it (one command; ships already
 # guarding it are left alone). A cell under pressure without a structure (a Harvester line) draws no GUARD.
-func _defend(slot: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost) -> void:
+func _defend(slot: int, v: SimView, perc: Perception, tmap: ThreatMap, host: CommanderHost, since: int = -1) -> int:
 	if host.cmds_left <= 0:
-		return
+		return 0
 	var gi: int = _hottest_structure(perc, tmap)
 	if gi < 0:
-		return
+		return 0
 	var guard: int = perc.own_id[gi]
 	var at: Vector3 = perc.own_pos[gi]
 	var r2: float = prm.defence_radius_m * prm.defence_radius_m
@@ -222,16 +234,20 @@ func _defend(slot: int, v: SimView, perc: Perception, tmap: ThreatMap, host: Com
 		if (prm.cls[pool.def[k]] & MilitaryParams.CLS_FIGHTER) == 0 or pool.pos[k].distance_squared_to(at) > r2:
 			continue
 		var h: OrderSpec = v.order_head(pool.id[k])
+		if since >= 0 and h != null and not (h.kind == OrderSpec.Kind.GUARD and h.issuer == slot and h.issue_tick >= since):
+			continue
 		if (h == null or h.kind != OrderSpec.Kind.GUARD or h.target != guard) and _ids.size() < Squad.MAX_MEMBERS:
 			var _a: bool = _ids.push_back(pool.id[k])
 	if _ids.is_empty():
-		return
+		return 0
 	_spec.kind = OrderSpec.Kind.GUARD
 	_spec.target = guard
 	_spec.point = Vector3.ZERO
 	_spec.flags = 0
-	if host.submit(Command.order(slot, _ids, _spec)).code == CommandResult.Code.ACCEPTED:
-		st_guards[slot] += 1
+	if host.submit(Command.order(slot, _ids, _spec)).code != CommandResult.Code.ACCEPTED:
+		return 0
+	st_guards[slot] += 1
+	return guard
 
 
 # The own-asset index of the structure whose cell has the highest pressure / own defence above `defence_ratio` (ties:

@@ -196,3 +196,35 @@ static func _heading(vel: Vector3, fwd: Vector3, up: Vector3) -> Vector3:
 	if h.length_squared() < 1e-6:
 		h = Sphere.tangent_frame(up).x
 	return h.normalized()
+
+
+## AI-08 release edge. The control state is read every tick for entities marked OV_POSSESSED or in an overlay, and on
+## the entity's think phase `(tick + stagger) % p == 0` otherwise (1/p of the roster per tick): a possession is noticed
+## within p ticks or at once through `on_event(POSSESSED)` (drops a running overlay); the first tick a marked live
+## entity is not POSSESSED starts the overlay (OV_SVC_PAUSED does not wake the scan). Writes the entities now in an overlay to `out` (grown as needed) and
+## returns their count. AI-29 moved it here from `AiDriver` (D7).
+static func scan(ids: PackedInt32Array, view: SimView, state: AiState, op: OverlayParams, tick: int, p: int, out: PackedInt32Array) -> int:
+	var n: int = 0
+	var flags: PackedByteArray = state.ov_flags
+	var ov: PackedByteArray = state.overlay
+	var stag: PackedInt32Array = state.stagger
+	for id: int in ids:
+		var s: int = EntityId.slot(id)
+		var f: int = flags[s]
+		if (f & ~AiState.OV_SVC_PAUSED) == 0 and ov[s] == 0 and (tick + stag[s]) % p != 0:
+			continue
+		if view.control_state(id) == ControlMachine.State.POSSESSED:
+			if state.overlay[s] != NONE:
+				clear(state, s)
+			state.ov_flags[s] = state.ov_flags[s] | AiState.OV_POSSESSED
+			continue
+		if (f & AiState.OV_POSSESSED) != 0:
+			state.ov_flags[s] = f & ~AiState.OV_POSSESSED
+			if view.alive(id):
+				enter(id, view, state, op, tick)
+		if state.overlay[s] != NONE and view.alive(id):
+			if out.size() <= n:
+				var _e: int = out.resize(n + 1)
+			out[n] = id
+			n += 1
+	return n

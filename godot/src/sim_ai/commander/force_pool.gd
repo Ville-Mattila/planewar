@@ -132,3 +132,33 @@ func pick(at: Vector3, dist_m: float, mask: int, only: int, need: float, min_n: 
 func def_of(oid: int) -> int:
 	var k: int = id.find(oid)
 	return def[k] if k >= 0 and k < n else -1
+
+
+## AI-29 (moved from `CommanderHost`, D7; `idle_only`: no order head at all): the own unit of `classes` nearest to `site` that is free: not POSSESSED, not under a human's order inside the lock. An
+## undocked unit is preferred (a docked one waits for SERVICED, 05 s6 DOCKED row); a docked one only when none else exists.
+static func nearest(perc: Perception, v: SimView, classes: PackedInt32Array, site: Vector3, slot: int, tick: int,
+		lock_ticks: float, min_fuel01: float, idle_only: bool) -> int:
+	var best: int = 0
+	var best_d: float = INF
+	var dock: int = 0
+	var dock_d: float = INF
+	for i: int in perc.n_own:
+		var oid: int = perc.own_id[i]
+		if not classes.has(perc.own_def[i]) or v.owner(oid) != slot or v.possessor(oid) != -1:
+			continue
+		var h: OrderSpec = v.order_head(oid)
+		if h != null and idle_only:
+			continue
+		if h != null and h.issuer != -1 and h.issuer != slot and float(tick - h.issue_tick) < lock_ticks:
+			continue
+		var d: float = perc.own_pos[i].distance_squared_to(site)
+		if (v.flags(oid) & EntityStore.F_DOCKED) == 0 and v.fuel01(oid) < min_fuel01:
+			continue
+		if (v.flags(oid) & EntityStore.F_DOCKED) != 0:
+			if d < dock_d:
+				dock_d = d
+				dock = oid
+		elif d < best_d:
+			best_d = d
+			best = oid
+	return best if best != 0 else dock
