@@ -7,6 +7,7 @@ class_name ReconnectFlow extends RefCounted
 
 const NO_SLOT: int = -1
 const NO_STATUS: int = -1                  ## no human has been seated in the slot
+const NO_HOOK: int = -2                    ## the caretaker was not asked for at once
 const ECONOMY_PROFILE: int = 2             ## SET_ADJUTANT.profile `adjutant_economy` (sim/MODULE.md, 04 V-ADJ)
 const PROFILE_IDS: Array[StringName] = [&"adjutant_assist", &"adjutant_caretaker", &"adjutant_economy"]
 const CARETAKER_ID: StringName = &"adjutant_caretaker"
@@ -23,7 +24,7 @@ var _secrets: Array[PackedByteArray] = []
 var _ban_until: PackedInt64Array = PackedInt64Array()
 var _sent_status: PackedInt32Array = PackedInt32Array()
 var _sent_flags: PackedInt32Array = PackedInt32Array()
-var _adjutant_hooked: PackedByteArray = PackedByteArray()   # 1: the caretaker was asked for at once
+var _adjutant_prior: PackedInt32Array = PackedInt32Array()   # NO_HOOK, or the profile before the caretaker (-1 none)
 var _crypto: Crypto = Crypto.new()
 
 
@@ -32,10 +33,11 @@ func _init(content: ContentSet, ai: AiDriver) -> void:
 	grace_ticks = mini(roundi(content.match_rules.reconnect_grace_s * float(content.rules.tick_hz)), 0xFFFF)
 	var n: int = ServerSession.SLOTS
 	var e: int = status.resize(n) | grace_until.resize(n) | _ids.resize(n) | _ban_until.resize(n)
-	e |= _sent_status.resize(n) | _sent_flags.resize(n) | _adjutant_hooked.resize(n)
+	e |= _sent_status.resize(n) | _sent_flags.resize(n) | _adjutant_prior.resize(n)
 	assert(e == OK)
 	status.fill(NO_STATUS)
 	_sent_status.fill(NO_STATUS)
+	_adjutant_prior.fill(NO_HOOK)
 	for _k: int in n:
 		_secrets.append(PackedByteArray())
 	on_takeover = _caretaker
@@ -97,8 +99,7 @@ func joined(s: ServerSession, p: ServerPeer) -> void:
 			or was == Protocol.PlayerStatus.BOT_TAKEOVER or was == Protocol.PlayerStatus.LEFT
 	status[slot] = Protocol.PlayerStatus.RECONNECTED if back else Protocol.PlayerStatus.CONNECTED
 	grace_until[slot] = 0
-	if _adjutant_hooked[slot] != 0:
-		_adjutant_hooked[slot] = 0
+	if _adjutant_prior[slot] != NO_HOOK:
 		_restore_adjutant(s, slot)
 
 
@@ -172,19 +173,19 @@ func _take_over(slot: int, at_once: bool) -> void:
 		on_takeover.call(slot, at_once)
 
 
-## The default hook: a quitter's caretaker starts now (the grace one starts itself, 05 s9). Needs AI-29's runner.
+## The default hook: a quitter's caretaker starts now (the grace one starts itself, 05 s9). No runner: nothing to do.
 func _caretaker(slot: int, at_once: bool) -> void:
-	if at_once and _has_adjutant():
-		_adjutant_hooked[slot] = 1
-		_ai.call(&"set_adjutant", slot, CARETAKER_ID, true, 0)
+	var adj: Adjutant = _ai.adjutant()
+	if at_once and adj != null:
+		_adjutant_prior[slot] = adj.profile_of(slot)
+		_ai.set_adjutant(slot, CARETAKER_ID, true, 0)
 
 
+# The returning player gets the profile the slot ran before the caretaker was asked for (a system-set one included).
 func _restore_adjutant(s: ServerSession, slot: int) -> void:
 	var ps: PlayerStateView = s.world().view().player_state(slot)
-	var profile: int = ps.adjutant_profile if ps != null and not ps.unknown else -1
-	var on: bool = profile >= 0 and profile < PROFILE_IDS.size()
-	_ai.call(&"set_adjutant", slot, PROFILE_IDS[profile] if on else CARETAKER_ID, on, ps.adjutant_toggles if on else 0)
-
-
-func _has_adjutant() -> bool:
-	return _ai.has_method(&"adjutant") and _ai.call(&"adjutant") != null
+	var prior: int = _adjutant_prior[slot]
+	var on: bool = prior >= 0 and prior < PROFILE_IDS.size()
+	var toggles: int = ps.adjutant_toggles if on and ps != null and not ps.unknown and ps.adjutant_profile == prior else 0
+	_ai.set_adjutant(slot, PROFILE_IDS[prior] if on else CARETAKER_ID, on, toggles)
+	_adjutant_prior[slot] = NO_HOOK

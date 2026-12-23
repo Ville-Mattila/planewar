@@ -281,3 +281,38 @@ func test_the_client_gives_up_after_the_window() -> void:
 	assert_int(cs.state).is_equal(ClientSession.State.RECONNECTING)
 	r.step(90)
 	assert_int(cs.state).is_equal(ClientSession.State.ENDED)
+
+
+func test_leave_quit_starts_the_adjutant_caretaker_at_once_and_the_return_stops_it() -> void:
+	var hook: Ai29Kit.Hook = Ai29Kit.Hook.new()
+	var w: SimWorld = Ai29Kit.world(hook)
+	var rig: ServerRig = ServerRig.new(w, Ai29Kit.content(), hook.driver)
+	var a: ClientSession = rig.add_client(0, 0)
+	var _b: ClientSession = rig.add_client(2, 1)
+	assert_int(rig.join_all(300)).is_less(300)
+	var adj: Adjutant = hook.driver.adjutant()
+	a.leave(Protocol.LeaveReason.QUIT)
+	rig.step(10)
+	rig.frozen[0] = 1
+	assert_bool(adj.caretaker(0)).is_true()            # no 120 s grace for a quitter
+	assert_bool(adj.caretaker(2)).is_false()
+	var back: ClientSession = rig.add_client(0, 0, false)
+	for _i: int in 300:
+		if back.state != ClientSession.State.PLAYING:
+			rig.step()
+	assert_int(back.state).is_equal(ClientSession.State.PLAYING)
+	rig.step(PlayerTable.SLOTS + 2)
+	assert_bool(adj.caretaker(0)).is_false()
+	assert_int(adj.profile_of(0)).is_equal(-1)         # the profile it ran before
+
+
+func test_a_dropped_link_keeps_the_adjutant_waiting_for_the_grace() -> void:
+	var hook: Ai29Kit.Hook = Ai29Kit.Hook.new()
+	var w: SimWorld = Ai29Kit.world(hook)
+	var rig: ServerRig = ServerRig.new(w, Ai29Kit.content(), hook.driver)
+	var a: ClientSession = rig.add_client(0, 0)
+	assert_int(rig.join_all(300)).is_less(300)
+	a.leave(Protocol.LeaveReason.TO_MENU)
+	rig.step(60)
+	assert_int(rig.session.reconnect.status[0]).is_equal(Protocol.PlayerStatus.DISCONNECTED_GRACE)
+	assert_bool(hook.driver.adjutant().caretaker(0)).is_false()

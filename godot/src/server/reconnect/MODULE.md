@@ -18,7 +18,7 @@ near its 300-line cap, so these classes have their own file. The client half is 
 
 ```gdscript
 class_name ReconnectFlow extends RefCounted           # server/reconnect/reconnect_flow.gd: `ServerSession.reconnect`
-const NO_SLOT: int; const NO_STATUS: int; const ECONOMY_PROFILE: int   # -1, -1, 2
+const NO_SLOT: int; const NO_STATUS: int; const NO_HOOK: int; const ECONOMY_PROFILE: int   # -1, -1, -2, 2
 const PROFILE_IDS: Array[StringName]; const CARETAKER_ID: StringName
 var on_takeover: Callable                              # (slot: int, at_once: bool); default: the caretaker when at_once
 var grace_ticks: int; var status: PackedInt32Array; var grace_until: PackedInt32Array; var statuses_sent: int
@@ -70,6 +70,6 @@ func send(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Array, full:
 
 ## Open items
 
-- needs AI-29: the default `on_takeover` calls `AiDriver.set_adjutant(slot, adjutant_caretaker)` only when the driver has
-  an Adjutant runner; until it merges, a quitter's caretaker starts only after the grace.
+- The default `on_takeover` calls `AiDriver.set_adjutant(slot, adjutant_caretaker)` when the driver has an Adjutant
+  runner (AI-29); the returning player gets the profile the slot ran before.
 - A WELCOME lost with its connection leaves the client with a used secret (single-use, 04 s5.7): it needs a new token.
