@@ -8,6 +8,7 @@ class_name MatchController extends Node
 ## (router mode, assist context, render pose). `AssistContext` is refilled after every tick, so the next sample sees it.
 ## Pause stops the accumulator and puts the router in MENU; save / load are `SimWorld.serialize` in a `MatchSave`.
 ## `UX-54` / `UX-60` / `UX-65` read `view()`, `terrain()`, `events()`, `possessed_id`, `render_pose(alpha())`.
+## The online source (APP-02) is the subclass `OnlineMatchController`: the same calls over a `ClientSession`.
 
 signal ticked(tick: int)
 signal possession_changed(id: int)
@@ -147,6 +148,16 @@ func events() -> Array[SimEvent]:
 	return _session.last_events
 
 
+## The offline bots' driver (`MatchView` tells it the sun); null on a source without one (APP-02).
+func ai() -> AiDriver:
+	return _session.ai() if _session != null else null
+
+
+## True when a foreign entity that left the viewer's visible set died (else it only went out of vision).
+func removed_is_death(id: int) -> bool:
+	return not view().alive(id)
+
+
 func local_slot() -> int:
 	return setup.local_slot
 
@@ -229,7 +240,11 @@ func _deliver_pilot() -> void:
 
 ## Possession table of the session -> router mode, assist context, render pose; then this tick's context and pose.
 func _follow_possession() -> void:
-	var id: int = _session.possessed_of(setup.local_slot)
+	_follow(_session.possessed_of(setup.local_slot))
+
+
+## The same for any source: `id` is the local slot's possessed entity, 0 = none.
+func _follow(id: int) -> void:
 	var v: SimView = view()
 	if id != possessed_id:
 		possessed_id = id
@@ -239,9 +254,14 @@ func _follow_possession() -> void:
 		render.reset()
 		_apply_mode()
 		possession_changed.emit(id)
-	assists.fill(possessed_id, setup.local_slot, v, terrain())
+	assists.fill(possessed_id, setup.local_slot, v, terrain(), _predicted_state())
 	if possessed_id != 0 and v.alive(possessed_id):
 		render.push(v.pos(possessed_id), v.basis(possessed_id))
+
+
+## The possessed ship's predicted state for the assist context; null = the view's (APP-02's online source overrides).
+func _predicted_state() -> ShipState:
+	return null
 
 
 ## UX-62: the nose trim of the possessed ship (`theta_trim_overrides_deg` by ship id, else the default), on every possess.
@@ -267,7 +287,7 @@ func _apply_mode() -> void:
 
 
 func _on_intent(kind: StringName, payload: Dictionary) -> void:
-	if _session == null:
+	if not is_running():
 		return
 	if kind == Intents.POSSESS and payload.has(Intents.K_ENTITY):
 		var target: int = payload.get(Intents.K_ENTITY, 0)
@@ -353,7 +373,7 @@ func attach_hud(root: HudRoot) -> ChaseHudHost:
 
 
 func _sync_hud(id: int) -> void:
-	if hud_host == null or _session == null:
+	if hud_host == null or not is_running():
 		return
 	hud_host.view = view()
 	hud_host.local_player = setup.local_slot

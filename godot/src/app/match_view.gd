@@ -355,6 +355,6 @@ func _exit_tree() -> void:
 func _adopt_world() -> void:
 	_world = controller.world()
 	_rules = MatchWorldBuilder.rules_for(controller.setup, content)
-	var _told: bool = MatchSun.tell_bots(controller.session().ai(), _rules)
+	var _told: bool = MatchSun.tell_bots(controller.ai(), _rules)
 	_fire_pressed = false
 	_fire_was_down = false

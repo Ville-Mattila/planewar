@@ -39,7 +39,7 @@ func _queue_one(mc: MatchController, content: ContentSet, e: Dictionary) -> void
 	var count: int = int(str(e.get("count", 1)))
 	var factory_def: int = content.entity_index[factory]
 	var unit_def: int = content.entity_index[unit]
-	var fid: int = DevMatchPick.own_structure(mc.view(), mc.local_slot(), factory_def)
+	var fid: int = MatchQueries.own_structure(mc.view(), mc.local_slot(), factory_def)
 	if fid == 0:
 		var _b: bool = rejected.append("%s: no %s" % [unit, factory])
 		return
