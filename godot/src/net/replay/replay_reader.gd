@@ -250,7 +250,7 @@ func _parse_chat(b: PackedByteArray) -> bool:
 	if b.size() < 12:
 		return false
 	var n: int = b.decode_u16(10)
-	if 12 + n != b.size():
+	if 12 + n != b.size() or not SessionCodec.utf8_ok(b, 12, b.size()):
 		return false
 	var _a: bool = chat_id.push_back(b.decode_s64(0))
 	var _b: bool = chat_sender.push_back(b[8])
