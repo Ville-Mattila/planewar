@@ -138,6 +138,7 @@ static func encode_match_state(phase: int, tick: int, countdown_ticks: int, load
 static func encode_refuse(reason: int, server_version: int, text: String) -> PackedByteArray;  static func decode_refuse(b: PackedByteArray, out: PackedInt64Array) -> bool
 static func decode_match_end_head(b: PackedByteArray, out: PackedInt64Array) -> bool
 static func encode_welcome(w: WelcomeInfo) -> PackedByteArray;  static func decode_welcome(b: PackedByteArray, out: WelcomeInfo) -> bool;  static func utf8_ok(b: PackedByteArray, from: int, to: int) -> bool
+static func utf8_clip(text: String, max_bytes: int) -> PackedByteArray   # NET-23: cut at a character boundary; every wire-text encoder
 ```
 
 ## Wire layout

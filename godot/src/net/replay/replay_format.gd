@@ -22,12 +22,12 @@ enum FrameType { KEYFRAME = 1, DELTA = 2, EVENTS = 3, CHAT = 4, INPUT_SUMMARY = 
 enum Status { OK, RECOVERED, BAD_MAGIC, UNSUPPORTED_VERSION, CORRUPT, IO_ERROR }       # RECOVERED = truncated, frames salvaged
 
 
-## Reads a str8 (u8 length, UTF-8) at `at`; returns the end offset or -1; text in out[0].
+## Reads a str8 (u8 length, UTF-8) at `at`; returns the end offset or -1 (short, not UTF-8); text in out[0].
 static func read_str8(buf: PackedByteArray, at: int, out: PackedStringArray) -> int:
 	if at < 0 or at >= buf.size():
 		return -1
 	var n: int = buf[at]
-	if at + 1 + n > buf.size():
+	if at + 1 + n > buf.size() or not SessionCodec.utf8_ok(buf, at + 1, at + 1 + n):
 		return -1
 	out[0] = buf.slice(at + 1, at + 1 + n).get_string_from_utf8()
 	return at + 1 + n
@@ -49,7 +49,8 @@ static func gzip(raw: PackedByteArray) -> PackedByteArray:
 	return out
 
 
-## Inflates a gzip stream; a truncated stream yields every byte that could be decoded; `ok[0]` is 0 when the inflater reported an error.
+## Inflates a gzip stream; a truncated stream yields every byte that could be decoded; `ok[0]` is 0 when the inflater reported
+## an error or stopped consuming input (trailing bytes).
 static func gunzip(data: PackedByteArray, ok: PackedByteArray) -> PackedByteArray:
 	var out: PackedByteArray = PackedByteArray()
 	ok[0] = 0
@@ -67,7 +68,11 @@ static func gunzip(data: PackedByteArray, ok: PackedByteArray) -> PackedByteArra
 			ok[0] = 0
 			break
 		at += sent
-		out.append_array(drain(gz))
+		var got: PackedByteArray = drain(gz)
+		out.append_array(got)
+		if sent <= 0 and got.is_empty():                 # bytes behind the end of the stream: nothing consumes them
+			ok[0] = 0
+			break
 	out.append_array(drain(gz))
 	return out
 

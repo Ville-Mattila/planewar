@@ -291,7 +291,8 @@ func service_state(id: int) -> int:
 func barrel_elevation(id: int) -> float:
 	var i: int = index_of(id)
 	var f: BaselineFrame = pose.frame()
-	return defs.barrel_rad(roster.def_of(i), f.barrel[i]) if i >= 0 and f != null and defs.barrel_def[roster.def_of(i)] != 0 else 0.0
+	var d: int = roster.def_of(i) if i >= 0 else -1
+	return defs.barrel_rad(d, f.barrel[i]) if f != null and defs.valid(d) and defs.barrel_def[d] != 0 else 0.0
 
 
 ## NET-66: a dome def's charge / cap (0..1) from its tier-A byte (within 1 / 255 of the sim); 0.0 when flags bit 6 ("shield up",

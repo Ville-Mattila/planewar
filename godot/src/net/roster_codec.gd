@@ -25,7 +25,7 @@ static func encode_meta(roster: Roster, slots: PackedInt32Array, out: Array[Pack
 	for slot: int in slots:
 		if not roster.has(slot):
 			continue
-		var tag: PackedByteArray = roster.tag_of(slot).to_utf8_buffer().slice(0, TAG_MAX_BYTES)
+		var tag: PackedByteArray = SessionCodec.utf8_clip(roster.tag_of(slot), TAG_MAX_BYTES)
 		var need: int = META_FIXED_BYTES + tag.size()
 		if n > 0 and (n >= COUNT_MAX or buf.size() + need > Protocol.MAX_UNRELIABLE_BYTES):
 			buf[1] = n
@@ -57,7 +57,8 @@ static func _append_meta(buf: PackedByteArray, roster: Roster, slot: int, tag: P
 
 
 ## Validates `bytes` then adds every entry to `roster`, appending the roster indices to `out_slots`. Returns the entry
-## count, or -1 (nothing applied) for a wrong id, truncation, trailing bytes, a slot no roster holds or a tag > 16 B.
+## count, or -1 (nothing applied) for a wrong id, truncation, trailing bytes, a slot no roster holds or a tag
+## that is over 16 B or not UTF-8.
 static func decode_meta(bytes: PackedByteArray, roster: Roster, out_slots: PackedInt32Array) -> int:
 	if bytes.size() < META_HEADER_BYTES or bytes[0] != Protocol.ENTITY_META or bytes.size() > Protocol.MAX_UNRELIABLE_BYTES:
 		return -1
@@ -67,7 +68,8 @@ static func decode_meta(bytes: PackedByteArray, roster: Roster, out_slots: Packe
 		if at + META_FIXED_BYTES > bytes.size() or Roster.index_of_slot(bytes.decode_u16(at)) < 0:
 			return -1
 		var tlen: int = bytes[at + 8]
-		if tlen > TAG_MAX_BYTES or at + META_FIXED_BYTES + tlen > bytes.size():
+		if tlen > TAG_MAX_BYTES or at + META_FIXED_BYTES + tlen > bytes.size() \
+				or not SessionCodec.utf8_ok(bytes, at + META_FIXED_BYTES, at + META_FIXED_BYTES + tlen):
 			return -1
 		at += META_FIXED_BYTES + tlen
 	if at != bytes.size():
