@@ -21,6 +21,8 @@ var chat_burst: float = 5.0
 var ping_per_s: float = 1.0            ## QUICK_PING, 04 s11.4
 var ping_burst: float = 3.0
 var keyframe_interval_ms: int = 5000   ## REQUEST_KEYFRAME: 1 per 5 s
+var pick_per_s: float = 2.0            ## DOCTRINE_PICK, 04 s2.3 (<= 2/s)
+var pick_burst: float = 4.0            ## a hover, a second hover and the lock in one breath
 var strike_limit: int = 20             ## 04 s11.3: 20 strikes per window -> KICK
 var strike_window_ms: int = 60000
 var kick_ban_ms: int = 60000           ## REFUSE(RATE_LIMIT) on reconnect, enforced by ServerSession (NET-15)

@@ -69,6 +69,19 @@ func test_no_winner_and_a_damaged_message_is_rejected_untouched() -> void:
 		assert_array(untouched.players).is_empty()
 
 
+func test_every_truncation_is_rejected_and_an_empty_tail_is_a_whole_message() -> void:
+	var good: PackedByteArray = _bytes(_result())
+	for n: int in good.size():
+		assert_bool(MatchEndCodec.decode(good.slice(0, n), MatchEndInfo.new())).override_failure_message(str(n)).is_false()
+	var empty: MatchResult = MatchResult.new()
+	empty.winner_team = -1
+	var out: MatchEndInfo = MatchEndInfo.new()
+	var bare: PackedByteArray = MatchEndMsg.encode(empty, Protocol.MatchEndReason.ABANDONED, 0, PackedByteArray())
+	assert_bool(MatchEndCodec.decode(bare, out)).is_true()
+	assert_array(Array(out.structure_value)).is_empty()
+	assert_array(out.players).is_empty()
+
+
 func test_the_session_publishes_the_result_and_command_results() -> void:
 	var cs: ClientSession = ClientSession.new(LocalTransport.new_server(LocalClock.new()).connect_client(), 0)
 	cs.receive(Protocol.CH_CONTROL, _bytes(_result()))

@@ -32,6 +32,7 @@ var command_per_s: float; var command_burst: float    # 10, 30 (rules.json)
 var chat_per_s: float; var chat_burst: float; var ping_per_s: float; var ping_burst: float   # 2, 5, 1, 3
 var keyframe_interval_ms: int; var strike_limit: int; var strike_window_ms: int; var kick_ban_ms: int   # 5000, 20, 60000, 60000
 var input_queue_max: int; var control_queue_max: int  # 16, 32
+var pick_per_s: float; var pick_burst: float          # DOCTRINE_PICK: 2, 4 (NET-46)
 static func channel_cap(channel: int) -> int
 static func from_defs(rules: RulesDef, match_rules: MatchRulesDef) -> LinkLimits
 
@@ -93,6 +94,7 @@ var refused: int; var commands_applied: int; var commands_rejected: int
 var seat_slot: PackedInt32Array; var seat_team: PackedInt32Array; var seat_key: PackedInt32Array; var bot_slot: PackedInt32Array; var bot_tier: PackedInt32Array
 var handoff: HandoffFlow; var possessed: PackedInt32Array; var epoch: PackedInt32Array   # handoff/MODULE.md; per slot: possessed EntityId (0 none), possession epoch u16
 var slot_name: PackedStringArray                     # per slot: WELCOME players[].name of a human
+var lobby: LobbyPhase;  func doctrine_index(slot: int) -> int   # NET-46: match/MODULE.md; WELCOME doctrine, hidden before LOADING
 func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null) -> void   # set_ai_hook(driver) once
 func world() -> SimWorld;  func ai() -> AiDriver;  func peers() -> Array[ServerPeer];  func peer_of_slot(slot: int) -> ServerPeer
 func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now_ms() -> int;  func match_slots() -> PackedInt32Array

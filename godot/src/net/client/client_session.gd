@@ -28,6 +28,7 @@ var keyframes: KeyframeCodec = KeyframeCodec.new()
 var refuse_reason: int = -1
 var end_reason: int = -1
 var events: Array[WireEvent] = []           ## decoded this tick (cleared at the start of tick())
+var lobby: ClientLobby = ClientLobby.new()  ## the doctrine pick (NET-46)
 var command_results: Array[Vector3i] = []   ## this tick's COMMAND_RESULTs: (seq, Protocol.ResultCode, detail)
 var match_result: MatchEndInfo = null       ## MATCH_END: winner, reason, rows (null until then)
 var pilot_input: PilotInput = null          ## the latest local input (Prediction, NET-18)
@@ -123,14 +124,25 @@ func _hello_bytes() -> PackedByteArray:
 	return SessionCodec.encode_hello(content_hash, token, 0, platform, input_class, role, welcome.session_id, welcome.secret)
 
 
-## The map pack is loaded and verified: LOADED (once, in LOADING).
+## The app's own call, once the map is loaded and verified and its view is warm: LOADED (once, in LOADING). Never sent
+## by the session; the server's load timeout runs from WELCOME.
 func mark_loaded(map_hash: PackedByteArray) -> void:
+	if state == State.RECONNECTING:
+		_map_hash = map_hash                # not lost: the next WELCOME sends it (ClientRoute)
 	if state != State.LOADING or _loaded:
 		return
 	var b: PackedByteArray = SessionCodec.encode_loaded(map_hash)
 	if not b.is_empty():
 		_loaded = true
 		_map_hash = map_hash
+		_view.detail.field_capacity = MapFields.capacities(welcome.map_id)
+		_send(Protocol.CH_CONTROL, b)
+
+
+## DOCTRINE_PICK (NET-46): `doctrine` indexes content.doctrines; a locked pick is final. Taken only in the LOBBY phase.
+func pick_doctrine(doctrine: int, lock: bool) -> void:
+	var b: PackedByteArray = LobbyState.encode_pick(doctrine, lock)
+	if not b.is_empty() and (state == State.LOADING or state == State.PLAYING):
 		_send(Protocol.CH_CONTROL, b)
 
 
@@ -184,6 +196,7 @@ func _reset_world() -> void:
 	decoder.reset()
 	keyframes = KeyframeCodec.new()
 	_router = ClientRoute.new()
+	lobby = ClientLobby.new()                   # a lobby that closed while away never sends REVEALED again
 	_view.reset_state()
 	_loaded = false
 
@@ -213,7 +226,7 @@ func tick() -> void:
 			_send(Protocol.CH_INPUT, SessionCodec.encode_ping(int(now) & 0xFFFFFFFF))
 	_view.sample(clock.render_tick())
 	if state == State.PLAYING:
-		_feed_lead()
+		clock.feed_lead()
 		_predict()
 	reconnect.step(self)
 	ticks += 1
@@ -233,16 +246,6 @@ func _predict() -> void:
 		var b: PackedByteArray = prediction.sender.build(ack_tick())
 		if not b.is_empty():
 			_send(Protocol.CH_INPUT, b)
-
-
-## The input-timing feed of 04 s5.1 (NET-18): `clock` is the newest snapshot tick plus the time since it arrived, so it
-## runs one-way latency behind the server, and an input for tick T arrives about `clock + RTT` (in ticks). T must lead
-## that by INPUT_LEAD_TICKS (late: dilate the lead up) and not by more than EARLY_TICKS (early: down).
-func _feed_lead() -> void:
-	if clock.rtt_ms <= 0.0:
-		return
-	var ahead: float = float(clock.input_tick()) - clock.clock - clock.rtt_ms / clock.tick_ms
-	clock.note_input_timing(1 if ahead < float(ClientClock.INPUT_LEAD_TICKS) else 0, floori(ahead))
 
 
 ## Local milliseconds: the LocalTransport's virtual clock, else the engine's monotonic clock.
