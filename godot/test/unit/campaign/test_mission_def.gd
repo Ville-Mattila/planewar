@@ -73,6 +73,11 @@ func test_param_and_shape_errors() -> void:
 	assert_int(m.errors.filter(func(e: String) -> bool: return e.begins_with(MissionDef.ERR_PARAM)).size()).is_equal(6)
 
 
+func test_enemy_delivers_requires_a_def() -> void:
+	var m: MissionDef = MissionDef.from_dict(_base({"fail": [{"kind": "ENEMY_DELIVERS", "params": {"count": 3}}]}))
+	assert_str(m.error_of(MissionDef.ERR_PARAM)).contains("'def'")
+
+
 func test_missing_required_fields_and_bad_json() -> void:
 	assert_bool(MissionDef.from_dict({"id": "x"}).is_valid()).is_false()
 	assert_str(MissionDef.from_json("[1]").error_of(MissionDef.ERR_SHAPE)).is_not_empty()

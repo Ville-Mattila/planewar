@@ -39,7 +39,7 @@ const REQUIRED: Dictionary = {
 	"REACH_GATES": "radius_m", "CLIMB_TO": "min_alt_m", "BUILD": "def", "PRODUCE": "def", "STOCKPILE": "resource amount",
 	"POWER_RATIO": "min from_s to_s", "HOLD": "def seconds", "TOW_SALVAGE": "amount", "ORDER": "order", "SURVIVE_UNTIL": "s",
 	"CAMERA_TIER": "tier", "PROTECT": "min_alive", "INCOME_RATE": "per_min",
-	"POWER_BELOW": "ratio seconds", "TIME_UP": "s", "ENEMY_DELIVERS": "count",
+	"POWER_BELOW": "ratio seconds", "TIME_UP": "s", "ENEMY_DELIVERS": "def count",
 }
 
 var map: StringName = &""

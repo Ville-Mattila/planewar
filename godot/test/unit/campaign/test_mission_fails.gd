@@ -69,6 +69,16 @@ func test_enemy_delivers_counts_distinct_unloading_enemy_haulers() -> void:
 	assert_int(h.runtime.result()).is_equal(LOST)
 
 
+func test_enemy_delivers_never_counts_a_structure_emptying_its_buffer() -> void:
+	var h: MissionHarness = MissionHarness.make([SURVIVE], [{"kind": "ENEMY_DELIVERS", "params": {"def": "ice_extractor", "count": 1}}])
+	h.view.add(50, MissionHarness.EXTRACTOR, 1, 1)
+	h.view.set_field(50, "cargo", 80.0)
+	h.step()
+	h.view.set_field(50, "cargo", 0.0)          # a Hauler took the buffer
+	h.step()
+	assert_int(h.runtime.result()).is_equal(MissionRuntime.Result.RUNNING)
+
+
 func test_power_below_needs_a_run_of_seconds_after_the_start_time() -> void:
 	var f: Dictionary = {"kind": "POWER_BELOW", "params": {"ratio": 0.5, "seconds": 1, "after_s": 1}}
 	var h: MissionHarness = MissionHarness.make([SURVIVE], [f])

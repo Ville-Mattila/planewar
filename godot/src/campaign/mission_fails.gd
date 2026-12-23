@@ -59,15 +59,16 @@ static func _power_below(st: ObjectiveState, ctx: MissionContext) -> void:
 		st.fail()
 
 
-## `count` distinct enemy entities (of `def`, near the feature when given) that unload: cargo > 0 last tick, 0 now, still alive.
+## `count` distinct enemy units of `def` (required; near the feature when given) that unload: cargo > 0 last tick, 0 now, still
+## alive. Structures never count: an Ice Extractor emptying its buffer into a Hauler is not a delivery.
 static func _enemy_delivers(st: ObjectiveState, ctx: MissionContext) -> void:
 	var want: int = ctx.def_param(st.params, "def")
-	if want == -2:
+	if want < 0 or DefRanges.kind_of(want) == DefRanges.K_STRUCTURE:
 		return
 	for id: int in ctx.snap.prev_cargo:
 		if st.seen.has(id) or not ctx.snap.has(id) or ctx.snap.cargo.has(id) or ctx.snap.team_of(id) == ctx.team:
 			continue
-		if (want == -1 or ctx.snap.def_of(id) == want) and ctx.near(st.params, ctx.view.pos(id)):
+		if ctx.snap.def_of(id) == want and ctx.near(st.params, ctx.view.pos(id)):
 			st.seen[id] = true
 	st.count = st.seen.size()
 	if st.count >= ctx.count_param(st.params):

@@ -6,6 +6,7 @@ const HARVESTER: int = 256
 const CORE: int = 512
 const OUTPOST: int = 520
 const RELAY: int = 530
+const EXTRACTOR: int = 540
 
 var view: ScriptedSimView = ScriptedSimView.new()
 var runtime: MissionRuntime = null
@@ -33,7 +34,7 @@ static func make(objectives: Array, fail: Array = [], extra: Dictionary = {}) ->
 
 
 static func resolve(name: StringName) -> int:
-	var table: Dictionary = {&"dart": DART, &"harvester": HARVESTER, &"core": CORE, &"outpost": OUTPOST, &"relay_station": RELAY}
+	var table: Dictionary = {&"dart": DART, &"harvester": HARVESTER, &"core": CORE, &"outpost": OUTPOST, &"relay_station": RELAY, &"ice_extractor": EXTRACTOR}
 	return table.get(name, -1)
 
 

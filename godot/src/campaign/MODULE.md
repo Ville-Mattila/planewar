@@ -79,6 +79,7 @@ static func step_state(st: ObjectiveState, ctx: MissionContext) -> void
   union of every mission team's `visible_ids` plus `ships()` and `structures()`, so a victim or hauler an enemy team cannot be seen
   by is still known through its own team's list.
 - C8: INCOME_RATE is a lower bound (positive stock increments per window; same-tick spending nets against income).
+- C9: ENEMY_DELIVERS needs `def` and never counts a structure (an Ice Extractor emptying its buffer is not a delivery).
 
 ## Data owned
 
@@ -97,6 +98,7 @@ Not on a hot path: one call per tick on the host; O(live entities) for the snaps
 
 `godot/test/unit/campaign/test_mission_def.gd`, `godot/test/unit/campaign/test_objective_events.gd`,
 `godot/test/unit/campaign/test_objective_states.gd`, `godot/test/unit/campaign/test_mission_fails.gd`
+`tools/tests/test_mission_schema.py` (the mission schema under tools/schemas, checked by validate_content on the campaign content dir)
 (helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
 
 ## How to add X (recipes for the cheapest tier)
