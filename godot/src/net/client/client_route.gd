@@ -22,9 +22,12 @@ func route(s: ClientSession, id: int, b: PackedByteArray) -> void:
 
 func _on_session(s: ClientSession, id: int, b: PackedByteArray) -> void:
 	if id == Protocol.WELCOME:
-		if s.state != ClientSession.State.CONNECTING or not SessionCodec.decode_welcome(b, s.welcome):
+		var again: bool = s.state == ClientSession.State.RECONNECTING
+		if not (s.state == ClientSession.State.CONNECTING or again) or not SessionCodec.decode_welcome(b, s.welcome):
 			_bad(s)
 			return
+		if again:
+			s._reset_world()
 		s.team = s.welcome.team
 		s.decoder.store.team = s.team
 		s._view.team_id = s.team
@@ -37,6 +40,8 @@ func _on_session(s: ClientSession, id: int, b: PackedByteArray) -> void:
 		for k: int in s.welcome.player_slot.size():
 			s.prediction.set_doctrine(s.welcome.player_slot[k], s.welcome.player_doctrine[k])
 		s._set_state(ClientSession.State.LOADING)
+		if again and not s._map_hash.is_empty():
+			s.mark_loaded(s._map_hash)            # the map is still loaded
 	elif id == Protocol.REFUSE:
 		if not SessionCodec.decode_refuse(b, _scratch):
 			_bad(s)

@@ -83,6 +83,7 @@ func start(s: ServerSession, listeners: Array[Transport]) -> void   # then one s
 class_name ServerSession extends RefCounted           # server/server_session.gd: the 04 s7 loop
 const SLOTS: int; const TRANSPORT_SHIFT: int; const NO_SEAT: int   # 8; 16; -1
 var budget: TickBudget; var feed: ServerFeed; var phase: int; var limits: LinkLimits; var replay: ReplayWriter   # phase = Protocol.SessionPhase (PLAYING until NET-22)
+var reconnect: ReconnectFlow                           # NET-20: secrets, grace, PLAYER_STATUS (reconnect/MODULE.md)
 var tokens: JoinTokenVerifier                         # null = no token (offline / listen); set = HELLO needs a JoinToken (token/MODULE.md)
 var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
 var refused: int; var commands_applied: int; var commands_rejected: int
@@ -107,6 +108,7 @@ static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: 
 class_name ServerPeer extends RefCounted              # server/server_peer.gd: one connection's net state
 var key: int; var link: ClientLink; var store: BaselineStore; var interest: InterestClient; var roster: Roster; var audience: EventAudience
 var keyframes: KeyframePolicy; var refresh: RollingRefresh; var inputs: InputBuffer; var pilot: PilotBlock
+var governor: RateGovernor; var detail: TeamDetailSender; var replaced: bool; var reconnecting: bool; var quit: bool; var status_told: bool   # NET-20
 var acked_epoch: int; var joined: bool; var kf_scope: int; var kf_indices: PackedInt32Array; var c_live: PackedInt32Array; var refresh_out: PackedInt32Array
 var bytes_out: PackedInt64Array; var packets_out: PackedInt64Array; var max_unreliable: int; var snapshot_ticks: int; var keyframes_sent: int; var playing_since: int
 func _init(p_key: int, p_link: ClientLink) -> void;  func begin_play(slot: int, team: int, tick: int) -> void
@@ -116,6 +118,7 @@ class_name ServerFeed extends RefCounted              # server/server_feed.gd: s
 const TEAM_STATE_PERIOD: int; const DETAIL_PLAYER_BYTES: int; const DETAIL_HEAD_BYTES: int; const EARLY_NONE: int   # 15; 11; 12; 0xFFFF
 const PART_FILL: int; const PART_PREPARE: int; const PART_BEGIN: int; const PART_SHOTS: int; const PART_ASSIGN: int; const PART_COUNT: int
 var codec: SnapshotCodec; var part_us: PackedInt64Array; var interest: Interest; var router: EventRouter; var filler: FrameFiller
+var detail: TeamDetailFeed                            # NET-20: TEAM_DETAIL per peer (reconnect/MODULE.md)
 var shots: ShotHarvest; var keyframe_codec: KeyframeCodec; var tick_hz: int   # part_us: the last tick's sub-timings (perf notes)
 func _init(content: ContentSet, defs: NetDefs = null) -> void
 func prepare(world: SimWorld, t: int, events: Array[SimEvent]) -> void   # fill, prepare_tick once, Interest.begin_tick once, shots
@@ -123,7 +126,7 @@ func assign(p: ServerPeer, t: int, own_id: int) -> void   # interest, roster joi
 func send_world(p: ServerPeer, world: SimWorld, t: int, own_id: int, slots: PackedInt32Array) -> void   # KEYFRAME block or SNAPSHOT, TEAM_STATE
 func route(peers: Array[ServerPeer], t: int, events: Array[SimEvent]) -> void   # EVENTS, PROJECTILE_BATCH, then ROSTER_REMOVE
 func team_state_bytes(view: SimView, team: int, t: int) -> PackedByteArray
-static func team_detail_full(view: SimView, t: int, slots: PackedInt32Array) -> PackedByteArray   # FULL: players section; other sections NET-39
+static func team_detail_full(view: SimView, t: int, slots: PackedInt32Array) -> PackedByteArray   # deprecated (NET-20, unused): TeamDetailFeed sends TEAM_DETAIL; delete at a major version
 
 class_name FrameFiller extends RefCounted             # server/frame_filler.gd: the SimView -> SnapshotFrame adapter + authoritative Roster
 const BOOST_STEPS: int                                # 63
@@ -281,10 +284,8 @@ extend the S4 order test if it is on channel 3.
 ## Open items
 
 - needs AI-28: `AiDriver.add_bot(slot, profile_id)` (05:106, R0 A-181). needs NET-22: forward `add_bot` to it and delete
-  `_BOT_TIERS`. needs NET-20: `LinkLimits.kick_ban_ms` (REFUSE(RATE_LIMIT) for a kicked peer reconnecting, server I6).
-- needs NET-22: set `validator().adjutant_policy` / `ranked` from MatchConfig (defaults are permissive: the sim still refuses). needs NET-20: reconnect
-  (the WELCOME secret is random and unused). needs NET-22: SessionPhase lifecycle, MatchConfig seats, content / map hash,
-  names. needs NET-26: spectators (refused MATCH_FULL today). needs NET-39: TEAM_DETAIL factory / order / pad / supply /
-  field sections (the FULL message carries players only). needs NET-12 / NET-13: the listeners `main.gd` opens.
+  `_BOT_TIERS`.
+- needs NET-22: set `validator().adjutant_policy` / `ranked` from MatchConfig (defaults are permissive: the sim still
+  refuses); SessionPhase lifecycle, MatchConfig seats, content / map hash, names. needs NET-26: spectators (refused MATCH_FULL today). needs NET-12 / NET-13: the listeners `main.gd` opens.
 - `ShotHarvest` derives shots from new ProjectileStore slots: weapon slot = local weapon def index, seed = slot low byte;
   a shot freed in its spawn tick is not sent. `needs sim`: a per-tick shot record with the mount slot would replace it.

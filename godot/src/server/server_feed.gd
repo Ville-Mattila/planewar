@@ -25,6 +25,7 @@ var part_us: PackedInt64Array = PackedInt64Array()
 var interest: Interest = Interest.new()
 var router: EventRouter = EventRouter.new()
 var filler: FrameFiller
+var detail: TeamDetailFeed                  ## TEAM_DETAIL per peer (NET-20 wiring of NET-39)
 var shots: ShotHarvest = ShotHarvest.new()
 var keyframe_codec: KeyframeCodec = KeyframeCodec.new()
 var tick_hz: int = 30
@@ -38,6 +39,7 @@ var _shots_pending: bool = false
 func _init(content: ContentSet, defs: NetDefs = null) -> void:
 	codec = SnapshotCodec.new(content.rules.gravity, content.rules.tick_hz)
 	filler = FrameFiller.new(content, defs)
+	detail = TeamDetailFeed.new(filler.defs)
 	tick_hz = content.rules.tick_hz
 	var _r: int = _evbuf.resize(Protocol.MAX_UNRELIABLE_BYTES)
 	var _p: int = part_us.resize(PART_COUNT)
@@ -72,6 +74,7 @@ func assign(p: ServerPeer, t: int, own_id: int) -> void:
 
 func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
+	p.governor.apply(cl, p.audience)            # before the join gate, which reads c_period (net/governor wiring)
 	# Before its join KEYFRAME a peer has no interest state at all: nothing is assigned, held or sent until its first C
 	# tick (<= C_PERIOD ticks after LOADED), where a fresh InterestClient lists the whole interest set and the KEYFRAME
 	# block (META for exactly those indices, KEYFRAME, TEAM_DETAIL(FULL)) opens its channel 3 (S4).
@@ -118,8 +121,10 @@ func send_world(p: ServerPeer, world: SimWorld, t: int, own_id: int, slots: Pack
 	var fresh: PackedInt32Array = _fresh_of(p)
 	if not fresh.is_empty():
 		_send_possessed(p, world, t, fresh)
-	if p.joined and (t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD or p.playing_since == t):
-		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))
+	if p.playing_since != t and t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD:
+		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # the join tick's left in the keyframe block
+	if p.kf_scope == KeyframePolicy.NONE and TeamDetailFeed.due(p.link.team, t):
+		detail.send(p, world, t, slots, false)
 
 
 func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Array) -> void:
@@ -131,18 +136,19 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 	p.keyframes_sent += 1
 	p.refresh.note_full(p.kf_indices, t)
 	if p.kf_scope == Protocol.KeyframeScope.ALL:
-		p.send(Protocol.CH_EVENTS, team_detail_full(world.view(), t, slots))
+		detail.send(p, world, t, slots, true)
 	if not p.joined:
 		p.joined = true
 		p.playing_since = t
+		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # R0 B.19 A-101: before MATCH_STATE
 		p.send(Protocol.CH_CONTROL, SessionCodec.encode_match_state(Protocol.SessionPhase.PLAYING, t, 0, 0))
 
 
 func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
 	p.c_live.clear()
-	for s: int in cl.c_set:
-		if interest.present(s) and interest.visible(s, cl.team) and cl.in_roster(s):
+	for s: int in cl.c_set:                     # as of the last C tick: an entity that moved up since is in a / b now
+		if cl.tier_of(s) == InterestClient.Tier.C and interest.present(s) and interest.visible(s, cl.team) and cl.in_roster(s):
 			var _c: bool = p.c_live.push_back(s)
 	var _n: int = p.refresh.pick(p.c_live, t, p.refresh_out)
 	var pilot: PilotBlock = null
@@ -229,7 +235,7 @@ func team_state_bytes(view: SimView, team: int, t: int) -> PackedByteArray:
 	return TeamStateCodec.encode(w)
 
 
-## TEAM_DETAIL with FULL (04 s3.7) as sent after every KEYFRAME(ALL): the players section (every match slot's score;
+## Deprecated (NET-20: TeamDetailFeed sends all six sections): the players-only FULL message (every match slot's score;
 ## early-share spend unknown = 0xFFFF) and empty factory / order / pad / supply / field sections. The change-tracked
 ## encoder of those sections is NET-39's; this message fixes the order and the FULL flag the client keys on.
 static func team_detail_full(view: SimView, t: int, slots: PackedInt32Array) -> PackedByteArray:

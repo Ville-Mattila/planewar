@@ -94,7 +94,7 @@ static func encode_request_keyframe(reason: int) -> PackedByteArray
 class_name RosterSync extends RefCounted              # net/roster_sync.gd; client roster + held-record logic (04 s3.1)
 const HOLD_TICKS: int; const REQUEST_MIN_TICKS: int; const MAX_HELD: int   # 30 (1 s); 150 (5 s); 64
 var roster: Roster;  var requests_sent: int;  var removed_slots: PackedInt32Array;  var added_slots: PackedInt32Array
-func on_meta(bytes: PackedByteArray) -> int;  func on_remove(bytes: PackedByteArray) -> int
+func on_meta(bytes: PackedByteArray) -> int;  func on_remove(bytes: PackedByteArray) -> int;  func reset() -> void   # reset: new connection (NET-20)
 func hold(now_tick: int, snap_tick: int, bytes: PackedByteArray, missing: PackedInt32Array) -> void
 func take_ready(out_ticks: PackedInt32Array, out_bytes: Array[PackedByteArray]) -> int   # held records whose indices all arrived
 func held_count() -> int;  func poll(now_tick: int) -> PackedByteArray   # drops records held >= 30 ticks; one REQUEST_KEYFRAME(ROSTER_GAP) per batch, <= 1 / 5 s
@@ -115,7 +115,7 @@ static func new_server(shared_clock: LocalClock = null) -> LocalTransport
 func connect_client(platform: int = Protocol.Platform.LINUX) -> LocalTransport   # client endpoint; server conn ids 1, 2, ...
 func server_conn_of() -> int                          # on a client endpoint: the server's conn id for it
 func set_fault_model(model: FaultModel, to_clients: bool = true, to_server: bool = true) -> void   # server endpoint; null clears
-func link_pipe(conn: int, outbound: bool) -> LocalPipe;  func is_connected_to(conn: int) -> bool;  func connection_count() -> int
+func link_pipe(conn: int, outbound: bool) -> LocalPipe;  func is_connected_to(conn: int) -> bool;  func connection_count() -> int;  func sever() -> void   # NET-20: the link dies without the peer hearing
 
 class_name LocalClock extends RefCounted              # virtual time, 30 Hz ticks
 func now_ms() -> float;  func tick() -> int;  func advance_tick() -> void;  func advance_ms(ms: float) -> void

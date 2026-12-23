@@ -12,7 +12,6 @@ var queuer: Callable = Callable()           ## (factory id, queue position) -> p
 var _full: bool = true
 var _sent: Dictionary = {}                  # key (section << 16 | index) -> the row last sent
 var _ids: Dictionary = {}                   # key -> the EntityId it was sent for
-var _seen: Dictionary = {}
 var _wire: TeamDetailWire = TeamDetailWire.new()
 
 
@@ -27,6 +26,26 @@ func reset() -> void:
 
 ## The TEAM_DETAIL messages of `team` at `tick` (none when nothing changed); `slots` = the match's player slots.
 func build(view: SimView, team: int, tick: int, slots: PackedInt32Array) -> Array[PackedByteArray]:
+	return send(view, tick, gather(view, team, slots))
+
+
+## The rows of `team` as they stand (NET-20: built once per team, then `send` diffs them per client). Uses this
+## sender's `defs`, `queuer`, `field_capacity` and `field_visible`; `rows` keeps wire order, `ids` the entity per key.
+func gather(view: SimView, team: int, slots: PackedInt32Array) -> TeamDetailBatch:
+	var batch: TeamDetailBatch = TeamDetailBatch.new()
+	for id: int in view.visible_ids(team):
+		if view.team(id) == team:
+			_entity(view, id, batch)
+	_fields(view, batch)
+	var ts: TeamStateView = view.team_state(team)   # player_state walks the store, so it is read for members only
+	var members: PackedInt32Array = ts.members.duplicate() if ts != null else PackedInt32Array()
+	for s: int in slots:
+		batch.put(TeamDetailWire.PLAYERS, s, s, TeamDetailRows.player(view, s, members.has(s)))
+	return batch
+
+
+## The messages that bring this client to `batch`.
+func send(view: SimView, tick: int, batch: TeamDetailBatch) -> Array[PackedByteArray]:
 	_wire.clear()
 	_wire.tick = maxi(tick, 1)
 	_wire.full = _full
@@ -34,24 +53,27 @@ func build(view: SimView, team: int, tick: int, slots: PackedInt32Array) -> Arra
 		_sent.clear()
 		_ids.clear()
 		_full = false
-	_seen.clear()
-	for id: int in view.visible_ids(team):
-		if view.team(id) == team:
-			_entity(view, id)
-	_drop_unseen(view)
-	_fields(view)
-	var ts: TeamStateView = view.team_state(team)   # player_state walks the store, so it is read for members only
-	var members: PackedInt32Array = ts.members.duplicate() if ts != null else PackedInt32Array()
-	for s: int in slots:
-		_row(TeamDetailWire.PLAYERS, s, s, TeamDetailRows.player(view, s, members.has(s)))
+	_rows_of(batch, false)
+	_drop_unseen(view, batch)
+	_rows_of(batch, true)
 	return TeamDetailCodec.encode(_wire)
 
 
-func _entity(view: SimView, id: int) -> void:
+# The batch's entity rows (`rest` false) or its field and player rows, in order.
+func _rows_of(batch: TeamDetailBatch, rest: bool) -> void:
+	for key: int in batch.rows:
+		var section: int = key >> 16
+		if (section >= TeamDetailWire.FIELDS) == rest:
+			var id: int = batch.ids[key]
+			var row: PackedByteArray = batch.rows[key]
+			_row(section, key & 0xFFFF, id, row)
+
+
+func _entity(view: SimView, id: int, batch: TeamDetailBatch) -> void:
 	var kind: int = view.def_kind(id)
 	var i: int = EntityId.slot(id)
 	if kind == NetSimView.K_SHIP or kind == NetSimView.K_GROUND:
-		_put(TeamDetailWire.ORDERS, i, id, TeamDetailRows.order(view, id))
+		batch.put(TeamDetailWire.ORDERS, i, id, TeamDetailRows.order(view, id))
 		return
 	if kind != NetSimView.K_STRUCTURE:
 		return
@@ -59,16 +81,11 @@ func _entity(view: SimView, id: int) -> void:
 	if not defs.valid(d):
 		return
 	if defs.factory[d] != 0:
-		_put(TeamDetailWire.FACTORIES, i, id, TeamDetailRows.factory(view, id, defs, queuer))
+		batch.put(TeamDetailWire.FACTORIES, i, id, TeamDetailRows.factory(view, id, defs, queuer))
 	if defs.pad[d] != 0:
-		_put(TeamDetailWire.PADS, i, id, TeamDetailRows.pad(view, id))
+		batch.put(TeamDetailWire.PADS, i, id, TeamDetailRows.pad(view, id))
 	if defs.tower[d] != 0:
-		_put(TeamDetailWire.SUPPLY, i, id, TeamDetailRows.supply(view, id))
-
-
-func _put(section: int, index: int, id: int, row: PackedByteArray) -> void:
-	_seen[(section << 16) | index] = true
-	_row(section, index, id, row)
+		batch.put(TeamDetailWire.SUPPLY, i, id, TeamDetailRows.supply(view, id))
 
 
 # Sends `row` when it differs from what this client holds for `id`: the row last sent, else (entity sections) the default.
@@ -84,20 +101,20 @@ func _row(section: int, index: int, id: int, row: PackedByteArray) -> void:
 	_ids[key] = id
 
 
-func _fields(view: SimView) -> void:
+func _fields(view: SimView, batch: TeamDetailBatch) -> void:
 	if not field_visible.is_valid():
 		return
 	for k: int in mini(field_capacity.size(), TeamDetailCodec.FIELD_MAX):
 		var seen: bool = field_visible.call(k)
 		if seen:
-			_row(TeamDetailWire.FIELDS, k, k, TeamDetailRows.field(k, view.field_remaining(k), field_capacity[k]))
+			batch.put(TeamDetailWire.FIELDS, k, k, TeamDetailRows.field(k, view.field_remaining(k), field_capacity[k]))
 
 
-# Entity rows not written this time: a live entity that left the set is sent back to default; then forgotten.
-func _drop_unseen(view: SimView) -> void:
+# Entity rows not in this batch: a live entity that left the set is sent back to default; then forgotten.
+func _drop_unseen(view: SimView, batch: TeamDetailBatch) -> void:
 	for key: int in _sent.keys():
 		var section: int = key >> 16
-		if section >= TeamDetailWire.FIELDS or _seen.has(key):
+		if section >= TeamDetailWire.FIELDS or batch.rows.has(key):
 			continue
 		var blank: PackedByteArray = TeamDetailRows.empty(section, key & 0xFFFF)
 		var id: int = _ids[key]

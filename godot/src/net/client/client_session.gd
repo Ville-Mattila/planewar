@@ -2,7 +2,7 @@ class_name ClientSession extends RefCounted
 ## The client half of the match plane (01 s9.4, 04 s2.2, s5): one per match, on any Transport (LocalTransport,
 ## ENet, WebSocket, ReplayTransport). State machine CONNECTING -> LOADING (WELCOME) -> PLAYING (LOADED sent
 ## and a world state decoded: the join KEYFRAME or a FULL snapshot) -> ENDED (MATCH_END, REFUSE, `leave`); a transport loss in LOADING / PLAYING is RECONNECTING
-## (the retry loop is NET-20). `tick()` (30 Hz, single-threaded, web-safe) polls the transport, routes every packet
+## (ClientReconnect retries, NET-20; a new WELCOME resets the world). `tick()` (30 Hz, single-threaded, web-safe) polls the transport, routes every packet
 ## through the total decoders (ClientRoute; catalogue channel check first, 04 s11.4: a wrong-channel, unknown or oversize message
 ## is dropped and counted), advances the clock (ClientClock: drift estimator, time dilation), sends SNAPSHOT_ACK for
 ## complete ticks only (10 Hz, R0 B.10 A-36), PING (1 Hz) and RosterSync's REQUEST_KEYFRAME, then samples
@@ -45,7 +45,9 @@ var last_ack: int = 0
 var _transport: Transport
 var _server_conn: int = 1                          # the server's conn id on this endpoint (LocalTransport.CLIENT_CONN)
 var _view: NetSimView
-var _hello: PackedByteArray = PackedByteArray()
+var reconnect: ClientReconnect = ClientReconnect.new()
+var _hello: Array = []                             # hello() arguments, re-encoded with the credentials per connection
+var _map_hash: PackedByteArray = PackedByteArray()
 var _loaded: bool = false
 var _cmd_seq: int = 0
 var _router: ClientRoute = ClientRoute.new()
@@ -62,11 +64,32 @@ func _init(transport: Transport, player: int) -> void:
 	_view = NetSimView.new(roster_sync.roster, decoder)
 	_view.slot_id = player
 	prediction = Prediction.new(_view, decoder)
+	_wire(transport)
+
+
+func _wire(transport: Transport) -> void:
 	if transport is LocalTransport:
 		_clock_src = (transport as LocalTransport).clock
 	var _a: int = transport.connected.connect(_on_connected)
 	var _b: int = transport.disconnected.connect(_on_disconnected)
 	var _c: int = transport.packet.connect(_on_packet)
+
+
+## Swaps the transport (a reconnect attempt, NET-20): the old one's signals are dropped and it is closed.
+func attach(transport: Transport) -> void:
+	_transport.connected.disconnect(_on_connected)
+	_transport.disconnected.disconnect(_on_disconnected)
+	_transport.packet.disconnect(_on_packet)
+	_transport.close(_server_conn, Transport.DisconnectReason.LOCAL_CLOSE)
+	_transport = transport
+	_server_conn = 1
+	_wire(transport)
+
+
+## A restarted client's stored WELCOME credentials (04 s5.7); sent with the next HELLO.
+func set_credentials(session_id: int, secret: PackedByteArray) -> void:
+	welcome.session_id = session_id
+	welcome.secret = secret
 
 
 ## Content defs (gravity, tick rate, radii) and the loaded map's terrain.
@@ -83,8 +106,19 @@ func configure_defs(defs: NetDefs, terrain: Terrain) -> void:
 
 ## HELLO to send on connect (or now, when the transport is already connected). Empty bytes on bad arguments.
 func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform: int, input_class: int, role: int) -> bool:
-	_hello = SessionCodec.encode_hello(content_hash, join_token, 0, platform, input_class, role)
-	return not _hello.is_empty()
+	_hello = [content_hash, join_token, platform, input_class, role]
+	return not _hello_bytes().is_empty()
+
+
+func _hello_bytes() -> PackedByteArray:
+	if _hello.is_empty():
+		return PackedByteArray()
+	var content_hash: PackedByteArray = _hello[0]
+	var token: PackedByteArray = _hello[1]
+	var platform: int = _hello[2]
+	var input_class: int = _hello[3]
+	var role: int = _hello[4]
+	return SessionCodec.encode_hello(content_hash, token, 0, platform, input_class, role, welcome.session_id, welcome.secret)
 
 
 ## The map pack is loaded and verified: LOADED (once, in LOADING).
@@ -94,6 +128,7 @@ func mark_loaded(map_hash: PackedByteArray) -> void:
 	var b: PackedByteArray = SessionCodec.encode_loaded(map_hash)
 	if not b.is_empty():
 		_loaded = true
+		_map_hash = map_hash
 		_send(Protocol.CH_CONTROL, b)
 
 
@@ -132,8 +167,20 @@ func set_pilot_input(input: PilotInput) -> void:
 	_fresh = input != null
 
 
-func leave() -> void:
+func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void:
+	if state == State.LOADING or state == State.PLAYING:
+		_send(Protocol.CH_CONTROL, PackedByteArray([Protocol.LEAVE, reason]))
 	_set_state(State.ENDED)
+
+
+## A reconnect's WELCOME (04 s5.7): the server starts this connection from nothing, so the client does too.
+func _reset_world() -> void:
+	roster_sync.reset()
+	decoder.reset()
+	keyframes = KeyframeCodec.new()
+	_router = ClientRoute.new()
+	_view.reset_state()
+	_loaded = false
 
 
 func tick() -> void:
@@ -162,6 +209,7 @@ func tick() -> void:
 	if state == State.PLAYING:
 		_feed_lead()
 		_predict()
+	reconnect.step(self)
 	ticks += 1
 	last_tick_us = Time.get_ticks_usec() - t0
 
@@ -223,8 +271,10 @@ func _set_state(s: int) -> void:
 
 func _on_connected(conn: int) -> void:
 	_server_conn = conn
-	if state == State.CONNECTING and not _hello.is_empty():
-		_send(Protocol.CH_CONTROL, _hello)
+	var b: PackedByteArray = _hello_bytes()
+	if (state == State.CONNECTING or state == State.RECONNECTING) and not b.is_empty():
+		_send(Protocol.CH_CONTROL, b)
+		reconnect.note_connected(now_ms())
 
 
 func _on_disconnected(_c: int, _reason: int) -> void:

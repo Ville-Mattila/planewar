@@ -7,7 +7,7 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 
 | Field | Value |
 |---|---|
-| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). TEAM_DETAIL / PLAYER_STATUS decoding and storage: `net/team_detail/MODULE.md` (NET-39). Prediction runs inside `tick` (NET-18: `ClientSession.prediction`, contract in `net/predict/MODULE.md`; INPUT on channel 1, POSSESS_ACK / RELEASED / COMMAND_RESULT routed to it, the input-lead feed of 04 s5.1). Not here: reconnect retry (NET-20), the server half (ServerSession NET-15). |
+| Responsibility | `ClientSession`: state machine, packet routing through the total decoders, clock (drift estimator, time dilation), complete-tick acks, PING; `NetSimView`: the `SimView` over replicated state, sampled at a fractional render tick (`NetPose`: interpolation, gravity-aware dead reckoning <= 3 ticks, stale flag, known blips never extrapolated); the session message codecs (HELLO, LOADED, PING, SNAPSHOT_ACK, WELCOME, REFUSE, MATCH_STATE, PONG, MATCH_END head) and TEAM_STATE (0x85). TEAM_DETAIL / PLAYER_STATUS decoding and storage: `net/team_detail/MODULE.md` (NET-39). Prediction runs inside `tick` (NET-18: `ClientSession.prediction`, contract in `net/predict/MODULE.md`; INPUT on channel 1, POSSESS_ACK / RELEASED / COMMAND_RESULT routed to it, the input-lead feed of 04 s5.1). Reconnect retry loop: `net/reconnect/MODULE.md` (NET-20). Not here: the server half (ServerSession NET-15). |
 | Lane owner tier | Opus |
 | May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`, `RosterSync`, `RosterCodec`, `SnapshotDecoder`, `BaselineStore`, `BaselineFrame`, `DeadReckon`, `PilotBlock`, `Transport`, `LocalTransport`, `LocalClock`, `KeyframeCodec`, `EventCodec`, `WireEvent`, `CommandCodec`), `net/team_detail` (`TeamDetailState`, `TeamDetailWire`, `TeamDetailCodec`, `PlayerStatusCodec`), `net/predict` (`Prediction`, `PossessAck`, `PossessCodec`, NET-18); named `sim` types `SimView`, `Command`, `PilotInput`, `Terrain` (A-27), `OrderSpec`, `TeamStateView`, `PlayerStateView` (A-111) |
 | Must never touch | Nodes, `await`, `Thread`, `WorkerThreadPool` (web is single-threaded, 03 s11); other `sim` types (`EntityStore` / `Spatial` constants are mirrored and pinned by `test_net_sim_view.gd`); `server/`, `presentation`, `ui` |
@@ -31,7 +31,11 @@ func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform:
 func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED once, in LOADING
 func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick()), input-lead feed, prediction.update + INPUT
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
-func send_command(cmd: Command) -> void;  func set_pilot_input(input: PilotInput) -> void;  func leave() -> void
+func send_command(cmd: Command) -> void;  func set_pilot_input(input: PilotInput) -> void
+func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void   # sends LEAVE when connected, then ENDED
+var reconnect: ClientReconnect                        # NET-20: retry loop, `net/reconnect/MODULE.md`
+func attach(transport: Transport) -> void             # NET-20: swap the transport (the old one is closed)
+func set_credentials(session_id: int, secret: PackedByteArray) -> void   # a restarted client's reconnect HELLO
 func receive(channel: int, bytes: PackedByteArray) -> void   # transport packet entry; the fuzz entry; never throws
 
 class_name ClientRoute extends RefCounted             # net/client/client_route.gd: the session's message routing, one per session
@@ -54,6 +58,7 @@ var team_id: int; var slot_id: int; var possessed_index: int; var render_tick: f
 var roster: Roster; var decoder: SnapshotDecoder; var defs: NetDefs; var terrain: Terrain
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void;  func bind(net_defs: NetDefs, map_terrain: Terrain) -> void
 func sample(at_render_tick: float) -> void            # R0 C2-12 signature
+func reset_state() -> void                            # NET-20: a new connection; defs, terrain, field capacities stay
 func on_team_message(b: PackedByteArray, at_tick: int) -> bool   # TEAM_STATE / TEAM_DETAIL / PLAYER_STATUS
 func set_possessor(index: int, player: int) -> void;  func set_team_state(w: TeamStateWire) -> void
 func on_roster_remove(index: int) -> void             # NET-63: ROSTER_REMOVE ends the removed wreck's pair / voids a removed ship's count

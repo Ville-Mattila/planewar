@@ -40,6 +40,12 @@ var defs: NetDefs; var field_capacity: PackedInt32Array; var field_visible: Call
 func _init(net_defs: NetDefs) -> void
 func reset() -> void                                  # next build is FULL (join, KEYFRAME(ALL))
 func build(view: SimView, team: int, tick: int, slots: PackedInt32Array) -> Array[PackedByteArray]   # changed rows only
+func gather(view: SimView, team: int, slots: PackedInt32Array) -> TeamDetailBatch   # NET-20: the rows, built once per team
+func send(view: SimView, tick: int, batch: TeamDetailBatch) -> Array[PackedByteArray]   # this client's delta (build = gather + send)
+
+class_name TeamDetailBatch extends RefCounted        # net/team_detail/team_detail_batch.gd: one team's rows at one tick
+var rows: Dictionary; var ids: Dictionary   # section << 16 | index -> row bytes / EntityId
+func put(section: int, index: int, id: int, row: PackedByteArray) -> void
 
 class_name TeamDetailState extends RefCounted         # client side
 const ROW_SECTIONS: int                               # 4
@@ -93,7 +99,7 @@ PLAYER_STATUS 0x8D (6 B): id, slot u8 (0-7), status u8 (`PlayerStatus`), grace_t
 - A send costs one pass over `visible_ids(team)` and builds a row per own entity: 2.5 ms p50 / 4.1 ms p95 (dev box) for 160
   own entities of the 940 canonical ones, at 2 Hz per client. It is charged to 03 s4.2 row 12 (4.0 ms p95 for events +
   interest + encode + replay); stagger by slot.
-- Server wiring (needs server): build the rows once per team and diff per client, and resolve pad occupants in one
+- Server wiring: `server/reconnect` (`TeamDetailFeed`, NET-20) gathers once per team. Still open: pad occupants in one
   ship pass (`pad_occupant` scans all ships per pad).
 
 ## Test entry points
