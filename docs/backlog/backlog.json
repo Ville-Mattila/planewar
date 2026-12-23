@@ -4594,20 +4594,20 @@
     "title": "Spectator role: token role and delayed flag, all-seeing roster, follow/free camera hints, 300-tick delay buffer, cap 4",
     "lane": "net+server",
     "tier": "Sonnet",
-    "size_days": 1.5,
+    "size_days": 2.5,
     "depends_on": [
       "NET-08",
       "NET-14",
       "NET-20"
     ],
     "milestone": "M4",
-    "acceptance": "Spectator never receives POSSESS_ACK; delay measured 10 s +-1 tick; buffer <= 240 KB",
+    "acceptance": "Spectator never receives POSSESS_ACK; delay measured 10 s +-1 tick; buffer <= spectator_buffer_kb (400), and the link survives being over it",
     "docs": [
       "04 s13.3",
       " 04 NET-26"
     ],
     "status": "todo",
-    "acceptance_append": "; from R0 A-194 (#338): `server/token/MODULE.md` J4 rewritten and `JoinTokenVerifier.confirm(slot)` appended, contract tests first; `server_ingress.gd`; the client's first-join retry with token and newest secret; the spectator link follows the same pending rule. Tests: WELCOME lost with its link once and three times in a row ends in PLAYING; the token after LOADED is `REPLAYED`; WELCOME arrives, link lost, rejoin by secret, LOADED, then the token is `REPLAYED`; another user's token for the claimed slot is `SLOT_TAKEN`; `LEAVE(QUIT)` before LOADED, then the token is `REPLAYED`; an expired token on a pending seat is `TOKEN_EXPIRED` while the pending secret is accepted."
+    "acceptance_append": "; from R0 A-194 (#338): `server/token/MODULE.md` J4 rewritten and `JoinTokenVerifier.confirm(slot)` appended, contract tests first; `server_ingress.gd`; the client's first-join retry with token and newest secret; the spectator link follows the same pending rule. Tests: WELCOME lost with its link once and three times in a row ends in PLAYING; the token after LOADED is `REPLAYED`; WELCOME arrives, link lost, rejoin by secret, LOADED, then the token is `REPLAYED`; another user's token for the claimed slot is `SLOT_TAKEN`; `LEAVE(QUIT)` before LOADED, then the token is `REPLAYED`; an expired token on a pending seat is `TOKEN_EXPIRED` while the pending secret is accepted.; from R0 B.42 (#341): the named test: in the 04 s4.5 scene (2,000 live slugs, 60 replicated projectiles) the link stays up for 900 ticks, no snapshot gap passes `MAX_SKIP_TICKS`, no stale keyframe, gaps even within a tier-C period, every DEATH and MATCH_END arrives; plus the items of the difference list above, the forced `pvp_*` delay, the refusal of a player's spectator token before and after that player joins, a second account served delayed, the ack-measured backlog close on a throttled `LocalTransport`, the stride and the pause with a forced small cap (no stale keyframe in the pause), a lobby of 600 ticks before the PONG test, delivery of every DEATH, and a measured perf number for 4 spectators"
   },
   {
     "id": "NET-27",
@@ -4689,7 +4689,7 @@
       " 04 NET-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right"
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test"
   },
   {
     "id": "OPS-04",
@@ -4739,7 +4739,7 @@
     "title": "Nakama RPCs: report_submit, block_user, sanction_apply, moderation queue, account_delete_request cascade with deletion_log and cron retry, account_export, receipt_validate (Play Billing; Apple v1.1)",
     "lane": "server-ops",
     "tier": "Sonnet",
-    "size_days": 2.5,
+    "size_days": 3.5,
     "depends_on": [
       "NET-31",
       "NET-28"
@@ -4751,7 +4751,8 @@
       " 01 ADR-13",
       " 04 NET-32"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from R0 A-208 (#341): Nakama RPC `spectate_request({ match_id })` and FleetManager `POST /v1/spectate` (04 s9.3, s10.5, R0 A-208). FleetManager answers only for a match row in status ALLOCATED (also on a draining host, with a test), refuses a caller who is a `role: player` entry of the match config (`is_player`), signs a SPECTATOR `JoinToken` (slot 255, 90 s, `flags.delayed` for every `pvp_*` mode) that the GDScript verifier accepts (cross-language vector), and returns the human players' user ids to Nakama only. The RPC then requires a mutual friend among them and no block in either direction with any of them, and never sends the id list to the client. Client answers: `unavailable` for not found, ended and not allowed (real reason logged), `is_player`, `rate_limited`; one request per user per 10 s, refused calls count. A `registerRtBefore(\"StatusFollow\")` hook keeps only mutual friends with no block in either direction; the hook filters `userIds` and `usernames` alike. Removing a friend or blocking a user also ends the status follow in both directions on their live sessions. Tests: a stranger following by username gets nothing; a friend blocked or removed while following gets no further status"
   },
   {
     "id": "NET-35",
@@ -4788,7 +4789,7 @@
       " 04 NET-36"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-28 (#300): wire settings_put to SettingsModel.push_requested and feed the stored settings.client blob to SettingsModel.pull (last-write-wins by updated_at, guests never sync, 8 KB cap already enforced)"
+    "acceptance_append": "; from UX-28 (#300): wire settings_put to SettingsModel.push_requested and feed the stored settings.client blob to SettingsModel.pull (last-write-wins by updated_at, guests never sync, 8 KB cap already enforced); from R0 A-208 (#341): the player's Nakama status carries the match id from `match_found` to the end of the match and is followed by friends only (the hook is NET-32's); `social.gd` gets `friends()`, `add_friend(name)`, `accept(user_id)`, `remove(user_id)` and `spectate(match_id)` over `spectate_request`"
   },
   {
     "id": "NET-37",
@@ -5001,13 +5002,15 @@
     "title": "Online, queue and lobby screens (doctrine pick via DOCTRINE_PICK/LOBBY_STATE, input-pool notices, bot fill, Auto economy tag)",
     "lane": "ui/screens",
     "tier": "Sonnet",
-    "size_days": 2,
+    "size_days": 3,
     "depends_on": [
       "UX-24",
       "NET-36",
       "NET-46",
       "APP-02",
-      "APP-04"
+      "APP-04",
+      "NET-32",
+      "UX-42"
     ],
     "milestone": "M4",
     "acceptance": "Party notice shows the leader's class; 20 s blind doctrine window; countdown 5 s; Auto economy tag visible to opponents",
@@ -5017,7 +5020,7 @@
       " 06 UX-26"
     ],
     "status": "todo",
-    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport; from APP-02 (#335) review: the session id and reconnect secret survive a client restart (user:// only, cleared at match end, never logged), so Rejoin works after a crash; from NET-46 (#339): the pick screen reads LOBBY_STATE and sends DOCTRINE_PICK (net/lobby/MODULE.md; countdown 0xFFFF = window not open); a test takes the online source through a server that has a lobby, with and without a pick, to PLAYING; dev_match --serve gets a lobby so the flow can be tried on one machine"
+    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport; from APP-02 (#335) review: the session id and reconnect secret survive a client restart (user:// only, cleared at match end, never logged), so Rejoin works after a crash; from NET-46 (#339): the pick screen reads LOBBY_STATE and sends DOCTRINE_PICK (net/lobby/MODULE.md; countdown 0xFFFF = window not open); a test takes the online source through a server that has a lobby, with and without a pick, to PLAYING; dev_match --serve gets a lobby so the flow can be tried on one machine; from R0 A-208 (#341): a friends panel in its smallest form on the Online screen (06 s8): add by Nakama username, accept or decline, remove, and Watch on a friend who is in a match, which starts spectating through APP-04's match entry; a refused Watch shows one neutral line"
   },
   {
     "id": "UX-31",
@@ -5068,7 +5071,8 @@
     "depends_on": [
       "UX-27",
       "UX-39",
-      "NET-26"
+      "NET-26",
+      "NET-70"
     ],
     "milestone": "M4",
     "acceptance": "Spectating works live and in the replay viewer; manual slots and autosave round-trip",
@@ -5077,7 +5081,7 @@
       " 06 UX-42"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open"
+    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open; from R0 A-204, A-209 (#341): scores come from the TEAM_DETAIL `players[]` rows; no economy figures are shown; the client enters SPECTATING without delay when its own slot carries `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` (R0 A-209), online and in offline skirmish, and returns to it after a reconnect"
   },
   {
     "id": "GD-29",
@@ -10062,6 +10066,27 @@
     "acceptance_append": "; the R0 A-198 build, contract tests first, with a grant for sim/sim_ai_hook.gd, sim/serialize.gd, load_bytes in app/match_controller.gd, the Save/Load line and the twelve test files that override deserialize -> void: the optional Adjutant section becomes announced in the bytes (count or presence bit, with the `SimSerialize.FORMAT` bump) so that a legally absent section is told from a cut one; AI bytes cut by 5, cut inside each section in turn, or altered give null with `HOOK_REFUSED` and, through `MatchController.load_file`, `ok = false` with the running world byte-identical; a save without hook bytes loads; one locale key (EN + FI) on the Save/Load screen, screenshot. The smallest form is to always write the Adjutant section length, 0 = none (AiDriver.FORMAT 3 -> 4); ai_driver.gd is at its 400-line limit, so move something out first"
   },
   {
+    "id": "AI-60",
+    "title": "Ground units finish long path searches: a search still running is not a stuck strike (Siege Crawler, Harvester)",
+    "lane": "sim_ai+sim/pathing",
+    "tier": "Opus",
+    "size_days": 1.5,
+    "depends_on": [
+      "AI-16",
+      "AI-47"
+    ],
+    "milestone": "M3",
+    "acceptance": "A path ticket that is still being searched or still queued is never a strike and is never restarted: today _route_health counts path_wait_ticks (30) without an answer as a strike, and _strike calls _start, which begins the search again, so a search longer than 1 s never finishes and the unit holds after three tries; NO_PATH and a unit that does not move on its route stay strikes; a wait limit that remains is a def value above the longest search measured on every shipped map with 8 players' ground units queued, and the PR gives that measurement; while it waits the unit keeps its order and mode, and the player sees why it stands if the HUD has a state for it (else `needs ui`); Crawler and Harvester share one implementation; tests: the rimewater drives of PR #334's round-4 review (4 of 7 Crawler drives of 2-3 km and more had not moved after 6,000 s) all start and arrive, one long drive per shipped map, a player's MOVE, a bot siege, a repath in mid-drive, save / load during a search byte-identical for 300 ticks; SC-32, SC-33, SC-34, SC-48, SC-51, the raid and siege scenarios and soak stay green or the PR names each changed expectation; perf_tick note; the crawler legs of AI-34's director tests run at the shipped values; Opus review",
+    "docs": [
+      "docs/05-ai-autonomy-and-control.md s4.4, s5.7",
+      "godot/src/sim_ai/MODULE.md GF2",
+      "godot/src/sim_ai/brains/MODULE.md",
+      "godot/src/sim/pathing/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/334#issuecomment-7999331398"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "AI-50",
     "title": "sim_ai: OpeningBook default when = affordable, a funds wait is never a stall; SC-41 exempts only an Expansion pair that waits on the clock (R0 B.33 A-162, A-163)",
     "lane": "sim_ai",
@@ -10710,6 +10735,26 @@
     "merged": "2026-12-23",
     "pr": 333,
     "notes": "Channel 2 unsequenced; presets at half RTT"
+  },
+  {
+    "id": "NET-70",
+    "title": "Eliminated players become spectators in place (R0 A-209, 04 s13.3)",
+    "lane": "server+net",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "NET-26",
+      "NET-20"
+    ],
+    "milestone": "M4",
+    "acceptance": "when a team is defeated and the match goes on, each member's link gets the all-seeing roster with a KEYFRAME(ALL), no delay, a flag separate from the token spectator flag so it is not counted in `spectators_max`, commands refused, TEAM_STATE stopped; seat, session id and reconnect secret kept; `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` to every peer and in the post-join table; `PROTOCOL_VERSION` 6. \"Defeated\" is `MatchState.defeated`: the team lost its last Core or surrendered (02 s12.1). If the match ends in the same tick there is no switch. The sim has already released every possession of the team in that tick (05 C16, `RELEASED(MATCH)`), so no link holds a unit at the switch; a late INPUT is dropped, an open hand-over request lapses, and orders already given run on under autopilot. A member who is disconnected at that moment gets the view at the next join. Named three-team test covering each clause. The switch changes visibility only: the link keeps its seat's team in WELCOME, `BaselineStore.team` and the own-team record bytes, before and after a reconnect, so the client's decoder needs no switch. Test: after the switch, and again after a reconnect, records of the player's old team and of the other teams all decode to the sim's values; Opus review",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.42 A-209",
+      "docs/04-networking-and-backend.md s13.3",
+      "docs/02-game-design.md s12.1",
+      "godot/src/server/MODULE.md"
+    ],
+    "status": "todo"
   },
   {
     "id": "APP-02",
