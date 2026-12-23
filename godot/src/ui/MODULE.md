@@ -104,6 +104,7 @@ per key, upper-case, prefix `RELATION_`/`WORLD_` for those groups), extend `UiTo
 
 `godot/src/ui/rts/` (selection, orders, production drawer, build placement) has its own `MODULE.md` (A-21 split): API, invariants U10-U12, tests and open items for those files live there.
 `godot/src/ui/hud/MODULE.md` (A-143) holds the UX-19 widgets (threat ring, tower hints, badges, pending order, hand-over toast, beacon; U13-U16).
+`godot/src/ui/tutorial/MODULE.md` (UX-36) holds the onboarding prompts, M1-M3 beats and funnel records.
 `godot/src/ui/settings/MODULE.md` (UX-28) holds the Settings screen, `SettingsStore`, the touch layout editor and the setting table (U24-U28).
 
 ## Open items

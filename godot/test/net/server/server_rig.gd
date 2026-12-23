@@ -3,7 +3,7 @@ class_name ServerRig extends RefCounted
 ## sharing a LocalClock (nothing sleeps). `step` = one server tick then one client tick each (LOADED once a client is
 ## LOADING). Every message a client receives on channel 3 is logged as `id | flags << 8` (TEAM_DETAIL flags, KEYFRAME
 ## scope) so tests can assert the 04 s2.2 / R0 B.19 A-101 order; `send_input` drives a client's INPUT: through its
-## Prediction once a POSSESS_ACK made it fly, else (ground units, towers) raw with the server's possession epoch.
+## Prediction once a POSSESS_ACK made it fly (ships, ground units, towers), else raw with the server's possession epoch.
 
 var world: SimWorld
 var content: ContentSet
