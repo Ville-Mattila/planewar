@@ -258,18 +258,38 @@ func test_allocate_sets_every_validator_and_session_field_from_the_config() -> v
 	assert_bool(r2.life.allocate(debug)).is_false()                  # only a POOLED process is allocatable
 
 
-func test_a_map_with_start_slots_gets_a_start_kit_per_slot() -> void:
-	var c: MatchConfig = _config(PackedInt32Array([]))
-	c.map_id = "cradle"
+func test_a_long_multibyte_name_is_cut_between_characters_and_does_not_break_welcome() -> void:
+	var c: MatchConfig = MatchConfig.for_mode(&"pvp_2v2", "tiny_test", 4, WorldTestKit.content())
+	c.match_id = str(JoinTokenKit.doc()["match_id"])
+	c.join_window_s = 2.0
+	# 24 characters or fewer each, but byte 24 falls inside a 2-, 3- and 4-byte character
+	var names: PackedStringArray = ["a" + "ä".repeat(23), "a" + "日".repeat(10), "a" + "😀".repeat(8)]
+	var cut: PackedStringArray = ["a" + "ä".repeat(11), "a" + "日".repeat(7), "a" + "😀".repeat(5)]
+	for i: int in names.size():
+		c.add_player(c.slots[i], c.team_of(c.slots[i]), MatchConfig.DOCTRINE_PICK_IN_LOBBY, names[i])
 	var run: Run = Run.new(c)
 	assert_bool(run.life.allocate(c)).is_true()
-	assert_bool(run.until(Protocol.SessionPhase.LOADING, 5)).is_true()   # no humans: the lobby closes at once
-	run.step(1)
-	var view: SimView = run.rig.session.world().view()
-	var cores: PackedInt32Array = PackedInt32Array()
+	var cs: ClientSession = run.join(c.slots[0])
+	run.step(5)
+	assert_int(cs.state).is_equal(ClientSession.State.LOADING)
+	assert_int(cs.malformed).is_equal(0)
+	for i: int in names.size():
+		var at: int = cs.welcome.player_slot.find(c.slots[i])
+		assert_str(cs.welcome.player_name[at]).is_equal(cut[i])
+
+
+func test_every_shipped_map_has_a_start_kit_for_each_of_eight_slots() -> void:
 	var core_def: int = WorldTestKit.def_id(&"core")
-	for id: int in view.structures():
-		if view.def_id(id) == core_def:
-			var _a: bool = cores.push_back(view.owner(id))
-	cores.sort()
-	assert_array(Array(cores)).contains_exactly([0, 2])
+	for map: String in ["cradle", "anvil", "rimewater"]:
+		var c: MatchConfig = MatchConfig.for_mode(&"pvp_team", map, 8, WorldTestKit.content())
+		var run: Run = Run.new(c)
+		assert_bool(run.life.allocate(c)).is_true()
+		assert_bool(run.until(Protocol.SessionPhase.LOADING, 5)).is_true()   # no humans: the lobby closes at once
+		run.step(1)
+		var view: SimView = run.rig.session.world().view()
+		var cores: PackedInt32Array = PackedInt32Array()
+		for id: int in view.structures():
+			if view.def_id(id) == core_def:
+				var _a: bool = cores.push_back(view.owner(id))
+		cores.sort()
+		assert_array(Array(cores)).override_failure_message(map).contains_exactly([0, 1, 2, 3, 4, 5, 6, 7])
