@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## client -> server ids, ClientSession.receive for server -> client ids. Asserted: zero engine / script errors (FuzzLog),
 ## a rejected packet writes nothing, the sim's serialised state is unchanged, no packet takes longer than STALL_MS, and a
 ## garbage flood is kicked at the strike limit. Mutations are seeded (the id), so a failure reproduces.
+## CI picks this directory up through its test_*.gd siblings (gdunit_shard.sh selects no top-level file of another name).
 ## timing: runaway guards only (R0 B.17 A-97)
 
 const PUMP_EVERY: int = 8
@@ -77,7 +78,7 @@ func test_every_parser_in_the_sources_is_covered() -> void:
 		"pilot_wire.from_wire",
 		# test_ws_transport.test_fuzz_feed_frame_never_throws (100,000)
 		"transport_ws.feed_frame",
-		# fuzz_replay_test.gd
+		# test_fuzz_replay.gd
 		"replay_header.parse", "replay_reader.open_bytes", "replay_reader.open_raw", "replay_redactor.redact_raw",
 		"replay_format.gunzip",
 	]
@@ -344,8 +345,8 @@ func test_garbage_flood_is_kicked_at_the_strike_limit() -> void:
 
 ## The sweeps above name their ids one by one; this pins the two lists to the catalogue.
 func test_the_sweeps_name_every_catalogue_id() -> void:
-	var src: String = FileAccess.get_file_as_string("res://test/net/fuzz_test.gd") \
-			+ FileAccess.get_file_as_string("res://test/net/fuzz_client_test.gd")
+	var src: String = FileAccess.get_file_as_string("res://test/net/fuzz/fuzz_test.gd") \
+			+ FileAccess.get_file_as_string("res://test/net/fuzz/test_fuzz_client.gd")
 	for row: int in Protocol.message_count():
 		var id: int = Protocol.CATALOGUE[row * Protocol.CATALOGUE_STRIDE]
 		var n: String = Protocol.NAMES[row]
