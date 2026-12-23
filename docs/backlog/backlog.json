@@ -8685,8 +8685,10 @@
       "05 SC-47",
       "godot/src/sim_ai/MODULE.md SV1"
     ],
-    "status": "todo",
-    "merged": null
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 330,
+    "notes": "Save/load with Commander and Adjutant"
   },
   {
     "id": "AI-48",

@@ -8,7 +8,7 @@ class_name MilitaryManager extends RefCounted
 ## (05 s7.7 stand-in until AI-26's rosters) every `muster_period_s`. Reads only the team's `Perception` / `ThreatMap`
 ## and `SimView` reads of own entities (05 s7.1). S4: the squads and the per-slot clocks (`serialize`).
 
-const FORMAT: int = 1
+const FORMAT: int = 2
 const NO_REQUEST: int = -2          ## `_req_def`: no book raid pending (-1: one pending for any target def)
 
 var prm: MilitaryParams
