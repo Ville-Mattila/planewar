@@ -21,6 +21,7 @@ const MIN_STRIDE: int = 2                               ## A-202 (3d): clamp(cei
 const MAX_STRIDE: int = 3
 const STRIDE_PERIOD: int = InterestClient.C_PERIOD      ## A-202 (3d): the stride changes on these ticks only
 const PAUSE_FACTOR: int = 2                             ## A-202 (5)
+const MAX_SKIP_TICKS: int = 8                           ## A-202: no snapshot gap passes this while not paused
 const IMMEDIATE: PackedByteArray = [Protocol.WELCOME, Protocol.REFUSE, Protocol.ADMIN_NOTICE, Protocol.PONG]
 const _COMPACT_AT: int = 256
 

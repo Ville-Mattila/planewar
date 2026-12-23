@@ -108,8 +108,8 @@ func delayed_tick() -> int:
 	return _ticks[_session_ticks % _ticks.size()]
 
 
-## Once per session tick, before anything is sent: releases every delay buffer. An ENet (or local) link with more than
-## the cap released and not acknowledged cannot keep up and is closed (A-203; a WebSocket has its own backlog close).
+## Once per session tick, before anything is sent: releases every delay buffer. A link with more than the cap released
+## and not acknowledged cannot keep up and is closed, on every transport (A-203; a WebSocket has its own close too).
 func advance(s: ServerSession) -> void:
 	_world_tick = s.world().tick()
 	if _ticks.size() != delay_ticks + 1:
@@ -125,7 +125,7 @@ func advance(s: ServerSession) -> void:
 		if p.delayed.paused and not p.pause_logged:
 			p.pause_logged = true
 			Log.error(&"server", "spectator delay buffer past twice its cap: snapshots paused")
-		if p.delayed.kind() != &"ws" and p.delayed.unacked_bytes() > p.delayed.cap_bytes:
+		if p.delayed.unacked_bytes() > p.delayed.cap_bytes:
 			Log.warn(&"server", "spectator link cannot keep up: closed")
 			p.link.transport.close(p.link.conn, Transport.DisconnectReason.LOCAL_CLOSE)
 			p.link.on_transport_closed()

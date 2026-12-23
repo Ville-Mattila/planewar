@@ -271,7 +271,7 @@ func test_a_seated_player_gets_no_spectator_view_of_its_own_match() -> void:
 	assert_int(late.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
 
 
-func test_a_player_who_quit_may_spectate() -> void:
+func test_a_player_who_quit_is_refused_until_the_match_ends() -> void:
 	var v: JoinTokenVerifier = _tokens()
 	var player: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "player")["claims"])
 	var mine: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "spectator")["claims"])
@@ -284,7 +284,7 @@ func test_a_player_who_quit_may_spectate() -> void:
 	s.step(8)
 	var cs: ClientSession = s.add(mine.encode(JoinTokenKit.key(_d, "current")))
 	s.step(6)
-	assert_int(cs.refuse_reason).is_equal(-1)
+	assert_int(cs.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
 
 
 func test_pong_and_welcome_carry_the_delayed_tick_and_do_not_show_the_end_early() -> void:

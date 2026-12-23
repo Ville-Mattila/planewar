@@ -65,7 +65,7 @@ func test_the_canonical_scene_with_2000_live_slugs_keeps_the_link_and_even_gaps(
 			[p.delayed.peak_bytes, least, gap, p.keyframes.sent_stale, deaths[1], deaths[0]])
 	assert_int(run.cs.state).is_equal(ClientSession.State.ENDED)   # by MATCH_END
 	assert_int(ticks.size()).is_greater(500)
-	assert_int(gap).is_less_equal(DelayedTransport.MAX_STRIDE)
+	assert_int(gap).is_less_equal(DelayedTransport.MAX_SKIP_TICKS)
 	assert_int(gap - least).is_less_equal(1)
 	assert_int(p.keyframes.sent_stale).is_equal(0)
 	assert_int(p.delayed.peak_bytes).is_less_equal(p.delayed.cap_bytes)

@@ -33,7 +33,7 @@ static func follow_slot(p: ServerPeer, it: Interest) -> int
 
 class_name DelayedTransport extends Transport         # server/spectator/delayed_transport.gd: `ServerPeer.delayed`
 const SHOTS_OFF_PERCENT: int; const SHOTS_ON_PERCENT: int; const MIN_STRIDE: int; const MAX_STRIDE: int      # 75, 50, 2, 3
-const STRIDE_PERIOD: int; const PAUSE_FACTOR: int       # InterestClient.C_PERIOD, 2
+const STRIDE_PERIOD: int; const PAUSE_FACTOR: int; const MAX_SKIP_TICKS: int   # InterestClient.C_PERIOD, 2, 8
 const IMMEDIATE: PackedByteArray                        # WELCOME, REFUSE, ADMIN_NOTICE, PONG
 var inner: Transport; var delay_ticks: int; var cap_bytes: int; var tick: int; var buffered_bytes: int; var peak_bytes: int
 var stride: int; var paused: bool; var shots_off: bool; var released_bytes: int
@@ -52,7 +52,7 @@ governor observes: the transport under the buffer).
 
 1. SP1: a SPECTATOR HELLO with `ServerSession.tokens` needs a token of role SPECTATOR and slot 255; a spectator token never
    seats a player and a player token never admits a spectator (TOKEN_INVALID). Over `max_count` live links: MATCH_FULL.
-   A token of a `MatchConfig` player, joined or not, is SEATED_USER (wire TOKEN_INVALID) until that user LEAVE(QUIT)s.
+   A token of a `MatchConfig` player, joined or not, is SEATED_USER (wire TOKEN_INVALID) until the match ends, also after that user quit.
 2. SP2: no seat, no `add_player`, no session id or reconnect secret (WELCOME carries zeros), slot 255, team 255.
 3. SP3 (A-194, A-205): the token is pending until the link's LOADED; the same token replaces the link until then; LOADED,
    LEAVE(QUIT) and a kick burn it, at the moment it happens. A spectator that drops after LOADED needs a new token.
@@ -74,7 +74,7 @@ governor observes: the transport under the buffer).
 9. SP9 (A-202): `cap_bytes` paces and never closes. Over 75 % no shots until under 50 %; over the cap snapshots on an even
    stride clamp(ceil(bytes / cap), 2, 3), changed every 15 ticks only, a skipped tier B / C sent on the next one; over 2 x
    the cap no snapshots and no stale-keyframe rule, then a KEYFRAME(ALL). Reliable messages are never dropped.
-10. SP10 (A-203): a link that is not a WebSocket and has more than `cap_bytes` released since its last acknowledged
+10. SP10 (A-203): a link, on any transport, with more than `cap_bytes` released since its last acknowledged
     snapshot is closed (Godot exposes no unsent ENet backlog).
 
 ## Test entry points

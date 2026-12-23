@@ -50,7 +50,6 @@ func commit(t: JoinToken) -> void                     # nonce PENDING (a burnt o
 func confirm(slot: int) -> void                       # LOADED / QUIT: burns every pending nonce of the player slot (A-194)
 func burn(nonce: PackedByteArray) -> void             # one pending nonce (a spectator has no slot); unknown: no change
 func reserve(user_id: PackedByteArray) -> void            # a MatchConfig player: their spectator token is SEATED_USER
-func forfeit(slot: int) -> void                           # LEAVE(QUIT): that user may spectate (NET-26, A-206)
 static func refuse_reason(r: Outcome) -> int           # Protocol.RefuseReason
 ```
 
