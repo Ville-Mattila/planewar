@@ -18,7 +18,7 @@ six files sit in `commander/` and are documented here. Allowed deps and rules ar
 # owns: godot/src/sim_ai/commander/script_route.gd, godot/src/sim_ai/commander/script_marks.gd
 class_name ScriptPlace extends RefCounted          # `tag:<name>`, `enemy_start` or an s7.3 location token
 const TAG_PREFIX: String;  const ENEMY_START: String
-var tag: StringName;  var enemy_start: bool;  var token: SiteToken
+var tag: StringName;  var enemy_start: bool;  var token: SiteToken;  var written: String   # the script's text
 static func parse(text: String) -> ScriptPlace     # null outside the grammar
 
 class_name ScriptStep extends RefCounted           # payload of a WAVE / TASK / PING step (compiled by OpeningBook)
@@ -68,9 +68,11 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
   free when own, not POSSESSED, not in a squad, not held, not flying home and not under another player's order inside the
   lock. Undocked units first. A `route` is flown leg by leg: one MOVE per point, then the ATTACK, none queued. The sim
   completes no MOVE, so the next leg goes out once any member is within the arrival radius of `order_rules.json` (150 m
-  ships, 40 m ground; ground distance to the leg point). Flight time is outside `stall_s`, the step's `when` and
+  ships, 40 m ground; ground distance to the leg point). Flight time is outside `stall_s`: a leg no member reaches within `leg_timeout_s` (`opening_book` block, game time from
+  the leg's ORDER, `BookRun.wait_tick`) is skipped with one `Log.warn` naming script, slot, step, leg and place, and the
+  wave goes on to the next leg or the ATTACK. Also, the step's `when` and
   `skip_if_have` are not re-read after the first leg, and later steps wait for the ATTACK. `BookRun.issued` = legs sent,
-  `BookRun.cand_k` = legs reached (both S4). A member that dies, is possessed, takes another player's order or is flying
+  `BookRun.cand_k` = legs passed (all three S4). A member that dies, is possessed, takes another player's order or is flying
   home leaves the wave and the reservation; the others fly on; an empty wave fails the step.
 - SD5: units a script ordered are `held` while alive with an order and not possessed or ordered by another player:
   `MilitaryManager.reserved` keeps squads off them and no later step takes them again.
@@ -91,7 +93,7 @@ less often) `director.drain_pings` to relay as quick pings.
 
 ## Test entry points
 
-`godot/test/unit/sim_ai/commander/test_scripted_director.gd` (grammar, SD1-SD6), `godot/test/sim/ai/test_sc50_scripted_director_wave.gd` (SC-50), `tools/tests/test_validate_content.py` `CampaignScripts` (SD7).
+`godot/test/unit/sim_ai/commander/test_scripted_director.gd` (grammar, SD1-SD6), `godot/test/sim/ai/test_sc50_scripted_director_wave.gd` (SC-50), `godot/test/sim/ai/test_sc50_route_leg_timeout.gd` (SD4 flight clock), `tools/tests/test_validate_content.py` `CampaignScripts` (SD7).
 
 ## Perf
 

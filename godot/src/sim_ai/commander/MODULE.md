@@ -21,7 +21,7 @@ the `CommandGovernor` (05 s7.8) is AI-28; the Adjutant (AI-29) is `sim_ai/adjuta
 ```gdscript
 class_name BookParams extends RefCounted             # the interpreter's and planner's constants (session configuration)
 const KEYS: PackedStringArray
-var book_end_s: float; var max_rejects: int; var stall_s: float; var presence_retry_s: float; var lock_s: float
+var book_end_s: float; var max_rejects: int; var stall_s: float; var leg_timeout_s: float; var presence_retry_s: float; var lock_s: float
 var approach_m: float; var toward_first_m: float; var toward_step_m: float; var core_ring_m: float; var ring_step_m: float; var gap_m: float; var slot_phase_rad: float
 var outpost_ring_m: float; var outpost_cover: float; var move_agl_m: float; var presence_slack_cells: float; var scan_cap: int; var cmds_per_think: PackedInt32Array; var dedupe_s: float   # AI-28: dedupe_s 10; cmds_per_think mirrors the tier rows (A-182), the stand-in cap of a brain without a governor
 static func def_of(index: Dictionary, name: StringName) -> int                 # content entity_index lookup, -1 when absent
