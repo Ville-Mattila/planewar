@@ -43,15 +43,18 @@ func _driver(w: SimWorld, steps: Array, timeout_s: float) -> AiDriver:
 
 
 # {w, cb, id}: a crawler of slot 2 near its start, flying the script's one wave (route `via`) and then a ping.
-func _rig(via: String, at: Vector3, timeout_s: float) -> Dictionary:
+func _rig(via: String, at: Vector3, timeout_s: float, then: Vector3 = Vector3.ZERO) -> Dictionary:
 	var w: SimWorld = Ai23Kit.world(34, &"cradle", true)
-	var steps: Array = [{"do": "wave", "defs": {"siege_crawler": 1}, "target": "enemy_start", "route": [via]},
+	var route: Array = [via] if then == Vector3.ZERO else [via, "tag:then"]
+	var steps: Array = [{"do": "wave", "defs": {"siege_crawler": 1}, "target": "enemy_start", "route": route},
 			{"do": "ping", "ping": "ATTACK_HERE", "to": "enemy_start"}]
 	var d: AiDriver = _driver(w, steps, timeout_s)
 	w.set_ai_hook(d)
 	d.add_bot(SLOT, &"normal")
 	var cb: CommanderBrain = d.bot_brain() as CommanderBrain
 	cb.director.set_tag(&"far", 0, at)
+	if then != Vector3.ZERO:
+		cb.director.set_tag(&"then", 0, then)
 	var base: Vector3 = Ai23Kit.sites().slot_dir(SLOT)
 	var id: int = IntelKit.spawn(w, &"siege_crawler", SLOT, 1, IntelKit.at(w, base, 150.0, 150.0, 0.0))
 	return {"w": w, "cb": cb, "id": id, "steps": steps, "at": at}
@@ -143,6 +146,32 @@ func test_a_short_leg_times_out_long_before_the_cap_also_across_a_save() -> void
 	assert_int(slot.run.outcome[1]).is_equal(BookRun.DONE)
 	assert_int(_warnings.size()).is_equal(2)
 	assert_str(_warnings[1]).is_equal(_warnings[0])
+
+
+func test_the_leg_after_a_skipped_one_is_measured_from_where_the_wave_is() -> void:
+	var at: Vector3 = _wall()
+	var near: Vector3 = at.slerp(Ai23Kit.sites().slot_dir(SLOT), 0.1)   # 200 m short of the point nobody reaches
+	var r: Dictionary = _rig("tag:far", at, 0.0, near)
+	var w: SimWorld = r["w"]
+	var cb: CommanderBrain = r["cb"]
+	var id: int = r["id"]
+	var slot: ScriptSlot = cb.director.slot_of(SLOT)
+	while w.view().tick() < 2000 * HZ and slot.run.issued < 2:
+		_step(w)
+	var p: BookParams = Ai23Kit.params()
+	var speed: float = Ai23Kit.content().ground_units[1].ground_speed
+	var length: float = w.view().pos(id).normalized().angle_to(near) * Sphere.PLANET_RADIUS
+	assert_float(float(slot.run.rejects)).is_between(length - 20.0, length + 20.0)
+	var sent: int = w.view().tick()
+	while w.view().tick() < 2000 * HZ and slot.run.issued == 2:
+		_step(w)
+	# the drive takes longer than the limit of the 200 m between the two points, and it arrives
+	var between: float = at.angle_to(near) * Sphere.PLANET_RADIUS
+	assert_float(float(w.view().tick() - sent) / HZ).is_greater(p.leg_slack_s + p.leg_factor * between / speed)
+	assert_float(w.view().pos(id).normalized().angle_to(near) * Sphere.PLANET_RADIUS).is_less(60.0)
+	assert_int(slot.run.outcome[0]).is_equal(BookRun.DONE)
+	assert_int(_warnings.size()).is_equal(1)
+	assert_str(_warnings[0]).contains("tag:far")
 
 
 func test_a_slow_crawler_on_a_long_leg_is_not_cut_off() -> void:

@@ -35,7 +35,6 @@ func reset() -> void;  func write(b: StreamPeerBuffer) -> void;  func read(b: St
 class_name ScriptRoute extends RefCounted          # arrival test of a route leg (`order_rules.json` arrival radii)
 var ship_m: float;  var ground_m: float
 func _init(ship_radius_m: float, ground_radius_m: float) -> void;  static func from_content(c: ContentSet) -> ScriptRoute
-static func arc_m(from: Vector3, to: Vector3) -> float
 func farthest_m(v: SimView, ids: PackedInt32Array, to: Vector3) -> float
 func limit_s(v: SimView, ids: PackedInt32Array, length_m: float, p: BookParams) -> float   # a leg's flight limit
 func arrived(v: SimView, ids: PackedInt32Array, point: Vector3) -> bool        # any member within its radius (ground distance)
@@ -73,8 +72,8 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
   completes no MOVE, so the next leg goes out once any member is within the arrival radius of `order_rules.json` (150 m
   ships, 40 m ground; ground distance to the leg point). Flight time is outside `stall_s`: a leg no member reaches within min(`leg_timeout_s`, `leg_slack_s` + `leg_factor` x
   length / slowest live member's cruise speed) of game time from its ORDER (`BookRun.wait_tick`) is skipped with one
-  `Log.warn` naming script, slot, step, leg and place; length is from the route point before it, for the first leg from the
-  farthest member at issue (kept in `BookRun.rejects`, unused by a wave, so no new saved field). Then the wave goes on to the next leg or the ATTACK. Also, the step's `when` and
+  `Log.warn` naming script, slot, step, leg and place; every leg's length is from the
+  farthest member at issue, not from the point before it, which nobody reached after a skip (kept in `BookRun.rejects`, unused by a wave, so no new saved field). Then the wave goes on to the next leg or the ATTACK. The step's `when` and
   `skip_if_have` are not re-read after the first leg, and later steps wait for the ATTACK. `BookRun.issued` = legs sent,
   `BookRun.cand_k` = legs passed (all three S4). A member that dies, is possessed, takes another player's order or is flying
   home leaves the wave and the reservation; the others fly on; an empty wave fails the step.
