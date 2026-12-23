@@ -166,9 +166,10 @@ jobs:
           - { name: sim-ai-b, layer: sim, shard: "ai/test_hauler_restore.gd+ai/test_hauler_separation.gd+ai/test_ai25_save_load.gd+ai/test_sc42_rate_cap.gd+ai/test_landing_dock_sets.gd+ai/test_ai27_raid_launch.gd+ai/test_auto_dock_landing.gd+ai/test_ai25_economy_perf.gd" }
           - { name: sim-ai-c, layer: sim, shard: "rest:ai", dirs: "test_sc41_all_books.gd test_sc47_save_load_ai_state.gd test_swarm_separation.gd test_sc_crawler_ceiling.gd test_sc_dart_terrain.gd test_ai25_power_band.gd test_ai26_roster.gd test_hauler_restore.gd test_hauler_separation.gd test_ai25_save_load.gd test_sc42_rate_cap.gd test_landing_dock_sets.gd test_ai27_raid_launch.gd test_auto_dock_landing.gd test_ai25_economy_perf.gd" }
           - { name: sim-rest, layer: sim, shard: rest, dirs: "ai" }
-          # TA-77: net-a names the heavy files of test/net; net-b is every other test/net entry (new files and dirs).
+          # TA-77: net-a names the heavy files of test/net; net-c is the fuzz suites; net-b is every other test/net entry (new files and dirs).
           - { name: net-a, layer: net, shard: "test_projectile_interest.gd+test_barrel_replication.gd+test_client_session.gd+test_replay.gd" }
-          - { name: net-b, layer: net, shard: rest, dirs: "test_projectile_interest.gd test_barrel_replication.gd test_client_session.gd test_replay.gd" }
+          - { name: net-b, layer: net, shard: rest, dirs: "test_projectile_interest.gd test_barrel_replication.gd test_client_session.gd test_replay.gd fuzz" }
+          - { name: net-c, layer: net, shard: "fuzz" }
     steps:
       - uses: actions/checkout@v4
         with:

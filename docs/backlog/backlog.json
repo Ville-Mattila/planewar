@@ -4534,8 +4534,11 @@
       " R0 C2-17",
       " 04 NET-22"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): ServerSession.add_bot forwards to AiDriver.add_bot(slot, difficulty) and the private _BOT_TIERS list is deleted; the spy-driver test asserts the forwarded profile id; MatchConfig bot difficulty is schema-checked against the bot_profiles.json tier ids; from NET-16 (#312): set ServerSession.validator() adjutant_policy, ranked and debug_commands from MatchConfig (permissive defaults until then), with a test per field; from NET-27 (#320): the lifecycle builds session.tokens from JoinKeys.from_env() and the allocated match_id (ServerMain.start exits 3 without usable keys, S10), with a test"
+    "status": "done",
+    "acceptance_append": "; R0 A-181 (Architect ruling PR #254): ServerSession.add_bot forwards to AiDriver.add_bot(slot, difficulty) and the private _BOT_TIERS list is deleted; the spy-driver test asserts the forwarded profile id; MatchConfig bot difficulty is schema-checked against the bot_profiles.json tier ids; from NET-16 (#312): set ServerSession.validator() adjutant_policy, ranked and debug_commands from MatchConfig (permissive defaults until then), with a test per field; from NET-27 (#320): the lifecycle builds session.tokens from JoinKeys.from_env() and the allocated match_id (ServerMain.start exits 3 without usable keys, S10), with a test",
+    "merged": "2026-12-23",
+    "pr": 323,
+    "notes": "Match lifecycle"
   },
   {
     "id": "NET-23",
@@ -4638,7 +4641,8 @@
       " R0 C1-22",
       " 04 NET-28"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-22 (#323): ServerMain ticks MatchLifecycle.tick(); MatchConfig requires a unique UUID user_id per player and refuses a config without it"
   },
   {
     "id": "NET-29",
@@ -4951,7 +4955,7 @@
       " 04 NET-46"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession"
+    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession; from NET-22 (#323): the doctrine pick time is a def (doctrine_pick_s), the client decodes the per-player tail of MATCH_END, and an empty WELCOME `config` is handled"
   },
   {
     "id": "NET-38",
