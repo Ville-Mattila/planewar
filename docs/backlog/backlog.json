@@ -10541,6 +10541,7 @@
       "03 s12.4",
       "docs/10-agent-coordination.md s3.3"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from TA-35 (#308): the nightly 'golden screenshots' job has failed since 2026-12-20 because the 12 world scenes have no baseline for the CI adapter 'llvmpipe (LLVM 22.1.2, 256 bits)': take the images from two nightly artifacts, look at each one, check the two runs agree inside the compare limits, commit one set as the baselines (LFS), and show a green workflow_dispatch nightly; do not loosen a threshold or drop --require-baselines"
   }
 ]
