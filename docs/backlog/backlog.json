@@ -4344,7 +4344,10 @@
       "04 s4.4",
       " 04 NET-09"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 322,
+    "notes": "RateGovernor"
   },
   {
     "id": "NET-12",
@@ -4482,7 +4485,7 @@
       " 04 NET-20"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.19 A-101: the reconnect sequence sends ENTITY_META batch, then KEYFRAME(ALL), then TEAM_DETAIL(FULL), TEAM_STATE, MATCH_STATE (04 s5.7 as amended); reconnect_test asserts the order; from NET-27 (#320): a rejoin by the same user while the old link is still live takes over the seat instead of getting MATCH_FULL, with a test"
+    "acceptance_append": "; R0 B.19 A-101: the reconnect sequence sends ENTITY_META batch, then KEYFRAME(ALL), then TEAM_DETAIL(FULL), TEAM_STATE, MATCH_STATE (04 s5.7 as amended); reconnect_test asserts the order; from NET-27 (#320): a rejoin by the same user while the old link is still live takes over the seat instead of getting MATCH_FULL, with a test; from NET-09 (#322): wire one RateGovernor per peer into the server exactly as net/governor/MODULE.md says (apply before the join gate at the top of ServerFeed._assign, observe once per ServerSession.tick after _feed as the only stats() reader), log level changes, with a server test that an overloaded client drops tier B to 10 Hz while the others keep 15 Hz"
   },
   {
     "id": "NET-21",
