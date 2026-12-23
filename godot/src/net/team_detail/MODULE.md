@@ -83,7 +83,7 @@ PLAYER_STATUS 0x8D (6 B): id, slot u8 (0-7), status u8 (`PlayerStatus`), grace_t
 - TD2: the first build and the first after `reset` are FULL (on the first message only when split); later builds carry
   only rows that changed for that client. A row equal to the default is sent only to overwrite a non-default one.
 - TD3: rows describe own-team entities only, except players (all slots; `early` for own members only) and fields (only
-  those `field_visible` accepts). An entity that leaves the own set while alive (capture) gets its default row.
+  those `field_visible` accepts). An order target is named only while `visible_to(team, target)`. An entity that leaves the own set while alive (capture) gets its default row.
 - TD4: client rows bind to the roster generation: a recycled index never shows the previous entity's row.
 - TD5: DOCKED / LAUNCHED pairs apply in channel order with TEAM_DETAIL; `on_launched` also clears the pad's occupant.
 
@@ -91,7 +91,10 @@ PLAYER_STATUS 0x8D (6 B): id, slot u8 (0-7), status u8 (`PlayerStatus`), grace_t
 
 - `ORDER_MORE_QUEUED` and supply flags are sent 0: `SimView` does not expose them. `pending_order` carries the kind only.
 - A send costs one pass over `visible_ids(team)` and builds a row per own entity: 2.5 ms p50 / 4.1 ms p95 (dev box) for 160
-  own entities of the 940 canonical ones, at 2 Hz per client (03 s4.2 interest/encode 2.5 ms; stagger by slot).
+  own entities of the 940 canonical ones, at 2 Hz per client. It is charged to 03 s4.2 row 12 (4.0 ms p95 for events +
+  interest + encode + replay); stagger by slot.
+- Server wiring (needs server): build the rows once per team and diff per client, and resolve pad occupants in one
+  ship pass (`pad_occupant` scans all ships per pad).
 
 ## Test entry points
 

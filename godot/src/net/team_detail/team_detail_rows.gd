@@ -59,7 +59,7 @@ static func order(view: SimView, id: int) -> PackedByteArray:
 		kind = head.kind
 		point = head.point
 		var t: int = head.target
-		if t > 0 and not EntityId.is_projectile(t) and view.alive(t):
+		if t > 0 and not EntityId.is_projectile(t) and view.alive(t) and view.visible_to(view.team(id), t):
 			target = EntityId.slot(t)
 		var who: int = view.order_issuer(id)
 		if who >= 0 and who < TeamDetailCodec.SLOTS:
