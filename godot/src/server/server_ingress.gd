@@ -4,7 +4,7 @@ class_name ServerIngress extends RefCounted
 ## JoinToken's seat) or REFUSE (VERSION, CONTENT_HASH, TOKEN_INVALID, TOKEN_EXPIRED,
 ## MATCH_ENDED, MATCH_FULL: no seat, or a SPECTATOR / ADMIN role until NET-26); LOADED -> join (fresh peer state, keyframe
 ## policy started, link PLAYING); control (INTEREST_HINT -> interest knobs, REQUEST_KEYFRAME -> KeyframePolicy.request,
-## LEAVE -> close; CHAT, QUICK_PING, DOCTRINE_PICK, SPECTATE_FOLLOW are NET-21 / NET-22 / NET-26's and are dropped here);
+## LEAVE -> close; CHAT, QUICK_PING, SPECTATE_FOLLOW are NET-21 / NET-26's and are dropped here);
 ## COMMANDs -> SimWorld.apply_command. `pump_inputs`: INPUT -> InputBuffer, SNAPSHOT_ACK / INPUT ack -> BaselineStore.ack,
 ## PING -> PONG, then the possessing slot's PILOT_INPUT for the tick being simulated when it arrived (HandoffFlow).
 
@@ -83,16 +83,19 @@ static func _token_refusal(tokens: JoinTokenVerifier, h: HelloMsg) -> int:
 	return -1
 
 
-## WELCOME players[]: every human seat (doctrine hidden until the LOBBY_STATE reveal) and every bot, by slot.
+## WELCOME players[]: every human seat and every bot, by slot (doctrine hidden until the LOBBY_STATE reveal). Before the
+## lobby closes the config's player-less slots are listed OPEN, so the client has their teams for the bots they become.
 static func _players(s: ServerSession, w: WelcomeInfo) -> void:
 	var view: SimView = s.world().view()
 	for slot: int in s.match_slots():
 		var seat: int = s.seat_slot.find(slot)
 		if seat >= 0:
-			w.add_player(slot, s.seat_team[seat], Protocol.PlayerKind.HUMAN, Protocol.DOCTRINE_HIDDEN, 0,
-					s.slot_name[slot])
+			w.add_player(slot, s.seat_team[seat], Protocol.PlayerKind.HUMAN, s.doctrine_index(slot), 0, s.slot_name[slot])
 		else:
-			w.add_player(slot, view.player_state(slot).team, Protocol.PlayerKind.BOT, Protocol.DOCTRINE_HIDDEN, 0, "")
+			w.add_player(slot, view.player_state(slot).team, Protocol.PlayerKind.BOT, s.doctrine_index(slot), 0, "")
+	if s.lobby != null and not s.lobby.revealed:
+		for slot: int in s.lobby.open_slots():
+			w.add_player(slot, s.lobby.team_of(slot), Protocol.PlayerKind.OPEN, Protocol.DOCTRINE_HIDDEN, 0, "")
 
 
 static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:

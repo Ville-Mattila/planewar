@@ -27,6 +27,7 @@ var feed: ServerFeed
 var handoff: HandoffFlow = HandoffFlow.new()    ## POSSESS_ACK / RELEASED, silent pilot, disconnect (NET-19, server/handoff)
 var phase: int = Protocol.SessionPhase.PLAYING  ## MatchLifecycle drives it (NET-22); the world steps only while PLAYING
 var limits: LinkLimits
+var lobby: LobbyPhase = null                ## the matchmade LOBBY (MatchLifecycle sets it, NET-46)
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
 var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
 var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
@@ -105,6 +106,18 @@ func epoch_of(slot: int) -> int:
 
 func possessed_of(slot: int) -> int:
 	return possessed[slot] if slot >= 0 and slot < SLOTS else EntityId.NULL_ID
+
+
+## WELCOME players[].doctrine: hidden until the LOBBY_STATE reveal, then the world's (index into content.doctrines).
+func doctrine_index(slot: int) -> int:
+	if phase < Protocol.SessionPhase.LOADING:
+		return Protocol.DOCTRINE_HIDDEN
+	var ps: PlayerStateView = _world.view().player_state(slot)
+	if ps != null and not ps.unknown:
+		for i: int in _content.doctrines.size():
+			if _content.doctrines[i].id == ps.doctrine:
+				return i
+	return Protocol.DOCTRINE_HIDDEN
 
 
 ## Adds a listener; its signals feed the links (04 s7 `_on_packet`). The first LocalTransport's clock is the session clock.

@@ -43,6 +43,8 @@ var _commands: TokenBucket
 var _chat: TokenBucket
 var _pings: TokenBucket
 var _keyframes: TokenBucket
+var _pick_rate: TokenBucket
+var _picks: Array[PackedByteArray] = []
 var _strike_times: PackedInt64Array = PackedInt64Array()
 var _cmd_queue: Array[Command] = []
 var _cmd_seqs: PackedInt32Array = PackedInt32Array()
@@ -60,6 +62,7 @@ func _init(p_conn: int, p_transport: Transport, p_limits: LinkLimits, now_ms: in
 	_commands = TokenBucket.new(limits.command_per_s, limits.command_burst, now_ms)
 	_chat = TokenBucket.new(limits.chat_per_s, limits.chat_burst, now_ms)
 	_pings = TokenBucket.new(limits.ping_per_s, limits.ping_burst, now_ms)
+	_pick_rate = TokenBucket.new(limits.pick_per_s, limits.pick_burst, now_ms)
 	# REQUEST_KEYFRAME: one per interval, no burst.
 	_keyframes = TokenBucket.new(1000.0 / float(limits.keyframe_interval_ms), 1.0, now_ms)
 
@@ -109,6 +112,8 @@ func _route(id: int, bytes: PackedByteArray, now_ms: int) -> Verdict:
 			return _queue_control(bytes) if _chat.take(now_ms) else _rate_drop()
 		Protocol.QUICK_PING:
 			return _queue_control(bytes) if _pings.take(now_ms) else _rate_drop()
+		Protocol.DOCTRINE_PICK:
+			return _queue_pick(bytes) if _pick_rate.take(now_ms) else _rate_drop()
 		Protocol.REQUEST_KEYFRAME:
 			return _queue_control(bytes) if _keyframes.take(now_ms) else _rate_drop()
 		Protocol.INPUT, Protocol.SNAPSHOT_ACK, Protocol.PING:
@@ -169,6 +174,14 @@ func _queue_control(bytes: PackedByteArray) -> Verdict:
 	return Verdict.QUEUED
 
 
+func _queue_pick(bytes: PackedByteArray) -> Verdict:
+	if _picks.size() >= limits.control_queue_max:
+		dropped_queue += 1
+		return Verdict.DROPPED_RATE
+	_picks.append(bytes)
+	return Verdict.QUEUED
+
+
 func _queue_input(bytes: PackedByteArray) -> Verdict:
 	if _inputs.size() >= limits.input_queue_max:
 		_inputs.pop_front()
@@ -205,7 +218,14 @@ func take_commands() -> Array[Command]:
 	return out
 
 
-## Control packets (LEAVE, DOCTRINE_PICK, CHAT, QUICK_PING, INTEREST_HINT, REQUEST_KEYFRAME, SPECTATE_FOLLOW) since the last call.
+## DOCTRINE_PICK packets since the last call, for the LOBBY phase (NET-46); undecoded.
+func take_picks() -> Array[PackedByteArray]:
+	var out: Array[PackedByteArray] = _picks
+	_picks = []
+	return out
+
+
+## Control packets (LEAVE, CHAT, QUICK_PING, INTEREST_HINT, REQUEST_KEYFRAME, SPECTATE_FOLLOW) since the last call.
 func take_control() -> Array[PackedByteArray]:
 	var out: Array[PackedByteArray] = _control
 	_control = []

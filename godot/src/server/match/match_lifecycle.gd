@@ -3,10 +3,12 @@ class_name MatchLifecycle extends RefCounted
 ## -> COUNTDOWN -> PLAYING -> ENDED | ABORTED -> REPORTED. `tick()` replaces `ServerSession.tick()`: it runs the session,
 ## then advances the phase on `ServerSession.now_ms()`. The session's `phase` is kept equal to `phase` (the world steps only
 ## while PLAYING). Peers get MATCH_STATE on every phase or loaded-mask change and MATCH_END once, on the control channel.
+## The LOBBY doctrine pick is `lobby` (LobbyPhase, NET-46); clients load the map meanwhile.
 ## Start the session's world with `MatchConfig.new_world` so the hard end and Core Exposure are the config's.
 
 var session: ServerSession
 var config: MatchConfig = null
+var lobby: LobbyPhase = null                ## set by `allocate`
 var phase: int = Protocol.SessionPhase.POOLED
 var end_reason: int = -1                    ## Protocol.MatchEndReason once ENDED / ABORTED
 var result: MatchResult = null              ## the sim's result, for the MATCH_END and the FleetManager POST
@@ -38,6 +40,8 @@ func allocate(p_config: MatchConfig) -> bool:
 	for i: int in config.player_slot.size():
 		session.add_human_seat(config.player_slot[i], config.player_team[i])
 		session.slot_name[config.player_slot[i]] = config.player_name[i]
+	lobby = LobbyPhase.new(_content, config)
+	session.lobby = lobby
 	session.content_hash = _content.content_hash
 	session.map_id = config.map_id
 	var terrain_hash: String = session.world().terrain().map_hash
@@ -48,6 +52,8 @@ func allocate(p_config: MatchConfig) -> bool:
 	v.adjutant_policy = config.adjutant_policy
 	v.ranked = config.ranked
 	v.debug_commands = config.debug_commands
+	for slot: int in config.player_slot:
+		v.set_auto_economy(slot, lobby.auto_economy(slot))
 	_bind_match_id(config.match_id)
 	_enter(Protocol.SessionPhase.ALLOCATED)
 	return true
@@ -64,6 +70,8 @@ func _bind_match_id(match_id: String) -> void:
 func tick() -> void:
 	session.tick()
 	var now: int = session.now_ms()
+	if lobby != null:
+		lobby.drain(session, phase == Protocol.SessionPhase.LOBBY)
 	match phase:
 		Protocol.SessionPhase.ALLOCATED:
 			_enter(Protocol.SessionPhase.LOBBY)
@@ -75,6 +83,7 @@ func tick() -> void:
 		Protocol.SessionPhase.COUNTDOWN:
 			if _passed(now, _since_ms, config.countdown_s):
 				_enter(Protocol.SessionPhase.PLAYING)
+				_start_auto_economy()
 		Protocol.SessionPhase.PLAYING:
 			_playing(now)
 	if phase >= Protocol.SessionPhase.LOBBY and phase <= Protocol.SessionPhase.PLAYING:
@@ -112,8 +121,8 @@ func _passed(now: int, since: int, seconds: float) -> bool:
 	return now - since >= roundi(seconds * 1000.0)
 
 
-# The window opens when every human is connected or the join window expires, and lasts `doctrine_pick_s` (R0 C2-16;
-# NET-46 adds the early close on locks). Nobody joining in time aborts the match.
+# The window opens when every human is connected or the join window expires, and lasts `doctrine_pick_s` or until every
+# connected human has locked (R0 C2-16). Nobody joining in time aborts the match.
 func _lobby(now: int) -> void:
 	var humans: int = config.player_slot.size()
 	var here: int = connected_humans()
@@ -125,9 +134,21 @@ func _lobby(now: int) -> void:
 			return
 		if here >= humans or expired:
 			_pick_ms = now
-	if _pick_ms >= 0 and _passed(now, _pick_ms, config.doctrine_pick_s):
+	if _pick_ms >= 0 and (_passed(now, _pick_ms, config.doctrine_pick_s)
+			or ((here > 0 or humans == 0) and lobby.all_locked(session))):
+		lobby.reveal()
 		_fill_slots()
+		lobby.send(session, 0)                  # REVEALED, once, ahead of MATCH_STATE(LOADING)
 		_enter(Protocol.SessionPhase.LOADING)
+	else:
+		lobby.send(session, _pick_left(now))
+
+
+func _pick_left(now: int) -> int:
+	if _pick_ms < 0:
+		return LobbyState.NOT_STARTED
+	var left_ms: int = maxi(roundi(config.doctrine_pick_s * 1000.0) - (now - _pick_ms), 0)
+	return mini(roundi(float(left_ms * _content.rules.tick_hz) / 1000.0), LobbyState.NOT_STARTED - 1)
 
 
 # LOBBY -> LOADING: every slot gets a player and its start kit; a slot with no connected human is a bot (04 s8).
@@ -139,10 +160,8 @@ func _fill_slots() -> void:
 		var human: bool = _seated(slot)
 		if not human:
 			session.drop_human_seat(slot)
-		var i: int = config.player_slot.find(slot)
-		var doctrine: int = config.player_doctrine[i] if human else MatchConfig.DOCTRINE_PICK_IN_LOBBY
-		var id: StringName = &"" if doctrine == MatchConfig.DOCTRINE_PICK_IN_LOBBY else _content.doctrines[doctrine].id
-		world.add_player(slot, config.team_of(slot), id, PlayerTable.KIND_HUMAN if human else PlayerTable.KIND_BOT)
+		world.add_player(slot, config.team_of(slot), lobby.doctrine_id(slot),
+				PlayerTable.KIND_HUMAN if human else PlayerTable.KIND_BOT)
 		if not human:
 			session.add_bot(slot, config.bot_tier)
 		if not StartKits.place(world, config.map_id, slot):
@@ -152,6 +171,19 @@ func _fill_slots() -> void:
 func _seated(slot: int) -> bool:
 	var seat: int = session.seat_slot.find(slot)
 	return seat >= 0 and session.seat_key[seat] != 0
+
+
+# The "Auto economy" preference takes effect at tick 0 as the player's own SET_ADJUTANT, so SimView, PLAYER_STATUS and
+# the lobby tag agree (04 s8); the player can turn it off like any other.
+func _start_auto_economy() -> void:
+	for slot: int in config.player_slot:
+		if not lobby.auto_economy(slot) or not _seated(slot):
+			continue
+		var cmd: Command = Command.set_adjutant(slot, true, ProtocolValidator.PROFILE_ECONOMY, AdjutantParams.TOGGLES_ALL)
+		cmd.player = slot
+		var res: CommandResult = session.world().apply_command(cmd)
+		if res.code != CommandResult.Code.ACCEPTED:
+			Log.error(&"server", "auto economy of slot %d refused: code %d" % [slot, res.code])
 
 
 # MATCH_END from the sim (cores, hard end, surrender) ends the match; all humans gone for the grace window abandons it.
