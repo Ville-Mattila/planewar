@@ -18,8 +18,8 @@ var rig: ServerRig
 
 
 ## Builds the scene, joins `clients` clients and sends their hints; false when a client did not join in 40 ticks.
-func build(clients: int = CLIENTS) -> bool:
-	world = CanonicalScene.full_world()
+func build(clients: int = CLIENTS, projectiles: int = PROJECTILES) -> bool:
+	world = CanonicalScene.full_world(projectiles)
 	rig = ServerRig.new(world.world, WorldTestKit.content(), CanonicalScene.driver(world))
 	for k: int in clients:
 		var _c: ClientSession = rig.add_client(k, k)

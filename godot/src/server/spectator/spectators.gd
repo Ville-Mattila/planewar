@@ -10,6 +10,10 @@ const FOLLOW_BYTES: int = 5                 ## SPECTATE_FOLLOW: id, entity u32 (
 
 var max_count: int = 0                      ## match_rules / MatchConfig `spectators_max`
 var delay_ticks: int = 0                    ## match_rules / MatchConfig `spectator_delay_ticks`
+var seated_users: Array[PackedByteArray] = []   ## the allocation's players (16-byte UUIDs): they may not spectate
+var _ticks: PackedInt32Array = PackedInt32Array()   ## ring: the world tick of the last delay_ticks + 1 session ticks
+var _session_ticks: int = 0
+var _world_tick: int = 0
 
 
 func _init(content: ContentSet) -> void:
@@ -31,10 +35,15 @@ func admit(s: ServerSession, p: ServerPeer, h: HelloMsg, w: WelcomeInfo, now_ms:
 		elif s.tokens.claims.role != Protocol.Role.SPECTATOR or s.tokens.claims.slot != JoinToken.SPECTATOR_SLOT:
 			Log.warn(&"server", "HELLO refused: not a spectator join token")
 			reason = Protocol.RefuseReason.TOKEN_INVALID
+		elif seated_users.has(s.tokens.claims.user_id) or s.tokens.holds_seat(s.tokens.claims.user_id):
+			Log.warn(&"server", "HELLO refused: spectator token of a seated player")
+			reason = Protocol.RefuseReason.TOKEN_INVALID    # a player would see the whole map of its own match
 		else:
 			claims = s.tokens.claims
 	var nonce: PackedByteArray = claims.nonce if claims != null else PackedByteArray()
 	var old: ServerPeer = null if nonce.is_empty() else _with_nonce(s, p, nonce)
+	if reason < 0 and old != null and old.link.close_reason == ClientLink.CloseReason.KICKED:
+		reason = Protocol.RefuseReason.RATE_LIMIT             # the kicked link is still closing; `gone` burns the token
 	if reason < 0 and live(s, old) >= max_count:
 		reason = Protocol.RefuseReason.MATCH_FULL
 	if reason >= 0:
@@ -47,7 +56,8 @@ func admit(s: ServerSession, p: ServerPeer, h: HelloMsg, w: WelcomeInfo, now_ms:
 	w.session_id = 0
 	var _r: int = w.secret.resize(Protocol.SECRET_BYTES)
 	w.secret.fill(0)
-	w.tick = maxi(w.tick - delay, 0)
+	if delay > 0:
+		w.tick = delayed_tick()
 	if not p.link.accept(w, now_ms):
 		return
 	p.spectating = true
@@ -90,8 +100,22 @@ func gone(s: ServerSession, p: ServerPeer) -> void:
 		s.tokens.burn(p.nonce)
 
 
+## The world tick a delayed stream is at: what was live `delay_ticks` session ticks ago. It keeps running after the
+## world stops, so neither PONG nor WELCOME shows a match end early.
+func delayed_tick() -> int:
+	if _session_ticks <= delay_ticks:
+		return maxi(_world_tick - delay_ticks, 0)
+	return _ticks[_session_ticks % _ticks.size()]
+
+
 ## Once per session tick, before anything is sent: releases every delay buffer; an overflowed one closes its link.
 func advance(s: ServerSession) -> void:
+	_world_tick = s.world().tick()
+	if _ticks.size() != delay_ticks + 1:
+		var _r: int = _ticks.resize(delay_ticks + 1)
+		_session_ticks = 0
+	_ticks[_session_ticks % _ticks.size()] = _world_tick
+	_session_ticks += 1
 	for p: ServerPeer in s.peers():
 		if p.delayed == null or p.link.is_closed():
 			continue

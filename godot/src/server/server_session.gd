@@ -263,10 +263,11 @@ func _govern() -> void:
 			Log.info(&"server", "governor: slot %d level %d -> %d (%d B/s)" % [p.link.slot, was, level, p.governor.rate_bps()])
 
 
-## Seats the peer (first free human seat); NO_SEAT when the match is full.
+## Seats the peer (first free human seat); NO_SEAT when the match is full. A seat in its reconnect grace is not free: it
+## is taken back by its secret or its user's token only.
 func claim_seat(p: ServerPeer) -> int:
 	for i: int in seat_slot.size():
-		if seat_key[i] == 0:
+		if seat_key[i] == 0 and reconnect.status[seat_slot[i]] != Protocol.PlayerStatus.DISCONNECTED_GRACE:
 			seat_key[i] = p.key
 			return i
 	return NO_SEAT

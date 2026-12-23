@@ -84,6 +84,11 @@ func burn(nonce: PackedByteArray) -> void:
 		_nonces[nonce] = _BURNT
 
 
+## Whether this process has seated `user_id` in any player slot of the match (04 s11.1; NET-26).
+func holds_seat(user_id: PackedByteArray) -> bool:
+	return _slots.values().has(user_id)
+
+
 ## The wire REFUSE reason of a failed check (RefuseReason has no finer values for the rest).
 static func refuse_reason(r: Outcome) -> int:
 	match r:

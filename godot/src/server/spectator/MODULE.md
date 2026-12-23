@@ -19,6 +19,8 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 class_name Spectators extends RefCounted              # server/spectator/spectators.gd: `ServerSession.spectators`
 const TEAM: int; const FOLLOW_BYTES: int                # 255 (WELCOME.team); 5
 var max_count: int; var delay_ticks: int                # match_rules, then MatchConfig (`MatchLifecycle.allocate`)
+var seated_users: Array[PackedByteArray]                # the allocation's players (`allocate`)
+func delayed_tick() -> int                              # the world tick of `delay_ticks` session ticks ago
 func _init(content: ContentSet) -> void
 func admit(s: ServerSession, p: ServerPeer, h: HelloMsg, w: WelcomeInfo, now_ms: int) -> void   # WELCOME or REFUSE
 func live(s: ServerSession, except: ServerPeer = null) -> int
@@ -46,6 +48,8 @@ func kind() -> StringName;  func platform_hint(conn: int) -> int
 
 1. SP1: a SPECTATOR HELLO with `ServerSession.tokens` needs a token of role SPECTATOR and slot 255; a spectator token never
    seats a player and a player token never admits a spectator (TOKEN_INVALID). Over `max_count` live links: MATCH_FULL.
+   A token whose user is allocated or seated in the match is TOKEN_INVALID; a kicked link's token is RATE_LIMIT while
+   the link closes.
 2. SP2: no seat, no `add_player`, no session id or reconnect secret (WELCOME carries zeros), slot 255, team 255.
 3. SP3 (A-194): the token is pending until the link's LOADED; the same token replaces the link until then; LOADED,
    LEAVE(QUIT) and a kick burn it. A spectator that drops after LOADED needs a new token.
@@ -53,8 +57,9 @@ func kind() -> StringName;  func platform_hint(conn: int) -> int
    counted in session ticks, so lobby, countdown and MATCH_END are delayed too. Everything sent to the link goes through
    `link.transport` and waits `delay_ticks`, except IMMEDIATE: WELCOME (the map must load; `tick` is the delayed one, and
    players[] is the roster as of now), REFUSE and ADMIN_NOTICE (the link closes before a delayed copy could leave), PONG
-   (clock sync; the delayed tick). A new message type is delayed by default.
-5. SP5: commands answer REJECTED_NO_RIGHTS and never reach the sim; INPUT and SNAPSHOT_ACK are dropped; of the control
+   (clock sync; `delayed_tick`, which runs on for `delay_ticks` after the world stops). A new message type is delayed by
+   default.
+5. SP5: commands answer REJECTED_NO_RIGHTS and never reach the sim; INPUT is dropped, SNAPSHOT_ACK too on a delayed link (read on an undelayed one); of the control
    messages only INTEREST_HINT, SPECTATE_FOLLOW and LEAVE are read. No POSSESS_ACK or RELEASED is ever sent to it.
 6. SP6: the view is every present entity (roster over the full world, C cap lifted), tiers around the followed entity or
    the focus cell; every team's events (roster rules apply); TEAM_DETAIL with the players[] scores only; no TEAM_STATE (it

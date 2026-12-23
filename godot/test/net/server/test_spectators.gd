@@ -192,6 +192,7 @@ func test_an_undelayed_token_is_served_live_with_client_acks() -> void:
 	s.step(30)
 	assert_object(s.peer().delayed).is_null()
 	assert_int(cs.state).is_equal(ClientSession.State.PLAYING)
+	assert_int(s.peer().store.acked_tick).is_greater(s.rig.world.tick() - 6)   # its acks arrive: a delta base
 	assert_int(int(s.ids().get(Protocol.POSSESS_ACK, 0))).is_equal(0)
 
 
@@ -227,6 +228,70 @@ func test_a_quitting_spectator_forfeits_its_pending_token() -> void:
 	s.rig.step(6)
 	assert_int(s.rig.session.tokens.check(token, s.rig.session.tokens.now_s())) \
 			.is_equal(JoinTokenVerifier.Outcome.REPLAYED)
+
+
+# `n` server ticks in which the spectator never sends LOADED.
+func _server_ticks(s: SpectatorRig, cs: ClientSession, n: int) -> void:
+	for _i: int in n:
+		s.rig.clock.advance_tick()
+		s.rig.session.tick()
+		cs.tick()
+
+
+func test_a_kicked_spectator_cannot_come_back_with_its_pending_token() -> void:
+	var s: SpectatorRig = _match(_tokens())
+	var token: PackedByteArray = JoinTokenKit.bytes(_d, "spectator")
+	var cs: ClientSession = s.add(token)
+	_server_ticks(s, cs, 6)
+	s.peer().link.add_strike(s.rig.session.limits.strike_limit, s.rig.session.now_ms())
+	var back: ClientSession = s.add(token)                      # the kicked link is still closing
+	_server_ticks(s, back, 4)
+	assert_int(back.refuse_reason).is_equal(Protocol.RefuseReason.RATE_LIMIT)
+	_server_ticks(s, back, 60)                                  # dropped: the token is burnt
+	assert_int(s.rig.session.tokens.check(token, s.rig.session.tokens.now_s())) \
+			.is_equal(JoinTokenVerifier.Outcome.REPLAYED)
+
+
+func test_a_seated_player_gets_no_spectator_view_of_its_own_match() -> void:
+	var s: SpectatorRig = _match(_tokens())
+	var player: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "player")["claims"])
+	var mine: JoinToken = JoinTokenKit.token_of(JoinTokenKit.row(_d, "spectator")["claims"])
+	mine.user_id = player.user_id
+	var token: PackedByteArray = mine.encode(JoinTokenKit.key(_d, "current"))
+	s.rig.session.spectators.seated_users.append(player.user_id)   # allocated, not yet joined
+	var early: ClientSession = s.add(token)
+	s.step(6)
+	assert_int(early.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
+	s.rig.session.spectators.seated_users.clear()
+	var _a: ClientSession = s.rig.add_client(2, 1, true, PackedByteArray(), JoinTokenKit.bytes(_d, "player"))
+	var _j: int = s.rig.join_all(100)
+	var late: ClientSession = s.add(token)
+	s.step(6)
+	assert_int(late.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
+
+
+func test_pong_and_welcome_carry_the_delayed_tick_and_do_not_show_the_end_early() -> void:
+	var s: SpectatorRig = _match()
+	var w: SimWorld = s.rig.world
+	s.step(DELAY + 60)
+	var cs: ClientSession = s.add()
+	s.step(2)
+	assert_int(cs.welcome.tick).is_between(w.tick() - DELAY - 4, w.tick() - DELAY)
+	var pongs: Array[Vector2i] = []                             # (PONG tick, session steps since the end)
+	var since: PackedInt32Array = [-1]
+	var _c: int = s.endpoints[0].packet.connect(func(_conn: int, _ch: int, b: PackedByteArray) -> void:
+		if b[0] == Protocol.PONG and since[0] >= 0:
+			pongs.append(Vector2i(b.decode_u32(5), since[0])))
+	s.step(100)
+	var end: int = w.tick()
+	s.rig.session.phase = Protocol.SessionPhase.ENDED           # the world stops
+	for i: int in DELAY + 60:
+		since[0] = i + 1
+		s.step()
+	assert_int(pongs.size()).is_greater(3)
+	for pong: Vector2i in pongs:
+		assert_int(pong.x).is_between(mini(end - DELAY + pong.y - 2, end), mini(end - DELAY + pong.y + 2, end))
+	assert_int(pongs[pongs.size() - 1].x).is_equal(end)
 
 
 func test_the_delay_buffer_holds_every_server_message_but_the_four_immediate_ones() -> void:

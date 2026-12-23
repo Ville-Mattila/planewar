@@ -26,8 +26,8 @@ class Driver extends AiDriver:
 		super.on_tick(tick, view, sink)
 
 
-static func full_world() -> PerfTickWorld:
-	return PerfTickWorld.new(FULL_SHIPS, FULL_GROUND, FULL_STRUCTURES, FULL_WRECKS, FULL_PROJECTILES, &"")
+static func full_world(projectiles: int = FULL_PROJECTILES) -> PerfTickWorld:
+	return PerfTickWorld.new(FULL_SHIPS, FULL_GROUND, FULL_STRUCTURES, FULL_WRECKS, projectiles, &"")
 
 
 static func dual_world() -> PerfTickWorld:

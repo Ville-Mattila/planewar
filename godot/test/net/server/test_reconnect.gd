@@ -400,3 +400,17 @@ func test_a_second_kick_after_the_first_ban_ran_out_bans_again_while_closing() -
 	r.rig.session.tick()
 	assert_int(r.hello_as(back.welcome.session_id, back.welcome.secret.duplicate()).refuse_reason) \
 			.is_equal(Protocol.RefuseReason.RATE_LIMIT)
+
+
+func test_a_seat_in_its_grace_is_not_taken_by_a_stranger_without_a_token_match() -> void:
+	var r: ReconnectRig = ReconnectRig.new(WorldTestKit.world())
+	var cs: ClientSession = r.add_client(2, 1, PackedByteArray([1, 2, 3]))
+	assert_int(r.until_playing(0, 100)).is_less(100)
+	r.online[0] = 0
+	r.cut(0)
+	r.step(5)
+	var stranger: ClientSession = r.hello_as(0, PackedByteArray())
+	assert_int(stranger.refuse_reason).is_equal(Protocol.RefuseReason.MATCH_FULL)
+	r.online[0] = 1
+	assert_int(r.until_playing(0, 400)).is_less(400)
+	assert_int(cs.welcome.slot).is_equal(2)

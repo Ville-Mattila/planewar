@@ -49,6 +49,7 @@ func check(bytes: PackedByteArray, at_s: int) -> Outcome   # no ledger change
 func commit(t: JoinToken) -> void                     # nonce PENDING (a burnt one stays burnt), binds the slot to the user
 func confirm(slot: int) -> void                       # LOADED / QUIT: burns every pending nonce of the player slot (A-194)
 func burn(nonce: PackedByteArray) -> void             # one pending nonce (a spectator has no slot); unknown: no change
+func holds_seat(user_id: PackedByteArray) -> bool         # seated in a player slot by this process (NET-26)
 static func refuse_reason(r: Outcome) -> int           # Protocol.RefuseReason
 ```
 

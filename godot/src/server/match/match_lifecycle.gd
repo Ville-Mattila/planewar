@@ -60,6 +60,8 @@ func allocate(p_config: MatchConfig) -> bool:
 	v.debug_commands = config.debug_commands
 	for slot: int in config.player_slot:
 		v.set_auto_economy(slot, lobby.auto_economy(slot))
+	for user: String in config.player_user_id:
+		session.spectators.seated_users.append(JoinToken.uuid_bytes(user))
 	_bind_match_id(config.match_id)
 	_enter(Protocol.SessionPhase.ALLOCATED)
 	return true

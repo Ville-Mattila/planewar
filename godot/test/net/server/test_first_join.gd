@@ -106,3 +106,31 @@ func test_a_link_lost_before_any_welcome_ends_a_client_without_a_way_back() -> v
 	cs.reconnect.connectors.clear()
 	assert_bool(r.lose_next_welcome(0, 2)).is_true()
 	assert_int(cs.state).is_equal(ClientSession.State.ENDED)
+
+
+# A matchmade lobby of humans 0 and 2 with the fixture's verifier; slot 2 joins with the fixture's player token.
+func _lobby_match() -> LobbyRig:
+	var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0, 2])))
+	run.rig.session.tokens = JoinTokenKit.verifier(_d)
+	var issued: int = _d["issued_at"]
+	run.rig.session.tokens.unix_time = func() -> int: return issued + 10
+	return run
+
+
+func test_a_first_welcome_lost_in_the_lobby_returns_by_the_pending_token() -> void:
+	var run: LobbyRig = _lobby_match()
+	var cs: ClientSession = run.join(2, JoinTokenKit.bytes(_d, "player"))
+	for _i: int in 10:                              # the server alone: the WELCOME is built and never read
+		run.rig.clock.advance_tick()
+		run.life.tick()
+		if run.rig.session.peers().size() == 1 and run.rig.session.peers()[0].link.state == ClientLink.State.LOADING:
+			break
+		cs.tick()
+	assert_int(run.life.phase).is_equal(Protocol.SessionPhase.LOBBY)
+	assert_int(cs.welcome.session_id).is_equal(0)
+	run.drop(0)
+	assert_bool(run.come_back(0)).is_true()
+	assert_int(run.life.phase).is_equal(Protocol.SessionPhase.LOBBY)
+	assert_int(cs.refuse_reason).is_equal(-1)
+	assert_int(cs.welcome.slot).is_equal(2)
+	assert_int(run.rig.session.peers().size()).is_equal(1)
