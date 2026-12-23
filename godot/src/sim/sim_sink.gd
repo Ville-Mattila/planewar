@@ -9,6 +9,7 @@ var _store: EntityStore
 var _inputs: InputSlots
 var _pathing: Pathing
 var orders: ControlOrders = null   ## AI-15: set by SimWorld after construction (`_init` keeps its signature); C4 / C5 for the brains
+var events: SimEvents = null       ## AI-29: set by SimWorld after construction; `adjutant_alert`
 
 
 func _init(intake: CommandIntake, store: EntityStore, inputs: InputSlots, path: Pathing = null) -> void:
@@ -51,6 +52,11 @@ func end_overlay(id: int) -> void:
 	if ov == ControlMachine.Overlay.SAFETY or ov == ControlMachine.Overlay.RECOVER_CEILING:
 		_store.overlay[s] = ControlMachine.Overlay.NONE
 		_store.dirty[s] |= EntityStore.DIRTY_CONTROL
+
+
+func adjutant_alert(team: int, player: int, def_id: int, pos: Vector3) -> void:
+	if events != null:
+		var _e: SimEvent = events.emit(SimEvent.Kind.ALERT, AlertKind.Kind.ADJUTANT, def_id, pos, 0.0, team, player)
 
 
 func pathing() -> Pathing:

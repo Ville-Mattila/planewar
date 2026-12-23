@@ -2831,7 +2831,10 @@
       " R0 C3-07",
       " 05 AI-29"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 327,
+    "notes": "Adjutant"
   },
   {
     "id": "AI-30",
@@ -4945,7 +4948,7 @@
       " 04 NET-46"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test"
+    "acceptance_append": "; from NET-18 (#318), 04:163 / 04:182: a WELCOME sent at or after REVEALED carries every player's real doctrine index (255 only before the reveal) and server_ingress stops writing DOCTRINE_HIDDEN then; ClientSession feeds the LOBBY_STATE(REVEALED) doctrines and WELCOME to Prediction.set_doctrine; test: a doctrine-modified ship predicts with the resolved defs (prediction_test p95 < 1 m, no extra corrections against base defs); from NET-39 (#326): after the map load the client sets NetSimView.detail.field_capacity from the loaded map (field_remaining reads 0 until then), with a test; from AI-29 (#327): the AUTO_ECONOMY flag calls the Adjutant's set_auto_economy for that player, with a test through ServerSession"
   },
   {
     "id": "NET-38",
@@ -5838,7 +5841,8 @@
       "R0 C3-10",
       " 08 FEAT-37"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from AI-29 (#327): campaign assist mode starts the Adjutant through set_adjutant(assist), passes the mission's objective tags to it and applies the silver medal cap, with a mission test"
   },
   {
     "id": "AI-31",
