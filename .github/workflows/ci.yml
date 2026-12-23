@@ -401,7 +401,16 @@ jobs:
       - name: Import both trees
         run: |
           godot --headless --path head/godot --import
-          godot --headless --path base/godot --import
+          # Godot's importer now and then segfaults (139) at the first font on the base tree's import (#330, #334): one retry.
+          rc=0
+          godot --headless --path base/godot --import || rc=$?
+          if [ "$rc" -eq 139 ]; then
+            echo "::warning::import of base/godot crashed (exit 139), retrying once"
+            rm -rf base/godot/.godot
+            godot --headless --path base/godot --import
+          elif [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
       - name: A/B (fails above +25 % p95)
         run: python head/.github/scripts/ab_perf.py --base base/godot --head head/godot --rounds 7 --ticks 3600 --threshold 25
       - name: A/B noise, base vs base x 3 (report only)
