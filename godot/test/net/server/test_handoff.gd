@@ -324,6 +324,8 @@ func test_a_closed_transport_releases_with_disconnect_in_the_same_tick() -> void
 	assert_int(h.released.size()).is_equal(0)                                       # nobody left to tell
 	# The seat's next connection is a connected player again: its possession is not released by C12.
 	var again: ClientSession = h.add_client(0, 0, false)
+	var held: WelcomeInfo = h.rig.clients[A].welcome                              # a seat in grace needs its secret
+	again.set_credentials(held.session_id, held.secret.duplicate())
 	h.step(30)
 	assert_int(again.state).is_equal(ClientSession.State.PLAYING)
 	assert_bool(h.w.view().player_state(0).connected).is_true()

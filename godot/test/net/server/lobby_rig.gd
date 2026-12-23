@@ -20,8 +20,8 @@ func _init(cfg: MatchConfig, driver: Callable = Callable(), p_content: ContentSe
 	var _ok: bool = life.allocate(config)
 	life.lobby.rng.seed = 5
 
-func join(slot: int) -> ClientSession:
-	var cs: ClientSession = rig.add_client(slot, config.team_of(slot), false, content.content_hash)
+func join(slot: int, token: PackedByteArray = PackedByteArray([1, 2, 3])) -> ClientSession:
+	var cs: ClientSession = rig.add_client(slot, config.team_of(slot), false, content.content_hash, token)
 	var k: int = sent.size()
 	sent.append([])
 	var _o: bool = online.push_back(1)

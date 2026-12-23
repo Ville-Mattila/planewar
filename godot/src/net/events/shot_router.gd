@@ -16,6 +16,8 @@ func route(tick: int, shots: ShotBuffer, aud: EventAudience) -> void:
 	var _r: int = _refs.resize(shots.count)
 	var picked: PackedInt32Array = PackedInt32Array()
 	for i: int in shots.count:
+		if aud.near != null and not _near(shots.shooter[i], aud.near):
+			continue
 		var ref: int = EventRouter.ref_of(shots.shooter[i], aud)
 		if ref != EventCodec.NONE_REF:
 			_refs[i] = ref
@@ -28,6 +30,11 @@ func route(tick: int, shots: ShotBuffer, aud: EventAudience) -> void:
 	for p: PackedByteArray in fresh:
 		aud.shot_out.append(p)
 	aud.shots_last = fresh
+
+
+static func _near(shooter: int, it: InterestClient) -> bool:
+	var tier: int = it.tier_of(EntityId.slot(shooter))
+	return tier == InterestClient.Tier.A or tier == InterestClient.Tier.B
 
 
 func _encode_picked(tick: int, shots: ShotBuffer, picked: PackedInt32Array, from: int, to: int) -> PackedByteArray:

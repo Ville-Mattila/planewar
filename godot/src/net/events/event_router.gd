@@ -120,17 +120,19 @@ func _in_scope(e: SimEvent, aud: EventAudience) -> bool:
 		Scope.ROSTER:
 			return _known(e.a, aud)
 		Scope.TEAM:
+			if aud.all_seeing:
+				return true
 			if e.team < 0 and e.kind == SimEvent.Kind.CAP_REACHED:
 				return aud.player == e.a
 			return e.team >= 0 and e.team == aud.team
 		Scope.ALL:
 			return true
 		Scope.CELL:
-			return aud.sees_cell(Codec.pos_cell(Codec.quantize_pos(e.pos)))
+			return aud.all_seeing or aud.sees_cell(Codec.pos_cell(Codec.quantize_pos(e.pos)))
 		Scope.TEAM_ROSTER:
-			return (e.team >= 0 and e.team == aud.team) or _known(e.a, aud)
+			return (e.team >= 0 and (aud.all_seeing or e.team == aud.team)) or _known(e.a, aud)
 		Scope.LOCK:
-			return (e.team >= 0 and e.team == aud.team) or (aud.possessed_slot >= 0 and aud.possessed_slot == EntityId.slot(e.b))
+			return (e.team >= 0 and (aud.all_seeing or e.team == aud.team)) or (aud.possessed_slot >= 0 and aud.possessed_slot == EntityId.slot(e.b))
 		Scope.POSSESSOR:
 			return aud.possessed_slot >= 0 and aud.possessed_slot == EntityId.slot(e.a)
 	return false

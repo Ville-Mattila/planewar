@@ -38,6 +38,7 @@ func tick() -> void                                    # 30 Hz: poll, route, clo
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
 func send_command(cmd: Command) -> int;  func set_pilot_input(input: PilotInput) -> void
 # send_command: the seq its COMMAND_RESULT names (`command_results`.x), -1 when nothing was sent (ENDED, null, unencodable)
+func spectate(entity: int) -> void   # SPECTATE_FOLLOW (0 = free camera); a spectator also takes SNAPSHOT on CH_EVENTS (NET-26)
 func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void   # sends LEAVE when connected, then ENDED
 var reconnect: ClientReconnect                        # NET-20: retry loop, `net/reconnect/MODULE.md`
 func attach(transport: Transport) -> void             # NET-20: swap the transport (the old one is closed)
@@ -180,7 +181,7 @@ class_name SessionCodec                               # net/client/session_codec
 const HELLO_FIXED_BYTES: int; const TOKEN_MAX: int; const WELCOME_FIXED_BYTES: int; const MAP_ID_MAX: int; const CONFIG_MAX: int; const NAME_MAX: int; const PLAYERS_MAX: int   # 67 160 37 64 256 24 8
 const PONG_BYTES: int; const PING_BYTES: int; const ACK_BYTES: int; const MATCH_STATE_BYTES: int; const REFUSE_FIXED_BYTES: int; const REFUSE_TEXT_MAX: int; const MATCH_END_HEAD_BYTES: int   # 13 5 7 9 5 120 39
 static func encode_hello(content_hash: PackedByteArray, join_token: PackedByteArray, build: int, platform: int, input_class: int, role: int, session_id: int = 0, secret: PackedByteArray = PackedByteArray()) -> PackedByteArray
-static func encode_loaded(map_hash: PackedByteArray) -> PackedByteArray;  static func encode_ping(client_ms: int) -> PackedByteArray;  static func encode_snapshot_ack(ack_tick: int, keyframe_seq: int) -> PackedByteArray
+static func encode_loaded(map_hash: PackedByteArray) -> PackedByteArray;  static func encode_spectate_follow(entity: int) -> PackedByteArray;  static func encode_ping(client_ms: int) -> PackedByteArray;  static func encode_snapshot_ack(ack_tick: int, keyframe_seq: int) -> PackedByteArray
 static func encode_pong(client_ms: int, server_tick: int, server_ms: int) -> PackedByteArray;  static func decode_pong(b: PackedByteArray, out: PackedInt64Array) -> bool
 static func encode_match_state(phase: int, tick: int, countdown_ticks: int, loaded_mask: int) -> PackedByteArray;  static func decode_match_state(b: PackedByteArray, out: PackedInt64Array) -> bool
 static func encode_refuse(reason: int, server_version: int, text: String) -> PackedByteArray;  static func decode_refuse(b: PackedByteArray, out: PackedInt64Array) -> bool
@@ -236,6 +237,7 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 - CS9 (R0 A-192): `NetSimView.set_team_state` applies a TEAM_STATE only when its tick is not older than the one held: an
   older one after a newer one is ignored, a duplicate changes nothing. A duplicate SNAPSHOT is STALE before its records are
   read, so it is never held and causes no ROSTER_GAP request (`test/net/test_channel2_rules.gd`).
+- CS10 (NET-26): with WELCOME.slot 255 a SNAPSHOT is also accepted on CH_EVENTS (the delayed, reliable stream).
 - CS7: no Nodes, `await`, `Thread` or `WorkerThreadPool`; `tick()` is the only per-frame entry (web single-threaded).
 
 ## Performance budget

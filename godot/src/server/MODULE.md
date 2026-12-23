@@ -91,6 +91,7 @@ var reconnect: ReconnectFlow                           # NET-20: secrets, grace,
 var tokens: JoinTokenVerifier                         # null = no token (offline / listen); set = HELLO needs a JoinToken (token/MODULE.md)
 var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
 var refused: int; var commands_applied: int; var commands_rejected: int
+var spectators: Spectators                            # NET-26: admission, cap, delay buffers (spectator/MODULE.md)
 var seat_slot: PackedInt32Array; var seat_team: PackedInt32Array; var seat_key: PackedInt32Array; var bot_slot: PackedInt32Array; var bot_tier: PackedInt32Array
 var handoff: HandoffFlow; var possessed: PackedInt32Array; var epoch: PackedInt32Array   # handoff/MODULE.md; per slot: possessed EntityId (0 none), possession epoch u16
 var slot_name: PackedStringArray                     # per slot: WELCOME players[].name of a human
@@ -101,7 +102,7 @@ func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now
 func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void
 func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.add_bot (R0 A-181); bad slot / difficulty: Log.error, no change
 func drop_human_seat(slot: int) -> void               # removes an unclaimed human seat (slot filling)
-func claim_seat(p: ServerPeer) -> int                 # first free human seat or NO_SEAT (ServerIngress)
+func claim_seat(p: ServerPeer) -> int                 # first free human seat no `reconnect.held`, or NO_SEAT
 func claim_slot(p: ServerPeer, slot: int) -> int      # the seat of the token's slot, or NO_SEAT
 func tick() -> void
 func validator() -> ProtocolValidator                 # built on first use (NET-16)
@@ -120,6 +121,7 @@ var acked_epoch: int; var joined: bool; var kf_scope: int; var kf_indices: Packe
 var bytes_out: PackedInt64Array; var packets_out: PackedInt64Array; var max_unreliable: int; var snapshot_ticks: int; var keyframes_sent: int; var playing_since: int
 func _init(p_key: int, p_link: ClientLink) -> void;  func begin_play(slot: int, team: int, tick: int) -> void
 func send(channel: int, bytes: PackedByteArray) -> void;  func send_all(channel: int, list: Array[PackedByteArray]) -> void;  func is_playing() -> bool
+func wire() -> Transport                              # NET-26: under the delay buffer, what the governor reads
 
 class_name ServerFeed extends RefCounted              # server/server_feed.gd: steps 5-6 (world -> wire)
 const TEAM_STATE_PERIOD: int; const DETAIL_PLAYER_BYTES: int; const DETAIL_HEAD_BYTES: int; const EARLY_NONE: int   # 15; 11; 12; 0xFFFF
@@ -222,7 +224,7 @@ ServerSession (NET-15; tests in parentheses):
 8. S8: `ReplayWriter.record_tick(codec, tick, Interest.all_ids, roster, events, shots)` with the tick's ShotHarvest buffer
    (NET-51: recordings carry FrameType.PROJECTILES).
 9. S9: HELLO: a version other than `Protocol.PROTOCOL_VERSION` -> REFUSE(VERSION); a set `content_hash` that differs ->
-   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; a non-PLAYER role or no free seat -> MATCH_FULL; else WELCOME with the
+   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; SPECTATOR -> `spectator/MODULE.md`; ADMIN or no free seat -> MATCH_FULL; else WELCOME with the
    first free human seat. With `tokens` set the HELLO needs a valid JoinToken, which names the seat (`token/MODULE.md`).
 10. S10: `ServerMain.start` never ticks a session without a `tokens` verifier holding usable keys: `Log.error`, exit
     `EXIT_NO_KEYS`, no listener added; there is no bypass (`test_server_session_token.gd`). Offline and listen hosts do not use `ServerMain`.
@@ -292,6 +294,6 @@ extend the S4 order test if it is on channel 3.
 
 ## Open items
 
-- needs NET-26: spectators (refused MATCH_FULL today). needs NET-12 / NET-13: the listeners `main.gd` opens.
+- needs NET-12 / NET-13: the listeners `main.gd` opens.
 - `ShotHarvest` derives shots from new ProjectileStore slots: weapon slot = local weapon def index, seed = slot low byte;
   a shot freed in its spawn tick is not sent. `needs sim`: a per-tick shot record with the mount slot would replace it.

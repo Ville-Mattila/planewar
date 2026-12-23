@@ -330,21 +330,6 @@ func test_a_dropped_link_keeps_the_adjutant_waiting_for_the_grace() -> void:
 	assert_bool(hook.driver.adjutant().caretaker(0)).is_false()
 
 
-## Cuts client 0's link right after the server built the next WELCOME for slot 0, before the client reads it.
-func _lose_the_next_welcome(r: ReconnectRig) -> void:
-	var before: PackedByteArray = r.rig.session.reconnect.secret_of(0).duplicate()
-	for _i: int in 200:
-		r.rig.frozen[0] = 1
-		r.step()
-		if r.rig.session.reconnect.secret_of(0) != before:
-			r.sever(0)
-			r.rig.frozen[0] = 0
-			return
-		r.rig.frozen[0] = 0
-		r.rig.clients[0].tick()
-	fail("no new WELCOME within 200 steps")
-
-
 func test_a_welcome_lost_with_its_link_once_or_twice_does_not_lock_the_player_out() -> void:
 	for losses: int in [1, 2]:
 		var r: ReconnectRig = _two()
@@ -352,7 +337,7 @@ func test_a_welcome_lost_with_its_link_once_or_twice_does_not_lock_the_player_ou
 		var first: PackedByteArray = cs.welcome.secret.duplicate()
 		r.sever(0)
 		for _k: int in losses:
-			_lose_the_next_welcome(r)
+			assert_bool(r.lose_next_welcome(0, 0)).is_true()
 			assert_array(Array(cs.welcome.secret)).is_equal(Array(first))     # the client never saw the new one
 		assert_int(r.until_playing(0, 400)).is_less(400)
 		assert_int(cs.refuse_reason).is_equal(-1)
@@ -415,3 +400,32 @@ func test_a_second_kick_after_the_first_ban_ran_out_bans_again_while_closing() -
 	r.rig.session.tick()
 	assert_int(r.hello_as(back.welcome.session_id, back.welcome.secret.duplicate()).refuse_reason) \
 			.is_equal(Protocol.RefuseReason.RATE_LIMIT)
+
+
+func test_a_seat_in_its_grace_is_not_taken_by_a_stranger_without_a_token_match() -> void:
+	var r: ReconnectRig = ReconnectRig.new(WorldTestKit.world())
+	var cs: ClientSession = r.add_client(2, 1, PackedByteArray([1, 2, 3]))
+	assert_int(r.until_playing(0, 100)).is_less(100)
+	r.online[0] = 0
+	r.cut(0)
+	r.step(5)
+	var stranger: ClientSession = r.hello_as(0, PackedByteArray())
+	assert_int(stranger.refuse_reason).is_equal(Protocol.RefuseReason.MATCH_FULL)
+	r.online[0] = 1
+	assert_int(r.until_playing(0, 400)).is_less(400)
+	assert_int(cs.welcome.slot).is_equal(2)
+
+
+func test_without_a_token_a_lost_first_welcome_does_not_hold_the_seat_against_the_retry() -> void:
+	var r: ReconnectRig = ReconnectRig.new(WorldTestKit.world())
+	var cs: ClientSession = r.add_client(2, 1, PackedByteArray([1, 2, 3]))
+	r.rig.frozen[0] = 1
+	r.step(1)                                                   # connected, HELLO not yet read
+	r.rig.frozen[0] = 0
+	cs.tick()
+	var conn: int = r.rig.endpoints[0].server_conn_of()
+	assert_bool(r.lose_next_welcome(0, 2)).is_true()
+	r.rig.server.close(conn, Transport.DisconnectReason.TIMEOUT)   # both ends know the link is gone
+	assert_int(r.until_playing(0, 600)).is_less(600)
+	assert_int(cs.refuse_reason).is_equal(-1)
+	assert_int(cs.welcome.slot).is_equal(2)

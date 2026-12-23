@@ -80,6 +80,12 @@ func issue(slot: int, proven: PackedByteArray) -> int:
 	return _ids[slot]
 
 
+## Whether `slot`'s seat waits for its player: in grace, and that player has sent LOADED once. A seat lost before that
+## has no secret its owner is known to hold, so it stays open to the next HELLO (A-194: tokenless sessions unchanged).
+func held(slot: int) -> bool:
+	return status[slot] == Protocol.PlayerStatus.DISCONNECTED_GRACE and not _confirmed[slot].is_empty()
+
+
 ## The pending secret: what the WELCOME being built carries.
 func secret_of(slot: int) -> PackedByteArray:
 	return _pending[slot]
@@ -139,6 +145,8 @@ func gone(s: ServerSession, p: ServerPeer, now_ms: int) -> void:
 		_confirmed[slot] = PackedByteArray()
 		_pending[slot] = PackedByteArray()
 		status[slot] = Protocol.PlayerStatus.LEFT
+		if s.tokens != null:
+			s.tokens.confirm(slot)              # QUIT forfeits every credential of the seat (A-194)
 		_take_over(slot, true)
 	elif status[slot] != Protocol.PlayerStatus.DISCONNECTED_GRACE and status[slot] != Protocol.PlayerStatus.BOT_TAKEOVER:
 		status[slot] = Protocol.PlayerStatus.DISCONNECTED_GRACE

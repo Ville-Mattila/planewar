@@ -75,6 +75,8 @@ func assign(p: ServerPeer, t: int, own_id: int) -> void:
 func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
 	p.governor.apply(cl, p.audience)            # before the join gate, which reads c_period (net/governor wiring)
+	if p.delayed != null:
+		p.audience.resend_shots = false         # the delayed stream is reliable: no duplicate (A-202 (3b))
 	# Before its join KEYFRAME a peer has no interest state at all: nothing is assigned, held or sent until its first C
 	# tick (<= C_PERIOD ticks after LOADED), where a fresh InterestClient lists the whole interest set and the KEYFRAME
 	# block (META for exactly those indices, KEYFRAME, TEAM_DETAIL(FULL)) opens its channel 3 (S4).
@@ -84,13 +86,15 @@ func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 	var own: int = EntityId.slot(own_id) if own_id != EntityId.NULL_ID else InterestClient.NONE
 	cl.possessed = own if own >= 0 and interest.present(own) and interest.gen[own] == EntityId.gen(own_id) else InterestClient.NONE
 	p.audience.possessed_slot = cl.possessed
+	if p.spectating:
+		cl.follow = Spectators.follow_slot(p, interest)
 	interest.assign(cl)
 	var r: Roster = filler.roster
 	for s: int in cl.added:
 		var _a: bool = p.roster.add(s, interest.gen[s], r.def_of(s), r.owner_of(s), r.team_of(s), r.tag_of(s))
 	if cl.b_tick:
 		p.audience.set_cells(cl.cells)
-	p.kf_scope = p.keyframes.poll(p.store, t)
+	p.kf_scope = _poll_keyframe(p, t)
 	if p.kf_scope != KeyframePolicy.NONE:
 		p.kf_indices.clear()
 		for s: int in interest.all_ids:
@@ -101,6 +105,15 @@ func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 		_out.clear()
 		var _m: int = RosterCodec.encode_meta(p.roster, fresh, _out)
 		p.send_all(Protocol.CH_EVENTS, _out)
+
+
+# While a delayed link is paused nothing is acked, so the stale rule is held; it resumes with a KEYFRAME(ALL) (A-202 (5)).
+func _poll_keyframe(p: ServerPeer, t: int) -> int:
+	if p.delayed != null and p.delayed.paused:
+		return KeyframePolicy.NONE
+	if p.delayed != null and p.delayed.take_resume():
+		var _r: bool = p.keyframes.request(Protocol.KeyframeRequest.RESUME, t)
+	return p.keyframes.poll(p.store, t)
 
 
 ## The roster indices whose ENTITY_META went out this tick: the keyframe's records, else the interest joins.
@@ -121,7 +134,7 @@ func send_world(p: ServerPeer, world: SimWorld, t: int, own_id: int, slots: Pack
 	var fresh: PackedInt32Array = _fresh_of(p)
 	if not fresh.is_empty():
 		_send_possessed(p, world, t, fresh)
-	if p.playing_since != t and t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD:
+	if not p.spectating and p.playing_since != t and t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD:
 		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # the join tick's left in the keyframe block
 	if p.kf_scope == KeyframePolicy.NONE and TeamDetailFeed.due(p.link.team, t):
 		detail.send(p, world, t, slots, false)
@@ -133,6 +146,7 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 		Log.error(&"server", "KEYFRAME encode refused (records %d)" % p.kf_indices.size())
 		return
 	p.send(Protocol.CH_EVENTS, msg)
+	_self_ack(p, t)
 	p.keyframes_sent += 1
 	p.refresh.note_full(p.kf_indices, t)
 	if p.kf_scope == Protocol.KeyframeScope.ALL:
@@ -140,21 +154,42 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 	if not p.joined:
 		p.joined = true
 		p.playing_since = t
-		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # R0 B.19 A-101: before MATCH_STATE
+		if not p.spectating:                    # TEAM_STATE names no team: a spectator, on none, gets none
+			p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # R0 B.19 A-101: before MATCH_STATE
 		p.send(Protocol.CH_CONTROL, SessionCodec.encode_match_state(Protocol.SessionPhase.PLAYING, t, 0, 0))
 
 
 func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
+	if p.delayed != null and not p.delayed.snapshot_due():
+		p.due_b = p.due_b or cl.b_tick          # sent on the next snapshot tick (server/spectator)
+		p.due_c = p.due_c or cl.c_tick
+		return
 	cl.live_c(interest, p.c_live)
+	var b: PackedInt32Array = cl.b
+	var c: PackedInt32Array = cl.c
+	if p.due_b and not cl.b_tick:
+		cl.live_b(interest, p.b_live)
+		b = p.b_live
+	if p.due_c and not cl.c_tick:
+		c = p.c_live
+	p.due_b = false
+	p.due_c = false
 	var _n: int = p.refresh.pick(p.c_live, t, p.refresh_out)
 	var pilot: PilotBlock = null
 	if own_id != EntityId.NULL_ID and filler.pilot_block(world, own_id, p.pilot):
 		pilot = p.pilot
 	_out.clear()
-	var _k: int = codec.encode(p.store, t, cl.a, cl.b, cl.c, pilot, _out, p.refresh_out)
+	var _k: int = codec.encode(p.store, t, cl.a, b, c, pilot, _out, p.refresh_out)
 	p.send_all(Protocol.CH_SNAPSHOT, _out)
+	_self_ack(p, t)
 	p.snapshot_ticks += 1
+
+
+# A delayed stream is reliable and ordered and its acks come 10 s late: what was queued counts as held by the client.
+func _self_ack(p: ServerPeer, t: int) -> void:
+	if p.delayed != null:
+		p.store.ack(t)
 
 
 ## POSSESSED (EVENTS) for the possessed units among this tick's new roster entries: the client learns a possessor from

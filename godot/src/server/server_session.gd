@@ -29,6 +29,7 @@ var phase: int = Protocol.SessionPhase.PLAYING  ## MatchLifecycle drives it (NET
 var limits: LinkLimits
 var lobby: LobbyPhase = null                ## the matchmade LOBBY (MatchLifecycle sets it, NET-46)
 var reconnect: ReconnectFlow                    ## session secrets, grace timers, PLAYER_STATUS (NET-20, server/reconnect)
+var spectators: Spectators                      ## spectator admission and delay buffers (NET-26, server/spectator)
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
 var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
 var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
@@ -69,6 +70,7 @@ func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, de
 	feed = ServerFeed.new(content, defs)
 	limits = LinkLimits.from_defs(content.rules, content.match_rules)
 	reconnect = ReconnectFlow.new(content, _ai)
+	spectators = Spectators.new(content)
 	var _h: int = map_hash.resize(Protocol.HASH_BYTES)
 	var _a: int = possessed.resize(SLOTS)
 	var _b: int = epoch.resize(SLOTS)
@@ -175,6 +177,7 @@ func now_ms() -> int:
 
 func tick() -> void:
 	budget.begin()
+	spectators.advance(self)
 	for t: Transport in _transports:
 		t.poll()
 	budget.mark(TickBudget.Phase.POLL)
@@ -241,6 +244,8 @@ func _housekeeping(now: int) -> void:
 		if p.link.is_closed():
 			HandoffFlow.leave(self, p)
 			reconnect.gone(self, p, now)
+			if p.spectating:
+				spectators.gone(self, p)
 			_release_seat(p)
 			validator().forget_connection(p.key)
 			var _e: bool = _by_key.erase(p.key)
@@ -253,15 +258,16 @@ func _housekeeping(now: int) -> void:
 func _govern() -> void:
 	for p: ServerPeer in _peers:
 		var was: int = p.governor.level
-		var level: int = p.governor.observe(p.link.transport, p.link.conn)
+		var level: int = p.governor.observe(p.wire(), p.link.conn)
 		if level != was:
 			Log.info(&"server", "governor: slot %d level %d -> %d (%d B/s)" % [p.link.slot, was, level, p.governor.rate_bps()])
 
 
-## Seats the peer (first free human seat); NO_SEAT when the match is full.
+## Seats the peer (first free human seat); NO_SEAT when the match is full. A seat in its reconnect grace is not free once its
+## player has sent LOADED: it is taken back by its secret or its user's token only.
 func claim_seat(p: ServerPeer) -> int:
 	for i: int in seat_slot.size():
-		if seat_key[i] == 0:
+		if seat_key[i] == 0 and not reconnect.held(seat_slot[i]):
 			seat_key[i] = p.key
 			return i
 	return NO_SEAT

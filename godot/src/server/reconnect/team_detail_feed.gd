@@ -34,10 +34,19 @@ func send(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Array, full:
 	if full:
 		p.detail.reset()
 	var view: SimView = world.view()
-	for message: PackedByteArray in p.detail.send(view, t, _batch(world, p.link.team, t, slots)):
+	var batch: TeamDetailBatch = _scores(view, slots) if p.spectating else _batch(world, p.link.team, t, slots)
+	for message: PackedByteArray in p.detail.send(view, t, batch):
 		p.send(Protocol.CH_EVENTS, message)
 		messages += 1
 		bytes += message.size()
+
+
+# A spectator is on no team (NET-26): only the players[] rows (scores), no team's orders, factories, pads or fields.
+func _scores(view: SimView, slots: PackedInt32Array) -> TeamDetailBatch:
+	var batch: TeamDetailBatch = TeamDetailBatch.new()
+	for s: int in slots:
+		batch.put(TeamDetailWire.PLAYERS, s, s, TeamDetailRows.player(view, s, false))
+	return batch
 
 
 func _batch(world: SimWorld, team: int, t: int, slots: PackedInt32Array) -> TeamDetailBatch:

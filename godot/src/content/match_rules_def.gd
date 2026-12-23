@@ -12,6 +12,7 @@ var surrender_min_s_1v1: float = 0.0
 var reconnect_grace_s: float = 0.0
 var spectator_delay_ticks: int = 0
 var spectators_max: int = 0
+var spectator_buffer_kb: int = 400   ## R0 A-202: per delayed spectator; a pacing threshold, never a close
 var join_window_s: float = 0.0
 var load_timeout_s: float = 0.0
 var countdown_s: float = 0.0
@@ -22,7 +23,7 @@ var caps: Dictionary = {}  ## StringName profile id -> CapsDef
 
 const SPEC: Dictionary = {
 	"f": "eliminated_selfdestruct_s core_shield_until_s core_bomb_mult_exposure surrender_min_s surrender_min_s_1v1 reconnect_grace_s join_window_s load_timeout_s countdown_s doctrine_pick_s",
-	"i": "core_value spectator_delay_ticks spectators_max arc_open_divisor arc_expand_divisor",
+	"i": "core_value spectator_delay_ticks spectators_max spectator_buffer_kb arc_open_divisor arc_expand_divisor",
 	"b": "eliminate_on_core_loss",
 	"n": "victory",
 	"extra": "caps",

@@ -182,8 +182,8 @@ jobs:
           - { name: sim-ai-d, layer: sim, shard: "ai/test_sc47_skirmish_save_load.gd+ai/test_sc45_adjutant_never_orders_combat.gd" }
           - { name: sim-rest, layer: sim, shard: rest, dirs: "ai" }
           # TA-77: net-a names the heavy files of test/net; net-c is the fuzz suites; net-b is every other test/net entry (new files and dirs).
-          - { name: net-a, layer: net, shard: "test_projectile_interest.gd+test_barrel_replication.gd+test_client_session.gd+test_replay.gd" }
-          - { name: net-b, layer: net, shard: rest, dirs: "test_projectile_interest.gd test_barrel_replication.gd test_client_session.gd test_replay.gd fuzz" }
+          - { name: net-a, layer: net, shard: "test_projectile_interest.gd+test_barrel_replication.gd+test_client_session.gd+test_replay.gd+test_spectator_load.gd" }
+          - { name: net-b, layer: net, shard: rest, dirs: "test_projectile_interest.gd test_barrel_replication.gd test_client_session.gd test_replay.gd test_spectator_load.gd fuzz" }
           - { name: net-c, layer: net, shard: "fuzz" }
     steps:
       - uses: actions/checkout@v4
