@@ -56,6 +56,8 @@ static func shipped_books() -> Array[OpeningBook]:
 	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(SHIPPED))
 	assert(v is Dictionary, "build_orders.json must parse")
 	for e: Variant in (v as Dictionary)["build_orders"]:
+		if (e as Dictionary).has("mode"):   # AI-34: campaign scripts are not opening books
+			continue
 		var errs: Array[String] = []
 		var b: OpeningBook = OpeningBook.compile(e, content(), errs)
 		assert(b != null, "book %s: %s" % [str((e as Dictionary).get("id", "?")), str(errs)])

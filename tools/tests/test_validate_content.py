@@ -176,7 +176,7 @@ class OpeningBooks(unittest.TestCase):
     OUTPOST = {"do": "build", "def": "outpost", "near": "outpost_site:home_trap", "when": "presence"}
 
     def test_three_doctrines_two_variants_each(self) -> None:
-        books = self.books()
+        books = [b for b in self.books() if "mode" not in b]   # AI-34: campaign scripts are not opening books
         for doctrine in ("vanguard", "bulwark", "foundry"):
             mine = [b for b in books if b["doctrine"] == doctrine]
             self.assertEqual(len(mine), 2, doctrine)
@@ -236,6 +236,42 @@ class OpeningBooks(unittest.TestCase):
     def test_unknown_def_and_doctrine_are_refused(self) -> None:
         self.assertIn("unknown def", self.findings([{"do": "produce", "def": "ghost", "n": 1}])[0])
         self.assertIn("unknown doctrine", self.findings([self.MOVE, self.OUTPOST], doctrine="ghost")[0])
+
+
+class CampaignScripts(unittest.TestCase):
+    """AI-34 (05 s7.10): script entries and the `bots[].script` / tag references of missions."""
+
+    def findings(self, book: dict) -> list:
+        rep = validate_content.Report()
+        defs = dict(OpeningBooks.DEFS, build_orders={"build_orders": [book]})
+        validate_content.check_books(rep, defs)
+        return rep.errors
+
+    WAVE = {"do": "wave", "defs": {"dart": 4}, "target": "tag:relay_east", "when": "t>=60"}
+    SCRIPT = {"id": "s", "doctrine": None, "mode": "replace", "reactive": False, "steps": [WAVE]}
+
+    def test_a_script_passes_and_its_keys_are_refused_in_a_book(self) -> None:
+        self.assertEqual(self.findings(self.SCRIPT), [])
+        self.assertIn("only a campaign script", self.findings({"id": "b", "doctrine": "vanguard", "steps": [self.WAVE]})[0])
+        self.assertIn("no doctrine", self.findings(dict(self.SCRIPT, doctrine="vanguard"))[0])
+        self.assertIn("reactive", self.findings(dict(self.SCRIPT, reactive=None))[0])
+        bad = dict(self.WAVE, defs={"ghost": 1})
+        self.assertIn("unknown unit", self.findings(dict(self.SCRIPT, steps=[bad]))[0])
+
+    def test_mission_script_ids_and_tags_resolve(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            f = root / "godot/content/defs/build_orders.json"
+            f.parent.mkdir(parents=True)
+            f.write_text(json.dumps({"build_orders": [self.SCRIPT]}), encoding="utf-8")
+            placed = {"rules": {"start_kit": [{"def": "relay_pylon", "tag": "relay_east"}]}, "bots": [{"script": "s"}]}
+            rep = validate_content.Report()
+            validate_content.check_mission_scripts(rep, root, "m.json", placed)
+            self.assertEqual(rep.errors, [])
+            validate_content.check_mission_scripts(rep, root, "m.json", {"bots": [{"script": "nope"}]})
+            validate_content.check_mission_scripts(rep, root, "m.json", {"bots": [{"script": "s"}]})
+            self.assertIn("unknown script", rep.errors[0])
+            self.assertIn("relay_east", rep.errors[1])
 
 
 class Amendments02(unittest.TestCase):

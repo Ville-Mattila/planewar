@@ -102,8 +102,7 @@ func set_adjutant(slot: int, profile_id: StringName, enabled: bool, toggles: int
 	_adj.set_profile(slot, p if enabled else -1, toggles)
 
 
-## Overlay parameters of class `cls` (null: that class runs no overlays). The session builds them with
-## `OverlayParams.for_ship` / `for_ground` from the class's autopilot def.
+## Overlay parameters of class `cls` (null: no overlays); the session builds them with `OverlayParams.for_ship` / `for_ground`.
 func set_overlay_params(cls: int, p: OverlayParams) -> void:
 	_ov_params[cls] = p
 
@@ -229,6 +228,7 @@ func add_bot(slot: int, profile_id: StringName) -> void:
 
 
 func unschedule_bot(slot: int) -> void: _bots_t.unschedule(slot)
+func set_bot_script(slot: int, script_id: StringName) -> bool: return _bot_brain != null and _bot_brain.set_bot_script(slot, script_id)   # AI-34, 05 s7.10
 
 
 ## The `bot_profiles` tier ids `add_bot` resolves (`AiSession.make` binds the session's content).

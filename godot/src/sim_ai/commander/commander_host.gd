@@ -26,6 +26,7 @@ var st_waits: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])   ## WAIT answer
 var st_raids: int = 0                  ## `raid` steps handed to the military manager (AI-27)
 var military: MilitaryManager = null   ## AI-27: a book `raid` step's receiver (CommanderBrain.set_military)
 var governor: CommandGovernor = null   ## AI-28: the gate every submit passes (CommanderBrain.set_governor); null: the stand-in cap only
+var director: ScriptedDirector = null   ## AI-34: set by `ScriptedDirector.think`; runs the script-only steps
 var tier: int = 0                      ## the bound slot's tier (the brain sets it before `bind_think`)
 var st_gated: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])   ## commands the governor held back, by CommandGovernor.Verdict (PASS slot unused)
 var ore_floor: float = 0.0             ## AI-29: Ore / Ice the host never spends below (the Adjutant row's reserves; 0 for bots)
@@ -330,6 +331,10 @@ func raid(target: StringName, with: StringName) -> int:
 	if military != null:
 		military.request_raid(_slot, target, with)
 	return OpeningBook.Out.DONE
+
+
+func script_step(step: ScriptStep) -> int:
+	return director.act(step, self) if director != null else OpeningBook.Out.FAIL
 
 
 ## AI-27: one command of this think's cap through the sink (the military manager's orders); counted like the book's.

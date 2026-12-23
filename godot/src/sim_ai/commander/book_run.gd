@@ -15,7 +15,7 @@ var book: OpeningBook
 var cursor: int = 0
 var done: bool = false              ## handed over to the reactive planner (last step passed, or `book_end_s`)
 var outcome: PackedByteArray = PackedByteArray()
-var rejects: int = 0                ## REJECTED_PLACEMENT of the cursor step
+var rejects: int = 0                ## REJECTED_PLACEMENT of the cursor step; a script wave (never rejected) keeps its leg's metres here
 var cand_k: int = 0                 ## candidate index of the next attempt
 var issued: int = 0                 ## units / structures of the cursor step already issued
 var due_tick: int = -1              ## tick the cursor step first became due (stall clock); -1 not yet

@@ -10,7 +10,11 @@ func _raw() -> Array:
 	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(Ai23Kit.SHIPPED))
 	assert_bool(v is Dictionary).is_true()
 	var d: Dictionary = v
-	return d["build_orders"]
+	var out: Array = []
+	for e: Variant in d["build_orders"]:
+		if not (e as Dictionary).has("mode"):   # AI-34: campaign scripts are not opening books
+			out.append(e)
+	return out
 
 
 func test_six_books_two_per_doctrine_with_a_standard_each() -> void:
@@ -29,7 +33,7 @@ func test_six_books_two_per_doctrine_with_a_standard_each() -> void:
 
 func test_every_book_compiles_against_the_shipped_defs() -> void:
 	var c: ContentSet = Ai23Kit.content()
-	assert_int(c.build_orders.size()).is_equal(6)
+	assert_int(c.build_orders.filter(func(b: BuildOrderDef) -> bool: return not b.raw.has("mode")).size()).is_equal(6)
 	for e: Variant in _raw():
 		var errs: Array[String] = []
 		var b: OpeningBook = OpeningBook.compile(e, c, errs)
