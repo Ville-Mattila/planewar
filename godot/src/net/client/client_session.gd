@@ -52,7 +52,6 @@ var _clock_src: LocalClock = null
 var _held_kf: PackedByteArray = PackedByteArray()
 var _clock_tick: int = 0                    # newest snapshot tick fed to the clock
 var _clock_new: int = 0                     # newest snapshot tick received: one clock sample per poll
-var _team_wire: TeamStateWire = TeamStateWire.new()
 var _scratch: PackedInt64Array = PackedInt64Array()
 var _ready_ticks: PackedInt32Array = PackedInt32Array()
 var _ready_bytes: Array[PackedByteArray] = []
@@ -227,6 +226,7 @@ func _on_session(id: int, b: PackedByteArray) -> void:
 		decoder.store.team = team
 		_view.team_id = team
 		_view.slot_id = welcome.slot
+		_view.players.set_welcome(welcome)
 		clock.reset()
 		_clock_tick = welcome.tick
 		_clock_new = welcome.tick
@@ -274,10 +274,8 @@ func _on_world(id: int, b: PackedByteArray) -> void:
 				_view.on_roster_remove(i)                                # NET-63: a removed wreck / ship ends its tow pairs
 	elif id == Protocol.KEYFRAME:
 		_on_keyframe(b)
-	elif id == Protocol.TEAM_STATE:
-		if TeamStateCodec.decode(b, _team_wire):
-			_view.set_team_state(_team_wire)
-		else:
+	elif id == Protocol.TEAM_STATE or id == Protocol.TEAM_DETAIL or id == Protocol.PLAYER_STATUS:
+		if not _view.on_team_message(b, _now_tick()):
 			_bad()
 	elif id == Protocol.EVENTS:
 		_on_events(b)
@@ -339,6 +337,10 @@ func _on_events(b: PackedByteArray) -> void:
 			_view.set_possessor(e.v[0], e.v[1])
 		elif e.kind == Protocol.EventKind.RELEASED:
 			_view.set_possessor(e.v[0], NetSimView.NONE)
+		elif e.kind == Protocol.EventKind.DOCKED:
+			_view.detail.on_docked(e.v[0], e.v[1])                       # NET-39: ship, pad
+		elif e.kind == Protocol.EventKind.LAUNCHED:
+			_view.detail.on_launched(e.v[0], e.v[1])
 		elif e.kind == Protocol.EventKind.TETHERED:
 			_view.on_tow(e.v[0], e.v[1], true, e.tick)                  # NET-63: wreck, ship (0xFFFF = ship not in the roster)
 		elif e.kind == Protocol.EventKind.UNTETHERED:

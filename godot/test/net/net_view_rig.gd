@@ -27,6 +27,7 @@ var known: Array[PackedByteArray] = []      ## per client: roster indices whose 
 var router: EventRouter = EventRouter.new() ## NET-63: `send_events` routes SimWorld events through the real router
 var auds: Array[EventAudience] = []         ## per client (roster scope against the server roster)
 var bytes_snapshot: PackedInt64Array = PackedInt64Array()
+var senders: Array[TeamDetailSender] = []   ## per client: the NET-39 TEAM_DETAIL change tracker
 var tick: int = 0
 var snapshot_ticks: int = 0
 
@@ -57,6 +58,7 @@ func add_client(slot: int, team_id: int) -> ClientSession:
 	var _c: bool = teams.push_back(team_id)
 	var _d: bool = loaded.push_back(0)
 	stores.append(BaselineStore.new(team_id))
+	senders.append(TeamDetailSender.new(defs))
 	var aud: EventAudience = EventAudience.new(roster)
 	aud.team = team_id
 	aud.player = slot
@@ -130,12 +132,29 @@ func _send_client(k: int) -> void:
 		_send_possessed(k, fresh)
 	if tick % 15 == 0 or not fresh.is_empty():
 		server.send(conns[k], Protocol.CH_SNAPSHOT, team_state_bytes(t), false)
+		send_team_detail(k)
 	var out: Array[PackedByteArray] = []
 	var _n: int = codec.encode(stores[k], tick, vis, PackedInt32Array(), PackedInt32Array(), pilot_for(slots[k]), out)
 	for p: PackedByteArray in out:
 		bytes_snapshot[k] += p.size()
 		server.send(conns[k], Protocol.CH_SNAPSHOT, p, false)
 	snapshot_ticks += 1
+
+
+## TEAM_DETAIL (FULL first) of client k's team: the rows that changed, on the reliable channel.
+func send_team_detail(k: int) -> void:
+	for m: PackedByteArray in senders[k].build(local, teams[k], tick, match_slots()):
+		server.send(conns[k], Protocol.CH_EVENTS, m, true)
+
+
+## Every player slot of the match (the world's players plus the joined sessions).
+func match_slots() -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for s: int in 8:
+		var ps: PlayerStateView = local.player_state(s)
+		if ps.kind != PlayerStateView.new().kind or slots.has(s):
+			var _a: bool = out.push_back(s)
+	return out
 
 
 func _send_possessed(k: int, fresh: PackedInt32Array) -> void:
@@ -351,4 +370,10 @@ func welcome_bytes(k: int) -> PackedByteArray:
 	var _h: int = w.map_hash.resize(Protocol.HASH_BYTES)
 	for i: int in sessions.size():
 		w.add_player(slots[i], teams[i], Protocol.PlayerKind.HUMAN, Protocol.DOCTRINE_HIDDEN, 2, "p%d" % slots[i])
+	for s: int in match_slots():
+		if slots.has(s):
+			continue
+		var ps: PlayerStateView = local.player_state(s)
+		var doctrine: int = defs.doctrine_ids.find(String(ps.doctrine))
+		w.add_player(s, ps.team, ps.kind, doctrine if doctrine >= 0 else Protocol.DOCTRINE_HIDDEN, 2, "p%d" % s)
 	return SessionCodec.encode_welcome(w)
