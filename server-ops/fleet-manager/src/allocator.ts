@@ -6,7 +6,7 @@ import { crash } from "./matches.ts";
 import { ALLOCATE, REGISTER, UUID } from "./requests.ts";
 import { schemaErrors } from "./schema.ts";
 import { LIFETIME_S, SPECTATOR_SLOT, signJoinToken, uuidBytes } from "./join_token.ts";
-import { HOST_SILENT_MS, LIVE, matchRow, type MatchRow, type Reply, type Service } from "./service.ts";
+import { HOST_SILENT_MS, LIVE, atomically, matchRow, type MatchRow, type Reply, type Service } from "./service.ts";
 
 const RETRY_AFTER_MS = 2000;
 const ENET_PORT_BASE = 30000; // server_flags.gd
@@ -23,6 +23,13 @@ export function register(svc: Service, host: HostConfig, body: any): Reply {
   const pool: { slot: number; process_token_hash: string; state: number }[] = body.pool;
   if (new Set(pool.map((p) => p.slot)).size !== pool.length
     || new Set(pool.map((p) => p.process_token_hash)).size !== pool.length) return bad(["body.pool: repeated entry"]);
+  atomically(svc.db, () => storePool(svc, host, body, pool));
+  svc.registered.add(host.name);
+  return { status: 204 };
+}
+
+function storePool(svc: Service, host: HostConfig, body: any,
+  pool: { slot: number; process_token_hash: string; state: number }[]): void {
   svc.db.prepare("INSERT INTO hosts (name, last_seen_ms, version, content_hash) VALUES (?, ?, ?, ?) ON CONFLICT(name) "
     + "DO UPDATE SET last_seen_ms = excluded.last_seen_ms, version = excluded.version, content_hash = excluded.content_hash")
     .run(host.name, svc.now(), body.version, body.content_hash);
@@ -37,7 +44,13 @@ export function register(svc: Service, host: HostConfig, body: any): Reply {
   const rows = svc.db.prepare("SELECT * FROM matches WHERE host = ? AND status = 'ALLOCATED'")
     .all(host.name) as unknown as MatchRow[];
   for (const m of rows) if (!here.has(`${m.slot}:${m.token_hash}`)) crash(svc, m, "process_gone");
-  return { status: 204 };
+  // An orphan whose process is already gone needs no kill.
+  const orphans = svc.db.prepare("SELECT * FROM matches WHERE host = ? AND status = 'ORPHANED'")
+    .all(host.name) as unknown as MatchRow[];
+  for (const m of orphans) {
+    if (here.has(`${m.slot}:${m.token_hash}`)) continue;
+    svc.db.prepare("UPDATE matches SET status = 'FAILED' WHERE match_id = ?").run(m.match_id);
+  }
 }
 
 export interface HostLoad {
@@ -62,7 +75,7 @@ export function hostLoads(svc: Service): HostLoad[] {
       + `AND NOT EXISTS (SELECT 1 FROM matches m WHERE m.host = s.host AND m.slot = s.slot AND m.status IN ${LIVE}) `
       + "ORDER BY slot").all(host.name) as unknown as HostLoad["warm"];
     out.push({
-      host, up: h !== undefined && svc.now() - h.last_seen_ms < HOST_SILENT_MS, draining: h?.draining === 1,
+      host, up: svc.registered.has(host.name) && svc.now() - h.last_seen_ms < HOST_SILENT_MS, draining: h?.draining === 1,
       version: h?.version ?? "", contentHash: h?.content_hash ?? "", lastSeenMs: h?.last_seen_ms ?? 0,
       active: busy.length, warm,
     });
@@ -132,7 +145,7 @@ function grant(svc: Service, host: HostConfig, slot: number, tokenHash: string, 
 // A retry of the same request while the match waits for its players gets the same seat and fresh tokens.
 function again(svc: Service, row: MatchRow, requestHash: string): Reply {
   if (row.request_hash !== requestHash) return { status: 409, body: { errors: ["match_id already used"] } };
-  if (row.status === "ALLOCATING") return noCapacity;
+  if (row.status === "ALLOCATING" || row.status === "ORPHANED") return noCapacity;
   const host = svc.cfg.hosts.get(row.host);
   const h = svc.db.prepare("SELECT content_hash FROM hosts WHERE name = ?").get(row.host) as any;
   if (row.status !== "ALLOCATED" || !host || !h) return { status: 409, body: { errors: ["match is over"] } };
@@ -156,9 +169,13 @@ async function attempt(svc: Service, body: any, config: any, requestHash: string
     if (matchRow(svc, body.match_id)?.status !== "ALLOCATED") return "ack_failed";
     return grant(svc, load.host, slot, token_hash, load.contentHash, config);
   }
-  svc.db.prepare("DELETE FROM matches WHERE match_id = ? AND status = 'ALLOCATING'").run(body.match_id);
+  atomically(svc.db, () => {
+    svc.db.prepare("DELETE FROM matches WHERE match_id = ? AND status = 'ALLOCATING'").run(body.match_id);
+    if (ack === "failed") {
+      svc.db.prepare("UPDATE slots SET suspect = 1 WHERE host = ? AND token_hash = ?").run(load.host.name, token_hash);
+    }
+  });
   if (ack === "refused") return bad(["the match process refused the config"]);
-  svc.db.prepare("UPDATE slots SET suspect = 1 WHERE host = ? AND token_hash = ?").run(load.host.name, token_hash);
   svc.log("process_suspect", { host: load.host.name, slot });
   await svc.relay.kill(load.host, slot, token_hash);
   return "ack_failed";

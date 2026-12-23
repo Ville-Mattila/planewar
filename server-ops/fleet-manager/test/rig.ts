@@ -25,16 +25,20 @@ export class FakeRelay implements HostRelay {
     this.sent.push({ host: host.name, slot, body: clone(body) });
     return this.answers.shift() ?? "ack";
   }
-  async kill(host: HostConfig, slot: number): Promise<void> {
+  unreachable = false;
+  async kill(host: HostConfig, slot: number): Promise<boolean> {
     this.killed.push({ host: host.name, slot });
+    return !this.unreachable;
   }
 }
 
 export class FakeNakama implements Nakama {
   calls: { id: string; body: any }[] = [];
   down = false;
+  during: (() => Promise<void>) | null = null; // runs while a call is in flight
   async rpc(id: string, payload: string): Promise<boolean> {
     this.calls.push({ id, body: JSON.parse(payload) });
+    await this.during?.();
     return !this.down;
   }
 }
@@ -48,7 +52,7 @@ export function config(names: string[]): Config {
       name, region: "eu-central", domain: `${name}.eu.example`, ip: `192.0.2.${i + 1}`,
       relayUrl: `http://127.0.0.1:${9000 + i}`, maxActive: 6, agentSecret: secret(),
     }])),
-    matchSchemaPath: SCHEMA_PATH, allowTinyTest: false,
+    matchSchemaPath: SCHEMA_PATH, allowTinyTest: false, retentionDays: 14,
   };
 }
 

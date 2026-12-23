@@ -291,6 +291,8 @@ scenario("report is queued once, with msg ids as strings", ["gh1"], async (rig) 
   assert.equal((await rig.post("report", { ...F.report, chat_msg_ids: [2 ** 60] })).status, 400);
   await pump(rig.svc);
   assert.equal(rig.nakama.calls.length, 1);
-  assert.deepEqual(rig.nakama.calls[0],
-    { id: "report_submit", body: { match_id: F.match_id, ...F.report, chat_msg_ids: ["13835058055282163713", "42"] } });
+  const { report_id, ...sent } = rig.nakama.calls[0].body;
+  assert.equal(rig.nakama.calls[0].id, "report_submit");
+  assert.match(report_id, /^[0-9a-f]{32}$/);
+  assert.deepEqual(sent, { match_id: F.match_id, ...F.report, chat_msg_ids: ["13835058055282163713", "42"] });
 });

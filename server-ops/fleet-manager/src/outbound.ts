@@ -10,7 +10,7 @@ export type Ack = "ack" | "refused" | "failed";
 
 export interface HostRelay {
   allocate(host: HostConfig, slot: number, body: unknown): Promise<Ack>;
-  kill(host: HostConfig, slot: number, processTokenHash: string): Promise<void>;
+  kill(host: HostConfig, slot: number, processTokenHash: string): Promise<boolean>; // false: not delivered
 }
 
 export interface Nakama {
@@ -46,8 +46,9 @@ export function httpRelay(): HostRelay {
       try {
         const r = await relayPost(host, `/slots/${slot}/kill`, { process_token_hash: processTokenHash });
         await r.body?.cancel();
+        return r.ok;
       } catch {
-        // The heartbeat sweep and the agent's own supervision cover an unreachable agent.
+        return false;
       }
     },
   };

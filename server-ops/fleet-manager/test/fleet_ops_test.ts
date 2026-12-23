@@ -59,7 +59,7 @@ scenario("metrics are loopback only and never proxied", ["gh1"], async (rig) => 
   assert.equal((await rig.call("GET", "/metrics", "", undefined, { "x-forwarded-for": "203.0.113.9" })).status, 403);
 });
 
-test("state survives a restart; live matches get a fresh heartbeat window, unacked ones are void", async () => {
+test("state survives a restart; live matches get a fresh heartbeat window", async () => {
   const db = openDb(":memory:");
   const cfg = config(["gh1"]);
   const before = await new Rig(["gh1"], db, cfg).start();
@@ -68,13 +68,10 @@ test("state survives a restart; live matches get a fresh heartbeat window, unack
   const token = before.processToken();
   before.stop();
   db.prepare("UPDATE matches SET last_beat_ms = 0").run();
-  db.prepare("INSERT INTO matches SELECT ?, host, 6, ?, 'ALLOCATING', 1, config, request_hash, NULL, 0, 0 FROM matches")
-    .run(uuid(1), "ee".repeat(32));
   const after = await new Rig(["gh1"], db, cfg, before.clock.ms + 100_000).start();
   try {
     sweep(after.svc);
     assert.equal((await after.post("heartbeat", F.heartbeat, token)).status, 204);
-    assert.equal((db.prepare("SELECT status FROM matches WHERE match_id = ?").get(uuid(1)) as any).status, "FAILED");
   } finally {
     after.stop();
   }

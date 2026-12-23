@@ -10,7 +10,7 @@ export const HOST_SILENT_MS = 30_000; // 04 s9.4: no allocations to a silent hos
 export const HOST_LOST_MS = 60_000; // its matches are CRASHED
 export const HEARTBEAT_LOST_MS = 15_000; // 3 missed 5 s heartbeats
 export const PHASE_PLAYING = 5; // Protocol.SessionPhase
-export const LIVE = "('ALLOCATING','ALLOCATED')"; // match statuses that hold a process
+export const LIVE = "('ALLOCATING','ALLOCATED','ORPHANED')"; // match statuses that hold a process
 
 export interface Metrics {
   allocations: Record<"ok" | "no_capacity" | "rejected" | "ack_failed", number>;
@@ -27,6 +27,8 @@ export interface Service {
   log: (event: string, fields?: Record<string, unknown>) => void;
   matchSchema: Schema;
   metrics: Metrics;
+  startedMs: number; // the sweep's grace after a restart
+  registered: Set<string>; // hosts heard since this start: only they are allocated to
 }
 
 export interface Reply {
@@ -39,7 +41,7 @@ export interface MatchRow {
   host: string;
   slot: number;
   token_hash: string;
-  status: "ALLOCATING" | "ALLOCATED" | "ENDED" | "ABORTED" | "CRASHED" | "FAILED";
+  status: "ALLOCATING" | "ALLOCATED" | "ORPHANED" | "ENDED" | "ABORTED" | "CRASHED" | "FAILED";
   phase: number;
   config: string;
   request_hash: string;
@@ -57,7 +59,9 @@ CREATE TABLE IF NOT EXISTS slots (
 CREATE TABLE IF NOT EXISTS matches (
   match_id TEXT PRIMARY KEY, host TEXT NOT NULL, slot INTEGER NOT NULL, token_hash TEXT NOT NULL,
   status TEXT NOT NULL, phase INTEGER NOT NULL DEFAULT 1, config TEXT NOT NULL, request_hash TEXT NOT NULL,
-  aborted_by TEXT, created_ms INTEGER NOT NULL, last_beat_ms INTEGER NOT NULL);
+  aborted_by TEXT, created_ms INTEGER NOT NULL, last_beat_ms INTEGER NOT NULL, finished_ms INTEGER);
+-- A report's key outlives its delivery, so a re-post is not sent again and the per-match cap holds.
+CREATE TABLE IF NOT EXISTS report_keys (report_id TEXT PRIMARY KEY, match_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS results (match_id TEXT PRIMARY KEY, body TEXT NOT NULL, received_ms INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox (
   key TEXT PRIMARY KEY, rpc TEXT NOT NULL, payload TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
@@ -74,13 +78,37 @@ export function openDb(path: string): DatabaseSync {
   return db;
 }
 
+const inTransaction = new WeakSet<DatabaseSync>();
+
+/** Runs `fn` (synchronous) as one `BEGIN IMMEDIATE` transaction; a nested call joins the outer one. */
+export function atomically<T>(db: DatabaseSync, fn: () => T): T {
+  if (inTransaction.has(db)) return fn();
+  db.exec("BEGIN IMMEDIATE");
+  inTransaction.add(db);
+  try {
+    const out = fn();
+    db.exec("COMMIT");
+    return out;
+  } catch (e) {
+    // SQLite may have rolled back already (a full disk); the first error is the one to report.
+    try {
+      db.exec("ROLLBACK");
+    } catch {}
+    throw e;
+  } finally {
+    inTransaction.delete(db);
+  }
+}
+
 export function createService(cfg: Config, ports: Pick<Service, "relay" | "nakama"> & Partial<Service>): Service {
   const db = ports.db ?? openDb(cfg.dbPath);
   const now = ports.now ?? Date.now;
-  // After a restart: an allocation whose ACK was lost is void, and live matches get a fresh heartbeat window.
-  db.prepare("UPDATE matches SET status = 'FAILED' WHERE status = 'ALLOCATING'").run();
-  db.prepare("UPDATE matches SET last_beat_ms = ? WHERE status = 'ALLOCATED'").run(now());
-  db.prepare("UPDATE hosts SET last_seen_ms = ?").run(now());
+  // After a restart: an allocation whose ACK was lost is void and its process is to be killed (reap), and live matches
+  // get a fresh heartbeat window.
+  atomically(db, () => {
+    db.prepare("UPDATE matches SET status = 'ORPHANED', finished_ms = ? WHERE status = 'ALLOCATING'").run(now());
+    db.prepare("UPDATE matches SET last_beat_ms = ? WHERE status = 'ALLOCATED'").run(now());
+  });
   return {
     cfg,
     db,
@@ -88,6 +116,8 @@ export function createService(cfg: Config, ports: Pick<Service, "relay" | "nakam
     nakama: ports.nakama,
     now,
     log: ports.log ?? ((event, fields) => console.log(JSON.stringify({ t: now(), event, ...fields }))),
+    startedMs: now(),
+    registered: new Set(),
     matchSchema: JSON.parse(readFileSync(cfg.matchSchemaPath, "utf8")),
     metrics: { allocations: { ok: 0, no_capacity: 0, rejected: 0, ack_failed: 0 }, latencySumMs: 0, latencyCount: 0 },
   };

@@ -8,7 +8,8 @@ One Node service on the control host, beside Nakama (04 s9). It tracks game host
 matches, signs JoinTokens, takes heartbeats and results and forwards them to Nakama.
 
 - Run: `cd server-ops/fleet-manager && npm start`. Test: `npm test`. Node >= 22.13; no `npm install` (built-in HTTP and
-  SQLite only; Node prints nothing for the experimental SQLite module because of `--no-warnings`).
+  SQLite only; `--no-warnings` hides the warning for the experimental SQLite module). `engines` pins Node to 22: check
+  `node:sqlite` before moving to another major.
 - Listens on `FM_BIND:FM_PORT`, default `127.0.0.1:8080`, plain HTTP. Caddy terminates TLS in front of it (NET-31).
 - A container needs `tools/schemas/match_config.schema.json` from the same commit (or `FM_MATCH_SCHEMA`).
 
@@ -28,6 +29,7 @@ exits 2 and names the variable, never the value.
 | `FM_NAKAMA_HTTP_KEY` | yes | Nakama `runtime.http_key`, for server-to-server RPC |
 | `PW_JOIN_KEY_CURRENT`, `PW_JOIN_KEY_PREVIOUS` | yes | the region's JoinToken HMAC keys, hex, >= 32 bytes (04 s11.1); the match processes get the same |
 | `FM_BIND`, `FM_PORT` | no | listener |
+| `FM_RETENTION_DAYS` | no | default 14: finished matches, results and report keys are pruned after it |
 
 One FleetManager signs for one region's keys (v1: `eu-central`).
 
@@ -49,8 +51,11 @@ One FleetManager signs for one region's keys (v1: `eu-central`).
 | Dead letters | `sqlite3 $FM_DB_PATH "SELECT key, rpc, attempts, gave_up FROM dead_letter"`; a `gave_up` row is kept but not retried: set `gave_up = 0, created_ms = <now ms>` to retry |
 
 Forwarding: 5 attempts (1, 2, 4, 8 s), then dead letter, one try a minute for 7 days. Delivery is at least once; Nakama
-must dedupe on `match_id`. A match is `CRASHED` after 15 s without a heartbeat, a host that stops registering is not
-allocated after 30 s and loses its matches after 60 s. A restart keeps state and gives live matches a new window.
+must dedupe `match_result` and `match_aborted` on `match_id` and `report_submit` on `report_id`; a `match_result` after a
+`match_aborted` wins (a spooled result). A match is `CRASHED` after 15 s without a heartbeat, a host that stops registering is not
+allocated after 30 s and loses its matches after 60 s. A restart keeps state, gives live matches and hosts a new window
+before the sweep acts, allocates to a host only after it registers again, and kills (through the relay, retried) the
+process of an allocation whose ACK was lost. Every state change commits with its outbox row or not at all.
 
 Metrics (loopback): `fm_warm`, `fm_playing`, `fm_allocations_total{result}`, `fm_allocation_latency_ms_*`,
 `fm_results_pending`, `fm_dead_letter`, `fm_hosts_up`. Logs are JSON lines on stdout (no tokens, names or bodies).
@@ -58,7 +63,8 @@ Metrics (loopback): `fm_warm`, `fm_playing`, `fm_allocations_total{result}`, `fm
 ### Data and backup
 
 The database holds match configs and results (user ids, display names). Losing it loses in-flight matches only; results
-live in Nakama. Not yet built: the account-deletion purge (`/v1/accounts/{user_id}/purge`, 04 s10.6), retention pruning,
+live in Nakama. Finished matches are pruned after `FM_RETENTION_DAYS`; `gave_up` dead letters are kept.
+Not yet built: the account-deletion purge (`/v1/accounts/{user_id}/purge`, 04 s10.6, NET-32),
 `/v1/crash` (NET-41), `/admin/moderation` (NET-43).
 
 ### Cost

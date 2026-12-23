@@ -2,6 +2,7 @@
 import { loadJoinKeys, type JoinKeys } from "./join_token.ts";
 
 export const MAX_ACTIVE = 6; // R0 C1-22: PLAYING + ALLOCATED per host
+export const RETENTION_DAYS = 14; // the replay retention (01 s8.4, 04 s10.6)
 const MIN_SECRET_CHARS = 32;
 
 export interface HostConfig {
@@ -26,6 +27,7 @@ export interface Config {
   hosts: Map<string, HostConfig>;
   matchSchemaPath: string | URL;
   allowTinyTest: boolean;
+  retentionDays: number; // finished matches, results and report keys
 }
 
 type Env = Record<string, string | undefined>;
@@ -70,6 +72,8 @@ export function loadConfig(env: Env): Config {
   if (hosts.size !== list.length) throw new Error("FM_HOSTS repeats a name");
   const port = Number(env.FM_PORT ?? "8080");
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("FM_PORT is not a port");
+  const retentionDays = Number(env.FM_RETENTION_DAYS || RETENTION_DAYS);
+  if (!Number.isInteger(retentionDays) || retentionDays < 1) throw new Error("FM_RETENTION_DAYS is not a number of days");
   return {
     bind: env.FM_BIND || "127.0.0.1",
     port,
@@ -82,5 +86,6 @@ export function loadConfig(env: Env): Config {
     hosts,
     matchSchemaPath: env.FM_MATCH_SCHEMA || new URL("../../../tools/schemas/match_config.schema.json", import.meta.url),
     allowTinyTest: false,
+    retentionDays,
   };
 }

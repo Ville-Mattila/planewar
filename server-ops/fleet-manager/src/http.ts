@@ -101,7 +101,8 @@ const agent: Route["auth"] = (svc, req, name) => {
 // The process that was given this match, and no other.
 const ownProcess: Route["auth"] = (svc, req, id) => {
   const m = new RegExp(UUID).test(id) ? matchRow(svc, id) : undefined;
-  return m && timingSafeEqual(digest(bearer(req)), Buffer.from(m.token_hash, "hex")) ? "process" : null;
+  const token = bearer(req);
+  return m && token !== "" && timingSafeEqual(digest(token), Buffer.from(m.token_hash, "hex")) ? "process" : null;
 };
 
 function onMatch(run: (svc: Service, m: NonNullable<ReturnType<typeof matchRow>>, body: any, who: string) =>

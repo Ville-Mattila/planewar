@@ -2,7 +2,7 @@
 import { loadConfig, type Config } from "./config.ts";
 import { pump } from "./forwarder.ts";
 import { createHttpServer } from "./http.ts";
-import { sweep } from "./matches.ts";
+import { reap, sweep } from "./matches.ts";
 import { httpNakama, httpRelay } from "./outbound.ts";
 import { createService } from "./service.ts";
 
@@ -21,7 +21,7 @@ server.listen(cfg.port, cfg.bind, () => svc.log("listening", { bind: cfg.bind, p
 const timer = setInterval(() => {
   try {
     sweep(svc);
-    pump(svc).catch((e: Error) => svc.log("error", { message: e.message }));
+    for (const job of [pump(svc), reap(svc)]) job.catch((e: Error) => svc.log("error", { message: e.message }));
   } catch (e) {
     svc.log("error", { message: (e as Error).message });
   }
