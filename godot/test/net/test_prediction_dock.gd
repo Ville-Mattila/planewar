@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## NET-18 step-4 parity end to end (R0 B.5 step_ship form, AI-10 / GD-55 auto-dock, A-119 docked hold, A-164 / A-165 DOCK
-## claim and held-press latch), ServerSession + ClientSession at 150 ms RTT, the rig standing in for NET-19's POSSESS_ACK:
+## claim and held-press latch), ServerSession + ClientSession at 150 ms RTT:
 ## - a Dart holding DOCK over its pad: the predicted Assist.auto_dock matches the server's: the first-prediction error
 ##   against the server and the correction count stay at the same-RTT free-flight level (`_free_flight`, measured in the
 ##   same rig), no hard snap; the client holds the parked pose while DOCKED and resumes after LAUNCHED. The pad is placed

@@ -6,11 +6,13 @@ class_name ServerSession extends RefCounted
 ##     REQUEST_KEYFRAME, LEAVE), then its COMMANDs into SimWorld.apply_command (COMMAND_RESULT for POSSESS / RELEASE /
 ##     HANDOVER and every rejection). ProtocolValidator (NET-16) slots in before apply_command.
 ##   3 INPUTS: INPUT into the peer's InputBuffer (epoch = the slot's possession count), SNAPSHOT_ACK, PING -> PONG; then
-##     one PILOT_INPUT per possessing human slot for the tick being simulated (decayed / neutral when silent, NET-03).
+##     one PILOT_INPUT per possessing human slot whose input for the tick being simulated arrived (HandoffFlow.feed_pilot;
+##     a silent pilot is the sim's, 05 C13).
 ##   4 SIM: SimWorld.step() only. The AiDriver is attached once with set_ai_hook in _init and runs inside step() (R0 B.5
 ##     steps 3-4, C2-04); the session never calls it, except `add_bot`, which forwards to AiDriver.schedule_bot.
 ##   5-6 INTEREST, SNAPSHOTS, EVENTS (ServerFeed): drain events once, fill the frame, prepare_tick once, interest per peer
-##     with ENTITY_META, then KEYFRAME blocks / SNAPSHOTs, then EVENTS + PROJECTILE_BATCH and ROSTER_REMOVE. Events are
+##     with ENTITY_META, then KEYFRAME blocks / SNAPSHOTs, then RELEASED / POSSESS_ACK (HandoffFlow),
+##     then EVENTS + PROJECTILE_BATCH and ROSTER_REMOVE. Events are
 ##     routed after the snapshots (04 s7 lists them first) so META precedes and REMOVE trails every event on channel 3.
 ##   REPLAY: ReplayWriter.record_tick(codec, tick, Interest.all_ids, roster, events, shots) when a writer is set (NET-51).
 ##   HOUSEKEEPING: link timers every tick (ClientLink.update), closed links dropped.
@@ -24,6 +26,7 @@ const NO_SEAT: int = -1
 
 var budget: TickBudget = TickBudget.new()
 var feed: ServerFeed
+var handoff: HandoffFlow = HandoffFlow.new()    ## POSSESS_ACK / RELEASED, silent pilot, disconnect (NET-19, server/handoff)
 var phase: int = Protocol.SessionPhase.PLAYING  ## NET-22 drives LOBBY .. ENDED; the world steps only while PLAYING
 var limits: LinkLimits
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
@@ -185,6 +188,7 @@ func _feed(t: int) -> void:
 		if p.is_playing():
 			feed.send_world(p, _world, t, possessed_of(p.link.slot), _match_slots)
 	budget.mark(TickBudget.Phase.SNAPSHOTS)
+	handoff.send(self, t)
 	feed.route(_peers, t, last_events)
 	budget.mark(TickBudget.Phase.EVENTS)
 	if replay != null:
@@ -192,18 +196,11 @@ func _feed(t: int) -> void:
 	budget.mark(TickBudget.Phase.REPLAY)
 
 
-## POSSESSED / RELEASED keep the per-slot possession and its epoch (the InputBuffer's, 04 s5.2); MATCH_END ends the phase.
+## POSSESSED / RELEASED keep the per-slot possession and its epoch (HandoffFlow.track); MATCH_END ends the phase.
 func _lifecycle(events: Array[SimEvent]) -> void:
+	handoff.track(self, events)
 	for e: SimEvent in events:
-		if e.kind == SimEvent.Kind.POSSESSED and e.b >= 0 and e.b < SLOTS:
-			possessed[e.b] = e.a
-			epoch[e.b] = (epoch[e.b] + 1) & 0xFFFF
-			var p: ServerPeer = peer_of_slot(e.b)
-			if p != null:
-				p.inputs.begin_epoch(epoch[e.b])
-		elif e.kind == SimEvent.Kind.RELEASED and e.b >= 0 and e.b < SLOTS and possessed[e.b] == e.a:
-			possessed[e.b] = EntityId.NULL_ID
-		elif e.kind == SimEvent.Kind.MATCH_END:
+		if e.kind == SimEvent.Kind.MATCH_END:
 			phase = Protocol.SessionPhase.ENDED
 
 
@@ -215,6 +212,7 @@ func _housekeeping(now: int) -> void:
 		var p: ServerPeer = _peers[k]
 		p.link.update(now)
 		if p.link.is_closed():
+			HandoffFlow.leave(self, p)
 			_release_seat(p)
 			validator().forget_connection(p.key)
 			var _e: bool = _by_key.erase(p.key)

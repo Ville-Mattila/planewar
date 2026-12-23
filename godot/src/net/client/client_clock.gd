@@ -65,6 +65,12 @@ func observe_rtt(rtt: float) -> void:
 	rtt_ms = rtt if rtt_ms <= 0.0 else rtt_ms + RTT_ALPHA * (rtt - rtt_ms)
 
 
+## True when nothing was polled for more than RESYNC_MS (a background tab): what arrives now waited in the client's own
+## queue, so its delay says nothing about the link (NET-19).
+func stalled(now_ms: float) -> bool:
+	return synced and now_ms - _last_ms > RESYNC_MS
+
+
 ## The filtered server tick estimate at local time `now_ms`.
 func estimate(now_ms: float) -> float:
 	return now_ms / tick_ms + offset

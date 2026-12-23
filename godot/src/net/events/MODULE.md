@@ -77,7 +77,8 @@ PROJECTILE_BATCH: 04 s2.3 row; direction is yaw / pitch i8 in 0.5 degree steps a
 roster); DEATH a, b = killer, extra[0] = cause; HIT a = target, b = attacker, value = damage, extra[0] = part,
 extra[1] = seed; BOMB_IMPACT a = owner, b = projectile def, pos; ALERT a = `AlertKind`, b = subject, pos, value = severity;
 STRUCTURE_LOST a, b = killer, extra[0..1] = def u16 LE; BUILD_STARTED extra[0] = player; ORDER_FAILED / SERVICED /
-HANDOVER / DEATH / RELEASED extra[0] = reason, what, to; LANDING a, b = pad, extra = grade, q, flags, v_vert, v_horiz;
+DEATH / RELEASED extra[0] = reason, what; HANDOVER b = the new pilot, extra[0] = the old one (sim/control CM4);
+LANDING a, b = pad, extra = grade, q, flags, v_vert, v_horiz;
 LOW_POWER value = ratio, team; CORE_EXPOSURE team = -1 for all; CAP_REACHED a = player, b = cap, team = -1 (to that player);
 LOCK_* a = shooter, b = target, team = shooter's team; TETHERED / UNTETHERED a = wreck, b = ship, team -1 (roster scope on the wreck; NET-63); CAPTURE_PROGRESS b = team, value = progress; others as the table.
 

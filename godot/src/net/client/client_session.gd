@@ -51,6 +51,7 @@ var _cmd_seq: int = 0
 var _clock_src: LocalClock = null
 var _held_kf: PackedByteArray = PackedByteArray()
 var _clock_tick: int = 0                    # newest snapshot tick fed to the clock
+var _clock_new: int = 0                     # newest snapshot tick received: one clock sample per poll
 var _scratch: PackedInt64Array = PackedInt64Array()
 var _ready_ticks: PackedInt32Array = PackedInt32Array()
 var _ready_bytes: Array[PackedByteArray] = []
@@ -144,8 +145,11 @@ func tick() -> void:
 	events.clear()
 	_transport.poll()
 	var now: float = now_ms()
+	if _clock_new > _clock_tick:                # the newest only: late packets and a stalled tab's backlog never pull it back
+		clock.observe(_clock_new, now)
 	clock.advance(now)
 	_replay_held()
+	_clock_tick = _clock_new                    # a held snapshot's replay time is no arrival time
 	if state == State.LOADING and _loaded and decoder.store.newest_tick > 0:
 		_set_state(State.PLAYING)
 	if state == State.LOADING or state == State.PLAYING:
@@ -225,6 +229,7 @@ func _on_session(id: int, b: PackedByteArray) -> void:
 		_view.players.set_welcome(welcome)
 		clock.reset()
 		_clock_tick = welcome.tick
+		_clock_new = welcome.tick
 		clock.observe(welcome.tick, now_ms())
 		for k: int in welcome.player_slot.size():
 			prediction.set_doctrine(welcome.player_slot[k], welcome.player_doctrine[k])
@@ -247,8 +252,9 @@ func _on_session(id: int, b: PackedByteArray) -> void:
 		end_reason = int(_scratch[1])
 		_set_state(State.ENDED)
 	elif SessionCodec.decode_pong(b, _scratch):
-		clock.observe_rtt(now_ms() - float(_scratch[0]))
-		clock.observe(int(_scratch[1]), now_ms())
+		if not clock.stalled(now_ms()):         # else it waited in our own queue: no round trip, no fresh tick
+			clock.observe_rtt(now_ms() - float(_scratch[0]))
+			clock.observe(int(_scratch[1]), now_ms())
 	else:
 		_bad()
 
@@ -294,10 +300,7 @@ func _on_snapshot(b: PackedByteArray) -> void:
 	var st: int = decoder.decode(b)
 	if st == SnapshotDecoder.Status.OK:
 		snapshots_ok += 1
-		var t: int = b.decode_u32(1)
-		if t > _clock_tick:                     # newest only: a reordered / late packet never pulls the clock back
-			_clock_tick = t
-			clock.observe(t, now_ms())
+		_clock_new = maxi(_clock_new, b.decode_u32(1))
 	elif st == SnapshotDecoder.Status.MISSING_ROSTER:
 		held += 1
 		roster_sync.hold(_now_tick(), b.decode_u32(1), b, decoder.missing.duplicate())
