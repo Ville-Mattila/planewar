@@ -84,6 +84,10 @@ func after_test() -> void:
 	OS.unset_environment(JoinKeys.ENV_CURRENT)
 
 
+static func _user(n: int) -> String:
+	return "%08x-0000-4000-8000-000000000000" % (n + 1)
+
+
 static func _config(humans: PackedInt32Array, hard_end_s: float = 3.0) -> MatchConfig:
 	var c: MatchConfig = MatchConfig.for_mode(&"pvp_1v1", "tiny_test", 2, WorldTestKit.content())
 	c.match_id = str(JoinTokenKit.doc()["match_id"])
@@ -94,7 +98,7 @@ static func _config(humans: PackedInt32Array, hard_end_s: float = 3.0) -> MatchC
 	c.reconnect_grace_s = 2.0
 	c.hard_end_s = hard_end_s
 	for slot: int in humans:
-		c.add_player(slot, c.team_of(slot), MatchConfig.DOCTRINE_PICK_IN_LOBBY, "p%d" % slot)
+		c.add_player(slot, c.team_of(slot), MatchConfig.DOCTRINE_PICK_IN_LOBBY, "p%d" % slot, _user(slot))
 	return c
 
 
@@ -266,7 +270,7 @@ func test_a_long_multibyte_name_is_cut_between_characters_and_does_not_break_wel
 	var names: PackedStringArray = ["a" + "ä".repeat(23), "a" + "日".repeat(10), "a" + "😀".repeat(8)]
 	var cut: PackedStringArray = ["a" + "ä".repeat(11), "a" + "日".repeat(7), "a" + "😀".repeat(5)]
 	for i: int in names.size():
-		c.add_player(c.slots[i], c.team_of(c.slots[i]), MatchConfig.DOCTRINE_PICK_IN_LOBBY, names[i])
+		c.add_player(c.slots[i], c.team_of(c.slots[i]), MatchConfig.DOCTRINE_PICK_IN_LOBBY, names[i], _user(i))
 	var run: Run = Run.new(c)
 	assert_bool(run.life.allocate(c)).is_true()
 	var cs: ClientSession = run.join(c.slots[0])
@@ -293,6 +297,30 @@ func test_every_shipped_map_has_a_start_kit_for_each_of_eight_slots() -> void:
 				var _a: bool = cores.push_back(view.owner(id))
 		cores.sort()
 		assert_array(Array(cores)).override_failure_message(map).contains_exactly([0, 1, 2, 3, 4, 5, 6, 7])
+
+
+func test_server_main_ticks_the_match_lifecycle_not_the_bare_session() -> void:
+	var run: Run = Run.new(_config(PackedInt32Array([0, 2])))
+	assert_bool(run.life.allocate(run.config)).is_true()
+	var main: ServerMain = auto_free(ServerMain.new())
+	main.start_match(run.life, [])
+	assert_object(main.lifecycle).is_same(run.life)
+	assert_object(main.session).is_same(run.rig.session)
+	main._physics_process(0.0)
+	assert_int(run.life.phase).is_equal(Protocol.SessionPhase.LOBBY)   # ALLOCATED -> LOBBY is the lifecycle's step
+
+
+func test_server_main_refuses_a_match_without_usable_join_keys() -> void:
+	OS.unset_environment(JoinKeys.ENV_CURRENT)
+	var run: Run = Run.new(_config(PackedInt32Array([0])))
+	var _a: bool = run.life.allocate(run.config)
+	Log.set_sink(func(_level: int, _tag: StringName, _message: String) -> void: pass)
+	var main: ServerMain = auto_free(ServerMain.new())
+	main.start_match(run.life, [])
+	Log.set_sink(Callable())
+	assert_object(main.lifecycle).is_null()
+	assert_object(main.session).is_null()
+	assert_bool(main.is_physics_processing()).is_false()
 
 
 func test_the_reconnect_grace_is_the_match_configs() -> void:

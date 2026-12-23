@@ -11,6 +11,7 @@ class_name MatchConfig extends RefCounted           # server/match/match_config.
 const MAP_IDS: PackedStringArray; const ADJUTANT_RANKS: PackedStringArray; const DOCTRINE_PICK_IN_LOBBY: int   # map ids; off < economy < full; 255
 var match_id: String; var mode: StringName; var map_id: String; var team_count: int; var slots: PackedInt32Array
 var player_slot: PackedInt32Array; var player_team: PackedInt32Array; var player_doctrine: PackedInt32Array; var player_name: PackedStringArray
+var player_user_id: PackedStringArray               # UUID, unique per player
 var caps_profile: StringName; var core_exposure_s: float; var hard_end_s: float   # -1 = null (never fires)
 var join_window_s: float; var load_timeout_s: float; var countdown_s: float; var reconnect_grace_s: float; var doctrine_pick_s: float
 var doctrine_blind: bool; var adjutant_policy: StringName; var ranked: bool; var debug_commands: bool
@@ -20,7 +21,7 @@ var errors: PackedStringArray
 func ok() -> bool
 static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig   # never throws; `errors` names every problem
 static func for_mode(mode_id: StringName, map: String, player_count: int, content: ContentSet) -> MatchConfig   # defaults from defs
-func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void
+func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "", user_id: String = "") -> void
 func team_of(slot: int) -> int                       # the player's, else equal consecutive blocks of the sorted slots
 func validate(content: ContentSet) -> PackedStringArray
 static func map_allowed(map: String, debug_build: bool) -> bool   # a MAP_IDS id; tiny_test only in debug builds
@@ -82,6 +83,8 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 10. M10: `from_dict` and `validate` refuse what the schema refuses (`MatchConfigShape`; one case table,
     `test/net/server/fixtures/match_config_cases.json`, runs against both), plus: `debug_commands` with `ranked` or a
     `match_id`, and `tiny_test` outside debug builds. Only role `player` is seated.
+11. M11: every player entry has a UUID `user_id` that no other has (case-insensitive; NET-28). The schema holds the
+    presence and the format, the parser and `validate` also the uniqueness.
 
 ## Test entry points
 
@@ -92,7 +95,7 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 
 - needs content: `doctrine_pick_s` is in no def, so `for_mode` leaves it 0 (the allocation sends it; 04 s9.3 says 20).
 - needs NET-46: DOCTRINE_PICK / LOBBY_STATE, random doctrine for unpicked slots, Adjutant preference (`players[].adjutant`).
-- needs NET-20: bot takeover of a disconnected human. needs NET-28: allocation intake, result POST (`result`, `result_hash`),
-  replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
+- needs NET-20: bot takeover of a disconnected human. needs NET-30: allocation intake (`ServerMain.start_match`), heartbeat, result
+  POST (`server-ops/fleet-manager`, fields in `test/net/server/fixtures/fleet_payloads.json`), replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
 - needs NET-46: WELCOME `config` (04 s2.3, the serialized `MatchConfig`) is still sent empty.
 - needs net: a client decoder of the per-player MATCH_END tail (`SessionCodec` reads the head only).
