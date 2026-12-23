@@ -10603,7 +10603,10 @@
       "godot/src/net/predict/MODULE.md",
       "godot/src/server/handoff/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-23",
+    "pr": 332,
+    "notes": "Ground and tower input online"
   },
   {
     "id": "NET-67",
