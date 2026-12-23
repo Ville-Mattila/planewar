@@ -4,10 +4,9 @@ class_name FuzzSeeds extends RefCounted
 ## test_fuzz_server.gd. An id with no decoder yet (`NO_DECODER`) is still swept through ClientSession / ClientLink; when a task
 ## adds its decoder, give it seeds and a `decode` arm here and drop it from the list.
 
-## Ids nothing parses beyond the transport gate yet (NET-21 / NET-22 / NET-26).
+## Ids nothing parses beyond the transport gate yet (NET-21 / NET-26).
 const NO_DECODER: PackedInt32Array = [Protocol.CHAT, Protocol.QUICK_PING, Protocol.SPECTATE_FOLLOW,
-		Protocol.DOCTRINE_PICK, Protocol.CHAT_RELAY, Protocol.ADMIN_NOTICE,
-		Protocol.LOBBY_STATE]
+		Protocol.CHAT_RELAY, Protocol.ADMIN_NOTICE]
 ## Ids whose payload only the ServerIngress reads (size checked there; no codec of their own).
 const INGRESS_ONLY: PackedInt32Array = [Protocol.LOADED, Protocol.SNAPSHOT_ACK, Protocol.PING, Protocol.INTEREST_HINT,
 		Protocol.LEAVE, Protocol.REQUEST_KEYFRAME]
@@ -128,6 +127,8 @@ func _c2s(id: int) -> Array[PackedByteArray]:
 			return [LinkRig.keyframe_request()]
 		Protocol.SPECTATE_FOLLOW:
 			return [PackedByteArray([id, 1, 0, 0, 0])]
+		Protocol.DOCTRINE_PICK:
+			return [LobbyState.encode_pick(0, false), LobbyState.encode_pick(2, true)]
 		_:
 			return [PackedByteArray([id, 0, 0])]
 
@@ -181,6 +182,13 @@ func _s2c(id: int) -> Array[PackedByteArray]:
 					PossessCodec.encode_result(4, Protocol.ResultCode.REJECTED_PLACEMENT, 1)]
 		Protocol.PLAYER_STATUS:
 			return [PlayerStatusCodec.encode(3, Protocol.PlayerStatus.DISCONNECTED_GRACE, 900, 3)]
+		Protocol.LOBBY_STATE:
+			var lobby: LobbyState = LobbyState.new()
+			lobby.revealed = true
+			lobby.countdown_ticks = 40
+			for s: int in LobbyState.SLOTS_MAX:
+				lobby.add(s, s, s % 3)
+			return [LobbyState.encode(lobby)]
 		Protocol.TEAM_DETAIL:
 			return FuzzPackets.team_detail_packets()
 		_:
@@ -241,6 +249,12 @@ func decode(id: int, b: PackedByteArray) -> int:
 			if PlayerStatusCodec.decode(b, status):
 				return ACCEPTED
 			return REJECTED if status.is_empty() else DIRTY
+		Protocol.LOBBY_STATE:
+			var lobby: LobbyState = LobbyState.new()
+			lobby.countdown_ticks = -7
+			if LobbyState.decode(b, lobby):
+				return ACCEPTED
+			return REJECTED if lobby.countdown_ticks == -7 and lobby.slot.is_empty() else DIRTY
 		_:
 			return _fields(id, b)
 
@@ -256,6 +270,8 @@ func _fields(id: int, b: PackedByteArray) -> int:
 			ok = SessionCodec.decode_match_state(b, _out)
 		Protocol.PONG:
 			ok = SessionCodec.decode_pong(b, _out)
+		Protocol.DOCTRINE_PICK:
+			ok = LobbyState.decode_pick(b, _out)
 		Protocol.RELEASED:
 			ok = PossessCodec.decode_released(b, _out)
 		Protocol.COMMAND_RESULT:

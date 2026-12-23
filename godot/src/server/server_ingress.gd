@@ -6,8 +6,8 @@ class_name ServerIngress extends RefCounted
 ## role is `server/spectator`'s; a
 ## reconnect by session id + secret or by the bound user's token takes its seat back, NET-20); LOADED -> join (fresh peer state, keyframe
 ## policy started, link PLAYING); control (INTEREST_HINT -> interest knobs, REQUEST_KEYFRAME -> KeyframePolicy.request,
-## LEAVE -> close; SPECTATE_FOLLOW -> a spectator's camera; CHAT, QUICK_PING, DOCTRINE_PICK are NET-21 / NET-22's and
-## are dropped here);
+## LEAVE -> close; SPECTATE_FOLLOW -> a spectator's camera; DOCTRINE_PICK -> `server/lobby`; CHAT, QUICK_PING are
+## NET-21's and are dropped here);
 ## COMMANDs -> SimWorld.apply_command. `pump_inputs`: INPUT -> InputBuffer, SNAPSHOT_ACK / INPUT ack -> BaselineStore.ack,
 ## PING -> PONG, then the possessing slot's PILOT_INPUT for the tick being simulated when it arrived (HandoffFlow).
 
@@ -23,6 +23,8 @@ static func pump_link(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -
 	if link.state == ClientLink.State.LOADED:
 		_join(s, p, tick)
 	for b: PackedByteArray in link.take_control():
+		if b[0] == Protocol.DOCTRINE_PICK and s.lobby != null and s.phase == Protocol.SessionPhase.LOBBY:
+			s.lobby.submit(link.slot, b)        # V-LOBBY; any other time it is ignored, never a strike
 		_control(p, b, tick)
 	var cmds: Array[Command] = link.take_commands()
 	var seqs: PackedInt32Array = link.taken_seqs
@@ -104,16 +106,19 @@ static func _token_refusal(tokens: JoinTokenVerifier, h: HelloMsg) -> int:
 	return -1
 
 
-## WELCOME players[]: every human seat (doctrine hidden until the LOBBY_STATE reveal) and every bot, by slot.
+## WELCOME players[]: every human seat and every bot, by slot (doctrine hidden until the LOBBY_STATE reveal). Before the
+## lobby closes the config's player-less slots are listed OPEN, so the client has their teams for the bots they become.
 static func _players(s: ServerSession, w: WelcomeInfo) -> void:
 	var view: SimView = s.world().view()
 	for slot: int in s.match_slots():
 		var seat: int = s.seat_slot.find(slot)
 		if seat >= 0:
-			w.add_player(slot, s.seat_team[seat], Protocol.PlayerKind.HUMAN, Protocol.DOCTRINE_HIDDEN, 0,
-					s.slot_name[slot])
+			w.add_player(slot, s.seat_team[seat], Protocol.PlayerKind.HUMAN, s.doctrine_index(slot), 0, s.slot_name[slot])
 		else:
-			w.add_player(slot, view.player_state(slot).team, Protocol.PlayerKind.BOT, Protocol.DOCTRINE_HIDDEN, 0, "")
+			w.add_player(slot, view.player_state(slot).team, Protocol.PlayerKind.BOT, s.doctrine_index(slot), 0, "")
+	if s.lobby != null and not s.lobby.revealed:
+		for slot: int in s.lobby.open_slots():
+			w.add_player(slot, s.lobby.team_of(slot), Protocol.PlayerKind.OPEN, Protocol.DOCTRINE_HIDDEN, 0, "")
 
 
 static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
@@ -186,15 +191,16 @@ static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, no
 static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void:
 	var playing: bool = p.link.state == ClientLink.State.PLAYING
 	for b: PackedByteArray in p.link.take_inputs():
-		if not playing or (p.spectating and b[0] != Protocol.PING):
-			continue                            # a spectator has no input; its delayed stream is not acked
+		var live_ack: bool = b[0] == Protocol.SNAPSHOT_ACK and p.delayed == null
+		if not playing or (p.spectating and b[0] != Protocol.PING and not live_ack):
+			continue                            # a spectator has no input; only an undelayed stream is acked
 		if b[0] == Protocol.INPUT:
 			if p.inputs.submit(b, sim_tick) >= 0:
 				p.store.ack(p.inputs.ack_tick)
 		elif b[0] == Protocol.SNAPSHOT_ACK and b.size() == SessionCodec.ACK_BYTES:
 			p.store.ack(b.decode_u32(1))
 		elif b[0] == Protocol.PING and b.size() == SessionCodec.PING_BYTES:
-			var at: int = sim_tick - 1 if p.delayed == null else maxi(sim_tick - 1 - p.delayed.delay_ticks, 0)
+			var at: int = sim_tick - 1 if p.delayed == null else s.spectators.delayed_tick()
 			p.send(Protocol.CH_INPUT, SessionCodec.encode_pong(b.decode_u32(1), at, now_ms & 0xFFFFFFFF))
 	var own: int = s.possessed_of(p.link.slot)
 	if playing and own != EntityId.NULL_ID and s.phase == Protocol.SessionPhase.PLAYING:

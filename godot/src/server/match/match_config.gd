@@ -25,6 +25,7 @@ var player_slot: PackedInt32Array = PackedInt32Array()
 var player_team: PackedInt32Array = PackedInt32Array()
 var player_doctrine: PackedInt32Array = PackedInt32Array()   ## index into doctrines.json; 255 = pick in LOBBY
 var player_name: PackedStringArray = PackedStringArray()
+var player_adjutant: PackedStringArray = PackedStringArray()   ## preference: off | economy | full (O-6)
 var player_user_id: PackedStringArray = PackedStringArray()   ## UUID, unique per player (the JoinToken's user)
 var caps_profile: StringName = &"standard"
 var core_exposure_s: float = -1.0            ## -1 = JSON null (never fires)
@@ -64,12 +65,18 @@ static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig:
 	if not c.errors.is_empty():
 		return c
 	c._read(d)
+	var m: ModeDef = mode_def(c.mode, content)
+	if not d.has("doctrine_pick_s") and m != null:
+		c.doctrine_pick_s = _pick_window(m, content)     # the def is the default; the allocation may override
+	if not d.has("doctrine_blind") and m != null:
+		c.doctrine_blind = m.doctrine_pick != &"each_human"
 	c.errors.append_array(c.validate(content))
 	return c
 
 
 ## The defaults of mode `mode_id` for `player_count` slots (`modes.json` slots_by_player_count, two teams), timers from
-## modes.json and match_rules.json. `doctrine_pick_s` stays 0 (no def holds it yet: NET-46). `errors` on a bad mode/count.
+## modes.json and match_rules.json. A mode with a lobby pick gets `doctrine_pick_s` and is blind unless each human picks
+## openly (coop). `errors` on a bad mode/count.
 static func for_mode(mode_id: StringName, map: String, player_count: int, content: ContentSet) -> MatchConfig:
 	var c: MatchConfig = MatchConfig.new()
 	c.mode = mode_id
@@ -93,6 +100,8 @@ static func for_mode(mode_id: StringName, map: String, player_count: int, conten
 		c.rating_weight = m.fill_rating_weight
 		c.caps_profile = m.caps if m.caps != &"host" else &"standard"
 		c.adjutant_policy = StringName(ADJUTANT_RANKS[_max_rank(m)])
+		c.doctrine_pick_s = _pick_window(m, content)
+		c.doctrine_blind = m.doctrine_pick != &"each_human"
 	c.errors = c.validate(content)
 	return c
 
@@ -106,6 +115,14 @@ func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, di
 	var _c: bool = player_doctrine.push_back(doctrine)
 	var _d: bool = player_name.push_back(display_name)
 	var _e: bool = player_user_id.push_back(user_id)
+	var _f: bool = player_adjutant.push_back("off")
+
+
+## The Adjutant preference (off | economy | full, O-6) of the player seated at `slot`.
+func set_adjutant(slot: int, preference: String) -> void:
+	var i: int = player_slot.find(slot)
+	if i >= 0:
+		player_adjutant[i] = preference
 
 
 ## The team of `slot`: the player's, else by position in the sorted slot layout (equal consecutive blocks, R0 B.6).
@@ -266,6 +283,12 @@ func _read(d: Dictionary) -> void:
 		add_player(_int(p.get("slot", -1)), _int(p.get("team", -1)),
 				_int(p.get("doctrine", DOCTRINE_PICK_IN_LOBBY)), str(p.get("display_name", "")),
 				str(p.get("user_id", "")))
+		player_adjutant[player_adjutant.size() - 1] = str(p.get("adjutant", "off"))
+
+
+# Modes whose doctrines come per slot from the setup or the mission have no window.
+static func _pick_window(m: ModeDef, content: ContentSet) -> float:
+	return 0.0 if m.doctrine_pick == &"per_slot" or m.doctrine_pick == LobbyPhase.MISSION else content.match_rules.doctrine_pick_s
 
 
 static func _max_rank(m: ModeDef) -> int:

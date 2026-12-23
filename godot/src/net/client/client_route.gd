@@ -87,6 +87,9 @@ func _on_world(s: ClientSession, id: int, b: PackedByteArray) -> void:
 				s._view.on_roster_remove(i)                                # NET-63: a removed wreck / ship ends its tow pairs
 	elif id == Protocol.KEYFRAME:
 		_on_keyframe(s, b)
+	elif id == Protocol.LOBBY_STATE:
+		if not s.lobby.apply(b, s.now_ms(), s._view.players, s.prediction):
+			_bad(s)
 	elif id == Protocol.TEAM_STATE or id == Protocol.TEAM_DETAIL or id == Protocol.PLAYER_STATUS:
 		if not s._view.on_team_message(b, s._now_tick()):
 			_bad(s)

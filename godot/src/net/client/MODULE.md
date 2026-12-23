@@ -30,7 +30,10 @@ var ticks: int; var last_tick_us: int; var packets_in: int; var dropped: int; va
 func _init(transport: Transport, player: int) -> void
 func configure(content: ContentSet, terrain: Terrain) -> void;  func configure_defs(defs: NetDefs, terrain: Terrain) -> void
 func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform: int, input_class: int, role: int) -> bool   # sent on connect
-func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED once, in LOADING
+func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED: the app's call once its view is warm (net/lobby); kept while RECONNECTING
+func pick_doctrine(doctrine: int, lock: bool) -> void   # DOCTRINE_PICK (NET-46); doctrine indexes content.doctrines
+var lobby: ClientLobby                                 # NET-46: the doctrine pick (net/lobby); new after a reconnect WELCOME
+func pick_doctrine(doctrine: int, lock: bool) -> void  # DOCTRINE_PICK, in LOADING / PLAYING
 func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick()), input-lead feed, prediction.update + INPUT
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
 func send_command(cmd: Command) -> int;  func set_pilot_input(input: PilotInput) -> void
@@ -60,7 +63,7 @@ const INTERP_DELAY_TICKS: int; const INPUT_LEAD_TICKS: int; const DRIFT_ALPHA: f
 const DILATION_MAX: float; const DILATION_GAIN: float; const RESYNC_MS: float; const EARLY_TICKS: int; const LEAD_MAX: float   # 0.05, 0.1, 500, 6, InputBuffer.WINDOW_FUTURE
 # 04 s5.1: INTERP_DELAY_TICKS, INPUT_LEAD_TICKS, DRIFT_ALPHA, DILATION_MAX, RESYNC_MS, EARLY_TICKS; NET-17 choices (not in 04): RTT_ALPHA, DILATION_GAIN
 var tick_ms: float; var synced: bool; var offset: float; var clock: float; var rate: float; var rtt_ms: float; var lead: float; var samples: int; var resyncs: int
-func _init(tick_hz: int = 30) -> void;  func reset() -> void
+func _init(tick_hz: int = 30) -> void;  func reset() -> void;  func feed_lead() -> void   # 04 s5.1 input lead from RTT
 func observe(server_tick: int, now_ms: float) -> void;  func observe_rtt(rtt: float) -> void;  func estimate(now_ms: float) -> float
 func advance(now_ms: float) -> void;  func stalled(now_ms: float) -> bool;  func render_tick() -> float;  func input_tick() -> int;  func note_input_timing(late_inputs: int, early_ticks: int) -> void
 

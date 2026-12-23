@@ -95,6 +95,7 @@ static func _config(humans: PackedInt32Array, hard_end_s: float = 3.0) -> MatchC
 	c.join_window_s = 2.0
 	c.load_timeout_s = 3.0
 	c.countdown_s = 1.0
+	c.doctrine_pick_s = 0.0             # the pick window is test_lobby.gd's
 	c.reconnect_grace_s = 2.0
 	c.hard_end_s = hard_end_s
 	for slot: int in humans:
@@ -208,7 +209,9 @@ func test_a_human_who_leaves_in_the_lobby_still_lets_the_match_be_abandoned() ->
 	run.step(5)
 	run.rig.endpoints[0].close(LocalTransport.CLIENT_CONN, Transport.DisconnectReason.LOCAL_CLOSE)
 	assert_bool(run.until(Protocol.SessionPhase.ABORTED, 250)).is_true()
-	assert_array(Array(run.ai.forwarded)).contains_exactly(["0:hard", "2:hard"])
+	assert_array(Array(run.ai.forwarded)).contains_exactly(["2:hard"])          # 0 was seated: it keeps the seat (A-201)
+	assert_int(run.rig.session.world().view().player_state(0).kind).is_equal(PlayerTable.KIND_HUMAN)
+	assert_bool(run.rig.session.world().view().player_state(0).connected).is_false()
 	assert_int(run.life.end_reason).is_equal(Protocol.MatchEndReason.ABANDONED)
 
 
