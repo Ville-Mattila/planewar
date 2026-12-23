@@ -77,6 +77,11 @@
       "minimum": 0,
       "maximum": 60
     },
+    "doctrine_pick_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 600
+    },
     "caps": {
       "type": "object",
       "additionalProperties": false,

@@ -109,3 +109,13 @@ func note_input_timing(late_inputs: int, early_ticks: int) -> void:
 		lead = minf(lead + DILATION_MAX, LEAD_MAX)
 	elif early_ticks > EARLY_TICKS:
 		lead = maxf(lead - DILATION_MAX, -LEAD_MAX)
+
+
+## The input-timing feed of 04 s5.1 (NET-18): `clock` is the newest snapshot tick plus the time since it arrived, so it
+## runs one-way latency behind the server, and an input for tick T arrives about `clock + RTT` (in ticks). T must lead
+## that by INPUT_LEAD_TICKS (late: dilate the lead up) and not by more than EARLY_TICKS (early: down). No RTT, no feed.
+func feed_lead() -> void:
+	if rtt_ms <= 0.0:
+		return
+	var ahead: float = float(input_tick()) - clock - rtt_ms / tick_ms
+	note_input_timing(1 if ahead < float(INPUT_LEAD_TICKS) else 0, floori(ahead))
