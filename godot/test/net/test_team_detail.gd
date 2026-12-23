@@ -17,7 +17,7 @@ func _act(canon: ServerCanon, t: int, factories: PackedInt32Array) -> void:
 	for id: int in w.view().ships():
 		if w.view().team(id) == 0 and own.size() < 6:
 			var _a: bool = own.push_back(id)
-	var to: Vector3 = ServerCanon.base_dir(0).rotated(Vector3.UP, float(t) * 0.0002) * (Sphere.PLANET_RADIUS + 300.0)
+	var to: Vector3 = CanonicalScene.base_dir(0).rotated(Vector3.UP, float(t) * 0.0002) * (Sphere.PLANET_RADIUS + 300.0)
 	var _r: CommandResult = w.apply_command(Command.order(0, own, OrderSpec.make(OrderSpec.Kind.MOVE, 0, to)))
 	var ship: int = WorldTestKit.def_id(&"dart")
 	var _p: CommandResult = w.apply_command(Command.produce(0, factories[0], ship, 2))
