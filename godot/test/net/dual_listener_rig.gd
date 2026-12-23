@@ -21,9 +21,10 @@ const BYTES_PER_S_CAP: float = 30000.0      ## 01 s8.3, 04 s4.6
 ## Target share of window ticks a client decodes a snapshot: 01 ADR-07 / 04 s15.3 TARGET loses 3 % of packets
 ## (0.97 measured with loss and no jitter), plus margin. A miss is a KNOWN GAP (`gaps`), not yet a failure: the
 ## back-to-back channel-2 packets of one tick (SNAPSHOT, then PROJECTILE_BATCH) reorder and ENet's sequenced mode
-## drops the overtaken one. The net fix for that moves this rule into `failures`.
+## drops the overtaken one. NET-45 step 0 (R0 A-192)
+## fixes that and moves this rule into `failures`.
 const SNAPSHOT_RATIO_TARGET: float = 0.9
-const SNAPSHOT_GAP_CAUSE: String = "channel-2 sequencing, needs net"
+const SNAPSHOT_GAP_CAUSE: String = "channel-2 sequencing; R0 A-192, fixed in NET-45 step 0"
 ## Hard floor: a client below this has stopped getting snapshots (a failure, whatever the gap above).
 const SNAPSHOT_RATIO_STARVED: float = 0.25
 const UDP_IP_BYTES: int = 28

@@ -84,7 +84,7 @@ func test_a_decode_ratio_under_target_is_a_named_gap_and_not_a_failure() -> void
 	r.snapshot_ratio_min = 0.5
 	var out: PackedStringArray = DualListenerRig.gaps(r)
 	assert_int(out.size()).is_equal(1)
-	assert_str(out[0]).is_equal("snapshot_ratio=0.50 target=0.90 (channel-2 sequencing, needs net)")
+	assert_str(out[0]).is_equal("snapshot_ratio=0.50 target=0.90 (channel-2 sequencing; R0 A-192, fixed in NET-45 step 0)")
 	assert_array(Array(DualListenerRig.failures(r))).is_empty()
 
 
