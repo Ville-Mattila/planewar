@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## GZIP_MUTATIONS mutated files through gunzip / open_bytes. Zero engine or script errors (FuzzLog).
 
 const FILE_MUTATIONS: int = 20000     ## a mutation here reads a whole 1 s replay
-const GZIP_MUTATIONS: int = 5000
+const GZIP_MUTATIONS: int = 1000      ## each corrupt stream is one engine log line
 
 var _log: FuzzLog
 var _file: PackedByteArray
