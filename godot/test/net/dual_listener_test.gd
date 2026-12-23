@@ -49,8 +49,6 @@ func _ready() -> void:
 	if history != "" and not _append_history(history, preset, r):
 		_finish(EXIT_SETUP, "cannot write " + history)
 		return
-	for line: String in DualListenerRig.gaps(r):
-		print("DUAL_LISTENER GAP ", line)
 	var bad: PackedStringArray = DualListenerRig.failures(r, model.latency_ms)
 	if not PerfGate.check("dual_listener.server_tick_p95", r.tick_p95_us, TICK_P95_BUDGET_US, "01-s8-tick-p95"):
 		var _a: bool = bad.push_back("server tick p95 %d us > %d" % [r.tick_p95_us, TICK_P95_BUDGET_US])

@@ -2,8 +2,11 @@ class_name ShotTracker extends RefCounted
 ## Client side of PROJECTILE_BATCH (R0 C2-35): decodes a batch, drops duplicates by (shooter, seed, tick) so the
 ## re-sent batch never spawns a shot twice, and keeps the live shots: spawn tick, quantised direction, flak burst
 ## tick (spawn tick + fuse). The session spawns the presentation projectile from the shooter's interpolated state
-## with `Kinematics.step_projectile` (NET-17); `due_bursts` names the flak shells whose fuse tick has come and
+## with `Kinematics.step_projectile` (NET-17); `take_due_bursts` names the flak shells whose fuse tick has come and
 ## `remove_hit` retires a shot named by a HIT event (shooter + seed). Not a hot path: a Dictionary holds the keys.
+## Channel 2 is unsequenced (R0 A-192): the key memory covers KEY_KEEP_TICKS behind the newest accepted batch tick, and a
+## batch older than that is dropped (`late`). Both use that one reference, never the client clock, so a late copy and a
+## backlog released after a stall spawn nothing twice.
 
 const KEY_KEEP_TICKS: int = 8
 const MAX_LIVE: int = 1024
@@ -17,7 +20,9 @@ var spawn_tick: PackedInt32Array = PackedInt32Array()
 var burst_tick: PackedInt32Array = PackedInt32Array()      # -1 for slugs and rail slugs
 var duplicates: int = 0
 var rejected: int = 0
+var late: int = 0                                           # batches dropped as older than the key memory
 var _seen: Dictionary[int, int] = {}                        # key -> tick
+var _newest: int = -1                                       # newest accepted batch tick
 var _scratch: ShotBuffer = ShotBuffer.new()
 
 
@@ -26,11 +31,16 @@ func count() -> int:
 
 
 ## Decodes and registers one PROJECTILE_BATCH. Returns the number of NEW shots, or -1 for a malformed packet
-## (counted in `rejected`, nothing registered).
-func accept(bytes: PackedByteArray, now_tick: int) -> int:
+## (counted in `rejected`, nothing registered). A batch older than the key memory gives 0 (counted in `late`). The
+## caller's clock does not decide what is a duplicate (R0 A-192).
+func accept(bytes: PackedByteArray, _now_tick: int) -> int:
 	if ProjectileBatch.decode(bytes, _scratch) < 0:
 		rejected += 1
 		return -1
+	if _scratch.tick < _newest - KEY_KEEP_TICKS:
+		late += 1
+		return 0
+	_newest = maxi(_newest, _scratch.tick)
 	var fresh: int = 0
 	for i: int in _scratch.count:
 		var key: int = _scratch.shooter[i] | (_scratch.seed_byte[i] << 16) | (_scratch.tick << 24)
@@ -42,7 +52,7 @@ func accept(bytes: PackedByteArray, now_tick: int) -> int:
 		_seen[key] = _scratch.tick
 		_register(i)
 		fresh += 1
-	_prune_keys(now_tick)
+	_prune_keys()
 	return fresh
 
 
@@ -94,9 +104,9 @@ func _remove_at(i: int) -> void:
 	burst_tick.remove_at(i)
 
 
-func _prune_keys(now_tick: int) -> void:
+func _prune_keys() -> void:
 	if _seen.size() < 256:
 		return
 	for k: int in _seen.keys():
-		if now_tick - _seen[k] > KEY_KEEP_TICKS:
+		if _newest - _seen[k] > KEY_KEEP_TICKS:
 			var _e: bool = _seen.erase(k)

@@ -7,7 +7,7 @@ enum Kind { RAID, SIEGE }
 enum State { FORM, INGRESS, STRIKE, EGRESS, DONE }
 
 const MAX_MEMBERS: int = 16        ## one ORDER carries every member (OrderSpec.WIRE_MAX_IDS 32)
-const HEADER_BYTES: int = 86       ## the fixed part of `write`
+const HEADER_BYTES: int = 98       ## the fixed part of `write`
 
 var kind: Kind = Kind.RAID
 var state: State = State.FORM
@@ -48,9 +48,9 @@ func write(b: StreamPeerBuffer) -> void:
 	_put_v3(b, target_pos)
 	_put_v3(b, rally)
 	b.put_u8(band)
-	b.put_float(plan_risk)
-	b.put_float(value0)
-	b.put_float(lost)
+	b.put_double(plan_risk)
+	b.put_double(value0)
+	b.put_double(lost)
 	b.put_32(leader)
 	b.put_32(defender)
 	b.put_32(since)
@@ -78,9 +78,9 @@ static func read(b: StreamPeerBuffer) -> Squad:
 	q.target_pos = _get_v3(b)
 	q.rally = _get_v3(b)
 	q.band = b.get_u8()
-	q.plan_risk = b.get_float()
-	q.value0 = b.get_float()
-	q.lost = b.get_float()
+	q.plan_risk = b.get_double()
+	q.value0 = b.get_double()
+	q.lost = b.get_double()
 	q.leader = b.get_32()
 	q.defender = b.get_32()
 	q.since = b.get_32()
