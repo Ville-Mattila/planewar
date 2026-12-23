@@ -45,7 +45,7 @@ static func flags(v: NetSimView, id: int) -> int:
 func barrel_elevation(v: NetSimView, id: int) -> float:
 	var i: int = v.index_of(id)
 	var f: BaselineFrame = v.pose.frame()
-	if i < 0 or f == null or v.defs.barrel_def[v.roster.def_of(i)] == 0:
+	if i < 0 or f == null or not v.defs.valid(v.roster.def_of(i)) or v.defs.barrel_def[v.roster.def_of(i)] == 0:
 		return 0.0
 	return v.defs.barrel_rad(v.roster.def_of(i), f.barrel[i])
 

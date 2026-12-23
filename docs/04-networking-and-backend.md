@@ -1212,7 +1212,7 @@ Strikes: 20 strikes per minute -> `ADMIN_NOTICE(KICK)` and disconnect with `REFU
 | Pre-HELLO connections | 32 per process; 5 s to HELLO | drop oldest |
 | Max message size | per catalogue; anything above the channel's hard cap (ch0 1,024 B, ch1 64 B, ch2/3 2,048 B inbound) is dropped | before parsing |
 
-Parser rules: every decoder reads through `StreamPeerBuffer` with explicit bounds checks and returns `null` on any short read; a `null` is a dropped packet plus a strike, never an exception; the sim is never called with partially parsed data. `test/net/fuzz_test.gd` feeds 100,000 random and mutated packets per message id at every PR (ADR-11 "fuzzed packets never crash the server").
+Parser rules: every decoder reads through `StreamPeerBuffer` with explicit bounds checks and returns `null` on any short read; a `null` is a dropped packet plus a strike, never an exception; the sim is never called with partially parsed data. `test/net/fuzz/test_fuzz_server.gd` feeds 100,000 random and mutated packets per message id at every PR (ADR-11 "fuzzed packets never crash the server").
 
 ### 11.5 Anti-cheat posture
 
@@ -1379,7 +1379,7 @@ For real-transport tests on Linux CI, `tools/netem.sh` wraps `tc qdisc netem` on
 | `reconnect_test.gd` | `MOBILE_SWITCH` and `TAB_STALL`: client resumes within 2 s of connectivity with a keyframe and no roster gaps; grace expiry hands the slot to a bot; reconnect secret is single-use |
 | `interest_test.gd` | tier caps respected; hysteresis prevents flip; entities outside team vision never appear in any packet (checked by scanning raw bytes for their roster index after `ENTITY_META`) |
 | `validator_test.gd` | every row of the Section 11.3 `ProtocolValidator` table has a positive and a negative case (incl. owner-only cancel, towers ATTACK/HOLD/GUARD, queue max 5, 10 s request expiry, reserved input bytes, ORDER size <= 256 B, `SET_ADJUTANT` economy-only in PvP); strikes and kicks |
-| `fuzz_test.gd` | 100,000 mutated packets per message id: no exception, no sim mutation, bounded strikes |
+| `fuzz/test_fuzz_server.gd` | 100,000 mutated packets per message id: no exception, no sim mutation, bounded strikes |
 | `dual_listener_test.gd` (nightly, real sockets) | one `ServerSession` with ENet + WS listeners on loopback, 4 ENet + 4 WS `ClientSession`s, 400 entities, `netem TARGET`: all clients `PLAYING`, bytes/s per client <= 30 KB (correctness; any runner). The p95-tick assertion runs **only** on the pinned self-hosted perf runner of the production SKU; GitHub-hosted jobs instead run a same-job base-vs-head A/B with a 25 % threshold (R0 C1-11) |
 | `replay_test.gd` | write a 2-minute scripted match, read it back, state at every keyframe equals the live `SimView` within quantisation; scrubbing lands on the right tick; redaction rewrites names in place; an offline session writes to `user://replays/` and the 21st file evicts the oldest |
 | `lobby_test.gd` | `DOCTRINE_PICK`/`LOBBY_STATE`: lock flags only until reveal, early close when all locked, random doctrine for unlocked slots at 20 s, `AUTO_ECONOMY` flag shown; map loading overlaps the window |
