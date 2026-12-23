@@ -82,16 +82,24 @@ func test_an_overloaded_client_drops_tier_b_to_10_hz_and_the_others_keep_15() ->
 
 
 func test_a_unit_that_moved_up_from_tier_c_is_never_sent_twice_in_a_snapshot() -> void:
-	var rig: ServerRig = _join(_world(), PackedInt32Array([0]), PackedInt32Array([0]))
+	var w: SimWorld = _world()
+	var rig: ServerRig = _join(w, PackedInt32Array([0]), PackedInt32Array([0]))
+	var dart: int = 0
+	for id: int in w.view().ships():
+		dart = id
+	assert_int(w.apply_command(Command.possess(0, dart)).code).is_equal(CommandResult.Code.ACCEPTED)   # the dart is tier A
 	rig.step(200)                                              # past the 5 s refresh hold of the join KEYFRAME
 	var p: ServerPeer = rig.session.peer_of_slot(0)
 	var ok: int = rig.clients[0].snapshots_ok
+	var up: int = EntityId.slot(dart)
+	var injected: int = 0
 	for _i: int in 200:
-		if not p.interest.a.is_empty():
-			var up: int = p.interest.a[0]
-			if not p.interest.c_set.has(up):
-				var _a: bool = p.interest.c_set.push_back(up)  # as of the last C tick it was still in C
+		if p.interest.tier_of(up) == InterestClient.Tier.A and not p.interest.c_set.has(up):
+			var _a: bool = p.interest.c_set.push_back(up)      # as of the last C tick it was still in C
+			p.interest.c_set.sort()
+			injected += 1
 		rig.step()
+	assert_int(injected).is_greater(5)
 	assert_int(rig.clients[0].snapshots_ok).is_greater(ok + 150)
 	assert_int(rig.total_malformed()).is_equal(0)
 
