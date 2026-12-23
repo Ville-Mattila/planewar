@@ -969,13 +969,16 @@ All endpoints are HTTPS behind Caddy on the control host (`https://fleet.<domain
 **`MatchConfig`** (R0 C2-12: `server/match_config.gd`, schema `tools/schemas/match_config.schema.json`; not to be confused with the sim's `MatchRules` in `sim/match_rules.gd` or 02's `match_rules.json` / `MatchRulesDef`): the per-match allocation. Timer defaults come from `match_rules.json` and per-mode values from `modes.json` (R0 B.6); `MatchConfig` repeats them so the process needs no lookup and a custom host's edits travel with the match.
 
 ```
-{ mode: "pvp_1v1"|"pvp_2v2"|"pvp_team"|"coop"|"custom"|"skirmish"|"campaign",
+{ match_id: uuid,                                   # absent for listen and custom hosts (no JoinToken)
+  mode: "pvp_1v1"|"pvp_2v2"|"pvp_team"|"coop"|"custom"|"skirmish"|"campaign",
   map_id: "cradle"|"anvil"|"rimewater", team_count, slots: [slot per player, from modes.json slots_by_player_count],
   caps_profile: "standard"|"reduced"|"lite",
   core_exposure_s, hard_end_s,                      # per mode: pvp_1v1 1200/1800, pvp_2v2 1500/2100, others 1800/2400 (C3-19)
   join_window_s: 60, load_timeout_s: 60, countdown_s: 5, reconnect_grace_s: 120,
   doctrine_pick_s: 20, doctrine_blind: true,        # pvp_* modes; coop/custom per B.6
   adjutant_policy: "off"|"economy"|"full",          # pvp_*: economy is the most allowed (O-6)
+  ranked: false,                                    # true = the later ranked ladder: no Adjutant (V-ADJ)
+  debug_commands: false,                            # V-DBG; refused with ranked or a match_id
   fill_after_s, vs_bot: false, rating_weight: 1.0,  # 1v1 bot fill sets vs_bot (no MMR change); bot-filled 2v2 weight 0.5
   bot_tier: "easy"|"normal"|"hard"|"brutal",
   spectator_delay_ticks: 300, spectators_max: 4, allow_all_chat: false, moving_sun: false, replay: true }

@@ -59,6 +59,9 @@ static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig:
 	for key: String in _REQUIRED:
 		if not d.has(key):
 			var _m: bool = c.errors.push_back("missing %s" % key)
+	c.errors.append_array(MatchConfigShape.errors_of(d))
+	if not c.errors.is_empty():
+		return c
 	c._read(d)
 	c.errors.append_array(c.validate(content))
 	return c
@@ -118,8 +121,13 @@ func validate(content: ContentSet) -> PackedStringArray:
 	var m: ModeDef = mode_def(mode, content)
 	if m == null:
 		var _a: bool = out.push_back("unknown mode %s" % mode)
-	if not MAP_IDS.has(map_id):
+	if not map_allowed(map_id, OS.is_debug_build()):
 		var _b: bool = out.push_back("unknown map_id %s" % map_id)
+	_validate_numbers(out)
+	if not match_id.is_empty() and not MatchConfigShape.is_uuid(match_id):
+		var _j: bool = out.push_back("match_id is not a UUID")
+	if debug_commands and (ranked or not match_id.is_empty()):
+		var _k: bool = out.push_back("debug_commands in a ranked or allocated match")
 	var caps: Variant = content.match_rules.caps.get(caps_profile)
 	if not caps is CapsDef:
 		var _c: bool = out.push_back("unknown caps_profile %s" % caps_profile)
@@ -143,6 +151,22 @@ func validate(content: ContentSet) -> PackedStringArray:
 	if not is_tier(bot_tier, content):
 		var _i: bool = out.push_back("bot_tier %s is not a bot_profiles.json tier" % bot_tier)
 	return out
+
+
+## `tiny_test` (04 s2.3: tests only, though it ships in the export) needs a debug build.
+static func map_allowed(map: String, debug_build: bool) -> bool:
+	return MAP_IDS.has(map) and (debug_build or map != "tiny_test")
+
+
+# Ranges for a config built or edited in code; -1 is the null of the three nullable timers.
+func _validate_numbers(out: PackedStringArray) -> void:
+	for table: Dictionary in [MatchConfigShape.INT_RANGES, MatchConfigShape.NUMBER_RANGES, MatchConfigShape.NULLABLE_RANGES]:
+		for key: String in table:
+			var v: float = float(str(get(key)))
+			var range_of: Array = table[key]
+			var unset: bool = MatchConfigShape.NULLABLE_RANGES.has(key) and v == -1.0
+			if not unset and not MatchConfigShape.in_range(get(key), range_of):
+				var _a: bool = out.push_back("%s %s is out of range" % [key, v])
 
 
 func _validate_players(out: PackedStringArray, content: ContentSet) -> void:
@@ -228,7 +252,7 @@ func _read(d: Dictionary) -> void:
 		if not v is Dictionary:
 			continue
 		var p: Dictionary = v
-		if str(p.get("role", "player")) == "spectator":
+		if str(p.get("role", "player")) != "player":
 			continue
 		add_player(_int(p.get("slot", -1)), _int(p.get("team", -1)),
 				_int(p.get("doctrine", DOCTRINE_PICK_IN_LOBBY)), str(p.get("display_name", "")))

@@ -111,8 +111,12 @@ func test_scripted_lifecycle_fills_bots_runs_to_the_hard_end_and_sends_match_end
 	assert_bool(run.until(Protocol.SessionPhase.COUNTDOWN)).is_true()
 	assert_int(run.rig.session.world().tick()).is_equal(0)          # no sim before PLAYING
 	var countdown_from: int = run.rig.steps
-	# only the bot's team (1) gets structures, so the hard end has a winner
+	# tiny_test has a start slot for player 0 only: give the bot (team 1) a kit, then damage team 0, so team 1 wins
 	assert_bool(run.rig.session.world().spawn_start_kit(2, Vector3(0.0, 0.0, 1.0), Vector3.ZERO)).is_true()
+	var store: EntityStore = run.rig.session.world().store()
+	for slot: int in store.structures:
+		if store.team[slot] == 0:
+			store.hp[slot] *= 0.5
 	assert_bool(run.until(Protocol.SessionPhase.PLAYING)).is_true()
 	assert_int(run.rig.steps - countdown_from).is_between(29, 31)
 	assert_int(cs.phase).is_equal(Protocol.SessionPhase.COUNTDOWN)

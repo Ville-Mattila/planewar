@@ -23,10 +23,19 @@ static func for_mode(mode_id: StringName, map: String, player_count: int, conten
 func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void
 func team_of(slot: int) -> int                       # the player's, else equal consecutive blocks of the sorted slots
 func validate(content: ContentSet) -> PackedStringArray
+static func map_allowed(map: String, debug_build: bool) -> bool   # a MAP_IDS id; tiny_test only in debug builds
 static func is_tier(id: StringName, content: ContentSet) -> bool   # easy..brutal with a bot_profiles.json row
 static func mode_def(id: StringName, content: ContentSet) -> ModeDef
 func match_rules(content: ContentSet) -> MatchRules
 func new_world(content: ContentSet, seed_value: int) -> SimWorld   # load_map with match_rules; null on failure
+
+class_name MatchConfigShape extends RefCounted     # server/match/match_config_shape.gd: the schema at runtime, static
+const UUID_PATTERN: String; const PLAYERS_MAX: int; const NAME_CHARS_MAX: int   # 12; 24
+const INT_RANGES: Dictionary; const NUMBER_RANGES: Dictionary; const NULLABLE_RANGES: Dictionary; const PLAYER_INT_RANGES: Dictionary; const PLAYER_ENUMS: Dictionary
+const BOOL_KEYS: PackedStringArray; const STRING_KEYS: PackedStringArray
+static func errors_of(d: Dictionary) -> PackedStringArray   # types, integers, unknown keys / roles, ranges
+static func in_range(v: Variant, range_of: Array) -> bool
+static func is_uuid(s: String) -> bool
 
 class_name MatchLifecycle extends RefCounted        # server/match/match_lifecycle.gd
 var session: ServerSession; var config: MatchConfig; var phase: int; var end_reason: int   # Protocol.SessionPhase / MatchEndReason (-1 none)
@@ -66,8 +75,12 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
    score_pilot u32, score_commander u32), little-endian. MATCH_END layout: `match_end_msg.gd`; medals are cut to fit 640 B.
 8. M8: every timer and limit is the config's (`load_timeout_s` also sets the links' LOADED timeout); `for_mode` takes them
    from modes.json / match_rules.json. `validator().adjutant_policy` / `ranked` / `debug_commands` are the config's.
-9. M9: a config with a `match_id` (a UUID, else `allocate` refuses) sets `session.tokens` from `JoinKeys.from_env()`, that id
+9. M9: a config with a `match_id` sets `session.tokens` from `JoinKeys.from_env()`, that id
    and the content hash (NET-27); without one the session keeps `tokens` null, which `ServerMain.start` refuses (S10).
+
+10. M10: `from_dict` and `validate` refuse what the schema refuses (`MatchConfigShape`; one case table,
+    `test/net/server/fixtures/match_config_cases.json`, runs against both), plus: `debug_commands` with `ranked` or a
+    `match_id`, and `tiny_test` outside debug builds. Only role `player` is seated.
 
 ## Test entry points
 
@@ -80,4 +93,5 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 - needs NET-46: DOCTRINE_PICK / LOBBY_STATE, random doctrine for unpicked slots, Adjutant preference (`players[].adjutant`).
 - needs NET-20: bot takeover of a disconnected human. needs NET-28: allocation intake, result POST (`result`, `result_hash`),
   replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
+- needs NET-46: WELCOME `config` (04 s2.3, the serialized `MatchConfig`) is still sent empty.
 - needs net: a client decoder of the per-player MATCH_END tail (`SessionCodec` reads the head only).

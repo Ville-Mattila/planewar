@@ -28,15 +28,11 @@ func _init(p_session: ServerSession, content: ContentSet) -> void:
 
 
 ## POOLED -> ALLOCATED: seats the config's humans, applies its session and validator settings and, for a config with a
-## `match_id`, builds `session.tokens`. False (Log.error, no change) when not POOLED, the config is invalid or `match_id`
-## is not a UUID.
+## `match_id`, builds `session.tokens`. False (Log.error, no change) when not POOLED or the config is invalid.
 func allocate(p_config: MatchConfig) -> bool:
 	var problems: PackedStringArray = p_config.validate(_content)
 	if phase != Protocol.SessionPhase.POOLED or not problems.is_empty():
 		Log.error(&"server", "allocate refused: phase %d, %s" % [phase, ", ".join(problems)])
-		return false
-	if not p_config.match_id.is_empty() and JoinToken.uuid_bytes(p_config.match_id).is_empty():
-		Log.error(&"server", "allocate refused: match_id is not a UUID")
 		return false
 	config = p_config
 	for i: int in config.player_slot.size():
