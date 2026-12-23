@@ -101,10 +101,11 @@ func think(run: BookRun, ctx: BookContext, host: BookHost, tick: int, hz: int, p
 	var sent: int = 0
 	while run.cursor < n_steps and sent < budget:
 		var i: int = run.cursor
-		if (_skip[i] != null and _skip[i].eval(ctx)) or (_do[i] == Do.BUILD and run.issued == 0 and host.power_full(_def[i])):
+		var flying: bool = _do[i] == Do.WAVE and run.issued > 0   # AI-34: a wave on its route is past its conditions
+		if not flying and ((_skip[i] != null and _skip[i].eval(ctx)) or (_do[i] == Do.BUILD and run.issued == 0 and host.power_full(_def[i]))):
 			run.finish(BookRun.SKIPPED_HAVE)   # AI-25: a power build that would only add surplus has its result too
 			continue
-		if not _due(i, run, ctx, host):
+		if not flying and not _due(i, run, ctx, host):
 			run.due_tick = -1   # a wait for the clock or for funds is never a stall (A-162)
 			if _when[i].uses_presence and not ctx.presence and _retry_move(i, run, host, tick, hz, p):
 				sent += 1

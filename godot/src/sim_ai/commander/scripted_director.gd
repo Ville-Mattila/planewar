@@ -14,9 +14,8 @@ var _p: BookParams
 var _sites: MapSites
 var _scripts: Array[OpeningBook] = []
 var _slots: Array[ScriptSlot] = []
-var _tag_ids: Dictionary = {}                  ## tag -> EntityId (0: a location only)
-var _tag_dirs: Dictionary = {}                 ## tag -> unit direction
-var _pings: Array[Dictionary] = []             ## undrained pings
+var _marks: ScriptMarks = ScriptMarks.new()    ## mission tags and undrained pings
+var _route: ScriptRoute
 var _spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.MOVE)
 var _ids: PackedInt32Array = PackedInt32Array()
 # the think being run (set by `think`)
@@ -27,8 +26,9 @@ var _tick: int = 0
 var _hz: int = 30
 
 
-func _init(params: BookParams, sites: MapSites, tick_hz: int) -> void:
+func _init(params: BookParams, sites: MapSites, tick_hz: int, route: ScriptRoute) -> void:
 	_p = params
+	_route = route
 	_sites = sites
 	_hz = tick_hz
 
@@ -53,8 +53,7 @@ func bind_script(slot: int, script_id: StringName) -> bool:
 
 ## A mission entity tag: its `id` (0 for a plain location) and unit direction.
 func set_tag(tag: StringName, id: int, dir: Vector3) -> void:
-	_tag_ids[tag] = id
-	_tag_dirs[tag] = dir.normalized()
+	_marks.set_tag(tag, id, dir)
 
 
 func has_scripts() -> bool:
@@ -71,12 +70,12 @@ func slot_of(slot: int) -> ScriptSlot:
 
 ## Pings issued since the last call: `{slot: int, ping: StringName, dir: Vector3}` (the host relays them).
 func drain_pings() -> Array[Dictionary]:
-	var out: Array[Dictionary] = _pings.duplicate()
-	_pings.clear()
+	var out: Array[Dictionary] = _marks.pings.duplicate()
+	_marks.pings.clear()
 	return out
 
 
-## Frees finished held units and runs the slot's script for this think (after `host.bind_think`), at most `budget` steps.
+## Frees finished and taken-over held units and runs the slot's script for this think (after `host.bind_think`), at most `budget` steps.
 func think(slot: int, tick: int, view: SimView, perc: Perception, host: CommanderHost, ctx: BookContext, budget: int) -> void:
 	var s: ScriptSlot = slot_of(slot)
 	if s == null:
@@ -90,14 +89,25 @@ func think(slot: int, tick: int, view: SimView, perc: Perception, host: Commande
 		return
 	host.director = self
 	var _n: int = s.book.think(s.run, ctx, host, tick, _hz, _p, budget)
+	if s.run.issued == 0:
+		_abandon()
 
 
-## Drops held units that died or have no order left.
+# No wave step is in flight: members of one given up half-way are nobody's.
+func _abandon() -> void:
+	for id: int in _cur.wave:
+		var i: int = _cur.held.find(id)
+		if i >= 0:
+			_cur.held.remove_at(i)
+	_cur.wave.clear()
+
+
+## Drops held units that died, have no order left, or were possessed or ordered by another player.
 func _release() -> void:
 	var i: int = _cur.held.size() - 1
 	while i >= 0:
 		var id: int = _cur.held[i]
-		if not _v.alive(id) or _v.order_head(id) == null:
+		if not _v.alive(id) or _v.order_head(id) == null or _taken(id):
 			_cur.held.remove_at(i)
 		i -= 1
 
@@ -111,40 +121,52 @@ func act(step: ScriptStep, host: CommanderHost) -> int:
 	var dir: Vector3 = _dir(step.target, host)
 	if dir == Vector3.ZERO:
 		return OpeningBook.Out.FAIL
-	_pings.append({"slot": _cur.slot, "ping": step.ping, "dir": dir})
+	_marks.pings.append({"slot": _cur.slot, "ping": step.ping, "dir": dir})
 	st_pings += 1
 	return OpeningBook.Out.DONE
 
 
-# The wave: its exact composition is gathered once, then one MOVE per route leg and the ATTACK (queued after it), over as
-# many thinks as the cap needs (`run.issued` = legs sent).
+# The wave: its exact composition is gathered once, then one MOVE per route leg and the ATTACK, each sent when the leg
+# before it is reached (`run.issued` = legs sent, `run.cand_k` = legs reached). A flight never stalls the step.
 func _wave(step: ScriptStep, host: CommanderHost) -> int:
 	var run: BookRun = _cur.run
 	if run.issued == 0 and not _gather_wave(step, host):
 		return OpeningBook.Out.WAIT
 	while run.issued <= step.route.size():
-		_drop_unavailable(_cur.wave)
+		_drop_unavailable()
 		if _cur.wave.is_empty():
 			return OpeningBook.Out.FAIL
+		if run.issued > 0 and run.cand_k != run.issued:
+			var from: Vector3 = _dir(step.route[run.issued - 1], host)
+			if not _route.arrived(_v, _cur.wave, _point(from, _p.move_agl_m)):
+				run.due_tick = _tick   # in flight: the stall clock starts over
+				return OpeningBook.Out.WAIT
+			run.cand_k = run.issued   # latched: the leg stays reached while the next one waits for the cap
 		if host.cmds_left <= 0:
 			return OpeningBook.Out.WAIT
-		var last: bool = run.issued == step.route.size()
-		var place: ScriptPlace = step.target if last else step.route[run.issued]
-		var dir: Vector3 = _dir(place, host)
-		if dir == Vector3.ZERO:
-			return OpeningBook.Out.FAIL
-		_reset_spec(OrderSpec.Kind.ATTACK if last else OrderSpec.Kind.MOVE, OrderSpec.FLAG_QUEUE if run.issued > 0 else 0)
-		_spec.target = _known(place) if last else 0
-		_spec.point = _point(dir, 0.0 if last else _p.move_agl_m)
-		var out: int = _send(host, _cur.wave)
+		var out: int = _leg(step, run.issued, host)
 		if out != OpeningBook.Out.DONE:
 			return out
-		if run.issued == 0:
-			_cur.held.append_array(_cur.wave)
 		run.issued += 1
 	_cur.wave.clear()
 	st_waves += 1
 	return OpeningBook.Out.DONE
+
+
+# Sends leg `k` to the wave: a MOVE to `route[k]`, after the last one the ATTACK on the target.
+func _leg(step: ScriptStep, k: int, host: CommanderHost) -> int:
+	var last: bool = k == step.route.size()
+	var place: ScriptPlace = step.target if last else step.route[k]
+	var dir: Vector3 = _dir(place, host)
+	if dir == Vector3.ZERO:
+		return OpeningBook.Out.FAIL
+	_reset_spec(OrderSpec.Kind.ATTACK if last else OrderSpec.Kind.MOVE, 0)
+	_spec.target = _known(place) if last else 0
+	_spec.point = _point(dir, 0.0 if last else _p.move_agl_m)
+	var out: int = _send(host, _cur.wave)
+	if out == OpeningBook.Out.DONE and k == 0:
+		_cur.held.append_array(_cur.wave)
+	return out
 
 
 func _gather_wave(step: ScriptStep, host: CommanderHost) -> bool:
@@ -243,13 +265,18 @@ func _free(id: int, military: MilitaryManager) -> bool:
 	return h == null or h.kind != OrderSpec.Kind.RETURN
 
 
-# Between legs a member may die, be possessed or take a teammate's order: it leaves the wave, or the governor would hold
-# the whole ORDER (05 s7.9).
-func _drop_unavailable(ids: PackedInt32Array) -> void:
-	var i: int = ids.size() - 1
+# Between legs a member may die, be possessed, take a teammate's order or be flying home: it leaves the wave (and the
+# reservation), or the governor would hold the whole ORDER (05 s7.9) and a RETURN would be overwritten.
+func _drop_unavailable() -> void:
+	var i: int = _cur.wave.size() - 1
 	while i >= 0:
-		if not _v.alive(ids[i]) or _taken(ids[i]):
-			ids.remove_at(i)
+		var id: int = _cur.wave[i]
+		var h: OrderSpec = _v.order_head(id) if _v.alive(id) else null
+		if not _v.alive(id) or _taken(id) or (h != null and h.kind == OrderSpec.Kind.RETURN):
+			var j: int = _cur.held.find(id)
+			if j >= 0:
+				_cur.held.remove_at(j)
+			_cur.wave.remove_at(i)
 		i -= 1
 
 
@@ -265,7 +292,7 @@ func _taken(id: int) -> bool:
 func _known(place: ScriptPlace) -> int:
 	if place == null or place.tag == &"":
 		return 0
-	var id: int = _tag_ids.get(place.tag, 0)
+	var id: int = _marks.id_of(place.tag)
 	if id == 0 or not _v.alive(id):
 		return 0
 	return id if _v.team(id) == _v.player_state(_cur.slot).team or _perc.knows(id, _tick) else 0
@@ -274,8 +301,7 @@ func _known(place: ScriptPlace) -> int:
 # Unit direction of a place, ZERO when the mission or map has none.
 func _dir(place: ScriptPlace, host: CommanderHost) -> Vector3:
 	if place.tag != &"":
-		var d: Vector3 = _tag_dirs.get(place.tag, Vector3.ZERO)
-		return d
+		return _marks.dir_of(place.tag)
 	if place.enemy_start:
 		return _enemy_start()
 	var a: Vector3 = host.planner.anchor(place.token, _cur.slot, 0)
@@ -304,26 +330,13 @@ func _point(dir: Vector3, agl_m: float) -> Vector3:
 	return dir * (Sphere.PLANET_RADIUS + _v.terrain_height(dir) + agl_m)
 
 
-## The slots, the tags (sorted by name: the mission binds their ids at spawn, a load spawns nothing) and the pings.
+## The slots, the tags (the mission binds their ids at spawn, a load spawns nothing) and the pings (`ScriptMarks`).
 func serialize() -> PackedByteArray:
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
 	b.put_u32(_slots.size())
 	for s: ScriptSlot in _slots:
 		s.write(b)
-	var names: PackedStringArray = PackedStringArray()
-	for tag: StringName in _tag_ids:
-		var _a: bool = names.push_back(String(tag))
-	names.sort()
-	b.put_u32(names.size())
-	for n: String in names:
-		var id: int = _tag_ids[StringName(n)]
-		var dir: Vector3 = _tag_dirs[StringName(n)]
-		_put_entry(b, n, id, dir)
-	b.put_u32(_pings.size())
-	for p: Dictionary in _pings:
-		var slot: int = p["slot"]
-		var at: Vector3 = p["dir"]
-		_put_entry(b, str(p["ping"]), slot, at)
+	_marks.write(b)
 	return b.data_array
 
 
@@ -332,7 +345,7 @@ func serialize() -> PackedByteArray:
 func deserialize(bytes: PackedByteArray) -> bool:
 	for s: ScriptSlot in _slots:
 		s.reset()
-	_pings.clear()
+	_marks.pings.clear()
 	if bytes.is_empty():
 		return true
 	var b: StreamPeerBuffer = StreamPeerBuffer.new()
@@ -345,55 +358,11 @@ func deserialize(bytes: PackedByteArray) -> bool:
 		var s: ScriptSlot = slot_of(b.get_32())
 		if s == null or b.get_utf8_string() != String(s.book.id) or not s.read(b):
 			return _refuse()
-	return _read_tags(b) and _read_pings(b) and b.get_available_bytes() == 0 or _refuse()
-
-
-static func _put_entry(b: StreamPeerBuffer, name: String, value: int, dir: Vector3) -> void:
-	b.put_utf8_string(name)
-	b.put_64(value)
-	for c: int in 3:
-		b.put_float(dir[c])
-
-
-# [name, value, dir], empty when truncated.
-static func _get_entry(b: StreamPeerBuffer) -> Array:
-	if b.get_available_bytes() < 4:
-		return []
-	var name: String = b.get_utf8_string()
-	if b.get_available_bytes() < 20:
-		return []
-	var value: int = b.get_64()
-	return [name, value, Vector3(b.get_float(), b.get_float(), b.get_float())]   # arguments evaluate left to right
-
-
-func _read_tags(b: StreamPeerBuffer) -> bool:
-	_tag_ids.clear()
-	_tag_dirs.clear()
-	if b.get_available_bytes() < 4:
-		return false
-	for _i: int in b.get_u32():
-		var e: Array = _get_entry(b)
-		if e.is_empty():
-			return false
-		var tag: StringName = StringName(str(e[0]))
-		_tag_ids[tag] = e[1]
-		_tag_dirs[tag] = e[2]
-	return true
-
-
-func _read_pings(b: StreamPeerBuffer) -> bool:
-	if b.get_available_bytes() < 4:
-		return false
-	for _i: int in b.get_u32():
-		var e: Array = _get_entry(b)
-		if e.is_empty():
-			return false
-		_pings.append({"slot": e[1], "ping": StringName(str(e[0])), "dir": e[2]})
-	return true
+	return _marks.read(b) and b.get_available_bytes() == 0 or _refuse()
 
 
 func _refuse() -> bool:
 	for s: ScriptSlot in _slots:
 		s.reset()
-	_pings.clear()
+	_marks.pings.clear()
 	return false
