@@ -156,16 +156,18 @@ func test_a_possess_before_playing_is_refused_once() -> void:
 	assert_array(rejected).is_equal([5])
 
 
+## Ticks against the frame deltas the engine hands out (each capped at the catch-up limit), so a slow host cannot fail it.
 func test_the_client_ticks_at_tick_hz_over_real_frames() -> void:
 	_join()
 	add_child(_mc)
 	assert_bool(_rig.play()).is_true()
+	await get_tree().process_frame
 	var from: int = _mc.client.ticks
-	var t0: int = Time.get_ticks_usec()
+	var cap: float = float(MatchController.MAX_CATCH_UP) / 30.0
 	var elapsed: float = 0.0
 	while elapsed < 2.0:
 		await get_tree().process_frame
-		elapsed = float(Time.get_ticks_usec() - t0) / 1000000.0
+		elapsed += minf(get_process_delta_time(), cap)
 	var rate: float = float(_mc.client.ticks - from) / elapsed
 	assert_float(rate).is_between(24.0, 36.0)
 
