@@ -36,13 +36,13 @@ func _init(w: SimWorld, c: ContentSet, ai: AiDriver = null, model: FaultModel = 
 
 
 ## A human seat for `slot` / `team` and a ClientSession that connects to it (HELLO on connect).
-func add_client(slot: int, team: int, seat: bool = true) -> ClientSession:
+func add_client(slot: int, team: int, seat: bool = true, hash_bytes: PackedByteArray = PackedByteArray()) -> ClientSession:
 	if seat:
 		session.add_human_seat(slot, team)
 	var ep: LocalTransport = server.connect_client()
 	var cs: ClientSession = ClientSession.new(ep, slot)
 	cs.configure(content, world.terrain())
-	var _ok: bool = cs.hello(zero_hash(), PackedByteArray([1, 2, 3]), Protocol.Platform.LINUX, Protocol.WireInputClass.POINTER,
+	var _ok: bool = cs.hello(zero_hash() if hash_bytes.is_empty() else hash_bytes, PackedByteArray([1, 2, 3]), Protocol.Platform.LINUX, Protocol.WireInputClass.POINTER,
 			Protocol.Role.PLAYER)
 	var k: int = clients.size()
 	clients.append(cs)
@@ -92,7 +92,7 @@ func step(n: int = 1) -> void:
 			var cs: ClientSession = clients[k]
 			cs.tick()
 			if cs.state == ClientSession.State.LOADING and steps >= load_at[k]:
-				cs.mark_loaded(zero_hash())
+				cs.mark_loaded(cs.welcome.map_hash)
 
 
 ## Client k's INPUT for the tick the next server step simulates (`world.tick() + 1`), with the server's current epoch.
