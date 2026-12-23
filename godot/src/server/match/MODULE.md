@@ -11,6 +11,7 @@ class_name MatchConfig extends RefCounted           # server/match/match_config.
 const MAP_IDS: PackedStringArray; const ADJUTANT_RANKS: PackedStringArray; const DOCTRINE_PICK_IN_LOBBY: int   # map ids; off < economy < full; 255
 var match_id: String; var mode: StringName; var map_id: String; var team_count: int; var slots: PackedInt32Array
 var player_slot: PackedInt32Array; var player_team: PackedInt32Array; var player_doctrine: PackedInt32Array; var player_name: PackedStringArray
+var player_user_id: PackedStringArray               # UUID, unique per player
 var caps_profile: StringName; var core_exposure_s: float; var hard_end_s: float   # -1 = null (never fires)
 var join_window_s: float; var load_timeout_s: float; var countdown_s: float; var reconnect_grace_s: float; var doctrine_pick_s: float
 var doctrine_blind: bool; var adjutant_policy: StringName; var ranked: bool; var debug_commands: bool
@@ -20,7 +21,7 @@ var errors: PackedStringArray
 func ok() -> bool
 static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig   # never throws; `errors` names every problem
 static func for_mode(mode_id: StringName, map: String, player_count: int, content: ContentSet) -> MatchConfig   # defaults from defs
-func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void
+func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "", user_id: String = "") -> void
 func set_adjutant(slot: int, preference: String) -> void   # after add_player
 var player_adjutant: PackedStringArray              # preference: off | economy | full (O-6)
 func team_of(slot: int) -> int                       # the player's, else equal consecutive blocks of the sorted slots
@@ -77,8 +78,8 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
    and a HELLO after ENDED / ABORTED is refused MATCH_ENDED.
 2. M2: ALLOCATED -> LOBBY on the first tick. The window opens when every human of the config is connected or
    `join_window_s` has passed, and lasts `doctrine_pick_s` (R0 C2-16). No human connecting within `join_window_s` aborts.
-3. M3: LOBBY -> LOADING: in slot order each slot gets `SimWorld.add_player` and its start kit; a slot with no connected
-   human (open, or never joined) loses its seat and becomes a bot via `add_bot(slot, bot_tier)`.
+3. M3: LOBBY -> LOADING: in slot order each slot gets `SimWorld.add_player` and its start kit; a slot whose human
+   was never seated, or quit, or has none (open) loses its seat and becomes a bot via `add_bot(slot, bot_tier)` (L2, A-201).
 4. M4: LOADING -> COUNTDOWN when every connected human sent LOADED or after `load_timeout_s`; COUNTDOWN lasts
    `countdown_s`; world tick 0 is its end.
 5. M5: ENDED on the sim's MATCH_END (reason = `MatchJudge.end_reason`); ABORTED (ABANDONED, winner none) when the config
@@ -96,6 +97,8 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 10. M10: `from_dict` and `validate` refuse what the schema refuses (`MatchConfigShape`; one case table,
     `test/net/server/fixtures/match_config_cases.json`, runs against both), plus: `debug_commands` with `ranked` or a
     `match_id`, and `tiny_test` outside debug builds. Only role `player` is seated.
+11. M11: every player entry has a UUID `user_id` that no other has (case-insensitive; NET-28). The schema holds the
+    presence and the format, the parser and `validate` also the uniqueness.
 
 LOBBY phase (NET-46; `test/net/server/test_lobby.gd`):
 
@@ -119,6 +122,6 @@ LOBBY phase (NET-46; `test/net/server/test_lobby.gd`):
 
 ## Open items
 
-- needs NET-20: bot takeover of a disconnected human. needs NET-28: allocation intake, result POST (`result`, `result_hash`),
-  replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
+- needs NET-30: allocation intake (`ServerMain.start_match`), heartbeat, result
+  POST (`server-ops/fleet-manager`, fields in `test/net/server/fixtures/fleet_payloads.json`), replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
 - WELCOME `config` (04 s2.3, the serialized `MatchConfig`) is still sent empty (the client accepts that).

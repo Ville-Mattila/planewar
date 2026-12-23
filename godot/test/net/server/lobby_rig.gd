@@ -107,13 +107,9 @@ static func user(slot: int) -> String:
 	return "%08x-0000-4000-8000-000000000000" % (slot + 1)
 
 
-# A human seat with a unique user_id: NET-28 (#337) adds `player_user_id` and requires one, in either merge order.
+# A human seat with a unique user_id (`validate` requires one).
 static func seat(c: MatchConfig, slot: int, doctrine: int = MatchConfig.DOCTRINE_PICK_IN_LOBBY) -> void:
-	c.add_player(slot, c.team_of(slot), doctrine, "p%d" % slot)
-	if &"player_user_id" in c:
-		var ids: PackedStringArray = c.get(&"player_user_id")
-		ids[ids.size() - 1] = user(slot)
-		c.set(&"player_user_id", ids)
+	c.add_player(slot, c.team_of(slot), doctrine, "p%d" % slot, user(slot))
 
 
 static func state_of(b: PackedByteArray) -> LobbyState:

@@ -25,6 +25,25 @@ func test_the_pick_time_is_the_def_and_only_modes_with_a_pick_have_a_window() ->
 	assert_bool(MatchConfig.from_dict(allocation, content).doctrine_blind).is_false()
 
 
+func test_the_user_id_and_the_adjutant_preference_both_reach_the_server() -> void:
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([0, 2]))
+	c.set_adjutant(2, "economy")
+	assert_array(Array(c.player_user_id)).contains_exactly([LobbyRig.user(0), LobbyRig.user(2)])
+	assert_array(Array(c.player_adjutant)).contains_exactly(["off", "economy"])
+	var run: LobbyRig = LobbyRig.new(c)
+	assert_array(Array(run.life.config.player_user_id)).contains_exactly([LobbyRig.user(0), LobbyRig.user(2)])
+	assert_bool(run.life.lobby.auto_economy(2)).is_true()
+	assert_int(run.rig.session.validator().auto_economy_slots).is_equal(1 << 2)
+	var parsed: MatchConfig = MatchConfig.from_dict({"mode": "pvp_1v1", "map_id": "cradle", "team_count": 2,
+			"slots": [0, 2], "caps_profile": "standard", "core_exposure_s": 1200, "hard_end_s": 1800, "join_window_s": 60,
+			"load_timeout_s": 60, "countdown_s": 5, "reconnect_grace_s": 120, "adjutant_policy": "economy",
+			"bot_tier": "normal", "players": [{"slot": 2, "team": 1, "user_id": LobbyRig.user(2), "adjutant": "economy"}]},
+			run.content)
+	assert_array(Array(parsed.errors)).is_empty()
+	assert_array(Array(parsed.player_user_id)).contains_exactly([LobbyRig.user(2)])
+	assert_array(Array(parsed.player_adjutant)).contains_exactly(["economy"])
+
+
 func test_a_blind_pick_leaks_nothing_to_the_opponent_until_the_reveal() -> void:
 	var streams: Array = []
 	for choice: int in [0, 1]:

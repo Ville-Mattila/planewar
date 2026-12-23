@@ -4645,8 +4645,11 @@
       " R0 C1-22",
       " 04 NET-28"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-22 (#323): ServerMain ticks MatchLifecycle.tick(); MatchConfig requires a unique UUID user_id per player and refuses a config without it"
+    "status": "done",
+    "acceptance_append": "; from NET-22 (#323): ServerMain ticks MatchLifecycle.tick(); MatchConfig requires a unique UUID user_id per player and refuses a config without it",
+    "merged": "2026-12-23",
+    "pr": 337,
+    "notes": "FleetManager service"
   },
   {
     "id": "NET-29",
@@ -4665,7 +4668,8 @@
       " R0 C1-12",
       " 04 NET-29"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)"
   },
   {
     "id": "NET-30",
@@ -4683,7 +4687,8 @@
       "04 s9.3-9.4",
       " 04 NET-30"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right"
   },
   {
     "id": "OPS-04",
@@ -4726,7 +4731,7 @@
       " 04 NET-31"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here"
+    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job"
   },
   {
     "id": "NET-32",

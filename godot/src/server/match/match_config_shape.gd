@@ -93,15 +93,20 @@ static func _players_ok(v: Variant) -> bool:
 	var list: Array = v
 	if list.size() > PLAYERS_MAX:
 		return false
+	var users: Dictionary[String, bool] = {}
 	for p: Variant in list:
 		if not p is Dictionary:
 			return false
 		var d: Dictionary = p
-		if not d.has("slot") or not d.has("team"):
+		if not d.has("slot") or not d.has("team") or not d.has("user_id"):
 			return false
 		for key: Variant in d:
 			if not _player_key_ok(str(key), d[key]):
 				return false
+		var user: String = str(d["user_id"]).to_lower()
+		if users.has(user):   # one user, one entry: the schema cannot say this
+			return false
+		users[user] = true
 	return true
 
 
@@ -114,4 +119,4 @@ static func _player_key_ok(name: String, v: Variant) -> bool:
 		return v is String and allowed.has(v)
 	if name == "display_name":
 		return v is String and str(v).length() <= NAME_CHARS_MAX
-	return name == "user_id" and v is String
+	return name == "user_id" and v is String and is_uuid(str(v))
