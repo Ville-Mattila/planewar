@@ -10,6 +10,11 @@ extends GdUnitTestSuite
 ##   while the press is held;
 ## - the hook lost to another Hauler on the edge tick costs at most one reconciliation.
 
+class SilentFeed extends TeamDetailFeed:
+	func send(_p: ServerPeer, _world: SimWorld, _t: int, _slots: PackedInt32Array, _full: bool) -> void:
+		pass
+
+
 const K: GDScript = preload("res://test/unit/sim/salvage/salvage_test_kit.gd")
 const OFF: float = 20.0
 const FREE_FACTOR: float = 2.0              # dock first-prediction p95 <= 2x the same-RTT free-flight p95 ...
@@ -191,12 +196,14 @@ func test_the_hook_lost_to_another_hauler_costs_at_most_one_reconciliation() -> 
 
 ## NET-39: the pad's queue head comes through TEAM_DETAIL, so a queued pad reads busy on both ends (AutoDock._pick_pad). The
 ## queue is held on the pad's waiting ship (the server's own step 10 would drop it without an AI flying it there) and the
-## rig stands in for ServerFeed's TEAM_DETAIL send (needs server).
+## rig stands in for ServerFeed's TEAM_DETAIL send: the real one (NET-20) reads the queue after step 10 has dropped it,
+## so it is silenced here.
 func test_a_queued_pad_reads_busy_like_the_server_with_no_extra_reconciliation() -> void:
 	var c: Dictionary = _scene(&"dart", 80.0, 0)
 	var r: PredictionRig = c["r"]
 	var w: SimWorld = c["w"]
 	var p: Prediction = r.cs.prediction
+	r.rig.session.feed.detail = SilentFeed.new(NetDefs.new(WorldTestKit.content()))
 	var other: int = DockingTestKit.ship_over(w, &"dart", 2, 0, c["pad"], 600.0, -200.0)
 	var sender: TeamDetailSender = TeamDetailSender.new(NetDefs.new(WorldTestKit.content()))
 	var queue: PadQueue = w.economy().docking.queue

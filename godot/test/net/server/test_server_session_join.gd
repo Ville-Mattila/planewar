@@ -54,7 +54,7 @@ func _join_at(off: int) -> void:
 	for id: int in w.view().ships():
 		if w.view().owner(id) == 0 and dart == 0:
 			dart = id
-	c0.send_command(Command.possess(0, dart))
+	var _seq: int = c0.send_command(Command.possess(0, dart))
 	rig.step(4)
 	assert_int(rig.session.possessed_of(0)).is_equal(dart)
 	for _i: int in off:

@@ -141,7 +141,8 @@ func test_channel_allowed_sets_match_s2_1() -> void:
 		assert_array(Array(mine)).override_failure_message("channel %d set" % ch).is_equal(Array(doc_names))
 	assert_int(parsed).is_equal(Protocol.CHANNEL_COUNT)
 	assert_array(Array(Protocol.CHANNEL_MODE)).is_equal([Protocol.ChannelMode.RELIABLE_ORDERED,
-		Protocol.ChannelMode.UNRELIABLE, Protocol.ChannelMode.UNRELIABLE_SEQUENCED, Protocol.ChannelMode.RELIABLE_ORDERED])
+		Protocol.ChannelMode.UNRELIABLE, Protocol.ChannelMode.UNRELIABLE, Protocol.ChannelMode.RELIABLE_ORDERED])
+	assert_int(Protocol.ChannelMode.UNRELIABLE_SEQUENCED).is_equal(2)      # R0 A-192: no channel uses it, the ordinal stays
 
 
 ## Worst-case sums of the 04 s2.3 field lists (type sizes per the s2.3 legend). "==" rows are fixed layouts.

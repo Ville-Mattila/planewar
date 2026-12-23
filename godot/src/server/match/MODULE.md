@@ -36,6 +36,8 @@ const MISSION: StringName; const NO_PICK: int        # &"mission", -1
 var rng: RandomNumberGenerator; var revealed: bool
 func _init(content: ContentSet, config: MatchConfig) -> void   # config doctrines other than 255 are locked
 func open_slots() -> PackedInt32Array;  func team_of(slot: int) -> int   # slots without a player (bots)
+static func connected(session: ServerSession, slot: int) -> bool   # the seat has a link
+static func held(session: ServerSession, slot: int) -> bool        # seated, link gone, may return (A-201)
 func auto_economy(slot: int) -> bool;  func locked(slot: int) -> bool
 func pick(slot: int, doctrine: int, lock: bool) -> bool;  func submit(slot: int, b: PackedByteArray) -> void   # V-LOBBY
 func all_locked(session: ServerSession) -> bool;  func reveal() -> void;  func doctrine_id(slot: int) -> StringName
@@ -87,6 +89,7 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
    score_pilot u32, score_commander u32), little-endian. MATCH_END layout: `match_end_msg.gd`; medals are cut to fit 640 B.
 8. M8: every timer and limit is the config's (`load_timeout_s` also sets the links' LOADED timeout); `for_mode` takes them
    from modes.json / match_rules.json. `validator().adjutant_policy` / `ranked` / `debug_commands` are the config's.
+   `reconnect_grace_s` also sets `session.reconnect.grace_ticks` and the Adjutant caretaker's `prm.grace_ticks` (NET-20).
 9. M9: a config with a `match_id` sets `session.tokens` from `JoinKeys.from_env()`, that id
    and the content hash (NET-27); without one the session keeps `tokens` null, which `ServerMain.start` refuses (S10).
 
@@ -97,10 +100,11 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 LOBBY phase (NET-46; `test/net/server/test_lobby.gd`):
 
 11. L1: the window opens per M2 and closes after `doctrine_pick_s` (match_rules.json unless the allocation sends it) or as
-    soon as every connected human has locked. A lock is final; a bad, late or repeated pick is ignored without a strike.
+    soon as every connected human has locked and no seated human in grace is without a lock (R0 B.41 A-201). A lock is final; a bad, late or repeated pick is ignored without a strike.
 12. L2: at the close every slot without a locked doctrine, bots included, gets a random core one (not in `mission` modes);
     a provisional pick is not a pick. One LOBBY_STATE(REVEALED) precedes MATCH_STATE(LOADING); it declares every bot
-    (BOT flag, no AUTO_ECONOMY), including a configured human who is absent at the close.
+    (BOT flag, no AUTO_ECONOMY), including a configured human who was never seated or quit. A seated human without a link
+    keeps the seat: added as human, then `remove_player` (grace from the match start), so the caretaker starts for it.
 13. L3: while `doctrine_blind` (every mode but coop by default) no LOBBY_STATE, WELCOME or log line carries a doctrine
     before the reveal. LOBBY_STATE goes to each listening peer on change (the countdown alone is no change); before the
     window opens its countdown is `LobbyState.NOT_STARTED`. A WELCOME in the lobby lists player-less slots as OPEN.

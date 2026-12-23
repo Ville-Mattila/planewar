@@ -145,8 +145,17 @@ func _s2c(id: int) -> Array[PackedByteArray]:
 			return [SessionCodec.encode_pong(10, 40, 1300)]
 		Protocol.MATCH_END:
 			var end: PackedByteArray = PackedByteArray([id, 1, Protocol.MatchEndReason.SURRENDER, 9, 0, 0, 0])
-			var _r: int = end.resize(SessionCodec.MATCH_END_HEAD_BYTES + 4)
-			return [end]
+			var _r: int = end.resize(SessionCodec.MATCH_END_HEAD_BYTES + 2)    # no teams, no players
+			var result: MatchResult = MatchResult.new()
+			result.winner_team = 1
+			result.structure_value = PackedInt32Array([100, 200])
+			for slot: int in 2:
+				var row: PlayerResult = PlayerResult.new()
+				row.slot = slot
+				row.medals = PackedByteArray([1, 2])
+				var _e: int = row.pilot_time_s.resize(ScoreLedger.CLASS_COUNT)
+				result.players.append(row)
+			return [end, MatchEndMsg.encode(result, Protocol.MatchEndReason.SURRENDER, 2, PackedByteArray())]
 		Protocol.SNAPSHOT:
 			return full + delta
 		Protocol.KEYFRAME:
@@ -224,6 +233,12 @@ func decode(id: int, b: PackedByteArray) -> int:
 			if SessionCodec.decode_welcome(b, _welcome):
 				return ACCEPTED
 			return REJECTED if _welcome.tick == -7 else DIRTY
+		Protocol.MATCH_END:
+			var info: MatchEndInfo = MatchEndInfo.new()
+			info.tick = -7
+			if MatchEndCodec.decode(b, info):
+				return ACCEPTED
+			return REJECTED if info.tick == -7 else DIRTY
 		Protocol.TEAM_DETAIL:
 			_detail.tick = -7
 			if TeamDetailCodec.decode(b, _detail):
@@ -255,9 +270,6 @@ func _fields(id: int, b: PackedByteArray) -> int:
 			ok = SessionCodec.decode_match_state(b, _out)
 		Protocol.PONG:
 			ok = SessionCodec.decode_pong(b, _out)
-		Protocol.MATCH_END:
-			ok = SessionCodec.decode_match_end_head(b, _out)
-			var _tail: MatchEndInfo = MatchEndInfo.decode(b)      # total: null or a whole message
 		Protocol.DOCTRINE_PICK:
 			ok = LobbyState.decode_pick(b, _out)
 		Protocol.RELEASED:

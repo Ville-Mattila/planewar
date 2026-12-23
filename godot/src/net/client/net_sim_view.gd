@@ -72,6 +72,18 @@ func bind(net_defs: NetDefs, map_terrain: Terrain) -> void:
 	pose.gravity_def = defs.gravity_def
 
 
+## A new connection (NET-20): the replicated state is forgotten; defs, terrain and field capacities stay.
+func reset_state() -> void:
+	_possessor.fill(NONE)
+	possessed_index = -1
+	team_wire = TeamStateWire.new()
+	tow = NetTow.new(roster)
+	var capacity: PackedInt32Array = detail.field_capacity
+	detail = TeamDetailState.new(roster)
+	detail.field_capacity = capacity
+	stale = false
+
+
 ## Picks the frames for `render_tick` (04 s5.6): interpolation, dead reckoning <= 3 ticks, then frozen + stale.
 func sample(at_render_tick: float) -> void:
 	render_tick = at_render_tick

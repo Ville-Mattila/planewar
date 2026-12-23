@@ -28,6 +28,7 @@ var handoff: HandoffFlow = HandoffFlow.new()    ## POSSESS_ACK / RELEASED, silen
 var phase: int = Protocol.SessionPhase.PLAYING  ## MatchLifecycle drives it (NET-22); the world steps only while PLAYING
 var limits: LinkLimits
 var lobby: LobbyPhase = null                ## the matchmade LOBBY (MatchLifecycle sets it, NET-46)
+var reconnect: ReconnectFlow                    ## session secrets, grace timers, PLAYER_STATUS (NET-20, server/reconnect)
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
 var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
 var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
@@ -67,6 +68,7 @@ func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, de
 	_world.set_ai_hook(_ai)
 	feed = ServerFeed.new(content, defs)
 	limits = LinkLimits.from_defs(content.rules, content.match_rules)
+	reconnect = ReconnectFlow.new(content, _ai)
 	var _h: int = map_hash.resize(Protocol.HASH_BYTES)
 	var _a: int = possessed.resize(SLOTS)
 	var _b: int = epoch.resize(SLOTS)
@@ -196,6 +198,8 @@ func tick() -> void:
 		for k: int in 4:
 			budget.mark(TickBudget.Phase.INTEREST + k)
 	_last_tick = t
+	reconnect.update(self, t)
+	_govern()
 	_housekeeping(now)
 	budget.mark(TickBudget.Phase.HOUSEKEEPING)
 	budget.end()
@@ -236,12 +240,22 @@ func _housekeeping(now: int) -> void:
 		p.link.update(now)
 		if p.link.is_closed():
 			HandoffFlow.leave(self, p)
+			reconnect.gone(self, p, now)
 			_release_seat(p)
 			validator().forget_connection(p.key)
 			var _e: bool = _by_key.erase(p.key)
 			_peers.remove_at(k)
 		else:
 			k += 1
+
+
+## Every peer's governor sees this tick's bytes: the only `Transport.stats` reader of the link (04 s4.2; NET-09 G4).
+func _govern() -> void:
+	for p: ServerPeer in _peers:
+		var was: int = p.governor.level
+		var level: int = p.governor.observe(p.link.transport, p.link.conn)
+		if level != was:
+			Log.info(&"server", "governor: slot %d level %d -> %d (%d B/s)" % [p.link.slot, was, level, p.governor.rate_bps()])
 
 
 ## Seats the peer (first free human seat); NO_SEAT when the match is full.

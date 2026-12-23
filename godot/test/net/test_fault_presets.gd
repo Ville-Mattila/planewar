@@ -1,5 +1,6 @@
 extends GdUnitTestSuite
 ## NET-11: per-preset statistics over N packets (04 s15.1 presets table), determinism, MOBILE_SWITCH and TAB_STALL.
+## The preset's latency figure is the round trip: each direction gets half of it (R0 A-193).
 
 const N: int = 6000                     # 200 s at 30 Hz, one snapshot-channel packet per tick per direction
 
@@ -58,7 +59,7 @@ func test_lan_is_lossless_and_instant() -> void:
 func test_good_preset_statistics() -> void:
 	var m: Dictionary = _measure(FaultModel.Preset.GOOD, 3)
 	assert_float(m["loss"]).is_between(0.002, 0.009)      # 0.5 %
-	assert_float(m["lat_mean"]).is_between(40.0, 80.0)    # 40 ms + up to one tick of poll quantisation (avg 17)
+	assert_float(m["lat_mean"]).is_between(20.0, 60.0)    # 20 ms + up to one tick of poll quantisation (avg 17)
 	assert_float(m["reorder"]).is_less(0.01)
 	assert_float(m["dup"]).is_equal(0.0)
 	assert_bool(m["ctrl_ok"]).is_true()
@@ -67,7 +68,7 @@ func test_good_preset_statistics() -> void:
 func test_target_preset_statistics() -> void:
 	var m: Dictionary = _measure(FaultModel.Preset.TARGET, 3)
 	assert_float(m["loss"]).is_between(0.022, 0.038)      # 3 %
-	assert_float(m["lat_mean"]).is_between(100.0, 135.0)
+	assert_float(m["lat_mean"]).is_between(50.0, 85.0)
 	assert_float(m["reorder"]).is_between(0.003, 0.03)    # 1 % explicit + jitter overlap
 	assert_float(m["dup"]).is_equal(0.0)
 	assert_bool(m["ctrl_ok"]).is_true()
@@ -76,7 +77,7 @@ func test_target_preset_statistics() -> void:
 func test_bad_preset_statistics() -> void:
 	var m: Dictionary = _measure(FaultModel.Preset.BAD, 3)
 	assert_float(m["loss"]).is_between(0.04, 0.062)       # 5 %
-	assert_float(m["lat_mean"]).is_between(250.0, 290.0)
+	assert_float(m["lat_mean"]).is_between(125.0, 165.0)
 	assert_float(m["reorder"]).is_between(0.05, 0.25)    # 2 % explicit + jitter (40 ms) over a 33 ms send spacing
 	assert_float(m["dup"]).is_between(0.002, 0.009)       # 0.5 %
 	assert_bool(m["ctrl_ok"]).is_true()
@@ -84,18 +85,19 @@ func test_bad_preset_statistics() -> void:
 
 func test_presets_table() -> void:
 	var t: FaultModel = FaultModel.preset(FaultModel.Preset.TARGET)
-	assert_float(t.latency_ms).is_equal(100.0)
+	assert_float(t.latency_ms).is_equal(50.0)
 	assert_float(t.jitter_ms).is_equal(15.0)
 	assert_float(t.loss).is_equal(0.03)
 	assert_float(t.reorder).is_equal(0.01)
 	var b: FaultModel = FaultModel.preset(FaultModel.Preset.BAD)
-	assert_float(b.latency_ms).is_equal(250.0)
+	assert_float(b.latency_ms).is_equal(125.0)
 	assert_float(b.duplicate).is_equal(0.005)
 	var ms: FaultModel = FaultModel.preset(FaultModel.Preset.MOBILE_SWITCH)
-	assert_float(ms.latency_ms).is_equal(100.0)
+	assert_float(ms.latency_ms).is_equal(50.0)
 	assert_array(ms.burst_loss).is_equal([Vector2i(900, 1020)])
 	var ts: FaultModel = FaultModel.preset(FaultModel.Preset.TAB_STALL)
-	assert_float(ts.latency_ms).is_equal(40.0)
+	assert_float(ts.latency_ms).is_equal(20.0)
+	assert_float(FaultModel.preset(FaultModel.Preset.GOOD).latency_ms).is_equal(20.0)
 	assert_bool(ts.has_stall()).is_true()
 	assert_float(ts.stall_adjust(FaultModel.tick_to_ms(1200), FaultModel.tick_to_ms(1200))).is_equal(
 			FaultModel.tick_to_ms(1200) + 45000.0)

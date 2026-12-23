@@ -75,51 +75,6 @@ func test_the_client_counts_the_window_down_locally() -> void:
 	assert_int(lobby.revision).is_equal(1)
 
 
-func test_the_match_end_tail_decodes_what_the_server_encodes() -> void:
-	var r: MatchResult = MatchResult.new()
-	r.tick = 1234
-	r.winner_team = 1
-	r.structure_value = PackedInt32Array([10, 20])
-	for slot: int in [0, 2]:
-		var p: PlayerResult = PlayerResult.new()
-		p.slot = slot
-		p.score_pilot = 100 + slot
-		p.score_commander = 200 + slot
-		p.kills = 3
-		p.deaths = 4
-		p.structures_built = 5
-		p.structures_destroyed = 6
-		p.manual_landings = 7
-		p.sorties = 8
-		p.ore_mined = 70000
-		p.ore_spent = 60000
-		p.ice_delivered = 9
-		p.pilot_time_s = PackedInt32Array([1, 2, 3, 4, 5])
-		p.medals = PackedByteArray([2, 9])
-		r.players.append(p)
-	var hash_bytes: PackedByteArray = MatchEndMsg.result_hash("", r)
-	var b: PackedByteArray = MatchEndMsg.encode(r, Protocol.MatchEndReason.SURRENDER, 2, hash_bytes)
-	var m: MatchEndInfo = MatchEndInfo.decode(b)
-	assert_object(m).is_not_null()
-	assert_int(m.winner_team).is_equal(1)
-	assert_int(m.reason).is_equal(Protocol.MatchEndReason.SURRENDER)
-	assert_int(m.tick).is_equal(1234)
-	assert_array(Array(m.result_hash)).is_equal(Array(hash_bytes))
-	assert_array(Array(m.structure_value)).contains_exactly([10, 20])
-	assert_int(m.player_count()).is_equal(2)
-	assert_array(Array(m.slot)).contains_exactly([0, 2])
-	assert_array(Array(m.score_pilot)).contains_exactly([100, 102])
-	assert_array(Array(m.score_commander)).contains_exactly([200, 202])
-	assert_array([m.kills[1], m.deaths[1], m.structures_built[1], m.structures_destroyed[1], m.manual_landings[1],
-			m.sorties[1]]).contains_exactly([3, 4, 5, 6, 7, 8])
-	assert_array([m.ore_mined[1], m.ore_spent[1], m.ice_delivered[1]]).contains_exactly([70000, 60000, 9])
-	assert_array(Array(m.pilot_time_s.slice(5))).contains_exactly([1, 2, 3, 4, 5])
-	assert_array(Array(m.medals[1])).contains_exactly([2, 9])
-	for n: int in b.size():
-		assert_object(MatchEndInfo.decode(b.slice(0, n))).is_null()
-	assert_object(MatchEndInfo.decode(b + PackedByteArray([0]))).is_null()
-
-
 func test_an_empty_welcome_config_is_accepted_and_match_end_reaches_the_session() -> void:
 	var rig: ServerRig = ServerRig.new(WorldTestKit.world(), WorldTestKit.content())
 	var cs: ClientSession = rig.add_client(0, 0)
@@ -127,12 +82,12 @@ func test_an_empty_welcome_config_is_accepted_and_match_end_reaches_the_session(
 	assert_int(cs.state).is_equal(ClientSession.State.PLAYING)
 	assert_int(cs.welcome.config.size()).is_equal(0)
 	assert_int(cs.malformed).is_equal(0)
-	assert_object(cs.match_end).is_null()
+	assert_object(cs.match_result).is_null()
 	var r: MatchResult = MatchResult.new()
 	r.winner_team = -1
 	cs.receive(Protocol.CH_CONTROL, MatchEndMsg.encode(r, Protocol.MatchEndReason.ABANDONED, 2, PackedByteArray()))
 	assert_int(cs.state).is_equal(ClientSession.State.ENDED)
-	assert_int(cs.match_end.winner_team).is_equal(-1)
+	assert_int(cs.match_result.winner_team).is_equal(-1)
 
 
 func test_the_map_load_sets_the_ore_field_capacities_of_the_view() -> void:

@@ -28,7 +28,7 @@ const DISCONNECT_DATA_BASE: int = 1                   # ENet disconnect data = B
 const PACKET_LOSS_SCALE: float = 65536.0
 var conn_allocator: Callable                          # optional `func() -> int`: the ServerSession's session-wide counter; unset = 1, 2, ...
 var timeout_limit_ms: int;  var timeout_min_ms: int;  var timeout_max_ms: int   # set before listen() / connect_to()
-static func flags_for_channel(channel: int) -> int    # ENetPacketPeer.FLAG_RELIABLE (0, 3), FLAG_UNSEQUENCED (1), 0 = sequenced (2); -1 out of range
+static func flags_for_channel(channel: int) -> int    # ENetPacketPeer.FLAG_RELIABLE (0, 3), FLAG_UNSEQUENCED (1, 2; R0 A-192); -1 out of range
 static func new_server() -> ENetTransport
 static func new_client() -> ENetTransport
 func listen(port: int, max_clients: int = MAX_CLIENTS, bind_address: String = "*") -> Error   # port 0 = ephemeral
@@ -48,7 +48,8 @@ func poll() -> void
 ## Invariants
 
 - Protocol channel n is ENet channel n, 4 channels on both ends, `COMPRESS_NONE`. Packet flags come from `flags_for_channel`
-  (= `Protocol.CHANNEL_MODE`); the `reliable` argument of `send` is advisory and ignored.
+  (= `Protocol.CHANNEL_MODE`); the `reliable` argument of `send` is advisory and ignored. Channel 2 is unsequenced (R0 A-192): ENet
+  delivers its packets in any order, the receivers keep the newest; ENet's own duplicate window is not relied on.
 - `send` flushes the host at once (`ENetConnection.flush()`): a packet leaves in the tick it was sent, not at the next `poll()`.
 - Signals fire only from `poll()`, in ENet service order; at most `MAX_EVENTS_PER_POLL` events per poll.
 - Conn ids come from `conn_allocator` (or the internal counter), never from ENet peer ids. A client transport's only conn is the first id.

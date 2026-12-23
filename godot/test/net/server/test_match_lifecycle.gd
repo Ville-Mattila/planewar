@@ -205,7 +205,9 @@ func test_a_human_who_leaves_in_the_lobby_still_lets_the_match_be_abandoned() ->
 	run.step(5)
 	run.rig.endpoints[0].close(LocalTransport.CLIENT_CONN, Transport.DisconnectReason.LOCAL_CLOSE)
 	assert_bool(run.until(Protocol.SessionPhase.ABORTED, 250)).is_true()
-	assert_array(Array(run.ai.forwarded)).contains_exactly(["0:hard", "2:hard"])
+	assert_array(Array(run.ai.forwarded)).contains_exactly(["2:hard"])          # 0 was seated: it keeps the seat (A-201)
+	assert_int(run.rig.session.world().view().player_state(0).kind).is_equal(PlayerTable.KIND_HUMAN)
+	assert_bool(run.rig.session.world().view().player_state(0).connected).is_false()
 	assert_int(run.life.end_reason).is_equal(Protocol.MatchEndReason.ABANDONED)
 
 
@@ -294,3 +296,26 @@ func test_every_shipped_map_has_a_start_kit_for_each_of_eight_slots() -> void:
 				var _a: bool = cores.push_back(view.owner(id))
 		cores.sort()
 		assert_array(Array(cores)).override_failure_message(map).contains_exactly([0, 1, 2, 3, 4, 5, 6, 7])
+
+
+func test_the_reconnect_grace_is_the_match_configs() -> void:
+	var c: MatchConfig = _config(PackedInt32Array([0]))
+	c.reconnect_grace_s = 7.0
+	var run: Run = Run.new(c)
+	assert_int(run.rig.session.reconnect.grace_ticks).is_not_equal(210)
+	assert_bool(run.life.allocate(c)).is_true()
+	assert_int(run.rig.session.reconnect.grace_ticks).is_equal(7 * run.content.rules.tick_hz)
+
+
+func test_the_adjutant_caretaker_waits_the_match_configs_grace() -> void:
+	var hook: Ai29Kit.Hook = Ai29Kit.Hook.new()
+	var w: SimWorld = Ai29Kit.world(hook)
+	var session: ServerSession = ServerSession.new(w, Ai29Kit.content(), hook.driver)
+	var life: MatchLifecycle = MatchLifecycle.new(session, Ai29Kit.content())
+	var c: MatchConfig = _config(PackedInt32Array([0]))
+	c.reconnect_grace_s = 7.0
+	var want: int = 7 * Ai29Kit.HZ
+	assert_int(hook.driver.adjutant().prm.grace_ticks).is_not_equal(want)     # match_rules' differs
+	assert_bool(life.allocate(c)).is_true()
+	assert_int(hook.driver.adjutant().prm.grace_ticks).is_equal(want)
+	assert_int(session.reconnect.grace_ticks).is_equal(want)

@@ -161,6 +161,12 @@ func new_decoder(team_id: int) -> SnapshotDecoder:
 	return d
 
 
+## Roster index of the first record of a SNAPSHOT packet (header, section count, gap).
+static func first_index(packet: PackedByteArray) -> int:
+	var g: int = packet[SnapshotCodec.HEADER_BYTES + 1]
+	return packet.decode_u16(SnapshotCodec.HEADER_BYTES + 2) if g == SnapshotCodec.GAP_ESCAPE else g
+
+
 ## Moves every entity `angle` radians around the moon's x axis (new cells: FULL records on the next tick).
 func teleport(angle: float) -> void:
 	var b: Basis = Basis(Vector3.RIGHT, angle)

@@ -48,6 +48,10 @@ func allocate(p_config: MatchConfig) -> bool:
 	if terrain_hash.length() == Protocol.HASH_BYTES * 2:
 		session.map_hash = terrain_hash.hex_decode()
 	session.limits.load_timeout_ms = roundi(config.load_timeout_s * 1000.0)
+	session.reconnect.grace_ticks = mini(roundi(config.reconnect_grace_s * float(_content.rules.tick_hz)), 0xFFFF)
+	var adjutant: Adjutant = session.ai().adjutant()
+	if adjutant != null:                        # PLAYER_STATUS and the caretaker read one grace time (05 s9)
+		adjutant.prm.grace_ticks = session.reconnect.grace_ticks
 	var v: ProtocolValidator = session.validator()
 	v.adjutant_policy = config.adjutant_policy
 	v.ranked = config.ranked
@@ -149,27 +153,26 @@ func _pick_left(now: int) -> int:
 	return mini(roundi(float(left_ms * _content.rules.tick_hz) / 1000.0), LobbyState.NOT_STARTED - 1)
 
 
-# LOBBY -> LOADING: every slot gets a player and its start kit; a slot with no connected human is a bot (04 s8).
+# LOBBY -> LOADING: every slot gets a player and its start kit; a slot whose human was never seated, or quit, is a bot
+# (04 s8; R0 B.41 A-201). A seated human without a link keeps the seat: flagged disconnected, so the caretaker waits it out.
 func _fill_slots() -> void:
 	var world: SimWorld = session.world()
 	var sorted: PackedInt32Array = config.slots.duplicate()
 	sorted.sort()
 	for slot: int in sorted:
-		var human: bool = _seated(slot)
+		var here: bool = LobbyPhase.connected(session, slot)
+		var human: bool = here or LobbyPhase.held(session, slot)
 		if not human:
 			session.drop_human_seat(slot)
 		world.add_player(slot, config.team_of(slot), lobby.doctrine_id(slot),
 				PlayerTable.KIND_HUMAN if human else PlayerTable.KIND_BOT)
+		if human and not here:
+			world.remove_player(slot)               # add_player says connected: the grace and the caretaker read this
 		if not human:
 			session.add_bot(slot, config.bot_tier)
 			session.validator().set_auto_economy(slot, false)
 		if not StartKits.place(world, config.map_id, slot):
 			Log.error(&"server", "start kit of slot %d does not fit on %s" % [slot, config.map_id])
-
-
-func _seated(slot: int) -> bool:
-	var seat: int = session.seat_slot.find(slot)
-	return seat >= 0 and session.seat_key[seat] != 0
 
 
 # The "Auto economy" preference takes effect at tick 0 as the player's own SET_ADJUTANT, so SimView, PLAYER_STATUS and

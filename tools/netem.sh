@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # tc netem on the loopback interface with the 04 s15.1 presets (NET-24), for real-transport tests on Linux.
 # The numbers mirror FaultModel.preset (godot/src/net/fault_model.gd); tools/tests/test_netem.py fails when they differ.
-# netem delays every packet once, so the preset delay is one-way (as in FaultModel) and the round trip is twice it.
+# netem delays every packet once per direction, so the delay here is FaultModel's one-way latency_ms: half of the round
+# trip 04 s15.1 states (R0 A-193).
 # reorder differs: netem sends the chosen packet with no delay (about one delay early); FaultModel delivers it after
-# the next one. Same number, stronger effect here on a sequenced channel.
+# the next one. Same number, stronger effect here: the early packet makes the snapshots it overtakes stale.
 #
 # usage: tools/netem.sh print PRESET              the netem arguments only; touches nothing
 #        tools/netem.sh apply PRESET              install the qdisc (LAN removes it)
@@ -25,11 +26,11 @@ preset() {
 	ARGS="" BLACKOUT_AT_S=0 BLACKOUT_S=0
 	case "${1:-}" in
 		LAN) ;;
-		GOOD) ARGS="delay 40ms 5ms loss 0.5%" ;;
-		TARGET) ARGS="delay 100ms 15ms loss 3% reorder 1%" ;;
-		BAD) ARGS="delay 250ms 40ms loss 5% reorder 2% duplicate 0.5%" ;;
-		MOBILE_SWITCH) ARGS="delay 100ms 15ms loss 3% reorder 1%" BLACKOUT_AT_S=30 BLACKOUT_S=4 ;;
-		TAB_STALL) ARGS="delay 40ms 5ms loss 0.5%" BLACKOUT_AT_S=40 BLACKOUT_S=45 ;;
+		GOOD) ARGS="delay 20ms 5ms loss 0.5%" ;;
+		TARGET) ARGS="delay 50ms 15ms loss 3% reorder 1%" ;;
+		BAD) ARGS="delay 125ms 40ms loss 5% reorder 2% duplicate 0.5%" ;;
+		MOBILE_SWITCH) ARGS="delay 50ms 15ms loss 3% reorder 1%" BLACKOUT_AT_S=30 BLACKOUT_S=4 ;;
+		TAB_STALL) ARGS="delay 20ms 5ms loss 0.5%" BLACKOUT_AT_S=40 BLACKOUT_S=45 ;;
 		*) die 2 "unknown preset '${1:-}'" ;;
 	esac
 }

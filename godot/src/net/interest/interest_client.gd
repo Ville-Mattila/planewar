@@ -113,6 +113,15 @@ func tier_of(s: int) -> int:
 	return _tier[s] if s >= 0 and s < CAPACITY else Tier.NONE
 
 
+## The rolling refresh pool of this tick (NET-07), appended to `out` (cleared): the `c_set` entries still sendable. `c_set`
+## dates from the last C tick, so one that moved up a tier since is left out: it is in `a` / `b` and must not go twice.
+func live_c(it: Interest, out: PackedInt32Array) -> void:
+	out.clear()
+	for s: int in c_set:
+		if _tier[s] == Tier.C and _in[s] != 0 and it.visible(s, team):
+			var _a: bool = out.push_back(s)
+
+
 func roster_count() -> int:
 	return _n_members + _proj.count
 

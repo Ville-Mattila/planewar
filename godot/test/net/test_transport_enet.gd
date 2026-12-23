@@ -89,7 +89,7 @@ func test_kind_and_channel_flags_map_to_enet_modes() -> void:
 	assert_str(String(ENetTransport.new_server().kind())).is_equal("enet")
 	assert_int(ENetTransport.flags_for_channel(0)).is_equal(ENetPacketPeer.FLAG_RELIABLE)
 	assert_int(ENetTransport.flags_for_channel(1)).is_equal(ENetPacketPeer.FLAG_UNSEQUENCED)
-	assert_int(ENetTransport.flags_for_channel(2)).is_equal(0)
+	assert_int(ENetTransport.flags_for_channel(2)).is_equal(ENetPacketPeer.FLAG_UNSEQUENCED)      # R0 A-192
 	assert_int(ENetTransport.flags_for_channel(3)).is_equal(ENetPacketPeer.FLAG_RELIABLE)
 	assert_int(ENetTransport.flags_for_channel(4)).is_equal(-1)
 	assert_int(ENetTransport.flags_for_channel(-1)).is_equal(-1)

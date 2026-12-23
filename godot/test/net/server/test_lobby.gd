@@ -5,93 +5,6 @@ extends GdUnitTestSuite
 ## LOADED as the app's explicit call.
 
 
-class Run:
-	var content: ContentSet = WorldTestKit.content()
-	var config: MatchConfig
-	var rig: ServerRig
-	var life: MatchLifecycle
-	var sent: Array[Array] = []          ## per client: [channel, bytes] in arrival order
-
-	func _init(cfg: MatchConfig) -> void:
-		config = cfg
-		rig = ServerRig.new(config.new_world(content, 7), content)
-		life = MatchLifecycle.new(rig.session, content)
-		var _ok: bool = life.allocate(config)
-		life.lobby.rng.seed = 5
-
-	func join(slot: int) -> ClientSession:
-		var cs: ClientSession = rig.add_client(slot, config.team_of(slot), false, content.content_hash)
-		var log: Array = []
-		sent.append(log)
-		var _c: int = rig.endpoints[-1].packet.connect(func(_conn: int, ch: int, b: PackedByteArray) -> void: log.append([ch, b]))
-		return cs
-
-	func step(n: int = 1) -> void:
-		for _i: int in n:
-			rig.clock.advance_tick()
-			life.tick()
-			rig.steps += 1
-			for k: int in rig.clients.size():
-				var cs: ClientSession = rig.clients[k]
-				cs.tick()
-				if cs.state == ClientSession.State.LOADING and rig.steps >= rig.load_at[k]:
-					cs.mark_loaded(cs.welcome.map_hash)
-
-	func until(phase: int, max_steps: int = 900) -> bool:
-		for _i: int in max_steps:
-			if life.phase == phase:
-				return true
-			step()
-		return life.phase == phase
-
-	func doctrine_of(slot: int) -> StringName:
-		return rig.session.world().view().player_state(slot).doctrine
-
-	func packets(k: int, id: int) -> Array[PackedByteArray]:
-		var out: Array[PackedByteArray] = []
-		for entry: Array in sent[k]:
-			var b: PackedByteArray = entry[1]
-			if b[0] == id:
-				out.append(b)
-		return out
-
-
-# No match_id: the config is a listen host's, so no JoinToken is needed.
-static func _config(humans: PackedInt32Array, mode: StringName = &"pvp_1v1", slots: int = 2) -> MatchConfig:
-	var c: MatchConfig = MatchConfig.for_mode(mode, "tiny_test", slots, WorldTestKit.content())
-	c.join_window_s = 4.0
-	c.countdown_s = 1.0
-	for slot: int in humans:
-		_seat(c, slot)
-	return c
-
-
-static func _user(slot: int) -> String:
-	return "%08x-0000-4000-8000-000000000000" % (slot + 1)
-
-
-# A human seat with a unique user_id: NET-28 (#337) adds `player_user_id` and requires one, in either merge order.
-static func _seat(c: MatchConfig, slot: int, doctrine: int = MatchConfig.DOCTRINE_PICK_IN_LOBBY) -> void:
-	c.add_player(slot, c.team_of(slot), doctrine, "p%d" % slot)
-	if &"player_user_id" in c:
-		var ids: PackedStringArray = c.get(&"player_user_id")
-		ids[ids.size() - 1] = _user(slot)
-		c.set(&"player_user_id", ids)
-
-
-static func _state(b: PackedByteArray) -> LobbyState:
-	var s: LobbyState = LobbyState.new()
-	assert(LobbyState.decode(b, s))
-	return s
-
-
-static func _index_of(content: ContentSet, id: StringName) -> int:
-	for i: int in content.doctrines.size():
-		if content.doctrines[i].id == id:
-			return i
-	return -1
-
-
 func test_the_pick_time_is_the_def_and_only_modes_with_a_pick_have_a_window() -> void:
 	var content: ContentSet = WorldTestKit.content()
 	assert_float(content.match_rules.doctrine_pick_s).is_equal(20.0)
@@ -103,7 +16,7 @@ func test_the_pick_time_is_the_def_and_only_modes_with_a_pick_have_a_window() ->
 	var allocation: Dictionary = {"mode": "pvp_1v1", "map_id": "cradle", "team_count": 2, "slots": [0, 2],
 			"caps_profile": "standard", "core_exposure_s": 1200, "hard_end_s": 1800, "join_window_s": 60, "load_timeout_s": 60,
 			"countdown_s": 5, "reconnect_grace_s": 120, "adjutant_policy": "economy", "bot_tier": "normal",
-			"players": [{"slot": 0, "team": 0, "adjutant": "economy", "user_id": _user(0)}]}
+			"players": [{"slot": 0, "team": 0, "adjutant": "economy", "user_id": LobbyRig.user(0)}]}
 	var parsed: MatchConfig = MatchConfig.from_dict(allocation, content)
 	assert_float(parsed.doctrine_pick_s).is_equal(content.match_rules.doctrine_pick_s)
 	assert_array(Array(parsed.player_adjutant)).contains_exactly(["economy"])
@@ -115,7 +28,7 @@ func test_the_pick_time_is_the_def_and_only_modes_with_a_pick_have_a_window() ->
 func test_a_blind_pick_leaks_nothing_to_the_opponent_until_the_reveal() -> void:
 	var streams: Array = []
 	for choice: int in [0, 1]:
-		var run: Run = Run.new(_config(PackedInt32Array([0, 2])))
+		var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0, 2])))
 		var a: ClientSession = run.join(0)
 		var _b: ClientSession = run.join(2)
 		run.step(5)
@@ -138,11 +51,11 @@ func test_a_blind_pick_leaks_nothing_to_the_opponent_until_the_reveal() -> void:
 		var states: Array[PackedByteArray] = run.packets(1, Protocol.LOBBY_STATE)
 		assert_int(states.size()).is_greater(1)
 		for message: PackedByteArray in states:
-			var s: LobbyState = _state(message)
+			var s: LobbyState = LobbyRig.state_of(message)
 			assert_bool(s.revealed).is_false()
 			for d: int in s.doctrine:
 				assert_int(d).is_equal(Protocol.DOCTRINE_HIDDEN)
-		var last: LobbyState = _state(states[-1])
+		var last: LobbyState = LobbyRig.state_of(states[-1])
 		assert_int(last.flags[last.index_of(0)] & Protocol.LOBBY_SLOT_LOCKED).is_not_equal(0)
 		assert_int(last.flags[last.index_of(2)] & Protocol.LOBBY_SLOT_LOCKED).is_equal(0)
 	# byte for byte, the opponent's stream is the same whichever doctrine the other player locked
@@ -150,7 +63,7 @@ func test_a_blind_pick_leaks_nothing_to_the_opponent_until_the_reveal() -> void:
 
 
 func test_the_window_closes_early_when_every_connected_human_has_locked_and_reveals() -> void:
-	var run: Run = Run.new(_config(PackedInt32Array([0, 2])))
+	var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0, 2])))
 	var a: ClientSession = run.join(0)
 	var b: ClientSession = run.join(2)
 	run.step(5)
@@ -171,12 +84,12 @@ func test_the_window_closes_early_when_every_connected_human_has_locked_and_reve
 		assert_str(String(cs.view().player_state(0).doctrine)).is_equal(String(run.content.doctrines[1].id))
 	var reveals: int = 0
 	for message: PackedByteArray in run.packets(0, Protocol.LOBBY_STATE):
-		reveals += 1 if _state(message).revealed else 0
+		reveals += 1 if LobbyRig.state_of(message).revealed else 0
 	assert_int(reveals).is_equal(1)
 
 
 # The reveal of a match whose configured human of slot 2 (preference economy) is absent: a declared bot everywhere.
-func _assert_bot_at_reveal(run: Run, a: ClientSession) -> void:
+func _assert_bot_at_reveal(run: LobbyRig, a: ClientSession) -> void:
 	assert_int(a.lobby.flags_of(2) & Protocol.LOBBY_SLOT_BOT).is_not_equal(0)
 	assert_int(a.lobby.flags_of(2) & Protocol.LOBBY_SLOT_AUTO_ECONOMY).is_equal(0)
 	assert_int(a.view().player_state(2).kind).is_equal(PlayerTable.KIND_BOT)
@@ -185,9 +98,9 @@ func _assert_bot_at_reveal(run: Run, a: ClientSession) -> void:
 
 
 func test_a_human_who_never_joins_is_listed_as_an_untagged_bot_after_the_reveal() -> void:
-	var c: MatchConfig = _config(PackedInt32Array([0, 2]))
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([0, 2]))
 	c.set_adjutant(2, "economy")
-	var run: Run = Run.new(c)
+	var run: LobbyRig = LobbyRig.new(c)
 	var a: ClientSession = run.join(0)
 	run.step(5)
 	assert_int(a.view().player_state(2).kind).is_equal(PlayerTable.KIND_HUMAN)
@@ -198,9 +111,9 @@ func test_a_human_who_never_joins_is_listed_as_an_untagged_bot_after_the_reveal(
 
 
 func test_a_human_who_leaves_during_the_window_is_listed_as_an_untagged_bot_after_the_reveal() -> void:
-	var c: MatchConfig = _config(PackedInt32Array([0, 2]))
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([0, 2]))
 	c.set_adjutant(2, "economy")
-	var run: Run = Run.new(c)
+	var run: LobbyRig = LobbyRig.new(c)
 	var a: ClientSession = run.join(0)
 	var _b: ClientSession = run.join(2)
 	run.step(5)
@@ -215,7 +128,7 @@ func test_a_human_who_leaves_during_the_window_is_listed_as_an_untagged_bot_afte
 
 
 func test_a_pick_locked_in_the_last_tick_of_the_window_counts() -> void:
-	var run: Run = Run.new(_config(PackedInt32Array([0])))
+	var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0])))
 	var a: ClientSession = run.join(0)
 	for _i: int in 900:
 		run.step()
@@ -229,7 +142,7 @@ func test_a_pick_locked_in_the_last_tick_of_the_window_counts() -> void:
 
 
 func test_a_late_joiner_gets_the_time_that_is_left_and_can_still_lock() -> void:
-	var run: Run = Run.new(_config(PackedInt32Array([0, 2])))
+	var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0, 2])))
 	var _a: ClientSession = run.join(0)
 	run.step(300)                                             # the 4 s join window expired, the pick runs
 	var b: ClientSession = run.join(2)
@@ -243,7 +156,7 @@ func test_a_late_joiner_gets_the_time_that_is_left_and_can_still_lock() -> void:
 func test_a_client_that_never_picks_gets_a_random_doctrine_at_the_end_of_the_window() -> void:
 	var rolled: Dictionary = {}
 	for seed_value: int in [1, 2, 3, 4, 5, 6]:
-		var run: Run = Run.new(_config(PackedInt32Array([0])))
+		var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0])))
 		run.life.lobby.rng.seed = seed_value
 		var a: ClientSession = run.join(0)
 		run.step(2)
@@ -252,10 +165,10 @@ func test_a_client_that_never_picks_gets_a_random_doctrine_at_the_end_of_the_win
 		assert_bool(run.until(Protocol.SessionPhase.LOADING)).is_true()
 		assert_int(run.rig.steps - opened).is_between(20 * 30 - 4, 20 * 30 + 4)
 		run.step(2)
-		var index: int = _index_of(run.content, run.doctrine_of(0))
+		var index: int = LobbyRig.index_of(run.content, run.doctrine_of(0))
 		assert_int(index).is_between(0, run.content.doctrines.size() - 1)
 		assert_int(a.lobby.doctrine_of(0)).is_equal(index)
-		assert_int(_index_of(run.content, run.doctrine_of(2))).is_between(0, 2)     # the bot gets one too
+		assert_int(LobbyRig.index_of(run.content, run.doctrine_of(2))).is_between(0, 2)     # the bot gets one too
 		assert_int(a.lobby.flags_of(2) & Protocol.LOBBY_SLOT_BOT).is_not_equal(0)
 		assert_int(a.view().player_state(2).kind).is_equal(PlayerTable.KIND_BOT)
 		assert_int(a.view().player_state(2).team).is_equal(1)
@@ -264,7 +177,7 @@ func test_a_client_that_never_picks_gets_a_random_doctrine_at_the_end_of_the_win
 
 
 func test_a_lock_is_final_and_a_bad_or_late_pick_is_ignored_without_a_strike() -> void:
-	var run: Run = Run.new(_config(PackedInt32Array([0, 2])))
+	var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0, 2])))
 	var a: ClientSession = run.join(0)
 	var _b: ClientSession = run.join(2)
 	run.step(5)
@@ -288,9 +201,9 @@ func test_a_lock_is_final_and_a_bad_or_late_pick_is_ignored_without_a_strike() -
 
 
 func test_a_custom_host_locked_doctrine_needs_no_pick() -> void:
-	var c: MatchConfig = _config(PackedInt32Array([]), &"custom")
-	_seat(c, 0, 2)
-	var run: Run = Run.new(c)
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([]), &"custom")
+	LobbyRig.seat(c, 0, 2)
+	var run: LobbyRig = LobbyRig.new(c)
 	var a: ClientSession = run.join(0)
 	run.step(5)
 	assert_int(run.life.phase).is_greater(Protocol.SessionPhase.LOBBY)
@@ -299,12 +212,12 @@ func test_a_custom_host_locked_doctrine_needs_no_pick() -> void:
 
 
 func test_coop_picks_are_shown_without_blindness() -> void:
-	var c: MatchConfig = _config(PackedInt32Array([]), &"coop", 4)
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([]), &"coop", 4)
 	var one: int = c.slots[0]
 	var two: int = c.slots[1]
 	for slot: int in [one, two]:
-		_seat(c, slot)
-	var run: Run = Run.new(c)
+		LobbyRig.seat(c, slot)
+	var run: LobbyRig = LobbyRig.new(c)
 	var a: ClientSession = run.join(one)
 	var b: ClientSession = run.join(two)
 	run.step(5)
@@ -315,11 +228,11 @@ func test_coop_picks_are_shown_without_blindness() -> void:
 
 
 func test_the_auto_economy_tag_is_shown_permits_set_adjutant_and_starts_the_profile() -> void:
-	var c: MatchConfig = _config(PackedInt32Array([]))
-	_seat(c, 0)
-	_seat(c, 2)
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([]))
+	LobbyRig.seat(c, 0)
+	LobbyRig.seat(c, 2)
 	c.set_adjutant(0, "economy")
-	var run: Run = Run.new(c)
+	var run: LobbyRig = LobbyRig.new(c)
 	var a: ClientSession = run.join(0)
 	var b: ClientSession = run.join(2)
 	run.step(5)
@@ -349,13 +262,14 @@ func test_the_auto_economy_tag_is_shown_permits_set_adjutant_and_starts_the_prof
 
 
 func test_loaded_waits_for_the_apps_call_and_the_load_timeout_still_applies() -> void:
-	var c: MatchConfig = _config(PackedInt32Array([0, 2]))
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([0, 2]))
 	c.load_timeout_s = 3.0
-	var run: Run = Run.new(c)
+	var run: LobbyRig = LobbyRig.new(c)
 	var a: ClientSession = run.join(0)
 	var b: ClientSession = run.join(2)
 	run.rig.load_at[0] = 100000                               # neither app ever says its view is warm
 	run.rig.load_at[1] = 100000
+	run.online[0] = 0                                         # the silent one stays away once it is dropped
 	run.step(5)
 	a.pick_doctrine(0, true)
 	b.pick_doctrine(1, true)
@@ -373,7 +287,7 @@ func test_loaded_waits_for_the_apps_call_and_the_load_timeout_still_applies() ->
 
 
 func test_map_loading_overlaps_the_window_and_welcome_after_the_reveal_names_every_doctrine() -> void:
-	var run: Run = Run.new(_config(PackedInt32Array([0])))
+	var run: LobbyRig = LobbyRig.new(LobbyRig.config_of(PackedInt32Array([0])))
 	var a: ClientSession = run.join(0)
 	run.step(60)                                              # LOADED long sent; the window still runs
 	assert_int(run.life.phase).is_equal(Protocol.SessionPhase.LOBBY)
@@ -388,7 +302,7 @@ func test_map_loading_overlaps_the_window_and_welcome_after_the_reveal_names_eve
 
 func test_a_session_past_the_lobby_writes_the_worlds_doctrines_into_welcome() -> void:
 	var content: ContentSet = WorldTestKit.content()
-	var c: MatchConfig = _config(PackedInt32Array([0]))
+	var c: MatchConfig = LobbyRig.config_of(PackedInt32Array([0]))
 	var world: SimWorld = c.new_world(content, 7)
 	world.add_player(0, 0, content.doctrines[2].id, PlayerTable.KIND_HUMAN)
 	var rig: ServerRig = ServerRig.new(world, content)

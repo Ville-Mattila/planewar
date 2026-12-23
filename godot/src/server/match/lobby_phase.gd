@@ -72,10 +72,22 @@ func submit(slot: int, b: PackedByteArray) -> void:
 		var _a: bool = pick(slot, int(out[0]), out[1] != 0)
 
 
-## Every connected player has locked (true with no one connected).
+## The seat of `slot` has a link.
+static func connected(session: ServerSession, slot: int) -> bool:
+	var seat: int = session.seat_slot.find(slot)
+	return seat >= 0 and session.seat_key[seat] != 0
+
+
+## A seated human (a WELCOME was sent) whose link is gone and who may still return (R0 B.41 A-201). LEAVE(QUIT) is not.
+static func held(session: ServerSession, slot: int) -> bool:
+	var status: int = session.reconnect.status[slot]
+	return status == Protocol.PlayerStatus.DISCONNECTED_GRACE or status == Protocol.PlayerStatus.BOT_TAKEOVER
+
+
+## Every connected player has locked, and no seated human in grace is without a lock.
 func all_locked(session: ServerSession) -> bool:
-	for i: int in session.seat_key.size():
-		if session.seat_key[i] != 0 and _locked[session.seat_slot[i]] == 0:
+	for slot: int in _config.player_slot:
+		if _locked[slot] == 0 and (connected(session, slot) or held(session, slot)):
 			return false
 	return true
 
@@ -112,10 +124,9 @@ func state(session: ServerSession, countdown_ticks: int) -> LobbyState:
 	sorted.sort()
 	var shown: bool = revealed or not _config.doctrine_blind
 	for s: int in sorted:
-		var seat: int = session.seat_slot.find(s)
-		var here: bool = seat >= 0 and session.seat_key[seat] != 0
+		var here: bool = connected(session, s)
 		var bits: int = Protocol.LOBBY_SLOT_LOCKED if _locked[s] != 0 else 0
-		var bot: bool = not _config.player_slot.has(s) or (revealed and not here)
+		var bot: bool = not _config.player_slot.has(s) or (revealed and not here and not held(session, s))
 		bits |= Protocol.LOBBY_SLOT_AUTO_ECONOMY if auto_economy(s) and not bot else 0   # truthful: a bot has no profile
 		bits |= Protocol.LOBBY_SLOT_CONNECTED if here else 0
 		bits |= Protocol.LOBBY_SLOT_BOT if bot else 0

@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## projectile entities (~12 spawns/s) plus slug churn through real Interest for 3 clients. ENTITY_META precedes every
 ## first record (the decoders never see MISSING_ROSTER), ROSTER_REMOVE DEATH follows a projectile's death by
 ## ProjectileMembers.HOLD_TICKS (100 ms, no 30 s ghost), slugs never enter a list, mirrors equal, projectiles are tiered by position, and the ENTITY_META +
-## ROSTER_REMOVE bytes they add stay <= 0.3 KB/s per client. Then over LocalTransport (TARGET: 100 ms, jitter, 3 % loss,
+## ROSTER_REMOVE bytes they add stay <= 0.3 KB/s per client. Then over LocalTransport (TARGET: 100 ms RTT, jitter, 3 % loss,
 ## reorder) through ClientSession: the views show the projectiles and hold no projectile entry once all have died.
 
 const CLIENTS: int = 3
