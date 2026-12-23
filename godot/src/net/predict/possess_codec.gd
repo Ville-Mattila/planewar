@@ -2,7 +2,7 @@ class_name PossessCodec extends RefCounted
 ## Wire codecs of the possession hand-off (04 s2.3, s5.4; NET-18): POSSESS_ACK (0x89, 60 B), RELEASED (0x8A, 13 B) and
 ## the client's read of COMMAND_RESULT (0x83, 5 B). Little-endian. Every decoder is total (CS1): it validates the whole
 ## message (id, exact length, finite floats, a unit quaternion, enum ranges), then writes; a rejected message writes
-## nothing and never errors. An accepted message re-encodes to the identical bytes. NET-19 (server) sends the first two.
+## nothing and never errors. An accepted message re-encodes to the identical bytes. server/handoff sends the first two.
 
 const ACK_BYTES: int = 60                   ## id + entity 4 + epoch 2 + tick 4 + p 12 + v 12 + quat 16 + fuel 2 + ammo 2 + 1 + 1 + hp 2 + kind 1
 const RELEASED_BYTES: int = 13              ## id + entity 4 + epoch 2 + tick 4 + reason 1 + new_possessor 1

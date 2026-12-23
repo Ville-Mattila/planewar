@@ -219,7 +219,7 @@ var epoch: int;  var bridge: bool;  var miss_run: int;  var ack_tick: int;  var 
 var accepted: int;  var duplicates: int;  var late: int;  var rejected_window: int;  var rejected_epoch: int;  var rejected_malformed: int
 func begin_epoch(new_epoch: int) -> void                # possession change: clears, starts in bridge, A is never replayed for B
 func submit(packet: PackedByteArray, current_tick: int) -> int   # inputs stored; -1 whole packet rejected; per input window [tick - 2, tick + 8]
-func take(tick: int) -> PilotInput                      # stored input, else decayed previous (axes x 0.5 per tick, thrust held) <= 10 ticks, then bridge (once)
+func take(tick: int) -> PilotInput                      # stored input, else decayed previous (axes x 0.5 per tick, thrust held) <= 10 ticks, then bridge (once); the server applies fresh ones only (miss_run 0; server/handoff H4)
 ```
 
 Link semantics (04 s15.1; deterministic: each pipe draws from `Rng.new(seed_value).fork("s2c:<conn>" | "c2s:<conn>")`): CH_CONTROL / CH_EVENTS (reliable ordered) are delayed, never lost, in send order, held to the end of a burst or stall window. CH_INPUT may be lost, duplicated, reordered. CH_SNAPSHOT (unreliable sequenced) additionally drops anything older than the newest delivered. A stall holds both directions and releases the backlog at its end.

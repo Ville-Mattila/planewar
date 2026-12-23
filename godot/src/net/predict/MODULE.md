@@ -13,7 +13,7 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 | May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `DeadReckon`, `BaselineFrame`, `SnapshotDecoder`, `PilotBlock`, `PilotWire`, `InputSender`, `InputBuffer`, `Roster`, `WireEvent`); `net/client` (`NetSimView`); named `sim` types `Kinematics`, `Assist`, `PilotInput`, `Terrain`, plus `ShipState`, `LandingState`, `ShipSnapshot`, `PadSnapshot`, `BridgeParams` (R0 B.4 A-191: prediction calls `step_ship` and `Assist.auto_dock` exactly as the server; these five are for `net/predict/` only, review-enforced). `AutoDock`, `LandingController`, `LandingParams`, `FlightGains`, `EntityStore`, `BuildFootprint` stay unnamed (mirrored constants / `PadPose` are pinned by tests) |
 | Must never touch | Nodes, `await`, signals, `Thread`, `WorkerThreadPool` (web is single-threaded, 03 s11); `EntityStore`, `SimWorld` internals; `server/`, `presentation`, `ui` |
 | Autoloads used | None |
-| Status | implemented (NET-18). POSSESS_ACK / RELEASED are sent by NET-19 (server); until then tests stand in for it (`test/net/prediction_rig.gd`). |
+| Status | implemented (NET-18). POSSESS_ACK / RELEASED come from the server's `HandoffFlow` (NET-19, `server/handoff/MODULE.md`); the prediction tests run on it. |
 
 ## Public API
 
@@ -111,7 +111,7 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 
 ## Wire layout (04 s2.3; little-endian; unchanged by NET-18, PROTOCOL_VERSION not bumped)
 
-- POSSESS_ACK 0x89, channel 3, 60 B: id, entity u32 @1, epoch u16 @5, tick u32 @7, p f32x3 @11, v f32x3 @23, basis quat f32x4 @35 (x, y, z, w; basis x right, y up, z = -forward), fuel_s u16 @51, ammo u16 @53, bombs u8 @55, rockets u8 @56, hp u16 @57, saved_order_kind u8 @59. Rejected: wrong length, entity 0, a non-finite float, |q|^2 off 1 by > 1e-3.
+- POSSESS_ACK 0x89, channel 3, 60 B: id, entity u32 @1, epoch u16 @5, tick u32 @7, p f32x3 @11, v f32x3 @23, basis quat f32x4 @35 (x, y, z, w; basis x right, y up, z = -forward), fuel_s u16 @51, ammo u16 @53, bombs u8 @55, rockets u8 @56, hp u16 @57, saved_order_kind u8 @59 (255 = none). Rejected: wrong length, entity 0, a non-finite float, |q|^2 off 1 by > 1e-3.
 - RELEASED 0x8A, channel 3, 13 B: id, entity u32, epoch u16, tick u32, reason u8 (< ReleaseReason.size()), new_possessor u8 (0-7 or SLOT_NONE).
 - COMMAND_RESULT 0x83, channel 0, 5 B: id, seq u16, code u8 (< ResultCode.size()), detail u8 (BuildReject when REJECTED_PLACEMENT, else 0).
 
@@ -138,7 +138,8 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 
 ## Open items
 
-- NET-19 (server): send POSSESS_ACK / RELEASED with `PossessCodec`; WELCOME carries `DOCTRINE_HIDDEN` for every player today, so a doctrine-modified ship predicts with base defs until the own team's doctrine is sent.
+- `Prediction` drops a POSSESS_ACK for a non-ship (ground unit, tower), so an online client sends no INPUT for one and the server flies it as a silent pilot (LINK_BRIDGE after 10 ticks).
+- WELCOME carries `DOCTRINE_HIDDEN` for every player today, so a doctrine-modified ship predicts with base defs until the own team's doctrine is sent.
 - NET-39: pad queue heads are not replicated; `busy` = another ship DOCKED inside the pad radius.
 - F_BUILDING is not on the wire (04 s5.6 PENDING, R0 A-117): the client pad pick cannot skip a construction site with a pad, which `AutoDock._nearest_pad` does; reconciliation corrects the rare mismatch.
 - A TOWING flip in a pilot block does not re-mark already predicted ticks dirty; the band check corrects them.

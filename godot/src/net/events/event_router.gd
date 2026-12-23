@@ -40,7 +40,7 @@ const SOURCES: PackedInt32Array = [
 	Src.REF_A, Src.RAW_B, Src.VALUE, 0, 0, 0, 0, 0,                         # 19 WRECK_SPAWNED
 	Src.REF_A, Src.REF_B, Src.VALUE, 0, 0, 0, 0, 0,                         # 20 WRECK_SALVAGED
 	Src.REF_A, Src.RAW_B, 0, 0, 0, 0, 0, 0,                                 # 21 CEILING_RELEASE
-	Src.REF_A, Src.RAW_B, Src.X0, 0, 0, 0, 0, 0,                            # 22 HANDOVER (to x0)
+	Src.REF_A, Src.X0, Src.RAW_B, 0, 0, 0, 0, 0,                            # 22 HANDOVER (from x0, to b: ControlMachine CM4)
 	Src.RAW_A, Src.RAW_B, 0, 0, 0, 0, 0, 0,                                 # 23 PLAYER_ELIMINATED
 	Src.REF_A, Src.REF_B, 0, 0, 0, 0, 0, 0,                                 # 24 LOCK_ACQUIRED
 	Src.REF_A, Src.REF_B, 0, 0, 0, 0, 0, 0,                                 # 25 LOCK_BROKEN

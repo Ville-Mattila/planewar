@@ -41,7 +41,7 @@ const DILATION_MAX: float; const DILATION_GAIN: float; const RESYNC_MS: float; c
 var tick_ms: float; var synced: bool; var offset: float; var clock: float; var rate: float; var rtt_ms: float; var lead: float; var samples: int; var resyncs: int
 func _init(tick_hz: int = 30) -> void;  func reset() -> void
 func observe(server_tick: int, now_ms: float) -> void;  func observe_rtt(rtt: float) -> void;  func estimate(now_ms: float) -> float
-func advance(now_ms: float) -> void;  func render_tick() -> float;  func input_tick() -> int;  func note_input_timing(late_inputs: int, early_ticks: int) -> void
+func advance(now_ms: float) -> void;  func stalled(now_ms: float) -> bool;  func render_tick() -> float;  func input_tick() -> int;  func note_input_timing(late_inputs: int, early_ticks: int) -> void
 
 class_name NetSimView extends SimView                 # net/client/net_sim_view.gd (04 s5.6, s3.7); every SimView accessor overridden except the ones listed below
 const K_STRUCTURE: int; const K_SHIP: int; const K_GROUND: int; const K_WRECK: int; const F_ALIVE: int; const F_DOCKED: int; const F_POSSESSABLE: int; const F_TETHERED: int   # EntityStore mirrors
@@ -166,6 +166,7 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 - CS3: the client acknowledges only complete ticks (`BaselineStore.complete_tick`, R0 B.10 A-36), 10/s via SNAPSHOT_ACK.
 - CS4: `ClientClock.clock` never jumps while synced (each `advance` moves it by elapsed x 0.95 .. 1.05); it jumps only on
   the first sample after `reset` (WELCOME / reconnect) or a > 500 ms discontinuity. Under TARGET it converges within 2 s.
+  One snapshot sample per poll (the newest tick); a PONG polled after a stall of our own (> RESYNC_MS) is not a sample (NET-19).
 - CS5: `NetPose`: between frames lerp / slerp; past the newest frame dead reckoning (gravity term per
   `BaselineFrame.base_grav`) for at most 3 ticks, then frozen with `stale`; a known blip shows its stored bucket
   (`shown_levels`' rule: no gravity even when DYING) and is never interpolated or extrapolated (A-103); at integer ticks the
