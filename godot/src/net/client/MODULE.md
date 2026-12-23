@@ -24,6 +24,8 @@ const ACK_EVERY_TICKS: int; const PING_EVERY_TICKS: int   # 3 (SNAPSHOT_ACK 10/s
 var state: int; var local_player: int; var team: int; var phase: int; var welcome: WelcomeInfo; var clock: ClientClock; var roster_sync: RosterSync
 var decoder: SnapshotDecoder; var keyframes: KeyframeCodec; var refuse_reason: int; var end_reason: int; var events: Array[WireEvent]; var pilot_input: PilotInput
 var prediction: Prediction; var predict_us: int        # NET-18: the possessed unit's prediction; time of its last update (03 s10.2 row share)
+var command_results: Array[Vector3i]                  # this tick's COMMAND_RESULTs (seq, Protocol.ResultCode, detail); non-ACCEPTED = refused
+var match_result: MatchEndInfo                        # the whole MATCH_END once it arrived, else null
 var ticks: int; var last_tick_us: int; var packets_in: int; var dropped: int; var malformed: int; var snapshots_ok: int; var held: int; var keyframes_applied: int; var acks_sent: int; var last_ack: int
 func _init(transport: Transport, player: int) -> void
 func configure(content: ContentSet, terrain: Terrain) -> void;  func configure_defs(defs: NetDefs, terrain: Terrain) -> void
@@ -37,6 +39,15 @@ var reconnect: ClientReconnect                        # NET-20: retry loop, `net
 func attach(transport: Transport) -> void             # NET-20: swap the transport (the old one is closed)
 func set_credentials(session_id: int, secret: PackedByteArray) -> void   # a restarted client's reconnect HELLO
 func receive(channel: int, bytes: PackedByteArray) -> void   # transport packet entry; the fuzz entry; never throws
+
+class_name MatchEndCodec extends RefCounted           # net/client/match_end_codec.gd: total decoder of the whole MATCH_END
+const NO_WINNER: int; const TEAMS_MAX: int; const PLAYERS_MAX: int; const ROW_FIXED_BYTES: int; const PILOT_CLASSES: int   # 255; 8; 8; 44; 5
+static func decode(b: PackedByteArray, out: MatchEndInfo) -> bool
+class_name MatchEndInfo extends RefCounted            # net/client/match_end_info.gd
+var winner_team: int; var reason: int; var tick: int; var result_hash: PackedByteArray; var structure_value: PackedInt32Array; var players: Array[MatchEndRow]
+class_name MatchEndRow extends RefCounted             # net/client/match_end_row.gd
+var slot: int; var score_pilot: int; var score_commander: int; var kills: int; var deaths: int; var structures_built: int; var structures_destroyed: int
+var manual_landings: int; var sorties: int; var ore_mined: int; var ore_spent: int; var ice_delivered: int; var pilot_time_s: PackedInt32Array; var medals: PackedByteArray
 
 class_name ClientRoute extends RefCounted             # net/client/client_route.gd: the session's message routing, one per session
 func route(s: ClientSession, id: int, b: PackedByteArray) -> void   # a message receive() let through
@@ -183,8 +194,8 @@ client_ms u32, server_tick u32, server_ms u32. MATCH_STATE: id, phase u8 (`Sessi
 loaded_mask u8. REFUSE: id, reason u8 (`RefuseReason`), server_version u16, text str8 (<= 120). WELCOME: id, conn_id u16, slot u8
 (0-7, 255 spectator), team u8, session_id u64, reconnect_secret 16, tick u32, server_ms u32, map_id str8 (<= 64), map_hash 32,
 config bytes16 (<= 256, opaque MatchConfig), player_count u8 (<= 8), players[] x (slot u8 0-7, team u8, kind u8 `PlayerKind`,
-doctrine u8, input_class u8, name str8 <= 24); <= 700 B. MATCH_END: only the head (winner u8, reason u8 `MatchEndReason`, tick u32,
-result_hash 32) is validated, the tail is bounded by 640 B. Wire text (map_id, names, REFUSE text) must be UTF-8 without NUL.
+doctrine u8, input_class u8, name str8 <= 24); <= 700 B. MATCH_END: the head (winner u8, reason u8 `MatchEndReason`, tick u32,
+result_hash 32) ends the session; `MatchEndCodec` decodes the whole message into `match_result` (a bad tail: none, counted). Wire text (map_id, names, REFUSE text) must be UTF-8 without NUL.
 TEAM_STATE (channel 2, <= 72 B): id, tick u32 (> 0), ore, ice, ore_cap, ice_cap u32, power_supply, power_demand, unit_cap,
 structure_cap u16, flags u8 (TeamStateView bits: CORE_EXPOSURE 1, LOW_POWER 2, CORE_SHIELD_UP 4 (GD-38), SPEND_LOCK_ACTIVE 8;
 bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_count u16, structure_count u16): 31 + 5n B

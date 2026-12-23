@@ -31,6 +31,16 @@ func _two(model: FaultModel = null) -> ReconnectRig:
 	return r
 
 
+## Full thrust, nose held near the horizon at about 300 m: survives any input latency for the length of a test.
+static func _level(view: SimView, id: int) -> PilotInput:
+	var input: PilotInput = ServerRig.hold_altitude(view, id, 300.0)
+	var p: Vector3 = view.pos(id)
+	var climb: float = 0.15 * clampf((300.0 - (p.length() - Sphere.PLANET_RADIUS)) * 0.01, -1.0, 1.0)
+	input.thrust = 1.0
+	input.pitch = clampf((climb + view.basis(id).z.dot(p.normalized())) * 1.5, -1.0, 1.0)
+	return input
+
+
 func _possess(r: ReconnectRig) -> int:
 	var id: int = _dart(r.rig.world, 0)
 	r.rig.clients[0].send_command(Command.possess(0, id))
@@ -48,7 +58,9 @@ func test_a_reconnect_before_the_old_link_times_out_resumes_possession() -> void
 	var session_id: int = cs.welcome.session_id
 	var secret: PackedByteArray = cs.welcome.secret.duplicate()
 	var epoch: int = r.rig.session.epoch_of(0)
-	r.step_to(900)                                     # the loss window of the preset
+	while r.rig.steps < 900:                           # to the preset's loss window, the pilot holding the Dart up
+		r.rig.send_input(0, _level(r.rig.world.view(), id))
+		r.step()
 	r.online[0] = 0
 	r.sever(0)
 	assert_int(cs.state).is_equal(ClientSession.State.RECONNECTING)
@@ -316,3 +328,66 @@ func test_a_dropped_link_keeps_the_adjutant_waiting_for_the_grace() -> void:
 	rig.step(60)
 	assert_int(rig.session.reconnect.status[0]).is_equal(Protocol.PlayerStatus.DISCONNECTED_GRACE)
 	assert_bool(hook.driver.adjutant().caretaker(0)).is_false()
+
+
+## Cuts client 0's link right after the server built the next WELCOME for slot 0, before the client reads it.
+func _lose_the_next_welcome(r: ReconnectRig) -> void:
+	var before: PackedByteArray = r.rig.session.reconnect.secret_of(0).duplicate()
+	for _i: int in 200:
+		r.rig.frozen[0] = 1
+		r.step()
+		if r.rig.session.reconnect.secret_of(0) != before:
+			r.sever(0)
+			r.rig.frozen[0] = 0
+			return
+		r.rig.frozen[0] = 0
+		r.rig.clients[0].tick()
+	fail("no new WELCOME within 200 steps")
+
+
+func test_a_welcome_lost_with_its_link_once_or_twice_does_not_lock_the_player_out() -> void:
+	for losses: int in [1, 2]:
+		var r: ReconnectRig = _two()
+		var cs: ClientSession = r.rig.clients[0]
+		var first: PackedByteArray = cs.welcome.secret.duplicate()
+		r.sever(0)
+		for _k: int in losses:
+			_lose_the_next_welcome(r)
+			assert_array(Array(cs.welcome.secret)).is_equal(Array(first))     # the client never saw the new one
+		assert_int(r.until_playing(0, 400)).is_less(400)
+		assert_int(cs.refuse_reason).is_equal(-1)
+		assert_array(Array(cs.welcome.secret)).is_not_equal(Array(first))
+		r.rig.frozen[0] = 1
+		assert_int(r.hello_as(cs.welcome.session_id, first).refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
+
+
+func test_a_welcome_received_but_not_loaded_leaves_that_secret_valid() -> void:
+	var r: ReconnectRig = _two()
+	var cs: ClientSession = r.rig.clients[0]
+	var first: PackedByteArray = cs.welcome.secret.duplicate()
+	r.sever(0)
+	for _i: int in 200:                                        # the WELCOME arrives, LOADED is never sent
+		if cs.state == ClientSession.State.LOADING:
+			break
+		r.rig.load_at[0] = 1 << 30
+		r.step()
+	var second: PackedByteArray = cs.welcome.secret.duplicate()
+	assert_array(Array(second)).is_not_equal(Array(first))
+	r.sever(0)
+	r.rig.load_at[0] = 0
+	assert_int(r.until_playing(0, 400)).is_less(400)
+	r.rig.frozen[0] = 1
+	for old: PackedByteArray in [first, second]:
+		assert_int(r.hello_as(cs.welcome.session_id, old).refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
+
+
+func test_the_kick_ban_holds_while_the_kicked_link_is_still_closing() -> void:
+	var r: ReconnectRig = _two()
+	var cs: ClientSession = r.rig.clients[0]
+	var secret: PackedByteArray = cs.welcome.secret.duplicate()
+	var p: ServerPeer = r.rig.session.peer_of_slot(0)
+	r.rig.frozen[0] = 1
+	p.link.add_strike(r.rig.session.limits.strike_limit, r.rig.session.now_ms())
+	r.step(1)
+	assert_int(r.rig.session.peers().size()).is_equal(2)      # still CLOSING
+	assert_int(r.hello_as(cs.welcome.session_id, secret).refuse_reason).is_equal(Protocol.RefuseReason.RATE_LIMIT)

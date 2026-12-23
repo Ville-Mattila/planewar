@@ -58,6 +58,11 @@ func _on_session(s: ClientSession, id: int, b: PackedByteArray) -> void:
 			_bad(s)
 			return
 		s.end_reason = int(_scratch[1])
+		var info: MatchEndInfo = MatchEndInfo.new()
+		if MatchEndCodec.decode(b, info):
+			s.match_result = info               # set before ENDED is announced
+		else:
+			_bad(s)
 		s._set_state(ClientSession.State.ENDED)
 	elif SessionCodec.decode_pong(b, _scratch):
 		if not s.clock.stalled(s.now_ms()):         # else it waited in our own queue: no round trip, no fresh tick
@@ -99,6 +104,7 @@ func _on_possession(s: ClientSession, id: int, b: PackedByteArray) -> void:
 	elif id == Protocol.RELEASED and PossessCodec.decode_released(b, _scratch):
 		s.prediction.on_released(int(_scratch[0]), int(_scratch[1]), int(_scratch[3]))
 	elif id == Protocol.COMMAND_RESULT and PossessCodec.decode_result(b, _scratch):
+		s.command_results.append(Vector3i(_scratch[0], _scratch[1], _scratch[2]))
 		s.prediction.on_command_result(int(_scratch[0]), int(_scratch[1]))
 	else:
 		_bad(s)

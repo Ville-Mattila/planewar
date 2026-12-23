@@ -51,7 +51,7 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 	var claims: JoinToken = s.tokens.claims if reason < 0 and by_token else null
 	var seat: int = ServerSession.NO_SEAT
 	var want: int = claims.slot if claims != null else back
-	if reason < 0 and s.reconnect.banned(want, now_ms):
+	if reason < 0 and s.reconnect.banned(s, want, now_ms):
 		reason = Protocol.RefuseReason.RATE_LIMIT
 	if reason < 0:
 		seat = s.claim_seat(p) if want < 0 else s.reconnect.seize(s, p, want)
@@ -66,7 +66,7 @@ static func _hello(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -> v
 	w.slot = s.seat_slot[seat]
 	w.team = s.seat_team[seat]
 	p.reconnecting = p.reconnecting or back >= 0
-	w.session_id = s.reconnect.issue(w.slot, back >= 0)
+	w.session_id = s.reconnect.issue(w.slot, h.secret if back >= 0 else PackedByteArray())
 	w.secret = s.reconnect.secret_of(w.slot)
 	w.tick = tick
 	w.server_ms = now_ms & 0xFFFFFFFF

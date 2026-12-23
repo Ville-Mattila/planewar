@@ -293,3 +293,12 @@ func test_every_shipped_map_has_a_start_kit_for_each_of_eight_slots() -> void:
 				var _a: bool = cores.push_back(view.owner(id))
 		cores.sort()
 		assert_array(Array(cores)).override_failure_message(map).contains_exactly([0, 1, 2, 3, 4, 5, 6, 7])
+
+
+func test_the_reconnect_grace_is_the_match_configs() -> void:
+	var c: MatchConfig = _config(PackedInt32Array([0]))
+	c.reconnect_grace_s = 7.0
+	var run: Run = Run.new(c)
+	assert_int(run.rig.session.reconnect.grace_ticks).is_not_equal(210)
+	assert_bool(run.life.allocate(c)).is_true()
+	assert_int(run.rig.session.reconnect.grace_ticks).is_equal(7 * run.content.rules.tick_hz)

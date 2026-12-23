@@ -67,7 +67,7 @@ func test_every_parser_in_the_sources_is_covered() -> void:
 		"hello_msg.decode", "command_codec.decode_payload", "command_codec.decode_message", "input_codec.validate",
 		"input_buffer.submit", "snapshot_decoder.decode", "keyframe_codec.decode", "event_codec.decode",
 		"projectile_batch.decode", "team_state_codec.decode", "session_codec.decode_pong",
-		"session_codec.decode_match_state", "session_codec.decode_refuse", "session_codec.decode_match_end_head",
+		"session_codec.decode_match_state", "session_codec.decode_refuse", "session_codec.decode_match_end_head", "match_end_codec.decode",
 		"session_codec.decode_welcome", "possess_codec.decode_ack", "possess_codec.decode_released",
 		"possess_codec.decode_result", "roster_codec.decode_meta", "roster_codec.decode_remove", "client_link.on_packet",
 		"client_session.receive", "roster_sync.on_meta", "roster_sync.on_remove",

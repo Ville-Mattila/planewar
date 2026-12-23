@@ -24,9 +24,9 @@ var on_takeover: Callable                              # (slot: int, at_once: bo
 var grace_ticks: int; var status: PackedInt32Array; var grace_until: PackedInt32Array; var statuses_sent: int
 func _init(content: ContentSet, ai: AiDriver) -> void
 func slot_of(h: HelloMsg) -> int                       # the seat a session id + secret prove, else NO_SLOT
-func issue(slot: int, keep_id: bool) -> int            # new secret, returns the session id
-func secret_of(slot: int) -> PackedByteArray
-func banned(slot: int, now_ms: int) -> bool
+func issue(slot: int, proven: PackedByteArray) -> int  # new pending secret, returns the session id; empty `proven` = start over
+func secret_of(slot: int) -> PackedByteArray           # the pending one
+func banned(s: ServerSession, slot: int, now_ms: int) -> bool
 func seize(s: ServerSession, p: ServerPeer, slot: int) -> int   # seat index; closes a live holder as `replaced`
 func joined(s: ServerSession, p: ServerPeer) -> void   # LOADED
 func gone(s: ServerSession, p: ServerPeer, now_ms: int) -> void   # once, when the peer is dropped
@@ -46,15 +46,20 @@ func send(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Array, full:
 
 ## Invariants
 
-1. RC1: a secret is 16 random bytes, rotated in every WELCOME; a used, wrong or forfeited secret is REFUSE(TOKEN_INVALID)
-   (with `ServerSession.tokens`, a HELLO may still present a fresh join token). A valid secret needs no token.
+1. RC1: a secret is 16 random bytes, rotated in every WELCOME and single-use per reconnect. At most two are valid, both
+   bound to that seat: the last confirmed one and the pending one of the latest WELCOME; LOADED (or a HELLO carrying the
+   pending one) confirms it and drops the other. A WELCOME lost with its link, any number of times, therefore leaves the
+   client's secret valid. Any other secret is REFUSE(TOKEN_INVALID) (with `ServerSession.tokens`, a HELLO may still
+   present a fresh join token). A valid secret needs no token.
 2. RC2: a valid secret, or with `tokens` a valid token of the bound user, takes the seat of a link that is still up
    (no MATCH_FULL): that link closes as `replaced`, no `remove_player`, so the possession and its epoch stay and
    POSSESS_ACK follows the join KEYFRAME. Without either, a full match stays MATCH_FULL.
 3. RC3: a lost link is DISCONNECTED_GRACE until `disconnect_tick + reconnect_grace_s`, then BOT_TAKEOVER; the player may
    still return (RECONNECTED). LEAVE(QUIT) is LEFT at once, forfeits the secret and calls `on_takeover(slot, true)`;
    LEAVE(TO_MENU) and CRASH_REPORTED keep the grace (04 NQ5).
-4. RC4: a kicked link's seat refuses its secret and its user's tokens with RATE_LIMIT for `kick_ban_ms`.
+4. RC4: a kicked link's seat refuses its secret and its user's tokens with RATE_LIMIT for `kick_ban_ms` from the kick,
+   also while the kicked link is still closing.
+   `grace_ticks` is `match_rules.reconnect_grace_s` until `MatchLifecycle.allocate` sets the MatchConfig's (M8).
 5. RC5: PLAYER_STATUS (channel 0) goes to every joined peer on change, and the whole table of human seats to a peer
    after its join KEYFRAME. flags: AUTO_ECONOMY = `adjutant_profile` economy; ADJUTANT_ON = a profile set, or the slot is
    a bot's (BOT_TAKEOVER, LEFT). Flags and elimination are polled one slot per tick.
@@ -72,4 +77,5 @@ func send(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Array, full:
 
 - The default `on_takeover` calls `AiDriver.set_adjutant(slot, adjutant_caretaker)` when the driver has an Adjutant
   runner (AI-29); the returning player gets the profile the slot ran before.
-- A WELCOME lost with its connection leaves the client with a used secret (single-use, 04 s5.7): it needs a new token.
+- A WELCOME lost on the first join leaves no secret and a burnt token nonce (NET-27, with the Architect). The Adjutant
+  caretaker's own delay stays `match_rules.reconnect_grace_s` (sim_ai).

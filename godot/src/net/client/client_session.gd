@@ -28,6 +28,8 @@ var keyframes: KeyframeCodec = KeyframeCodec.new()
 var refuse_reason: int = -1
 var end_reason: int = -1
 var events: Array[WireEvent] = []           ## decoded this tick (cleared at the start of tick())
+var command_results: Array[Vector3i] = []   ## this tick's COMMAND_RESULTs: (seq, Protocol.ResultCode, detail)
+var match_result: MatchEndInfo = null       ## MATCH_END: winner, reason, rows (null until then)
 var pilot_input: PilotInput = null          ## the latest local input (Prediction, NET-18)
 var prediction: Prediction                  ## the possessed unit's prediction (NET-18, net/predict)
 var predict_us: int = 0                     ## time of the last Prediction.update (the 03 s10.2 row's prediction share)
@@ -186,6 +188,7 @@ func _reset_world() -> void:
 func tick() -> void:
 	var t0: int = Time.get_ticks_usec()
 	events.clear()
+	command_results.clear()
 	_transport.poll()
 	var now: float = now_ms()
 	if _clock_new > _clock_tick:                # the newest only: late packets and a stalled tab's backlog never pull it back
