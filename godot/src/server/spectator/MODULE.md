@@ -80,7 +80,7 @@ governor observes: the transport under the buffer).
 ## Test entry points
 
 `godot/test/net/server/test_spectators.gd` (delay, cap, roles, rights), `test_delayed_transport.gd` (pacing) and
-`../test_spectator_load.gd` (the 04 s4.5 load on `spectator_load.gd`), on `spectator_rig.gd` and `delayed_probe.gd`; `test_first_join.gd` (A-194 for seats).
+`godot/test/net/test_spectator_load.gd` (the 04 s4.5 load on `spectator_load.gd`), on `spectator_rig.gd` and `delayed_probe.gd`; `test_first_join.gd` (A-194 for seats).
 
 ## Open items
 
