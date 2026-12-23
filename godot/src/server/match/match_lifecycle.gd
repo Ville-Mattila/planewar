@@ -48,8 +48,14 @@ func allocate(p_config: MatchConfig) -> bool:
 	v.adjutant_policy = config.adjutant_policy
 	v.ranked = config.ranked
 	v.debug_commands = config.debug_commands
+	_bind_match_id(config.match_id)
 	_enter(Protocol.SessionPhase.ALLOCATED)
 	return true
+
+
+# The one point where the match id becomes known. NET-27 (join tokens, PR #320) wires `session.tokens` here.
+func _bind_match_id(_match_id: String) -> void:
+	pass
 
 
 ## One session tick, then the phase machine.

@@ -74,6 +74,7 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 
 ## Open items
 
+- needs NET-27: `session.tokens` (JoinKeys.from_env() + the allocated match_id) is set in `MatchLifecycle._bind_match_id`.
 - needs content: `doctrine_pick_s` is in no def, so `for_mode` leaves it 0 (the allocation sends it; 04 s9.3 says 20).
 - needs NET-46: DOCTRINE_PICK / LOBBY_STATE, random doctrine for unpicked slots, Adjutant preference (`players[].adjutant`).
 - needs NET-20: bot takeover of a disconnected human. needs NET-28: allocation intake, result POST (`result`, `result_hash`),
