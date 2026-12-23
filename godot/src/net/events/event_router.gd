@@ -16,6 +16,7 @@ const SCOPES: PackedInt32Array = [
 	Scope.LOCK, Scope.LOCK, Scope.ROSTER, Scope.ALL, Scope.TEAM, Scope.TEAM_ROSTER, Scope.ROSTER, Scope.POSSESSOR,
 	Scope.TEAM, Scope.TEAM, Scope.ROSTER, Scope.ROSTER,
 ]
+const ALERT_ADJUTANT: int = 18   ## sim's `AlertKind.Kind.ADJUTANT` (frozen ordinal; `net` may not name the type)
 ## Field sources per kind, same stride and order as `EventCodec.SCHEMA`.
 const SOURCES: PackedInt32Array = [
 	Src.REF_A, Src.RAW_B, Src.OWNER_A, 0, 0, 0, 0, 0,                       # 0 SPAWN
@@ -104,6 +105,8 @@ func _fill(e: SimEvent, aud: EventAudience) -> bool:
 	var n: int = EventCodec.field_count(k)
 	for i: int in n:
 		_v[i] = _source(e, aud, SOURCES[k * EventCodec.ROW + i])
+	if k == SimEvent.Kind.ALERT and e.a == ALERT_ADJUTANT:
+		_v[1] = e.b & 0xFFFF   # the subject is a def id, not an entity (05 s8 Feed; AI-29)
 	_pos_q = Codec.quantize_pos(e.pos) if k == SimEvent.Kind.BOMB_IMPACT or k == SimEvent.Kind.ALERT else 0
 	return true
 
