@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "build_orders.schema.json",
   "title": "BuildOrderDef[] (godot/content/defs/build_orders.json)",
-  "$comment": "05 s7.3 opening books (R0 C2-14, AI-24). Grammar: `when` / `skip_if_have` are condition strings (t>=N, ore>=X, ice>=X, have:<def>>=N, power01<X, enemy_seen, affordable, presence; & and |), location tokens are resolved by BuildPlanner.resolve_site (05 s7.3). Cross-file rules the schema cannot express (no storage_silo, every build outpost preceded by an order move to the same site and carrying when: presence, defs and kinds exist) are enforced by tools/validate_content.py (check_books) and by OpeningBook.compile. `mode` / `reactive` are the campaign script keys (05 s7.10, AI-34); `doctrine` (absent for a script) and `weight` (default 1) are optional so AI-34 scripts need no new field.",
+  "$comment": "05 s7.3 opening books (R0 C2-14, AI-24). Grammar: `when` / `skip_if_have` are condition strings (t>=N, ore>=X, ice>=X, have:<def>>=N, power01<X, enemy_seen, affordable, presence; & and |), location tokens are resolved by BuildPlanner.resolve_site (05 s7.3). Cross-file rules the schema cannot express (no storage_silo, every build outpost preceded by an order move to the same site and carrying when: presence, defs and kinds exist) are enforced by tools/validate_content.py (check_books) and by OpeningBook.compile. An entry with `mode` is a campaign script (05 s7.10, AI-34): `reactive` required, `doctrine` null or absent, and only it may use `wave` (`defs`, `target`, `route`), `ping` (a pings.json name), mission tags (`tag:<name>`), `enemy_start` and the `order` fields `n` / `escort_mode` / `escort_slot` / `focus`. `doctrine` and `weight` (default 1) are optional.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -51,7 +51,11 @@
           "$ref": "#/$defs/tags"
         },
         "doctrine": {
-          "$ref": "#/$defs/id"
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z][a-z0-9_]*$"
         },
         "weight": {
           "type": "number",
@@ -94,7 +98,9 @@
             "produce",
             "set_replenish",
             "order",
-            "raid"
+            "raid",
+            "wave",
+            "ping"
           ]
         },
         "def": {
@@ -129,6 +135,34 @@
         },
         "then_order": {
           "$ref": "#/$defs/id"
+        },
+        "defs": {
+          "type": "object"
+        },
+        "route": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/token"
+          }
+        },
+        "ping": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        },
+        "focus": {
+          "$ref": "#/$defs/token"
+        },
+        "escort_mode": {
+          "enum": [
+            "form",
+            "focus",
+            "break"
+          ]
+        },
+        "escort_slot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
         },
         "when": {
           "$ref": "#/$defs/condition"

@@ -106,7 +106,7 @@ func _init(content: ContentDB, rules: MatchRules, rng: Rng) -> void
 func add_bot(slot: int, profile_id: StringName) -> void          # Commander bot or Adjutant profile (bot_profiles.json id)
 func remove_bot(slot: int) -> void
 func set_adjutant(slot: int, profile_id: StringName, enabled: bool, toggles: int) -> void   # from SET_ADJUTANT (s8)
-func set_script(slot: int, script_id: StringName) -> void       # campaign bot script (s7.10)
+func set_bot_script(slot: int, script_id: StringName) -> bool       # campaign bot script (s7.10)
 func set_offline_profile(lite: bool) -> void                     # offline web/mobile: think 15 ticks, 3.5 ms budget (s10)
 func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void
 func serialize() -> PackedByteArray                               # appended to SimWorld.serialize() (03 invariant S4, ADR-10)
@@ -936,9 +936,9 @@ No tier sees through fog of war, gets resource bonuses, or reads enemy productio
 02 missions name a bot per slot as `{ "slot", "difficulty", "doctrine", "script" }` (02 s16.3, e.g. `"script": "m05_marrow_dusk"`). `ScriptedDirector` (`sim_ai/commander/scripted_director.gd`) runs that script id as an additional command source for the slot's `CommanderBot`:
 
 - A script is an entry in `build_orders.json` keyed by the script id, with `"doctrine": null`, `"mode": "replace" | "prepend"` and `"reactive": true | false`. `replace` skips the doctrine opening book; `prepend` runs the script first, then the book. `reactive: false` keeps the reactive managers (s7.5-7.7) off for the whole mission, so scripted waves are exact.
-- Steps use the opening-book grammar of s7.3 plus `wave` (`defs: {class: n}`, `target` location or entity tag, `route` optional, `when`), `order` with mission entity tags (`"to": "tag:relay_east"`) and `ping`. Mission tags resolve through the mission's placed entities; an unknown tag is a content error caught by `validate_content.py`.
+- Steps use the opening-book grammar of s7.3 plus `wave` (`defs: {class: n}`, `target` location or entity tag, `route` optional, `when`), `order` with mission entity tags (`"to": "tag:relay_east"`) and `ping`. Mission tags resolve through the mission's placed entities; an unknown tag is a content error caught by `validate_content.py`. A `route` is flown one leg at a time (a MOVE per point, then the ATTACK); a leg no member reaches in time is skipped with a warning, the limit following its length, measured from the farthest member when the leg is ordered (`opening_book.leg_slack_s`, `leg_factor`, cap `leg_timeout_s`).
 - Script commands go through the same `CommandGovernor` and difficulty rate cap as the bot, so a scripted Hard bot is still a Hard bot. Scripts may issue ESCORT with SL-2 fields; they never possess.
-- `AiDriver.set_script(slot, script_id)` is called during session bootstrap from the `MissionDef` (`ServerSession.add_bot` then `set_script`; offline bootstrap in `app/match_controller.gd`, UX-39); `MissionRuntime` (campaign, `CommandSinkBase`) stays the owner of objectives and triggers and never drives bots directly.
+- `AiDriver.set_bot_script(slot, script_id)` is called during session bootstrap from the `MissionDef` (`ServerSession.add_bot` then `set_bot_script`; offline bootstrap in `app/match_controller.gd`, UX-39); `MissionRuntime` (campaign, `CommandSinkBase`) stays the owner of objectives and triggers and never drives bots directly.
 
 ---
 
@@ -1199,7 +1199,7 @@ All former assumptions are settled by R0; this table records what 05 consumes an
 | AI-31 | AI soak metrics added to 02 GD-24 `BalanceProbe` output + tier ladder / auto-economy report | test/soak | Sonnet | AI-27, AI-28, AI-29, GD-24 | nightly job emits every s11.3 metric (incl. landing q and the auto-economy row) into `results.jsonl`; thresholds enforced |
 | AI-32 | AI debug overlay data (`debug_state`, mode tags) and `sim_ai/MODULE.md` | sim_ai | Haiku | AI-04, AI-22 | MODULE.md lists public API of s1.3/s4.3/s7.2; tags documented |
 | AI-33 | Save/load of AI state (SC-47) | sim_ai | Sonnet | AI-04, AI-22, TA-21 | SC-47 passes |
-| AI-34 | `ScriptedDirector` (s7.10): script entries in `build_orders.json`, `wave`/tag/`ping` steps, `AiDriver.set_script` | sim_ai | Sonnet | AI-23, GD-29 | SC-50 passes; every `script` id referenced by an 02 mission resolves (validator) |
+| AI-34 | `ScriptedDirector` (s7.10): script entries in `build_orders.json`, `wave`/tag/`ping` steps, `AiDriver.set_bot_script` | sim_ai | Sonnet | AI-23, GD-29 | SC-50 passes; every `script` id referenced by an 02 mission resolves (validator) |
 | AI-35 | Supply Canister divert and opportunist pickup (s6.10; SL-5, v1 stretch, after the C1-13 scope gate) | sim_ai | Sonnet | AI-13, FEAT-21 | SC-52 passes; >= 95 % pickups in 40 seeds against a straight-flying AUTO Dart |
 | AI-36 | Offline Lite profile: `set_offline_profile`, think 15, 3.5 ms budget wiring, Lite soak variant | sim_ai + test | Sonnet | AI-30 | 1v1 and 2v2 Normal bots at Lite caps complete 25-minute offline matches; AI p95 <= 3.5 ms; numbers handed to the S-WEB-2 report |
 

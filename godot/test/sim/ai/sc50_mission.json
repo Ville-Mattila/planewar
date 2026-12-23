@@ -1,0 +1,11 @@
+{
+  "_doc": "SC-50 (05 s11.2) mission stub: tiny_test, a scripted Normal bot on slot 1 (mode replace, reactive false), one wave at 1:00 on the tag relay_east.",
+  "id": "sc50_scripted_wave",
+  "map": "tiny_test",
+  "player_slot": 0,
+  "teams": [[0], [1]],
+  "rules": {"start_kit": [{"def": "relay_pylon", "tag": "relay_east"}]},
+  "bots": [{"slot": 1, "difficulty": "normal", "doctrine": "vanguard", "script": "sc50_wave"}],
+  "objectives": [{"id": "o1", "kind": "SURVIVE_UNTIL", "params": {"s": 120}}],
+  "fail": [{"kind": "CORE_LOST"}]
+}
