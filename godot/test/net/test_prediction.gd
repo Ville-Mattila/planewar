@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## NET-18 prediction_test (04 s5.2-s5.3, 01 s8.3 S-NET-1 row): a possessed Dart at ~110 m/s flown through full-stick
 ## turns by a client over LocalTransport with a FaultModel; reconciliation error p95 < 1 m and no hard snap, at the
-## TARGET preset and at a clean 150 ms RTT; the towing Hauler (R0 A-178); stale-epoch inputs die at the server.
+## TARGET preset, at a clean 150 ms RTT and at 150 ms RTT with 3 % loss (04 s5.3); the towing Hauler (R0 A-178); stale-epoch inputs die at the server.
 
 const FLY_TICKS: int = 600
 const SalvageKit: GDScript = preload("res://test/unit/sim/salvage/salvage_test_kit.gd")
@@ -44,6 +44,19 @@ func _report(name: String, r: PredictionRig) -> float:
 func test_dart_full_stick_at_150ms_rtt_p95_under_1m_no_hard_snap() -> void:
 	var r: PredictionRig = _run(_rtt150())
 	assert_float(_report("rtt150", r)).is_less(1.0)
+	var p: Prediction = r.cs.prediction
+	assert_int(p.stats.reconciles).is_greater(FLY_TICKS / 2)
+	assert_int(p.stats.hard_snaps).is_equal(0)
+	assert_float(PredictionRig.pct(p.stats.errors, 0.95)).is_less(1.0)
+
+
+## The 04 s5.3 pass criterion of S-NET-1: 150 ms RTT with 3 % loss (each direction, unreliable channels).
+func test_dart_full_stick_at_150ms_rtt_with_3_percent_loss_p95_under_1m_no_hard_snap() -> void:
+	var m: FaultModel = _rtt150()
+	m.loss = 0.03
+	m.seed_value = 11
+	var r: PredictionRig = _run(m)
+	assert_float(_report("rtt150_loss3", r)).is_less(1.0)
 	var p: Prediction = r.cs.prediction
 	assert_int(p.stats.reconciles).is_greater(FLY_TICKS / 2)
 	assert_int(p.stats.hard_snaps).is_equal(0)

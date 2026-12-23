@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## NET-18 perf note (R0 B.22 A-115): the prediction share of the 03 s10.2 row "ClientSession.tick (decode + NetSimView +
 ## prediction) 1.0 ms per 30 Hz tick" PC (R0 C1-23). Prediction.update per tick (ClientSession.predict_us) for a
-## possessed Dart at the TARGET preset (100 ms one way: ~6 predicted ticks ahead, every correction replays them) through
+## possessed Dart at the TARGET preset (100 ms RTT; every correction replays the ticks predicted past the snapshot) through
 ## full-stick turns, and for an auto-docking Dart (Assist.auto_dock in every predicted and replayed tick). The decode +
 ## NetSimView share is test_client_session_perf on the canonical scene; the PR sums the two p95s. Timing is report-only
 ## off the pinned runner (PerfGate, A-97); the work counters are hard.

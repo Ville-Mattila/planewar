@@ -2,7 +2,8 @@ extends GdUnitTestSuite
 ## NET-06 malformed-input rejection: SnapshotDecoder.decode never errors and changes nothing unless it returns
 ## OK. Every truncation, a trailing byte, header faults, bad masks, gap/index faults, an invalid cell, an
 ## empty section, missing baselines, stale ticks, the A-36 packet-index rules (NET-48: HAS_PILOT off index 0,
-## an index above the tick's LAST, CONTINUED on index 3; a repeated index is STALE; complete-tick ack), and
+## an index above the tick's LAST, CONTINUED on index 3; a repeated index is STALE, before its records are read, R0
+## A-192; complete-tick ack), and
 ## 20,000 random mutations of a real A+B+C+pilot packet (the full 100,000-per-id harness is NET-23).
 
 var _rig: SnapRig
@@ -215,6 +216,38 @@ func test_packet_index_rules() -> void:
 	assert_int(_dec.store.complete_tick).is_equal(31)
 	assert_int(_dec.pilot_tick).is_equal(31)
 	assert_int(_dec.current().present[3] + _dec.current().present[6]).is_equal(2)
+
+
+## R0 A-192 (a): the receipt check runs before the records are parsed and before the baseline lookup.
+func test_a_duplicate_after_the_roster_remove_of_an_index_it_names_is_stale() -> void:
+	assert_int(_dec.decode(_pkt)).is_equal(SnapshotDecoder.Status.OK)
+	var gone: int = SnapRig.first_index(_pkt)
+	var out: Array[PackedByteArray] = []
+	var _n: int = RosterCodec.encode_remove(PackedInt32Array([gone]), PackedInt32Array([0]), out)
+	var removed: PackedInt32Array = PackedInt32Array()
+	assert_int(RosterCodec.decode_remove(out[0], _dec.roster, removed)).is_equal(1)
+	_expect(_pkt, SnapshotDecoder.Status.STALE)
+	var other_base: PackedByteArray = _pkt.duplicate()
+	other_base.encode_u32(5, 1)
+	_expect(other_base, SnapshotDecoder.Status.STALE)
+	assert_int(_dec.malformed).is_equal(0)
+
+
+## A packet that returned MISSING_ROSTER was never marked as received: both held copies replay, the first as OK.
+func test_a_held_packet_still_replays_after_its_meta() -> void:
+	var named: PackedInt32Array = PackedInt32Array([SnapRig.first_index(_pkt)])
+	var entry: Array[PackedByteArray] = []
+	var _m: int = RosterCodec.encode_meta(_rig.roster, named, entry)
+	var out: Array[PackedByteArray] = []
+	var _n: int = RosterCodec.encode_remove(named, PackedInt32Array([0]), out)
+	var slots: PackedInt32Array = PackedInt32Array()
+	assert_int(RosterCodec.decode_remove(out[0], _dec.roster, slots)).is_equal(1)
+	_expect(_pkt, SnapshotDecoder.Status.MISSING_ROSTER)
+	_expect(_pkt, SnapshotDecoder.Status.MISSING_ROSTER)
+	assert_int(RosterCodec.decode_meta(entry[0], _dec.roster, slots)).is_equal(1)
+	assert_int(_dec.decode(_pkt)).is_equal(SnapshotDecoder.Status.OK)
+	_expect(_pkt, SnapshotDecoder.Status.STALE)
+	assert_int(_dec.store.complete_tick).is_equal(30)
 
 
 func test_index_above_seen_continued_is_malformed_and_lost_middle_never_completes() -> void:

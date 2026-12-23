@@ -129,18 +129,20 @@ func test_three_clients_under_target_track_the_server_within_1_m_and_ack_complet
 
 func test_clock_converges_within_2_s_under_target() -> void:
 	_history = {}
-	var rig: NetViewRig = NetViewRig.new(_world(), WorldTestKit.content(), FaultModel.preset(FaultModel.Preset.TARGET, 3))
+	var model: FaultModel = FaultModel.preset(FaultModel.Preset.TARGET, 3)
+	var rig: NetViewRig = NetViewRig.new(_world(), WorldTestKit.content(), model)
 	var cs: ClientSession = rig.add_client(0, 0)
 	_join(rig)
 	var first: int = -1
 	var worst_after: float = 0.0
+	# the estimate reads the server tick minus the one-way latency, seen at the 30 Hz poll (TARGET 50 ms: 2 ticks)
+	var behind: float = ceilf(model.latency_ms / FaultModel.tick_to_ms(1))
 	for t: int in 240:
 		_step(rig)
 		if first < 0 and cs.decoder.store.newest_tick > 0:
 			first = t
 		if first >= 0 and t >= first + 60:
-			# the estimate reads the server tick minus the one-way latency (TARGET 100 ms = 3 ticks)
-			worst_after = maxf(worst_after, absf(cs.clock.clock - (float(rig.world.tick()) - 3.0)))
+			worst_after = maxf(worst_after, absf(cs.clock.clock - (float(rig.world.tick()) - behind)))
 	print("PERF_REPORT name=test_client_session.clock worst_tick_err=%.3f resyncs=%d" % [worst_after, cs.clock.resyncs])
 	assert_int(first).is_greater_equal(0)
 	assert_float(worst_after).is_less(1.0)

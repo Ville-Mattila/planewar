@@ -14,7 +14,7 @@ func _good_report() -> DualListenerRig.Report:
 		var _b: bool = r.kinds.push_back("enet" if k < DualListenerRig.ENET_CLIENTS else "ws")
 	r.max_unreliable = Protocol.MAX_UNRELIABLE_BYTES
 	r.snapshot_ratio_min = 0.97
-	r.enet_rtt_min_ms = 200
+	r.enet_rtt_min_ms = 100
 	return r
 
 
@@ -43,7 +43,7 @@ func test_4_enet_and_4_ws_clients_play_the_400_entity_scene_inside_the_byte_cap(
 
 
 func test_a_good_report_passes() -> void:
-	assert_array(Array(DualListenerRig.failures(_good_report(), 100.0))).is_empty()
+	assert_array(Array(DualListenerRig.failures(_good_report(), 50.0))).is_empty()
 
 
 func test_each_rule_fails_on_its_own_violation() -> void:
@@ -63,11 +63,11 @@ func test_each_rule_fails_on_its_own_violation() -> void:
 	r.malformed = 1
 	_assert_one(r, "1 MALFORMED")
 	r = _good_report()
-	r.snapshot_ratio_min = 0.2
-	_assert_one(r, "decoded snapshots on 0.20")
+	r.snapshot_ratio_min = 0.89
+	_assert_one(r, "decoded snapshots on 0.89 of ticks < 0.90")
 	r = _good_report()
 	r.enet_rtt_min_ms = 2
-	_assert_one(r, "not applied", 100.0)
+	_assert_one(r, "not applied", 50.0)
 
 
 func _assert_one(r: DualListenerRig.Report, needle: String, latency_ms: float = 0.0) -> void:
@@ -76,16 +76,21 @@ func _assert_one(r: DualListenerRig.Report, needle: String, latency_ms: float = 
 	assert_str(out[0]).contains(needle)
 
 
-func test_a_decode_ratio_under_target_is_a_named_gap_and_not_a_failure() -> void:
+func test_a_decode_ratio_at_target_passes() -> void:
 	var r: DualListenerRig.Report = _good_report()
-	assert_array(Array(DualListenerRig.gaps(r))).is_empty()
 	r.snapshot_ratio_min = DualListenerRig.SNAPSHOT_RATIO_TARGET
-	assert_array(Array(DualListenerRig.gaps(r))).is_empty()
-	r.snapshot_ratio_min = 0.5
-	var out: PackedStringArray = DualListenerRig.gaps(r)
-	assert_int(out.size()).is_equal(1)
-	assert_str(out[0]).is_equal("snapshot_ratio=0.50 target=0.90 (channel-2 sequencing; R0 A-192, fixed in NET-45 step 0)")
 	assert_array(Array(DualListenerRig.failures(r))).is_empty()
+
+
+## The ratio counts ticks, not packets: a split tick once, a skipped (lost or overtaken) tick never.
+func test_ticks_decoded_counts_distinct_ticks() -> void:
+	var s: BaselineStore = BaselineStore.new(0)
+	for t: int in [5, 6, 9]:
+		var _f: BaselineFrame = s.begin(t, 0)
+		s.newest_tick = t
+	assert_int(DualListenerRig.ticks_decoded(s, 0)).is_equal(3)
+	assert_int(DualListenerRig.ticks_decoded(s, 5)).is_equal(2)
+	assert_int(DualListenerRig.ticks_decoded(s, 9)).is_equal(0)
 
 
 func test_the_history_row_carries_the_ratio_per_transport_and_the_target() -> void:
@@ -104,4 +109,4 @@ func test_preset_names_cover_the_fault_model_presets() -> void:
 		assert_int(NetPresets.index_of(n)).is_equal(int(FaultModel.Preset[n]))
 	assert_int(NetPresets.index_of("WIFI")).is_equal(-1)
 	assert_object(NetPresets.model("WIFI")).is_null()
-	assert_float(NetPresets.model("TARGET").latency_ms).is_equal(100.0)
+	assert_float(NetPresets.model("TARGET").latency_ms).is_equal(50.0)

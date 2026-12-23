@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## NET-10 events_reliable_order_test: EVENTS packets sent on CH_EVENTS (reliable, ordered) over a LocalTransport
-## with the BAD preset (250 ms +-40, 5 % loss, 2 % reorder, 0.5 % dup) arrive complete, in send order and exactly
+## with the BAD preset (250 ms RTT, +-40, 5 % loss, 2 % reorder, 0.5 % dup) arrive complete, in send order and exactly
 ## once; PROJECTILE_BATCH on channel 2 sent twice survives the same link with no double spawn.
 
 const TICKS: int = 600
