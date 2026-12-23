@@ -75,12 +75,28 @@ PROJECTILE_BATCH: 04 s2.3 row; direction is yaw / pitch i8 in 0.5 degree steps a
 `a`, `b` EntityIds (or small ints where the 04 payload is a player / def / order kind), `value` damage, ore, ratio
 (0-1), progress or severity, `team` the scope team (-1 = all), `extra` bytes. Per kind: SPAWN a, b = def (owner from the
 roster); DEATH a, b = killer, extra[0] = cause; HIT a = target, b = attacker, value = damage, extra[0] = part,
-extra[1] = seed; BOMB_IMPACT a = owner, b = projectile def, pos; ALERT a = `AlertKind`, b = subject (an entity; for ADJUTANT a def id, sent raw: AI-29), pos, value = severity;
+extra[1] = seed; BOMB_IMPACT a = owner, b = projectile def, pos; ALERT a = `AlertKind`, b = subject (table below), pos, value = severity;
 STRUCTURE_LOST a, b = killer, extra[0..1] = def u16 LE; BUILD_STARTED extra[0] = player; ORDER_FAILED / SERVICED /
 DEATH / RELEASED extra[0] = reason, what; HANDOVER b = the new pilot, extra[0] = the old one (sim/control CM4);
 LANDING a, b = pad, extra = grade, q, flags, v_vert, v_horiz;
 LOW_POWER value = ratio, team; CORE_EXPOSURE team = -1 for all; CAP_REACHED a = player, b = cap, team = -1 (to that player);
 LOCK_* a = shooter, b = target, team = shooter's team; TETHERED / UNTETHERED a = wreck, b = ship, team -1 (roster scope on the wreck; NET-63); CAPTURE_PROGRESS b = team, value = progress; others as the table.
+
+ALERT subject `b` per `AlertKind`. Raw kinds (`EventRouter.ALERT_RAW_SUBJECT`, sent as is) name no entity; every other kind
+is an entity reference and masked like any other. A new kind must be classified (test_event_router.gd).
+
+| AlertKind | Subject |
+|---|---|
+| ADJUTANT (raw) | def id queued, built or ordered / guarded |
+| LOW_POWER (raw) | team |
+| STORAGE_FULL (raw) | pool bit: 1 Ore, 2 Ice |
+| BUILD_DONE | the finished structure |
+| SPEND_LOCKED, WAITING_FOR_ORE, WAITING_FOR_ICE | the waiting site, factory or ship |
+| PRODUCTION_BLOCKED_CAP | the blocked factory |
+| PENDING_ORDER, LINK_WEAK, HANDOVER_REQUEST | the possessed unit |
+| CORE_SHIELD_DOWN | the Core |
+| RELAY_CONTESTED, RELAY_CAPTURED | the relay |
+| all others | not emitted yet; treated as an entity until the emitter is classified |
 
 ## Invariants
 
