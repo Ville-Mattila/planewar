@@ -2,8 +2,8 @@ class_name ServerRig extends RefCounted
 ## Test helper (NET-15): a real ServerSession over one LocalTransport listener with N ClientSessions in one process,
 ## sharing a LocalClock (nothing sleeps). `step` = one server tick then one client tick each (LOADED once a client is
 ## LOADING). Every message a client receives on channel 3 is logged as `id | flags << 8` (TEAM_DETAIL flags, KEYFRAME
-## scope) so tests can assert the 04 s2.2 / R0 B.19 A-101 order; `send_input` drives a client's INPUT with the server's
-## possession epoch (POSSESS_ACK, which would carry it, is NET-19's).
+## scope) so tests can assert the 04 s2.2 / R0 B.19 A-101 order; `send_input` drives a client's INPUT: through its
+## Prediction once a POSSESS_ACK made it fly, else (ground units, towers) raw with the server's possession epoch.
 
 var world: SimWorld
 var content: ContentSet
@@ -19,6 +19,7 @@ var ch3_tick: Array[PackedInt32Array] = []  ## per client: rig tick of each ch3 
 var meta_count: Array[PackedInt32Array] = []       ## per client, per roster index: ENTITY_META entries received
 var possessed_count: Array[PackedInt32Array] = []  ## per client, per roster index: POSSESSED events received
 var load_at: PackedInt32Array = PackedInt32Array()   ## per client: rig step from which LOADING clients send LOADED
+var frozen: PackedByteArray = PackedByteArray()      ## per client: 1 = not ticked (a background tab: link up, no traffic)
 var _scratch_roster: Roster = Roster.new()
 var _scratch_slots: PackedInt32Array = PackedInt32Array()
 var _scratch_events: Array[WireEvent] = []
@@ -50,6 +51,7 @@ func add_client(slot: int, team: int, seat: bool = true, hash_bytes: PackedByteA
 	endpoints.append(ep)
 	var _s: bool = slots.push_back(slot)
 	var _l: bool = load_at.push_back(0)
+	var _f: bool = frozen.push_back(0)
 	senders.append(InputSender.new())
 	ch3.append(PackedInt32Array())
 	ch3_tick.append(PackedInt32Array())
@@ -91,13 +93,19 @@ func step(n: int = 1) -> void:
 		steps += 1
 		for k: int in clients.size():
 			var cs: ClientSession = clients[k]
+			if frozen[k] != 0:
+				continue
 			cs.tick()
 			if cs.state == ClientSession.State.LOADING and steps >= load_at[k]:
 				cs.mark_loaded(cs.welcome.map_hash)
 
 
-## Client k's INPUT for the tick the next server step simulates (`world.tick() + 1`), with the server's current epoch.
+## Client k's pilot input: handed to its Prediction while that flies the unit (INPUT leaves with its next tick), else an
+## INPUT for the tick the next server step simulates (`world.tick() + 1`) with the server's current epoch.
 func send_input(k: int, input: PilotInput) -> void:
+	if clients[k].prediction.flying():
+		clients[k].set_pilot_input(input)
+		return
 	var snd: InputSender = senders[k]
 	var e: int = session.epoch_of(slots[k])
 	if snd.epoch != e:
