@@ -131,6 +131,18 @@ func test_save_file_round_trip_and_refusals() -> void:
 	assert_bool(other.load_bytes(good, _content()).ok).is_false()
 
 
+# AI-33b: SimSerialize 21 (the AI hook's squad layout). A FORMAT 20 save would load with its units unregistered, so it is refused.
+func test_load_refuses_a_format_20_save_with_a_message() -> void:
+	var s: MatchSave = MatchSave.unpack(_mc.save_bytes())
+	var old: PackedByteArray = s.world_bytes.duplicate()
+	old.encode_u32(4, 20)
+	assert_int(SimSerialize.check(old)).is_equal(SimSerialize.Status.OLD_FORMAT)
+	var other: MatchController = auto_free(MatchController.new()) as MatchController
+	var res: Result = other.load_bytes(MatchSave.pack(s.setup, s.tick, old), _content())
+	assert_bool(res.ok).is_false()
+	assert_str(res.message).contains("world bytes refused: status %d" % SimSerialize.Status.OLD_FORMAT)
+
+
 func test_match_save_container_round_trip() -> void:
 	var packed: PackedByteArray = MatchSave.pack(_setup(), 7, PackedByteArray([9, 8, 7]))
 	var s: MatchSave = MatchSave.unpack(packed)
