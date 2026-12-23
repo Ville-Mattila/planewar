@@ -1,14 +1,17 @@
 extends GdUnitTestSuite
 ## NET-22: MatchConfig parsing and validation (04 s9.3), bot difficulty against the bot_profiles.json tier ids (A-181).
 
+const USER_A: String = "aaaaaaaa-1111-4222-8333-444444444444"
+const USER_B: String = "bbbbbbbb-1111-4222-8333-444444444444"
+
 
 static func _dict() -> Dictionary:
 	return {"match_id": "3f2b8c1e-9a4d-4e6f-8b21-5c7d9e0a1b2c", "mode": "pvp_1v1", "map_id": "cradle", "team_count": 2.0, "slots": [0.0, 2.0],
 			"caps_profile": "standard", "core_exposure_s": 1200.0, "hard_end_s": 1800.0, "join_window_s": 60.0,
 			"load_timeout_s": 60.0, "countdown_s": 5.0, "reconnect_grace_s": 120.0, "doctrine_pick_s": 20.0,
 			"adjutant_policy": "economy", "bot_tier": "brutal", "vs_bot": true, "rating_weight": 0.5,
-			"players": [{"slot": 0.0, "team": 0.0, "doctrine": 255.0, "display_name": "a"},
-					{"slot": 2.0, "team": 1.0, "role": "spectator"}]}
+			"players": [{"user_id": USER_A, "slot": 0.0, "team": 0.0, "doctrine": 255.0, "display_name": "a"},
+					{"user_id": USER_B, "slot": 2.0, "team": 1.0, "role": "spectator"}]}
 
 
 func test_from_dict_reads_every_field_and_skips_spectators() -> void:
@@ -30,11 +33,38 @@ func test_from_dict_reads_every_field_and_skips_spectators() -> void:
 	assert_float(MatchConfig.from_dict(none, WorldTestKit.content()).hard_end_s).is_equal(-1.0)
 
 
+func test_every_player_needs_a_uuid_user_id_of_their_own() -> void:
+	var content: ContentSet = WorldTestKit.content()
+	var seated: MatchConfig = MatchConfig.from_dict(_dict(), content)
+	assert_array(Array(seated.player_user_id)).contains_exactly([USER_A])
+	var two: Array = [{"user_id": USER_A, "slot": 0, "team": 0}, {"user_id": USER_B, "slot": 2, "team": 1}]
+	for bad: Variant in [null, "", "u", 5, USER_A, USER_A.to_upper()]:   # null = the key is absent
+		var d: Dictionary = _dict()
+		var players: Array = two.duplicate(true)
+		if bad == null:
+			var p: Dictionary = players[1]
+			var _e: bool = p.erase("user_id")
+		else:
+			players[1]["user_id"] = bad
+		d["players"] = players
+		assert_bool(MatchConfig.from_dict(d, content).ok()).override_failure_message(str(bad)).is_false()
+	var spectator: Dictionary = _dict()
+	spectator["players"] = [{"user_id": USER_A, "slot": 0, "team": 0}, {"user_id": USER_A, "slot": 2, "team": 1, "role": "spectator"}]
+	assert_bool(MatchConfig.from_dict(spectator, content).ok()).is_false()
+	var built: MatchConfig = MatchConfig.for_mode(&"pvp_1v1", "cradle", 2, content)   # code-built configs too
+	built.add_player(0, 0)
+	assert_array(Array(built.validate(content))).contains(["player user_id is not a unique UUID"])
+	built.player_user_id[0] = USER_A
+	assert_array(Array(built.validate(content))).is_empty()
+	built.add_player(2, 1, 255, "b", USER_A.to_upper())
+	assert_array(Array(built.validate(content))).contains(["player user_id is not a unique UUID"])
+
+
 func test_bad_values_are_named_in_errors() -> void:
 	var cases: Array[Array] = [["bot_tier", "insane"], ["bot_tier", "adjutant_economy"], ["mode", "nope"],
 			["map_id", "moon"], ["caps_profile", "huge"], ["slots", [0, 0]], ["team_count", 9],
-			["adjutant_policy", "full"], ["players", [{"slot": 4, "team": 0}]], ["players", [{"slot": 0, "team": 2}]],
-			["players", [{"slot": 0, "team": 0, "doctrine": 99}]]]
+			["adjutant_policy", "full"], ["players", [{"user_id": USER_A, "slot": 4, "team": 0}]], ["players", [{"user_id": USER_A, "slot": 0, "team": 2}]],
+			["players", [{"user_id": USER_A, "slot": 0, "team": 0, "doctrine": 99}]]]
 	for case: Array in cases:
 		var d: Dictionary = _dict()
 		d[case[0]] = case[1]
