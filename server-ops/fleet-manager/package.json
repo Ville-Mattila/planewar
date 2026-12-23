@@ -1,0 +1,9 @@
+{
+  "name": "planewar-fleet-manager",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/join_token.test.ts"
+  }
+}

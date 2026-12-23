@@ -25,6 +25,7 @@ var feed: ServerFeed
 var phase: int = Protocol.SessionPhase.PLAYING  ## MatchLifecycle drives it (NET-22); the world steps only while PLAYING
 var limits: LinkLimits
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
+var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
 var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
 var map_id: String = "tiny_test"
 var map_hash: PackedByteArray = PackedByteArray()
@@ -239,6 +240,15 @@ func claim_seat(p: ServerPeer) -> int:
 			seat_key[i] = p.key
 			return i
 	return NO_SEAT
+
+
+## Seats the peer at the player slot its JoinToken names; NO_SEAT when that is no free human seat.
+func claim_slot(p: ServerPeer, slot: int) -> int:
+	var i: int = seat_slot.find(slot)
+	if i < 0 or seat_key[i] != 0:
+		return NO_SEAT
+	seat_key[i] = p.key
+	return i
 
 
 func _release_seat(p: ServerPeer) -> void:

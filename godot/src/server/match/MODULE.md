@@ -32,7 +32,7 @@ class_name MatchLifecycle extends RefCounted        # server/match/match_lifecyc
 var session: ServerSession; var config: MatchConfig; var phase: int; var end_reason: int   # Protocol.SessionPhase / MatchEndReason (-1 none)
 var result: MatchResult; var result_hash: PackedByteArray; var match_end: PackedByteArray   # set on ENDED / ABORTED
 func _init(p_session: ServerSession, content: ContentSet) -> void   # POOLED
-func allocate(p_config: MatchConfig) -> bool         # POOLED -> ALLOCATED: seats, hashes, validator settings
+func allocate(p_config: MatchConfig) -> bool         # POOLED -> ALLOCATED: seats, hashes, validator settings, session.tokens
 func tick() -> void                                  # session.tick(), then the phase machine
 func connected_humans() -> int
 func abort(reason: int = Protocol.MatchEndReason.ABANDONED) -> void   # -> ABORTED
@@ -66,6 +66,8 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
    score_pilot u32, score_commander u32), little-endian. MATCH_END layout: `match_end_msg.gd`; medals are cut to fit 640 B.
 8. M8: every timer and limit is the config's (`load_timeout_s` also sets the links' LOADED timeout); `for_mode` takes them
    from modes.json / match_rules.json. `validator().adjutant_policy` / `ranked` / `debug_commands` are the config's.
+9. M9: a config with a `match_id` (a UUID, else `allocate` refuses) sets `session.tokens` from `JoinKeys.from_env()`, that id
+   and the content hash (NET-27); without one the session keeps `tokens` null, which `ServerMain.start` refuses (S10).
 
 ## Test entry points
 
@@ -74,7 +76,6 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 
 ## Open items
 
-- needs NET-27: `session.tokens` (JoinKeys.from_env() + the allocated match_id) is set in `MatchLifecycle._bind_match_id`.
 - needs content: `doctrine_pick_s` is in no def, so `for_mode` leaves it 0 (the allocation sends it; 04 s9.3 says 20).
 - needs NET-46: DOCTRINE_PICK / LOBBY_STATE, random doctrine for unpicked slots, Adjutant preference (`players[].adjutant`).
 - needs NET-20: bot takeover of a disconnected human. needs NET-28: allocation intake, result POST (`result`, `result_hash`),

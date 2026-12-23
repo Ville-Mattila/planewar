@@ -19,6 +19,7 @@ class Run:
 	var rig: ServerRig
 	var life: MatchLifecycle
 	var phases: PackedInt32Array = PackedInt32Array()
+	var nonces: int = 0
 
 	func _init(cfg: MatchConfig) -> void:
 		config = cfg
@@ -26,7 +27,24 @@ class Run:
 		life = MatchLifecycle.new(rig.session, content)
 
 	func join(slot: int) -> ClientSession:
-		return rig.add_client(slot, config.team_of(slot), false, content.content_hash)
+		return rig.add_client(slot, config.team_of(slot), false, content.content_hash, token(slot, config.match_id))
+
+	# A signed JoinToken (TEST KEYS ONLY) for `slot` of match `match_id`, fresh nonce each time.
+	func token(slot: int, match_id: String) -> PackedByteArray:
+		var t: JoinToken = JoinToken.new()
+		t.role = Protocol.Role.PLAYER
+		t.slot = slot
+		t.team = config.team_of(slot)
+		t.content_hash16 = content.content_hash.slice(0, JoinToken.HASH16_BYTES)
+		t.issued_at = rig.session.tokens.now_s()
+		t.expires_at = t.issued_at + JoinToken.LIFETIME_S
+		t.match_id = JoinToken.uuid_bytes(match_id)
+		t.user_id = JoinToken.uuid_bytes(match_id)
+		t.user_id[0] = slot
+		nonces += 1
+		var _r: int = t.nonce.resize(JoinToken.FIELD_BYTES)
+		t.nonce.fill(nonces)
+		return t.encode(JoinTokenKit.key(JoinTokenKit.doc(), "current"))
 
 	func step(n: int = 1) -> void:
 		for _i: int in n:
@@ -49,9 +67,18 @@ class Run:
 		return life.phase == phase
 
 
+func before_test() -> void:
+	var keys: Dictionary = JoinTokenKit.doc()["keys"]
+	OS.set_environment(JoinKeys.ENV_CURRENT, str(keys["current"]))
+
+
+func after_test() -> void:
+	OS.unset_environment(JoinKeys.ENV_CURRENT)
+
+
 static func _config(humans: PackedInt32Array, hard_end_s: float = 3.0) -> MatchConfig:
 	var c: MatchConfig = MatchConfig.for_mode(&"pvp_1v1", "tiny_test", 2, WorldTestKit.content())
-	c.match_id = "m-1"
+	c.match_id = str(JoinTokenKit.doc()["match_id"])
 	c.bot_tier = &"hard"
 	c.join_window_s = 2.0
 	c.load_timeout_s = 3.0
@@ -161,6 +188,28 @@ func test_a_human_who_leaves_in_the_lobby_still_lets_the_match_be_abandoned() ->
 	assert_bool(run.until(Protocol.SessionPhase.ABORTED, 250)).is_true()
 	assert_array(Array(run.ai.forwarded)).contains_exactly(["0:hard", "2:hard"])
 	assert_int(run.life.end_reason).is_equal(Protocol.MatchEndReason.ABANDONED)
+
+
+func test_allocate_builds_the_join_token_verifier_from_the_env_keys_and_the_match_id() -> void:
+	var run: Run = Run.new(_config(PackedInt32Array([0, 2])))
+	var _ok: bool = run.life.allocate(run.config)
+	assert_str(ServerMain.refusal(run.rig.session)).is_empty()
+	assert_array(Array(run.rig.session.tokens.match_id)).is_equal(Array(JoinToken.uuid_bytes(run.config.match_id)))
+	assert_array(Array(run.rig.session.tokens.content_hash)).is_equal(Array(run.content.content_hash))
+	var good: ClientSession = run.join(2)                            # the token's slot, not the first free seat
+	var foreign: ClientSession = run.rig.add_client(0, 0, false, run.content.content_hash,
+			run.token(0, "00000000-0000-0000-0000-000000000001"))
+	run.step(5)
+	assert_int(good.welcome.slot).is_equal(2)
+	assert_int(foreign.refuse_reason).is_equal(Protocol.RefuseReason.TOKEN_INVALID)
+	OS.unset_environment(JoinKeys.ENV_CURRENT)
+	var keyless: Run = Run.new(_config(PackedInt32Array([0])))
+	var _a: bool = keyless.life.allocate(keyless.config)
+	assert_str(ServerMain.refusal(keyless.rig.session)).contains(JoinKeys.ENV_CURRENT)   # ServerMain exits 3 (S10)
+	var bad_id: MatchConfig = _config(PackedInt32Array([0]))
+	bad_id.match_id = "not-a-uuid"
+	var refused: Run = Run.new(bad_id)
+	assert_bool(refused.life.allocate(bad_id)).is_false()
 
 
 func test_allocate_sets_every_validator_and_session_field_from_the_config() -> void:
