@@ -20,7 +20,9 @@ var errors: PackedStringArray
 func ok() -> bool
 static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig   # never throws; `errors` names every problem
 static func for_mode(mode_id: StringName, map: String, player_count: int, content: ContentSet) -> MatchConfig   # defaults from defs
-func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void
+func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "",
+		adjutant: String = "off") -> void
+var player_adjutant: PackedStringArray              # preference: off | economy | full (O-6)
 func team_of(slot: int) -> int                       # the player's, else equal consecutive blocks of the sorted slots
 func validate(content: ContentSet) -> PackedStringArray
 static func map_allowed(map: String, debug_build: bool) -> bool   # a MAP_IDS id; tiny_test only in debug builds
@@ -28,6 +30,16 @@ static func is_tier(id: StringName, content: ContentSet) -> bool   # easy..bruta
 static func mode_def(id: StringName, content: ContentSet) -> ModeDef
 func match_rules(content: ContentSet) -> MatchRules
 func new_world(content: ContentSet, seed_value: int) -> SimWorld   # load_map with match_rules; null on failure
+
+class_name LobbyPhase extends RefCounted             # server/match/lobby_phase.gd (NET-46): the doctrine pick
+const MISSION: StringName; const NO_PICK: int        # &"mission", -1
+var rng: RandomNumberGenerator; var revealed: bool
+func _init(content: ContentSet, config: MatchConfig) -> void   # config doctrines other than 255 are locked
+func open_slots() -> PackedInt32Array;  func team_of(slot: int) -> int   # slots without a player (bots)
+func auto_economy(slot: int) -> bool;  func locked(slot: int) -> bool
+func pick(slot: int, doctrine: int, lock: bool) -> bool;  func submit(slot: int, b: PackedByteArray) -> void   # V-LOBBY
+func all_locked(session: ServerSession) -> bool;  func reveal() -> void;  func doctrine_id(slot: int) -> StringName
+func state(session: ServerSession, countdown_ticks: int) -> LobbyState;  func send(session: ServerSession, countdown_ticks: int) -> void
 
 class_name MatchConfigShape extends RefCounted     # server/match/match_config_shape.gd: the schema at runtime, static
 const UUID_PATTERN: String; const PLAYERS_MAX: int; const NAME_CHARS_MAX: int   # 12; 24
@@ -38,7 +50,7 @@ static func in_range(v: Variant, range_of: Array) -> bool
 static func is_uuid(s: String) -> bool
 
 class_name MatchLifecycle extends RefCounted        # server/match/match_lifecycle.gd
-var session: ServerSession; var config: MatchConfig; var phase: int; var end_reason: int   # Protocol.SessionPhase / MatchEndReason (-1 none)
+var session: ServerSession; var config: MatchConfig; var lobby: LobbyPhase; var phase: int; var end_reason: int   # Protocol.SessionPhase / MatchEndReason (-1 none)
 var result: MatchResult; var result_hash: PackedByteArray; var match_end: PackedByteArray   # set on ENDED / ABORTED
 func _init(p_session: ServerSession, content: ContentSet) -> void   # POOLED
 func allocate(p_config: MatchConfig) -> bool         # POOLED -> ALLOCATED: seats, hashes, validator settings, session.tokens
@@ -82,16 +94,26 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
     `test/net/server/fixtures/match_config_cases.json`, runs against both), plus: `debug_commands` with `ranked` or a
     `match_id`, and `tiny_test` outside debug builds. Only role `player` is seated.
 
+LOBBY phase (NET-46; `test/net/server/test_lobby.gd`):
+
+11. L1: the window opens per M2 and closes after `doctrine_pick_s` (match_rules.json unless the allocation sends it) or as
+    soon as every connected human has locked. A lock is final; a bad, late or repeated pick is ignored without a strike.
+12. L2: at the close every slot without a locked doctrine, bots included, gets a random core one (not in `mission` modes);
+    a provisional pick is not a pick. One LOBBY_STATE(REVEALED) precedes MATCH_STATE(LOADING).
+13. L3: while `doctrine_blind` (every mode but coop by default) no LOBBY_STATE, WELCOME or log line carries a doctrine
+    before the reveal. LOBBY_STATE goes to each listening peer on change (the countdown alone is no change); before the
+    window opens its countdown is `LobbyState.NOT_STARTED`. A WELCOME in the lobby lists player-less slots as OPEN.
+14. L4: `players[].adjutant` "economy" (policy not off, not ranked) sets the "Auto economy" flag and
+    `validator().set_auto_economy`, and is applied at tick 0 as that player's SET_ADJUTANT(economy).
+15. L5: LOADED in LOBBY is accepted, so map loading overlaps the window.
+
 ## Test entry points
 
 `godot/test/net/server/test_match_lifecycle.gd` (scripted lifecycle, abort, abandon, settings, start kits),
-`test_match_config.gd`, `test_match_end_msg.gd`; `tools/tests/test_match_config_schema.py`.
+`test_lobby.gd`, `test_match_config.gd`, `test_match_end_msg.gd`; `tools/tests/test_match_config_schema.py`.
 
 ## Open items
 
-- needs content: `doctrine_pick_s` is in no def, so `for_mode` leaves it 0 (the allocation sends it; 04 s9.3 says 20).
-- needs NET-46: DOCTRINE_PICK / LOBBY_STATE, random doctrine for unpicked slots, Adjutant preference (`players[].adjutant`).
 - needs NET-20: bot takeover of a disconnected human. needs NET-28: allocation intake, result POST (`result`, `result_hash`),
   replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
-- needs NET-46: WELCOME `config` (04 s2.3, the serialized `MatchConfig`) is still sent empty.
-- needs net: a client decoder of the per-player MATCH_END tail (`SessionCodec` reads the head only).
+- WELCOME `config` (04 s2.3, the serialized `MatchConfig`) is still sent empty (the client accepts that).

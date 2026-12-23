@@ -28,7 +28,9 @@ var ticks: int; var last_tick_us: int; var packets_in: int; var dropped: int; va
 func _init(transport: Transport, player: int) -> void
 func configure(content: ContentSet, terrain: Terrain) -> void;  func configure_defs(defs: NetDefs, terrain: Terrain) -> void
 func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform: int, input_class: int, role: int) -> bool   # sent on connect
-func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED once, in LOADING
+func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED once, in LOADING: the app's call, once its view is warm (LOBBY below)
+func pick_doctrine(doctrine: int, lock: bool) -> void   # DOCTRINE_PICK (NET-46); doctrine indexes content.doctrines
+var lobby: ClientLobby; var match_end: MatchEndInfo    # NET-46: the doctrine pick; the whole MATCH_END (null before)
 func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick()), input-lead feed, prediction.update + INPUT
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
 func send_command(cmd: Command) -> void;  func set_pilot_input(input: PilotInput) -> void;  func leave() -> void
@@ -39,7 +41,7 @@ const INTERP_DELAY_TICKS: int; const INPUT_LEAD_TICKS: int; const DRIFT_ALPHA: f
 const DILATION_MAX: float; const DILATION_GAIN: float; const RESYNC_MS: float; const EARLY_TICKS: int; const LEAD_MAX: float   # 0.05, 0.1, 500, 6, InputBuffer.WINDOW_FUTURE
 # 04 s5.1: INTERP_DELAY_TICKS, INPUT_LEAD_TICKS, DRIFT_ALPHA, DILATION_MAX, RESYNC_MS, EARLY_TICKS; NET-17 choices (not in 04): RTT_ALPHA, DILATION_GAIN
 var tick_ms: float; var synced: bool; var offset: float; var clock: float; var rate: float; var rtt_ms: float; var lead: float; var samples: int; var resyncs: int
-func _init(tick_hz: int = 30) -> void;  func reset() -> void
+func _init(tick_hz: int = 30) -> void;  func reset() -> void;  func feed_lead() -> void   # 04 s5.1 input lead from RTT
 func observe(server_tick: int, now_ms: float) -> void;  func observe_rtt(rtt: float) -> void;  func estimate(now_ms: float) -> float
 func advance(now_ms: float) -> void;  func stalled(now_ms: float) -> bool;  func render_tick() -> float;  func input_tick() -> int;  func note_input_timing(late_inputs: int, early_ticks: int) -> void
 
@@ -164,6 +166,37 @@ static func decode_match_end_head(b: PackedByteArray, out: PackedInt64Array) -> 
 static func encode_welcome(w: WelcomeInfo) -> PackedByteArray;  static func decode_welcome(b: PackedByteArray, out: WelcomeInfo) -> bool;  static func utf8_ok(b: PackedByteArray, from: int, to: int) -> bool
 static func utf8_clip(text: String, max_bytes: int) -> PackedByteArray   # NET-23: cut at a character boundary; every wire-text encoder
 ```
+
+### LOBBY phase (NET-46)
+```gdscript
+class_name ClientLobby extends RefCounted             # net/client/client_lobby.gd
+var state: LobbyState; var revision: int              # latest LOBBY_STATE; +1 per applied one
+func apply(b: PackedByteArray, now_ms: float, players: NetPlayers, prediction: Prediction) -> bool   # false = malformed
+func flags_of(slot: int) -> int;  func doctrine_of(slot: int) -> int   # Protocol.LOBBY_SLOT_*; DOCTRINE_HIDDEN until shown
+func remaining_s(now_ms: float, tick_hz: int) -> float   # local countdown; -1 before the window opens
+class_name LobbyState extends RefCounted              # net/client/lobby_state.gd: LOBBY_STATE data + both codecs
+const NOT_STARTED: int; const PICK_BYTES: int; const HEAD_BYTES: int; const ENTRY_BYTES: int; const SLOTS_MAX: int; const SLOT_FLAG_MASK: int
+var revealed: bool; var countdown_ticks: int; var slot: PackedInt32Array; var flags: PackedInt32Array; var doctrine: PackedInt32Array
+func add(p_slot: int, p_flags: int, p_doctrine: int) -> void;  func index_of(p_slot: int) -> int
+static func encode_pick(p_doctrine: int, lock: bool) -> PackedByteArray;  static func decode_pick(b: PackedByteArray, out: PackedInt64Array) -> bool
+static func encode(s: LobbyState) -> PackedByteArray;  static func decode(b: PackedByteArray, out: LobbyState) -> bool
+class_name MatchEndInfo extends RefCounted            # net/client/match_end_info.gd: MATCH_END, parallel arrays per player
+const HEAD_BYTES: int; const PLAYER_FIXED_BYTES: int; const NO_WINNER: int; const CLASSES: int   # 40, 44, 255, 5
+var winner_team: int; var reason: int; var tick: int; var result_hash: PackedByteArray; var structure_value: PackedInt64Array
+var slot: PackedInt32Array; var score_pilot: PackedInt64Array; var score_commander: PackedInt64Array; var kills: PackedInt32Array; var deaths: PackedInt32Array
+var structures_built: PackedInt32Array; var structures_destroyed: PackedInt32Array; var manual_landings: PackedInt32Array; var sorties: PackedInt32Array
+var ore_mined: PackedInt64Array; var ore_spent: PackedInt64Array; var ice_delivered: PackedInt64Array; var pilot_time_s: PackedInt32Array; var medals: Array[PackedByteArray]
+func player_count() -> int;  static func decode(b: PackedByteArray) -> MatchEndInfo   # total: null on any malformation
+class_name MapFields extends RefCounted               # net/client/map_fields.gd: static
+const MAPS_ROOT: String;  static func capacities(map_id: String) -> PackedInt32Array   # per ore_field of features.json
+```
+What the lobby / loading screens need (app and UI, not NET-46):
+- After WELCOME load `welcome.map_id` while the pick runs; `pick_doctrine(i, false)` on select, `(i, true)` on confirm
+  (final; 2 picks/s, burst 4; own lock = `lobby.flags_of(welcome.slot) & LOBBY_SLOT_LOCKED`).
+- Per slot: `lobby.state` flags (LOCKED, AUTO_ECONOMY tag, CONNECTED, BOT), names and teams from `welcome`; timer
+  `lobby.remaining_s(now_ms(), tick_hz)`; doctrines once `lobby.state.revealed` (coop: at once).
+- `mark_loaded` is never sent by the session: call it once the map is loaded AND the view is warm (a stall of ~0.37 s after
+  possession reads as a weak uplink). The server's load timeout (60 s from WELCOME, pick window included) still applies.
 
 ## Wire layout
 

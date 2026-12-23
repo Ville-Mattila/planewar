@@ -44,7 +44,6 @@ var _chat: TokenBucket
 var _pings: TokenBucket
 var _keyframes: TokenBucket
 var _pick_rate: TokenBucket
-var _picks: Array[PackedByteArray] = []
 var _strike_times: PackedInt64Array = PackedInt64Array()
 var _cmd_queue: Array[Command] = []
 var _cmd_seqs: PackedInt32Array = PackedInt32Array()
@@ -113,7 +112,7 @@ func _route(id: int, bytes: PackedByteArray, now_ms: int) -> Verdict:
 		Protocol.QUICK_PING:
 			return _queue_control(bytes) if _pings.take(now_ms) else _rate_drop()
 		Protocol.DOCTRINE_PICK:
-			return _queue_pick(bytes) if _pick_rate.take(now_ms) else _rate_drop()
+			return _queue_control(bytes) if _pick_rate.take(now_ms) else _rate_drop()
 		Protocol.REQUEST_KEYFRAME:
 			return _queue_control(bytes) if _keyframes.take(now_ms) else _rate_drop()
 		Protocol.INPUT, Protocol.SNAPSHOT_ACK, Protocol.PING:
@@ -174,14 +173,6 @@ func _queue_control(bytes: PackedByteArray) -> Verdict:
 	return Verdict.QUEUED
 
 
-func _queue_pick(bytes: PackedByteArray) -> Verdict:
-	if _picks.size() >= limits.control_queue_max:
-		dropped_queue += 1
-		return Verdict.DROPPED_RATE
-	_picks.append(bytes)
-	return Verdict.QUEUED
-
-
 func _queue_input(bytes: PackedByteArray) -> Verdict:
 	if _inputs.size() >= limits.input_queue_max:
 		_inputs.pop_front()
@@ -218,14 +209,7 @@ func take_commands() -> Array[Command]:
 	return out
 
 
-## DOCTRINE_PICK packets since the last call, for the LOBBY phase (NET-46); undecoded.
-func take_picks() -> Array[PackedByteArray]:
-	var out: Array[PackedByteArray] = _picks
-	_picks = []
-	return out
-
-
-## Control packets (LEAVE, CHAT, QUICK_PING, INTEREST_HINT, REQUEST_KEYFRAME, SPECTATE_FOLLOW) since the last call.
+## Control packets (LEAVE, DOCTRINE_PICK, CHAT, QUICK_PING, INTEREST_HINT, REQUEST_KEYFRAME, SPECTATE_FOLLOW) since the last call.
 func take_control() -> Array[PackedByteArray]:
 	var out: Array[PackedByteArray] = _control
 	_control = []

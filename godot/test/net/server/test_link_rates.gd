@@ -111,9 +111,7 @@ func test_doctrine_pick_2_per_s_burst_4() -> void:
 			ok += 1
 	assert_int(ok).is_equal(4)
 	assert_int(l.on_packet(Protocol.CH_CONTROL, LobbyState.encode_pick(1, true), 500)).is_equal(ClientLink.Verdict.QUEUED)
-	assert_int(l.take_picks().size()).is_equal(5)
-	assert_int(l.take_picks().size()).is_equal(0)
-	assert_int(l.take_control().size()).is_equal(0)
+	assert_int(l.take_control().size()).is_equal(5)
 	assert_int(l.strikes).is_equal(0)
 
 

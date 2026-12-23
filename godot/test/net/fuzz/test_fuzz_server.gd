@@ -74,6 +74,8 @@ func test_every_parser_in_the_sources_is_covered() -> void:
 		# the HELLO's JoinToken (test_fuzz_join_token)
 		"join_token.decode",
 		"team_detail_codec.decode", "team_detail_state.receive", "player_status_codec.decode",
+		# the LOBBY pick and MATCH_END's tail (NET-46; lobby_phase.submit only calls decode_pick)
+		"lobby_state.decode", "lobby_state.decode_pick", "lobby_phase.submit", "match_end_info.decode",
 		# inside INPUT / SNAPSHOT
 		"pilot_wire.from_wire",
 		# test_ws_transport.test_fuzz_feed_frame_never_throws (100,000)

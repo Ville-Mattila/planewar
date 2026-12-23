@@ -26,8 +26,10 @@ static func capacities(map_id: String) -> PackedInt32Array:
 		if not item is Dictionary:
 			continue
 		var n: Dictionary = item
-		var dir: Variant = n.get("dir")
-		if str(n.get("kind", "")) != "ore_field" or not dir is Array or (dir as Array).size() != 3:
+		if str(n.get("kind", "")) != "ore_field" or not n.get("dir") is Array:
+			continue
+		var dir: Array = n.get("dir")
+		if dir.size() != 3:
 			continue
 		var cap: Variant = n.get("capacity", 0)
 		var _a: bool = out.push_back(roundi(float(str(cap))))

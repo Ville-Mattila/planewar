@@ -70,8 +70,6 @@ func _bind_match_id(match_id: String) -> void:
 func tick() -> void:
 	session.tick()
 	var now: int = session.now_ms()
-	if lobby != null:
-		lobby.drain(session, phase == Protocol.SessionPhase.LOBBY)
 	match phase:
 		Protocol.SessionPhase.ALLOCATED:
 			_enter(Protocol.SessionPhase.LOBBY)

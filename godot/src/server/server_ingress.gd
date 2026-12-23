@@ -20,6 +20,8 @@ static func pump_link(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -
 	if link.state == ClientLink.State.LOADED:
 		_join(s, p, tick)
 	for b: PackedByteArray in link.take_control():
+		if b[0] == Protocol.DOCTRINE_PICK and s.lobby != null and s.phase == Protocol.SessionPhase.LOBBY:
+			s.lobby.submit(link.slot, b)        # V-LOBBY; any other time it is ignored, never a strike
 		_control(p, b, tick)
 	var cmds: Array[Command] = link.take_commands()
 	var seqs: PackedInt32Array = link.taken_seqs

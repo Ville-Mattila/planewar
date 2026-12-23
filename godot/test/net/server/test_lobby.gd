@@ -218,14 +218,19 @@ func test_a_custom_host_locked_doctrine_needs_no_pick() -> void:
 
 
 func test_coop_picks_are_shown_without_blindness() -> void:
-	var run: Run = Run.new(_config(PackedInt32Array([0, 1]), &"coop", 4))
-	var a: ClientSession = run.join(0)
-	var b: ClientSession = run.join(1)
+	var c: MatchConfig = _config(PackedInt32Array([]), &"coop", 4)
+	var one: int = c.slots[0]
+	var two: int = c.slots[1]
+	for slot: int in [one, two]:
+		c.add_player(slot, c.team_of(slot), MatchConfig.DOCTRINE_PICK_IN_LOBBY, "p%d" % slot)
+	var run: Run = Run.new(c)
+	var a: ClientSession = run.join(one)
+	var b: ClientSession = run.join(two)
 	run.step(5)
 	a.pick_doctrine(2, false)
 	run.step(5)
-	assert_int(b.lobby.doctrine_of(0)).is_equal(2)
-	assert_int(b.lobby.doctrine_of(1)).is_equal(Protocol.DOCTRINE_HIDDEN)
+	assert_int(b.lobby.doctrine_of(one)).is_equal(2)
+	assert_int(b.lobby.doctrine_of(two)).is_equal(Protocol.DOCTRINE_HIDDEN)
 
 
 func test_the_auto_economy_tag_is_shown_permits_set_adjutant_and_starts_the_profile() -> void:
@@ -303,7 +308,7 @@ func test_a_session_past_the_lobby_writes_the_worlds_doctrines_into_welcome() ->
 	var content: ContentSet = WorldTestKit.content()
 	var c: MatchConfig = _config(PackedInt32Array([0]))
 	var world: SimWorld = c.new_world(content, 7)
-	var _a: bool = world.add_player(0, 0, content.doctrines[2].id, PlayerTable.KIND_HUMAN)
+	world.add_player(0, 0, content.doctrines[2].id, PlayerTable.KIND_HUMAN)
 	var rig: ServerRig = ServerRig.new(world, content)
 	var cs: ClientSession = rig.add_client(0, 0)
 	rig.step(3)

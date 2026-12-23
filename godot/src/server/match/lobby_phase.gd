@@ -65,13 +65,11 @@ func pick(slot: int, doctrine: int, lock: bool) -> bool:
 	return true
 
 
-## Takes every peer's queued picks; they apply only while `open` (the LOBBY phase), else they are dropped.
-func drain(session: ServerSession, open: bool) -> void:
+## One DOCTRINE_PICK packet from player `slot` (ServerIngress, LOBBY phase only); a malformed one is ignored.
+func submit(slot: int, b: PackedByteArray) -> void:
 	var out: PackedInt64Array = PackedInt64Array()
-	for p: ServerPeer in session.peers():
-		for b: PackedByteArray in p.link.take_picks():
-			if open and _listening(p) and LobbyState.decode_pick(b, out):
-				var _a: bool = pick(p.link.slot, int(out[0]), out[1] != 0)
+	if LobbyState.decode_pick(b, out):
+		var _a: bool = pick(slot, int(out[0]), out[1] != 0)
 
 
 ## Every connected player has locked (true with no one connected).
