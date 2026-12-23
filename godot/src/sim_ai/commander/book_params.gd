@@ -3,14 +3,16 @@ class_name BookParams extends RefCounted
 ## a dictionary (the `opening_book` block of `bot_profiles.json`): `from_dict` is null when a key is missing or has the wrong type. No
 ## literal of this lane's behaviour lives in code.
 
-const KEYS: PackedStringArray = ["book_end_s", "max_rejects", "stall_s", "leg_timeout_s", "presence_retry_s", "lock_s", "approach_m",
+const KEYS: PackedStringArray = ["book_end_s", "max_rejects", "stall_s", "leg_timeout_s", "leg_slack_s", "leg_factor", "presence_retry_s", "lock_s", "approach_m",
 		"toward_first_m", "toward_step_m", "core_ring_m", "ring_step_m", "gap_m", "slot_phase_rad", "outpost_ring_m", "outpost_cover", "move_agl_m", "presence_slack_cells", "scan_cap",
 		"cmds_per_think", "dedupe_s"]
 
 var book_end_s: float = 0.0          ## match time at which the book hands over to the reactive planner (05 s7.3: 300)
 var max_rejects: int = 0             ## REJECTED_PLACEMENT results that skip a step (3)
 var stall_s: float = 0.0             ## a due step that cannot complete for this long is skipped
-var leg_timeout_s: float = 0.0      ## a script wave's route leg not reached after this much game time is skipped (05 s7.10)
+var leg_timeout_s: float = 0.0      ## cap of a script wave's route leg in game time: not reached by its limit, it is skipped (05 s7.10)
+var leg_slack_s: float = 0.0        ## leg limit = slack + factor x (leg length / slowest member's cruise speed)
+var leg_factor: float = 0.0         ## see `leg_slack_s`
 var presence_retry_s: float = 0.0    ## an Outpost step still without presence after this long re-issues its `order move`
 var lock_s: float = 0.0              ## `human_order_lock_s` (s7.8): a human's order on a unit is left alone this long
 var approach_m: float = 0.0          ## `approach:` anchors: distance from the Core toward the enemy
@@ -60,6 +62,8 @@ static func from_dict(d: Dictionary) -> BookParams:
 	p.max_rejects = roundi(Def.num(d["max_rejects"]))
 	p.stall_s = Def.num(d["stall_s"])
 	p.leg_timeout_s = Def.num(d["leg_timeout_s"])
+	p.leg_slack_s = Def.num(d["leg_slack_s"])
+	p.leg_factor = Def.num(d["leg_factor"])
 	p.presence_retry_s = Def.num(d["presence_retry_s"])
 	p.lock_s = Def.num(d["lock_s"])
 	p.approach_m = Def.num(d["approach_m"])
@@ -83,6 +87,6 @@ static func from_dict(d: Dictionary) -> BookParams:
 		return null
 	for v: Variant in tiers:
 		var _a: bool = p.cmds_per_think.push_back(roundi(Def.num(v)))
-	if p.max_rejects < 1 or p.scan_cap < 1 or p.book_end_s <= 0.0 or p.leg_timeout_s <= 0.0:
+	if p.max_rejects < 1 or p.scan_cap < 1 or p.book_end_s <= 0.0 or p.leg_timeout_s <= 0.0 or p.leg_slack_s <= 0.0 or p.leg_factor <= 0.0:
 		return null
 	return p

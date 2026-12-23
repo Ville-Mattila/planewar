@@ -168,7 +168,7 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 	if sites == null:
 		return _fail("%s%s has no start_slots" % [dir, _MAPS_FEATURES])
 	var books: Array[OpeningBook] = []
-	var route: ScriptRoute = ScriptRoute.from_rules(c.order_rules.raw if c.order_rules != null else {})
+	var route: ScriptRoute = ScriptRoute.from_content(c)
 	if route == null:
 		return _fail("order_rules.json lacks a positive arrival_radius_ship_m / arrival_radius_ground_m")
 	var director: ScriptedDirector = ScriptedDirector.new(bp, sites, c.rules.tick_hz, route)

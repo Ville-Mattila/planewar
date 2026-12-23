@@ -150,6 +150,14 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "leg_slack_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "leg_factor": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "presence_retry_s": {
           "type": "number",
           "minimum": 0
@@ -212,6 +220,8 @@
         "max_rejects",
         "stall_s",
         "leg_timeout_s",
+        "leg_slack_s",
+        "leg_factor",
         "presence_retry_s",
         "lock_s",
         "approach_m",

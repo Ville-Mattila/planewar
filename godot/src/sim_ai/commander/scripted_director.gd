@@ -139,22 +139,35 @@ func _wave(step: ScriptStep, host: CommanderHost) -> int:
 		if run.issued > 0 and run.cand_k != run.issued:
 			var from: Vector3 = _dir(step.route[run.issued - 1], host)
 			if not _route.arrived(_v, _cur.wave, _point(from, _p.move_agl_m)):
-				if float(_tick - run.wait_tick) < _p.leg_timeout_s * float(_hz):
+				var limit: float = _route.limit_s(_v, _cur.wave, float(run.rejects), _p)
+				if float(_tick - run.wait_tick) < limit * float(_hz):
 					run.due_tick = _tick   # in flight: the stall clock starts over
 					return OpeningBook.Out.WAIT
 				Log.warn(&"ai", "script %s (slot %d) step %d: leg %d to %s not reached in %.0f s, skipped" % [_cur.book.id, _cur.slot,
-						run.cursor, run.issued, step.route[run.issued - 1].written, _p.leg_timeout_s])
+						run.cursor, run.issued, step.route[run.issued - 1].written, limit])
 			run.cand_k = run.issued   # latched: the leg stays passed while the next one waits for the cap
 		if host.cmds_left <= 0:
 			return OpeningBook.Out.WAIT
+		var length: int = _leg_m(step, run.issued, host)   # read before the order goes out
 		var out: int = _leg(step, run.issued, host)
 		if out != OpeningBook.Out.DONE:
 			return out
 		run.issued += 1
 		run.wait_tick = _tick   # this leg's flight clock
+		run.rejects = length    # and its length: a wave step has no placement rejects
 	_cur.wave.clear()
 	st_waves += 1
 	return OpeningBook.Out.DONE
+
+
+# Metres of leg `k`: from the route point before it; the first leg from the farthest member.
+func _leg_m(step: ScriptStep, k: int, host: CommanderHost) -> int:
+	if k >= step.route.size():
+		return 0   # the ATTACK is not waited on
+	var to: Vector3 = _dir(step.route[k], host)
+	if k == 0:
+		return roundi(_route.farthest_m(_v, _cur.wave, to))
+	return roundi(ScriptRoute.arc_m(_dir(step.route[k - 1], host), to))
 
 
 # Sends leg `k` to the wave: a MOVE to `route[k]`, after the last one the ATTACK on the target.
