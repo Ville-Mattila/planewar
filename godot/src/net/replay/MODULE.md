@@ -24,7 +24,7 @@ const INPUT_SUMMARY_TICKS: int; const INPUT_ENTRY_BYTES: int; const REPLAY_TEAM:
 enum FrameType { KEYFRAME = 1, DELTA = 2, EVENTS = 3, CHAT = 4, INPUT_SUMMARY = 5, PROJECTILES = 6 }       # append-only (PROJECTILES: NET-51, R0 B.12 A-77)
 enum Status { OK, RECOVERED, BAD_MAGIC, UNSUPPORTED_VERSION, CORRUPT, IO_ERROR }                           # append-only
 static func read_str8(buf: PackedByteArray, at: int, out: PackedStringArray) -> int                       # end offset or -1; text in out[0]
-static func gzip(raw: PackedByteArray) -> PackedByteArray;  static func gunzip(data: PackedByteArray, ok: PackedByteArray) -> PackedByteArray
+static func gzip(raw: PackedByteArray) -> PackedByteArray;  static func gunzip(data: PackedByteArray, ok: PackedByteArray, max_bytes: int = MAX_RAW_BYTES) -> PackedByteArray
 static func drain(gz: StreamPeerGZIP) -> PackedByteArray
 
 class_name ReplayHeader extends RefCounted                       # the HEADER block; parse() fills every field
