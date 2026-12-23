@@ -70,6 +70,8 @@ func test_every_parser_in_the_sources_is_covered() -> void:
 		"session_codec.decode_welcome", "possess_codec.decode_ack", "possess_codec.decode_released",
 		"possess_codec.decode_result", "roster_codec.decode_meta", "roster_codec.decode_remove", "client_link.on_packet",
 		"client_session.receive", "roster_sync.on_meta", "roster_sync.on_remove",
+		# the HELLO's JoinToken (test_fuzz_join_token)
+		"join_token.decode",
 		# inside INPUT / SNAPSHOT
 		"pilot_wire.from_wire",
 		# test_ws_transport.test_fuzz_feed_frame_never_throws (100,000)
@@ -96,6 +98,43 @@ func _scan(dir: String, rx: RegEx, out: PackedStringArray) -> void:
 		if f.ends_with(".gd"):
 			for m: RegExMatch in rx.search_all(FileAccess.get_file_as_string(dir + "/" + f)):
 				var _a: bool = out.push_back(f.get_basename() + "." + m.get_string(1))
+
+
+## NET-27's token: 100,000 mutations through the verifier, and as many re-signed ones so the field parser and the checks
+## behind the MAC see hostile values. Only script errors count for those: JoinToken.decode takes a name that is not UTF-8
+## from a key holder and the engine logs it (server lane).
+func test_fuzz_join_token() -> void:
+	var keys: JoinKeys = JoinKeys.parse("11".repeat(JoinKeys.MIN_KEY_BYTES), "")
+	var t: JoinToken = JoinToken.new()
+	t.content_hash16 = PackedByteArray([1, 2])
+	t.issued_at = 1000
+	t.expires_at = 1000 + JoinToken.LIFETIME_S
+	for field: PackedByteArray in [t.match_id, t.user_id, t.nonce]:
+		var _r: int = field.resize(JoinToken.FIELD_BYTES)
+	t.match_id.fill(1)
+	t.user_id.fill(2)
+	t.nonce.fill(3)
+	t.display_name = "Ace"
+	var good: PackedByteArray = t.encode(keys.current)
+	var verifier: JoinTokenVerifier = JoinTokenVerifier.new(keys, t.match_id)
+	assert_int(verifier.check(good, 1000)).is_equal(JoinTokenVerifier.Outcome.OK)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 2327
+	var from: Array[PackedByteArray] = [good]
+	var accepted: int = 0
+	for i: int in NetFuzz.MUTATIONS:
+		var b: PackedByteArray = FuzzSeeds.next(rng, good[0], from, i)
+		accepted += 1 if verifier.check(b, 1000) == JoinTokenVerifier.Outcome.OK and b != good else 0
+	assert_int(accepted).is_equal(0)
+	_clean(Protocol.HELLO, 0, good)
+	var parsed: int = 0
+	for i: int in NetFuzz.MUTATIONS:
+		var body: PackedByteArray = FuzzSeeds.next(rng, good[0], from, i).slice(0, JoinToken.BODY_BYTES)
+		var _n: int = body.resize(JoinToken.BODY_BYTES)
+		body.append_array(JoinToken.mac(keys.current, body))
+		parsed += 1 if verifier.check(body, 1000) != JoinTokenVerifier.Outcome.MALFORMED else 0
+	assert_int(parsed).is_greater(0)
+	assert_int(_log.script_errors).override_failure_message(_log.first).is_equal(0)
 
 
 func _server_rig() -> ServerRig:
