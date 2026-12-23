@@ -162,7 +162,7 @@ func _on_window_resized() -> void:
 
 func _core_dir() -> Vector3:
 	var core_def: int = _content.entity_index[&"core"]
-	var core: int = DevMatchPick.own_structure(controller.view(), controller.local_slot(), core_def)
+	var core: int = MatchQueries.own_structure(controller.view(), controller.local_slot(), core_def)
 	return controller.view().pos(core).normalized() if core != 0 else Vector3.RIGHT
 
 

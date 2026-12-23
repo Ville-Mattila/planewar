@@ -1,7 +1,7 @@
 class_name AssistContextFiller extends RefCounted
 ## Fills the `AssistContext` of the possessed ship from the SimView each tick (UX-39; 06 s2.3, R0 C1-01). `valid` is true
-## exactly while a live ship of the local slot is possessed (its predicted state is the view's: offline there is no lag
-## to predict over, until NET-18 hands `Prediction` states); anything else leaves `valid` false so the stack passes the
+## exactly while a live ship of the local slot is possessed. Its pose is the view's (offline there is no lag to predict
+## over) unless the caller passes the predicted `ShipState` (online, 06 s2.3); anything else leaves `valid` false so the stack passes the
 ## raw input through. `secondary_is_bomb` comes from the ship def's secondary weapon on every possess (`on_possess`);
 ## `bomb_hit_predicted` is the 06 s6.3 predictor at 15 Hz, held between runs, and only computed while the secondary is a bomb.
 
@@ -52,16 +52,16 @@ func _secondary_is_bomb(sd: ShipDef) -> bool:
 
 
 ## Refreshes `ctx` for `id` at the view's tick. Call once per sim tick after the step.
-func fill(id: int, slot: int, view: SimView, terrain: Terrain) -> void:
+func fill(id: int, slot: int, view: SimView, terrain: Terrain, own: ShipState = null) -> void:
 	if _ship == null or id == 0 or not view.alive(id) or view.possessor(id) != slot:
 		ctx.valid = false
 		ctx.hook_available = false
 		return
-	var p: Vector3 = view.pos(id)
+	var p: Vector3 = view.pos(id) if own == null else own.p
 	ctx.valid = true
 	ctx.pos = p
-	ctx.vel = view.vel(id)
-	ctx.basis = view.basis(id)
+	ctx.vel = view.vel(id) if own == null else own.v
+	ctx.basis = view.basis(id) if own == null else Basis(own.fwd.cross(own.up), own.up, -own.fwd)
 	ctx.up = p.normalized()
 	ctx.agl = p.length() - Sphere.PLANET_RADIUS - terrain.height_at(ctx.up)
 	ctx.max_rates = Vector3(_ship.pitch_rate_dps, _ship.yaw_rate_dps, _ship.roll_rate_dps) * (PI / 180.0)
