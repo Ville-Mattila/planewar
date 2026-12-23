@@ -107,7 +107,7 @@ class NetemTest(unittest.TestCase):
             self.assertIn(f"blackout at {at:.0f}s for {length:.0f}s", out, name)
 
     def test_the_parser_sees_a_drifted_number(self) -> None:
-        self.assertNotEqual(netem_values("delay 100ms 15ms loss 2% reorder 1%"), fault_presets()["TARGET"])
+        self.assertNotEqual(netem_values("delay 50ms 15ms loss 2% reorder 1%"), fault_presets()["TARGET"])
 
     def test_unknown_preset_and_bad_usage_exit_2_without_touching_tc(self) -> None:
         for args in (("apply", "WIFI"), ("print",), ("run", "TARGET", "echo"), ("frob",)):
@@ -119,7 +119,7 @@ class NetemTest(unittest.TestCase):
         self.assertEqual(r.returncode, 7, r.stderr)
         self.assertIn("ran", r.stdout)
         calls = self.calls()
-        self.assertIn("qdisc replace dev lo root netem delay 100ms 15ms loss 3% reorder 1%", calls)
+        self.assertIn("qdisc replace dev lo root netem delay 50ms 15ms loss 3% reorder 1%", calls)
         self.assertIn("qdisc del dev lo root", calls)
         self.assertFalse(Path(str(self.log) + ".state").exists())
 

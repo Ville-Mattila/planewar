@@ -6,7 +6,7 @@ class_name SnapshotDecoder extends RefCounted
 ## decode with MISSING_ROSTER and `missing` filled, so the caller can RosterSync.hold() the bytes (04 s3.1).
 ## Packet index (flags bits 6-7, R0 B.10 A-36): per tick the decoder records which indices arrived and the LAST
 ## index; HAS_PILOT off index 0, CONTINUED on index 3, or an index above the tick's LAST is MALFORMED, a repeated
-## index is STALE, a missing index is loss. A tick is complete when 0 .. LAST all arrived; only then does
+## index is STALE (checked before the records are read, so a duplicate is never held: R0 A-192), a missing index is loss. A tick is complete when 0 .. LAST all arrived; only then does
 ## `store.complete_tick` (the ack the client sends) advance.
 
 enum Status { OK, MALFORMED, STALE, NO_BASELINE, MISSING_ROSTER }
@@ -118,6 +118,9 @@ func decode(bytes: PackedByteArray) -> int:
 		return _bad()
 	if tick < store.newest_tick:
 		return Status.STALE
+	var k: int = fl >> Protocol.SNAP_INDEX_SHIFT
+	if _got(tick) & (1 << k):
+		return Status.STALE                 # this index of this tick was already applied
 	var cur: BaselineFrame = store.frame_at(tick)
 	if cur != null and cur.base_tick != base:
 		return _bad()
@@ -131,9 +134,6 @@ func decode(bytes: PackedByteArray) -> int:
 	var want: int = end + (PilotBlock.BYTES if fl & Protocol.SNAP_HAS_PILOT else 0)
 	if end < 0 or want != size:
 		return _bad()
-	var k: int = fl >> Protocol.SNAP_INDEX_SHIFT
-	if _got(tick) & (1 << k):
-		return Status.STALE                 # this index of this tick was already applied
 	if cur == null:
 		cur = store.begin(tick, base)
 	_apply_all(cur)

@@ -1,6 +1,6 @@
 class_name NetPresets extends RefCounted
 ## The 04 s15.1 link presets by name, for tests and runners (NET-24). The numbers live once in FaultModel.preset
-## (LocalTransport); tools/netem.sh mirrors them for real sockets and tools/tests/test_netem.py fails when they differ.
+## (LocalTransport; `latency_ms` = half the stated round trip, R0 A-193); tools/netem.sh mirrors them for real sockets and tools/tests/test_netem.py fails when they differ.
 
 const NAMES: PackedStringArray = ["LAN", "GOOD", "TARGET", "BAD", "MOBILE_SWITCH", "TAB_STALL"]   # FaultModel.Preset order
 

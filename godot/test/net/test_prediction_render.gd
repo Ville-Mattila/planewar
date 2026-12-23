@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## NET-18 render smoothness (04 s5.2 render_state, R0 C1-07): the possessed Dart flown at the TARGET preset (100 ms one
-## way, jitter, 3 % loss, 1 % reorder) and presented at 60 fps (two render frames per 30 Hz tick, alpha 0 and 0.5). The
+## NET-18 render smoothness (04 s5.2 render_state, R0 C1-07): the possessed Dart flown at the TARGET preset (100 ms
+## RTT, jitter, 3 % loss, 1 % reorder) and presented at 60 fps (two render frames per 30 Hz tick, alpha 0 and 0.5). The
 ## per-frame displacement of render_state varies by less than 10 % (coefficient of variation over 10 s of cruise), and
 ## no frame-to-frame step deviates from its neighbours by more than 10 % of the mean step.
 

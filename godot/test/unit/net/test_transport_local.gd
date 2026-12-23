@@ -82,29 +82,21 @@ func test_reliable_channels_never_lose_and_keep_order() -> void:
 		assert_int(up[i]).is_equal(i)
 
 
-func test_sequenced_channel_never_goes_backwards_and_no_duplicates() -> void:
-	var r: LocalRig = LocalRig.new(_model(60.0, 50.0, 0.1, 0.3, 0.3))
-	for i: int in 1000:
-		r.send_s2c(Protocol.CH_SNAPSHOT, i)
-		r.step()
-	r.run_ticks(30)
-	var last: int = -1
-	for row: Vector3i in r.at_client:
-		assert_int(row.z).is_greater(last)
-		last = row.z
-	assert_int(r.at_client.size()).is_less(1000)
-
-
-func test_unreliable_input_channel_may_reorder_and_duplicate() -> void:
+## R0 A-192: both unreliable channels are unsequenced; the pipe drops nothing as stale (newest-wins is the receiver's).
+func test_unreliable_channels_may_reorder_and_duplicate(channel: int, test_parameters: Array = [
+		[Protocol.CH_INPUT], [Protocol.CH_SNAPSHOT]]) -> void:
 	var r: LocalRig = LocalRig.new(_model(60.0, 30.0, 0.0, 0.3, 0.3))
 	for i: int in 1000:
-		r.send_c2s(Protocol.CH_INPUT, i)
+		if channel == Protocol.CH_INPUT:
+			r.send_c2s(channel, i)
+		else:
+			r.send_s2c(channel, i)
 		r.step()
 	r.run_ticks(30)
 	var backwards: int = 0
 	var seen: Dictionary[int, int] = {}
 	var last: int = -1
-	for row: Vector3i in r.at_server:
+	for row: Vector3i in (r.at_server if channel == Protocol.CH_INPUT else r.at_client):
 		if row.z < last:
 			backwards += 1
 		last = row.z

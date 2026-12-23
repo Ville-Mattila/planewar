@@ -224,6 +224,26 @@ func test_manager_bytes_round_trip_reset_and_refuse_junk() -> void:
 	assert_bool(b.serialize() == _manager().serialize()).is_true()
 
 
+# AI-33b: the 64-bit squad floats restore bit-exact (a float32 write rounds these); FORMAT 1 (float32) bytes are refused.
+func test_squad_floats_round_trip_exactly_and_format_1_is_refused() -> void:
+	assert_int(MilitaryManager.FORMAT).is_equal(2)
+	assert_int(Squad.HEADER_BYTES).is_equal(98)
+	var q: Squad = _squad()
+	q.plan_risk = 193.022163391113
+	q.value0 = 900.000000123
+	q.lost = 150.000000456
+	var b: StreamPeerBuffer = StreamPeerBuffer.new()
+	q.write(b)
+	var r: StreamPeerBuffer = StreamPeerBuffer.new()
+	r.data_array = b.data_array
+	var got: Squad = Squad.read(r)
+	assert_bool(got.plan_risk == q.plan_risk and got.value0 == q.value0 and got.lost == q.lost).is_true()
+	var mm: MilitaryManager = _manager()
+	var old: PackedByteArray = mm.serialize()
+	old[0] = 1
+	assert_bool(mm.deserialize(old)).is_false()
+
+
 func test_the_commander_bytes_carry_the_military_section() -> void:
 	var slots: PackedInt32Array = PackedInt32Array([0, 2])
 	var w: SimWorld = Ai27Kit.world(27, slots, [&"vanguard", &"bulwark"])
