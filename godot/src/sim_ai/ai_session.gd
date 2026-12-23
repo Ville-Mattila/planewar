@@ -195,4 +195,8 @@ static func _commander(d: AiDriver, c: ContentSet, dir: String) -> bool:
 	cb.set_governor(CommandGovernor.new(gp))
 	d.bind_profiles(c)
 	d.set_brain(BOT_CLASS, cb, true)
+	var ap: AdjutantParams = AdjutantParams.from_content(c, bp)
+	if ap != null:   # AI-29: the Adjutant / caretaker on the `adjutant_*` rows (none: no Adjutant)
+		var own: EconomyParams = EconomyParams.from_dict(_block(c, "economy"), c, c.rules.tick_hz)
+		d.set_adjutant_runner(Adjutant.new(ap, c, sites, bp, own, mp, em))
 	return true

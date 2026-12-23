@@ -21,6 +21,7 @@ var _reg_counter: int = 0
 var _batches: Array[AiBatch] = []
 var _brains: Array[AiBrain] = []
 var _bot_brain: AiBrain = null
+var _adj: Adjutant = null               ## AI-29: the Adjutant / caretaker runner (null: none)
 var _class_table: PackedByteArray = PackedByteArray()   ## def id -> class (AiClassTable); empty: SPAWN registers nothing
 var _dead: PackedInt32Array = PackedInt32Array()
 var _stats_thinks: int = 0
@@ -80,6 +81,27 @@ func set_brain(cls: int, brain: AiBrain, bot: bool = false) -> void:
 		_bot_brain = brain
 
 
+## AI-29: the Adjutant runner (05 s8); `AiSession.make` sets it. Its state is the last section of `serialize`.
+func set_adjutant_runner(a: Adjutant) -> void:
+	_adj = a
+	if a != null:
+		a.bind_intel(_intel)
+
+
+func adjutant() -> Adjutant: return _adj
+
+
+## 05 s1.3: the system path of SET_ADJUTANT (campaign assist, offline defaults): profile id `adjutant_assist` /
+## `adjutant_caretaker` / `adjutant_economy` for `slot`; `enabled` false turns it off. A later SET_ADJUTANT of the player
+## replaces it. An unknown id or a bad slot is `Log.error` and no change.
+func set_adjutant(slot: int, profile_id: StringName, enabled: bool, toggles: int) -> void:
+	var p: int = AdjutantParams.PROFILE_IDS.find(String(profile_id))
+	if _adj == null or p < 0 or slot < 0 or slot >= PlayerTable.SLOTS:
+		Log.error(&"ai", "set_adjutant: slot %d or profile '%s' is not an Adjutant row of bot_profiles" % [slot, profile_id])
+		return
+	_adj.set_profile(slot, p if enabled else -1, toggles)
+
+
 ## Overlay parameters of class `cls` (null: that class runs no overlays). The session builds them with
 ## `OverlayParams.for_ship` / `for_ground` from the class's autopilot def.
 func set_overlay_params(cls: int, p: OverlayParams) -> void:
@@ -99,6 +121,8 @@ func set_intel(intel: TeamIntel) -> void:
 	for br: AiBrain in _brains:
 		if br != null:
 			br.bind_intel(intel)   # AI-14: brains read the team map / perception
+	if _adj != null:
+		_adj.bind_intel(intel)
 
 
 ## Team `team`'s threat map (null without intel or when the team is not tracked). Read only.
@@ -232,7 +256,7 @@ func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void:
 		var op: OverlayParams = _ov_params[c]
 		if b.ids.is_empty() or (brain == null and op == null):
 			continue
-		var nov: int = _scan_overlays(b, view, tick, p, op) if op != null else 0
+		var nov: int = Overlays.scan(b.ids, view, state, op, tick, p, _ov_ids) if op != null else 0
 		if brain != null:
 			var n: int = _collect_due(b, tick, p, view)
 			if n > 0:
@@ -244,6 +268,8 @@ func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void:
 				var _w: bool = wake(_ov_ids[i], tick)
 		_stats_overlay_ticks += nov
 	_bots(tick, view)
+	if _adj != null:
+		_adj.step(tick, view, _sink)
 	_stats_us += Time.get_ticks_usec() - t0
 	_stats_ticks += 1
 
@@ -268,37 +294,6 @@ func _collect_due(b: AiBatch, tick: int, p: int, view: SimView) -> int:
 	for i: int in dead:
 		var _u: bool = unregister(_dead[i])
 	_stats_thinks += n
-	return n
-
-
-## AI-08 release edge. The control state is read every tick for entities marked OV_POSSESSED or in an overlay, and on
-## the entity's think phase `(tick + stagger) % p == 0` otherwise (1/p of the roster per tick): a possession is noticed
-## within p ticks or at once through `on_event(POSSESSED)` (drops a running overlay); the first tick a marked live
-## entity is not POSSESSED starts the overlay (OV_SVC_PAUSED does not wake the scan). Fills `_ov_ids` with the entities in an overlay; returns the count.
-func _scan_overlays(b: AiBatch, view: SimView, tick: int, p: int, op: OverlayParams) -> int:
-	var n: int = 0
-	var flags: PackedByteArray = state.ov_flags
-	var ov: PackedByteArray = state.overlay
-	var stag: PackedInt32Array = state.stagger
-	for id: int in b.ids:
-		var s: int = EntityId.slot(id)
-		var f: int = flags[s]
-		if (f & ~AiState.OV_SVC_PAUSED) == 0 and ov[s] == 0 and (tick + stag[s]) % p != 0:
-			continue
-		if view.control_state(id) == ControlMachine.State.POSSESSED:
-			if state.overlay[s] != Overlays.NONE:
-				Overlays.clear(state, s)
-			state.ov_flags[s] = state.ov_flags[s] | AiState.OV_POSSESSED
-			continue
-		if (f & AiState.OV_POSSESSED) != 0:
-			state.ov_flags[s] = f & ~AiState.OV_POSSESSED
-			if view.alive(id):
-				Overlays.enter(id, view, state, op, tick)
-		if state.overlay[s] != Overlays.NONE and view.alive(id):
-			if _ov_ids.size() <= n:
-				var _e: int = _ov_ids.resize(n + 1)
-			_ov_ids[n] = id
-			n += 1
 	return n
 
 
@@ -343,6 +338,10 @@ func serialize() -> PackedByteArray:
 	var bb: PackedByteArray = _bot_brain.serialize() if _bot_brain != null else PackedByteArray()
 	b.put_u32(bb.size())
 	var _e4: Error = b.put_data(bb)
+	var ab: PackedByteArray = _adj.serialize() if _adj != null else PackedByteArray()
+	if not ab.is_empty():   # AI-29: absent while no slot has an Adjutant, so those bytes are unchanged
+		b.put_u32(ab.size())
+		var _e5: Error = b.put_data(ab)
 	return b.data_array
 
 
@@ -354,6 +353,7 @@ func deserialize(bytes: PackedByteArray) -> void:
 	if _intel != null:
 		var _none: bool = _intel.deserialize(PackedByteArray())
 	var _no_bot: bool = _bot_brain == null or _bot_brain.deserialize(PackedByteArray())
+	var _no_adj: bool = _adj == null or _adj.deserialize(PackedByteArray())
 	_bots_t.slot.clear()
 	_bots_t.tier.clear()
 	var _cleared: bool = state.deserialize(PackedByteArray())
@@ -382,7 +382,9 @@ func deserialize(bytes: PackedByteArray) -> void:
 		return
 	var intel_bytes: PackedByteArray = _tail(bytes, pos + len_st)
 	var bot_bytes: PackedByteArray = _tail(bytes, pos + len_st + 4 + intel_bytes.size())
-	if (_intel != null and not _intel.deserialize(intel_bytes)) or (_bot_brain != null and not _bot_brain.deserialize(bot_bytes)):
+	var adj_bytes: PackedByteArray = _tail(bytes, pos + len_st + 8 + intel_bytes.size() + bot_bytes.size())
+	if (_intel != null and not _intel.deserialize(intel_bytes)) or (_bot_brain != null and not _bot_brain.deserialize(bot_bytes)) \
+			or (_adj != null and not _adj.deserialize(adj_bytes)):
 		var _reset: bool = state.deserialize(PackedByteArray())   # a bad intel or bot-brain section refuses the whole blob
 		return
 	for s: int in state.capacity:
