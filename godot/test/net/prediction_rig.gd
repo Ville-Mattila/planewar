@@ -1,10 +1,8 @@
 class_name PredictionRig extends RefCounted
 ## NET-18 test helper: a ServerRig (real ServerSession, FrameFiller, SnapshotCodec, LocalTransport with a FaultModel)
-## with one ClientSession whose Prediction flies a possessed ship. POSSESS_ACK / RELEASED are NET-19's to send; the rig
-## stands in for it: once the server reports the possession it sends the POSSESS_ACK the server would (the world state
-## at the end of the current tick, the slot's epoch) on channel 3 through the same faulty transport. `fly` feeds the
-## client's pilot input each tick (as presentation would), records the server truth per tick, and the tests read
-## `prediction` counters and errors.
+## with one ClientSession whose Prediction flies a possessed ship. POSSESS_ACK / RELEASED are the server's own
+## (HandoffFlow, NET-19). `fly` feeds the client's pilot input each tick (as presentation would), records the server
+## truth per tick, and the tests read `prediction` counters and errors. `inject_*` forge out-of-date messages only.
 
 var w: SimWorld
 var rig: ServerRig
@@ -30,44 +28,30 @@ func join(warm: int = 90) -> bool:
 	return cs.state == ClientSession.State.PLAYING
 
 
-## COMMAND(POSSESS) from the client, then the stand-in POSSESS_ACK once the server took it; steps until the client
-## predicts (or `max_steps`). True on PREDICTING. `pose` (optional) runs on the server world right before the ACK is taken.
+## COMMAND(POSSESS) from the client; steps until the server's POSSESS_ACK makes it predict (or `max_steps`). True on
+## PREDICTING. `pose` (optional) holds the ship on the server world before every step until the possession is applied.
 func possess(id: int, max_steps: int = 40, pose: Callable = Callable()) -> bool:
 	unit = id
 	cs.send_command(Command.possess(0, id))
-	var acked: bool = false
 	for _i: int in max_steps:
+		if pose.is_valid() and rig.session.possessed_of(0) != id:
+			pose.call()
 		rig.step()
 		_note_truth()
-		if not acked and rig.session.possessed_of(0) == id:
-			if pose.is_valid():
-				pose.call()
-			send_ack()
-			acked = true
 		if cs.prediction.state == Prediction.State.PREDICTING:
 			return true
 	return false
 
 
-## The POSSESS_ACK NET-19 will send: entity, epoch, the state at the end of the server's current tick.
-func send_ack(epoch_delta: int = 0) -> void:
+## A forged POSSESS_ACK of the current unit with the slot's epoch + `epoch_delta` (a stale one when negative).
+func inject_ack(epoch_delta: int) -> void:
 	var a: PossessAck = PossessAck.new()
-	var s: int = EntityId.slot(unit)
-	var st: EntityStore = w.store()
-	a.entity = unit
-	a.epoch = (rig.session.epoch_of(0) + epoch_delta) & 0xFFFF
-	a.tick = w.tick()
-	a.p = st.pos[s]
-	a.v = st.vel[s]
-	a.rot = PredictCorrect.wire_quat(st.fwd[s], st.up[s])
-	a.fuel_s = 100
-	a.hp = 100
+	assert(HandoffFlow.fill_ack(w, unit, (rig.session.epoch_of(0) + epoch_delta) & 0xFFFF, w.tick(), a))
 	send(PossessCodec.encode_ack(a))
 
 
-func send_released(reason: int, epoch: int = -1) -> void:
-	var e: int = rig.session.epoch_of(0) if epoch < 0 else epoch
-	send(PossessCodec.encode_released(unit, e, w.tick(), reason, Protocol.SLOT_NONE))
+func inject_released(reason: int, epoch: int) -> void:
+	send(PossessCodec.encode_released(unit, epoch, w.tick(), reason, Protocol.SLOT_NONE))
 
 
 func send(bytes: PackedByteArray) -> void:

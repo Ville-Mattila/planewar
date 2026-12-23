@@ -113,3 +113,14 @@ func test_reset_unsyncs_and_time_never_runs_backwards() -> void:
 	assert_bool(c.synced).is_false()
 	c.observe(70, 2000.0)
 	assert_float(c.clock).is_equal_approx(70.0, 1e-6)
+
+
+## NET-19: more than RESYNC_MS without a poll is the client's own stall, not the link's delay.
+func test_stalled_after_a_gap_of_our_own() -> void:
+	var c: ClientClock = ClientClock.new(30)
+	assert_bool(c.stalled(5000.0)).is_false()              # never synced: nothing to protect
+	c.observe(50, 1000.0)
+	assert_bool(c.stalled(1000.0 + ClientClock.RESYNC_MS)).is_false()
+	assert_bool(c.stalled(1001.0 + ClientClock.RESYNC_MS)).is_true()
+	c.advance(1600.0)
+	assert_bool(c.stalled(1633.0)).is_false()
