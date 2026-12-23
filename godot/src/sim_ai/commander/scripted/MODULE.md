@@ -34,7 +34,10 @@ func reset() -> void;  func write(b: StreamPeerBuffer) -> void;  func read(b: St
 
 class_name ScriptRoute extends RefCounted          # arrival test of a route leg (`order_rules.json` arrival radii)
 var ship_m: float;  var ground_m: float
-func _init(ship_radius_m: float, ground_radius_m: float) -> void;  static func from_rules(raw: Dictionary) -> ScriptRoute
+func _init(ship_radius_m: float, ground_radius_m: float) -> void;  static func from_content(c: ContentSet) -> ScriptRoute
+static func arc_m(from: Vector3, to: Vector3) -> float
+func farthest_m(v: SimView, ids: PackedInt32Array, to: Vector3) -> float
+func limit_s(v: SimView, ids: PackedInt32Array, length_m: float, p: BookParams) -> float   # a leg's flight limit
 func arrived(v: SimView, ids: PackedInt32Array, point: Vector3) -> bool        # any member within its radius (ground distance)
 
 class_name ScriptMarks extends RefCounted          # the mission tags and undrained pings (S4: `write` / `read`)
@@ -68,9 +71,10 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
   free when own, not POSSESSED, not in a squad, not held, not flying home and not under another player's order inside the
   lock. Undocked units first. A `route` is flown leg by leg: one MOVE per point, then the ATTACK, none queued. The sim
   completes no MOVE, so the next leg goes out once any member is within the arrival radius of `order_rules.json` (150 m
-  ships, 40 m ground; ground distance to the leg point). Flight time is outside `stall_s`: a leg no member reaches within `leg_timeout_s` (`opening_book` block, game time from
-  the leg's ORDER, `BookRun.wait_tick`) is skipped with one `Log.warn` naming script, slot, step, leg and place, and the
-  wave goes on to the next leg or the ATTACK. Also, the step's `when` and
+  ships, 40 m ground; ground distance to the leg point). Flight time is outside `stall_s`: a leg no member reaches within min(`leg_timeout_s`, `leg_slack_s` + `leg_factor` x
+  length / slowest live member's cruise speed) of game time from its ORDER (`BookRun.wait_tick`) is skipped with one
+  `Log.warn` naming script, slot, step, leg and place; length is from the route point before it, for the first leg from the
+  farthest member at issue (kept in `BookRun.rejects`, unused by a wave, so no new saved field). Then the wave goes on to the next leg or the ATTACK. Also, the step's `when` and
   `skip_if_have` are not re-read after the first leg, and later steps wait for the ATTACK. `BookRun.issued` = legs sent,
   `BookRun.cand_k` = legs passed (all three S4). A member that dies, is possessed, takes another player's order or is flying
   home leaves the wave and the reservation; the others fly on; an empty wave fails the step.

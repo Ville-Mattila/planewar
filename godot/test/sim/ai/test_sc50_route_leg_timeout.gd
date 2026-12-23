@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## AI-34 SC-50 (05 s7.10; commander/scripted/MODULE.md SD4): the flight clock of a route leg, with the shipped driver and a
-## Siege Crawler. A leg it cannot finish is skipped with one warning, also across a save; a long leg it is still driving
-## under the shipped `leg_timeout_s` is left alone.
+## Siege Crawler. A leg it cannot finish is skipped with one warning at its cap or, far sooner, at the limit its length
+## gives, both across a save; a long leg it is still driving under the shipped values is left alone.
 
 const HZ: int = 30
 const SLOT: int = 2
@@ -111,6 +111,40 @@ func test_a_leg_a_crawler_cannot_finish_is_skipped_with_one_warning_and_a_save_k
 	assert_str(_warnings[1]).is_equal(_warnings[0])
 
 
+func test_a_short_leg_times_out_long_before_the_cap_also_across_a_save() -> void:
+	var at: Vector3 = _wall()
+	var r: Dictionary = _rig("tag:far", at, 0.0)
+	var w: SimWorld = r["w"]
+	var cb: CommanderBrain = r["cb"]
+	var slot: ScriptSlot = cb.director.slot_of(SLOT)
+	while slot.run.issued == 0 and w.view().tick() < 5 * HZ:
+		_step(w)
+	var sent: int = w.view().tick()
+	var p: BookParams = Ai23Kit.params()
+	var length: float = w.view().pos(r["id"]).normalized().angle_to(at) * Sphere.PLANET_RADIUS
+	assert_float(float(slot.run.rejects)).is_between(length - 20.0, length + 20.0)
+	var limit: float = p.leg_slack_s + p.leg_factor * float(slot.run.rejects) / Ai23Kit.content().ground_units[1].ground_speed
+	assert_float(limit).is_less(p.leg_timeout_s * 0.5)
+	for _t: int in 20 * HZ:
+		_step(w)
+	var bytes: PackedByteArray = w.serialize()   # during the wait
+	var steps: Array = r["steps"]
+	var d2: AiDriver = _driver(w, steps, 0.0)
+	var w2: SimWorld = SimWorld.deserialize(bytes, Ai23Kit.content(), d2)
+	assert_object(w2).is_not_null()
+	var skipped: int = -1
+	while w.view().tick() - sent < roundi((limit + 10.0) * HZ):
+		_step(w)
+		_step(w2)
+		if skipped < 0 and slot.run.cursor > 0:
+			skipped = w.view().tick()
+	assert_bool(w2.serialize() == w.serialize()).is_true()
+	assert_float(float(skipped - sent) / HZ).is_between(limit - 2.0, limit + 3.0)
+	assert_int(slot.run.outcome[1]).is_equal(BookRun.DONE)
+	assert_int(_warnings.size()).is_equal(2)
+	assert_str(_warnings[1]).is_equal(_warnings[0])
+
+
 func test_a_slow_crawler_on_a_long_leg_is_not_cut_off() -> void:
 	var at: Vector3 = Ai23Kit.sites().slot_dir(SLOT).slerp(Ai23Kit.sites().slot_dir(0), 0.6)
 	var r: Dictionary = _rig("tag:far", at, 0.0)
@@ -132,5 +166,7 @@ func test_a_slow_crawler_on_a_long_leg_is_not_cut_off() -> void:
 func test_the_leg_timeout_must_be_positive() -> void:
 	var block: Dictionary = (Ai16Kit.content().bot_blocks["opening_book"] as Dictionary).duplicate()
 	assert_object(BookParams.from_dict(block)).is_not_null()
-	block["leg_timeout_s"] = 0.0
-	assert_object(BookParams.from_dict(block)).is_null()
+	for key: String in ["leg_timeout_s", "leg_slack_s", "leg_factor"]:
+		var bad: Dictionary = block.duplicate()
+		bad[key] = 0.0
+		assert_object(BookParams.from_dict(bad)).is_null()

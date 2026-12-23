@@ -37,7 +37,7 @@ func _rig(script: OpeningBook, darts: int = 0, books: Array[OpeningBook] = []) -
 
 
 func _legs() -> ScriptRoute:
-	return ScriptRoute.from_rules(Ai23Kit.content().order_rules.raw)
+	return ScriptRoute.from_content(Ai23Kit.content())
 
 
 func _run(r: Dictionary, seconds: float) -> void:
