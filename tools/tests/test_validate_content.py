@@ -27,8 +27,9 @@ CONTRACT0 = sorted("ships ground_units weapons projectiles structures towers doc
                    "bot_promises bot_profiles autopilots build_orders map_recipe rules scoring order_rules quality_tiers "
                    "wing callsigns barks commander_verbs biome_ramps sim_scenario ai_tags medals progression screens assists alerts pings glyphs camera icons mission onboarding".split())
 # Tools-only schemas: validated by their own tool, not def files; ART-22 sfx_recipe (tools/audio/recipes/*.json),
-# ART-05 asset_budgets (tools/art/asset_budgets.json, loaded and schema-checked by validate_glb.py).
-TOOLS_ONLY = ["asset_budgets", "sfx_recipe", "vfx_prewarm"]
+# ART-05 asset_budgets (tools/art/asset_budgets.json, loaded and schema-checked by validate_glb.py); NET-22 match_config
+# (the per-match allocation, no file in the repo).
+TOOLS_ONLY = ["asset_budgets", "match_config", "sfx_recipe", "vfx_prewarm"]
 SINGLETONS = {"rules", "economy", "match_rules", "map_recipe", "scoring", "order_rules", "wing", "callsigns", "biome_ramps", "ai_tags", "progression", "screens", "assists", "alerts", "pings", "glyphs", "camera", "icons", "mission", "onboarding"}
 
 

@@ -1,0 +1,218 @@
+class_name MatchLifecycle extends RefCounted
+## The process-level match state machine (04 s8; NET-22) over one ServerSession: POOLED -> ALLOCATED -> LOBBY -> LOADING
+## -> COUNTDOWN -> PLAYING -> ENDED | ABORTED -> REPORTED. `tick()` replaces `ServerSession.tick()`: it runs the session,
+## then advances the phase on `ServerSession.now_ms()`. The session's `phase` is kept equal to `phase` (the world steps only
+## while PLAYING). Peers get MATCH_STATE on every phase or loaded-mask change and MATCH_END once, on the control channel.
+## Start the session's world with `MatchConfig.new_world` so the hard end and Core Exposure are the config's.
+
+var session: ServerSession
+var config: MatchConfig = null
+var phase: int = Protocol.SessionPhase.POOLED
+var end_reason: int = -1                    ## Protocol.MatchEndReason once ENDED / ABORTED
+var result: MatchResult = null              ## the sim's result, for the MATCH_END and the FleetManager POST
+var result_hash: PackedByteArray = PackedByteArray()
+var match_end: PackedByteArray = PackedByteArray()   ## the MATCH_END bytes sent to the peers
+
+var _content: ContentSet
+var _since_ms: int = 0                      ## entry into the current phase
+var _pick_ms: int = -1                      ## LOBBY: when the doctrine window opened, -1 before
+var _gone_ms: int = -1                      ## PLAYING: since when no human is connected, -1 while one is
+var _joined: bool = false
+var _sent: Dictionary[int, int] = {}        ## peer key -> phase << 8 | loaded mask last sent
+
+
+func _init(p_session: ServerSession, content: ContentSet) -> void:
+	session = p_session
+	_content = content
+	session.phase = phase
+
+
+## POOLED -> ALLOCATED: seats the config's humans, applies its session and validator settings and, for a config with a
+## `match_id`, builds `session.tokens`. False (Log.error, no change) when not POOLED or the config is invalid.
+func allocate(p_config: MatchConfig) -> bool:
+	var problems: PackedStringArray = p_config.validate(_content)
+	if phase != Protocol.SessionPhase.POOLED or not problems.is_empty():
+		Log.error(&"server", "allocate refused: phase %d, %s" % [phase, ", ".join(problems)])
+		return false
+	config = p_config
+	for i: int in config.player_slot.size():
+		session.add_human_seat(config.player_slot[i], config.player_team[i])
+		session.slot_name[config.player_slot[i]] = config.player_name[i]
+	session.content_hash = _content.content_hash
+	session.map_id = config.map_id
+	var terrain_hash: String = session.world().terrain().map_hash
+	if terrain_hash.length() == Protocol.HASH_BYTES * 2:
+		session.map_hash = terrain_hash.hex_decode()
+	session.limits.load_timeout_ms = roundi(config.load_timeout_s * 1000.0)
+	var v: ProtocolValidator = session.validator()
+	v.adjutant_policy = config.adjutant_policy
+	v.ranked = config.ranked
+	v.debug_commands = config.debug_commands
+	_bind_match_id(config.match_id)
+	_enter(Protocol.SessionPhase.ALLOCATED)
+	return true
+
+
+# An allocated match (it has a match id) is matchmade: every HELLO then needs a JoinToken for it (NET-27, token/MODULE.md).
+# Unusable environment keys leave a verifier that accepts nothing and that ServerMain.start refuses (exit 3).
+func _bind_match_id(match_id: String) -> void:
+	if not match_id.is_empty():
+		session.tokens = JoinTokenVerifier.new(JoinKeys.from_env(), JoinToken.uuid_bytes(match_id), _content.content_hash)
+
+
+## One session tick, then the phase machine.
+func tick() -> void:
+	session.tick()
+	var now: int = session.now_ms()
+	match phase:
+		Protocol.SessionPhase.ALLOCATED:
+			_enter(Protocol.SessionPhase.LOBBY)
+		Protocol.SessionPhase.LOBBY:
+			_lobby(now)
+		Protocol.SessionPhase.LOADING:
+			if _loaded_mask() == _connected_mask() or _passed(now, _since_ms, config.load_timeout_s):
+				_enter(Protocol.SessionPhase.COUNTDOWN)
+		Protocol.SessionPhase.COUNTDOWN:
+			if _passed(now, _since_ms, config.countdown_s):
+				_enter(Protocol.SessionPhase.PLAYING)
+		Protocol.SessionPhase.PLAYING:
+			_playing(now)
+	if phase >= Protocol.SessionPhase.LOBBY and phase <= Protocol.SessionPhase.PLAYING:
+		_send_state(now)
+
+
+## Human seats with a connected peer.
+func connected_humans() -> int:
+	var n: int = 0
+	for key: int in session.seat_key:
+		if key != 0:
+			n += 1
+	return n
+
+
+## Ends a running or pending match without a winner (ABORTED), e.g. ADMIN or ABANDONED.
+func abort(reason: int = Protocol.MatchEndReason.ABANDONED) -> void:
+	if phase >= Protocol.SessionPhase.ALLOCATED and phase <= Protocol.SessionPhase.PLAYING:
+		_finish(Protocol.SessionPhase.ABORTED, reason)
+
+
+## ENDED / ABORTED -> REPORTED: the caller POSTed `result` (NET-28).
+func mark_reported() -> void:
+	if phase == Protocol.SessionPhase.ENDED or phase == Protocol.SessionPhase.ABORTED:
+		_enter(Protocol.SessionPhase.REPORTED)
+
+
+func _enter(next: int) -> void:
+	phase = next
+	session.phase = next
+	_since_ms = session.now_ms()
+
+
+func _passed(now: int, since: int, seconds: float) -> bool:
+	return now - since >= roundi(seconds * 1000.0)
+
+
+# The window opens when every human is connected or the join window expires, and lasts `doctrine_pick_s` (R0 C2-16;
+# NET-46 adds the early close on locks). Nobody joining in time aborts the match.
+func _lobby(now: int) -> void:
+	var humans: int = config.player_slot.size()
+	var here: int = connected_humans()
+	_joined = _joined or here > 0
+	var expired: bool = _passed(now, _since_ms, config.join_window_s)
+	if _pick_ms < 0:
+		if humans > 0 and expired and not _joined:
+			abort()
+			return
+		if here >= humans or expired:
+			_pick_ms = now
+	if _pick_ms >= 0 and _passed(now, _pick_ms, config.doctrine_pick_s):
+		_fill_slots()
+		_enter(Protocol.SessionPhase.LOADING)
+
+
+# LOBBY -> LOADING: every slot gets a player and its start kit; a slot with no connected human is a bot (04 s8).
+func _fill_slots() -> void:
+	var world: SimWorld = session.world()
+	var sorted: PackedInt32Array = config.slots.duplicate()
+	sorted.sort()
+	for slot: int in sorted:
+		var human: bool = _seated(slot)
+		if not human:
+			session.drop_human_seat(slot)
+		var i: int = config.player_slot.find(slot)
+		var doctrine: int = config.player_doctrine[i] if human else MatchConfig.DOCTRINE_PICK_IN_LOBBY
+		var id: StringName = &"" if doctrine == MatchConfig.DOCTRINE_PICK_IN_LOBBY else _content.doctrines[doctrine].id
+		world.add_player(slot, config.team_of(slot), id, PlayerTable.KIND_HUMAN if human else PlayerTable.KIND_BOT)
+		if not human:
+			session.add_bot(slot, config.bot_tier)
+		if not StartKits.place(world, config.map_id, slot):
+			Log.error(&"server", "start kit of slot %d does not fit on %s" % [slot, config.map_id])
+
+
+func _seated(slot: int) -> bool:
+	var seat: int = session.seat_slot.find(slot)
+	return seat >= 0 and session.seat_key[seat] != 0
+
+
+# MATCH_END from the sim (cores, hard end, surrender) ends the match; all humans gone for the grace window abandons it.
+func _playing(now: int) -> void:
+	if session.phase == Protocol.SessionPhase.ENDED:
+		_finish(Protocol.SessionPhase.ENDED, session.world().judge().end_reason())
+		return
+	if config.player_slot.is_empty() or connected_humans() > 0:
+		_gone_ms = -1
+	elif _gone_ms < 0:
+		_gone_ms = now
+	if _gone_ms >= 0 and _passed(now, _gone_ms, config.reconnect_grace_s):
+		abort()
+
+
+func _finish(next: int, reason: int) -> void:
+	end_reason = reason
+	_enter(next)
+	result = session.world().match_result()
+	if next == Protocol.SessionPhase.ABORTED:
+		result.winner_team = -1
+	result_hash = MatchEndMsg.result_hash(config.match_id, result)
+	match_end = MatchEndMsg.encode(result, reason, config.team_count, result_hash)
+	var state: PackedByteArray = SessionCodec.encode_match_state(Protocol.SessionPhase.ENDED, session.world().tick(), 0,
+			_loaded_mask())
+	for p: ServerPeer in session.peers():
+		if _listening(p):
+			p.send(Protocol.CH_CONTROL, state)
+			p.send(Protocol.CH_CONTROL, match_end)
+
+
+static func _listening(p: ServerPeer) -> bool:
+	return p.link.state >= ClientLink.State.LOADING and p.link.state < ClientLink.State.CLOSING
+
+
+func _connected_mask() -> int:
+	var mask: int = 0
+	for i: int in session.seat_slot.size():
+		if session.seat_key[i] != 0:
+			mask |= 1 << session.seat_slot[i]
+	return mask
+
+
+func _loaded_mask() -> int:
+	var mask: int = 0
+	for p: ServerPeer in session.peers():
+		if p.link.state == ClientLink.State.PLAYING:
+			mask |= 1 << p.link.slot
+	return mask
+
+
+# MATCH_STATE on change (04 s2.3); the PLAYING one is ServerFeed's, sent with each peer's join keyframe.
+func _send_state(now: int) -> void:
+	var mask: int = _loaded_mask()
+	var key: int = phase << 8 | mask
+	var left_ms: int = 0
+	if phase == Protocol.SessionPhase.COUNTDOWN:
+		left_ms = maxi(roundi(config.countdown_s * 1000.0) - (now - _since_ms), 0)
+	var ticks: int = roundi(float(left_ms * _content.rules.tick_hz) / 1000.0)
+	for p: ServerPeer in session.peers():
+		if _listening(p) and _sent.get(p.key, -1) != key:
+			_sent[p.key] = key
+			if phase != Protocol.SessionPhase.PLAYING:
+				p.send(Protocol.CH_CONTROL, SessionCodec.encode_match_state(phase, session.world().tick(), ticks, mask))
