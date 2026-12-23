@@ -342,8 +342,25 @@ func test_team_surrender_needs_a_connected_human_after_the_minimum() -> void:
 # endregion
 # region V-ADJ, V-DBG
 
+# SC-49 set_adjutant_validation (05 s11.2).
+func test_sc49_set_adjutant_validation() -> void:
+	_v.adjutant_policy = &"economy"                                    # pvp_1v1
+	for profile: int in 3:                                             # no "Auto economy" tag: nothing may be enabled
+		assert_int(_chk(Command.set_adjutant(0, true, profile, 15))).is_equal(C.REJECTED_NO_RIGHTS)
+		assert_int(_v.strikes).is_equal(0)
+	_v.set_auto_economy(0, true)
+	assert_int(_chk(Command.set_adjutant(0, true, 0, 15))).is_equal(C.REJECTED_NO_RIGHTS)
+	assert_int(_chk(Command.set_adjutant(0, true, 1, 15))).is_equal(C.REJECTED_NO_RIGHTS)
+	assert_int(_chk(Command.set_adjutant(0, true, 2, 15))).is_equal(C.ACCEPTED)
+	_v.set_auto_economy(0, false)
+	assert_int(_chk(Command.set_adjutant(0, true, 2, 15))).is_equal(C.REJECTED_NO_RIGHTS)
+	_v.adjutant_policy = &"full"                                       # skirmish
+	assert_int(_chk(Command.set_adjutant(0, true, 0, 7))).is_equal(C.ACCEPTED)
+	assert_int(_chk(Command.set_adjutant(0, true, 1, 7))).is_equal(C.REJECTED_NO_RIGHTS)
+
+
 func test_adj_layout_and_policy() -> void:
-	assert_int(_chk(Command.set_adjutant(0, true, 1, 3))).is_equal(C.ACCEPTED)
+	assert_int(_chk(Command.set_adjutant(0, true, 0, 3))).is_equal(C.ACCEPTED)
 	for bad: PackedByteArray in [PackedByteArray([2, 0, 0]), PackedByteArray([1, 3, 0]), PackedByteArray([1, 0, 16]), PackedByteArray([1, 0])]:
 		var c: Command = Command.set_adjutant(0, true, 0, 0)
 		c.payload = bad
@@ -352,6 +369,7 @@ func test_adj_layout_and_policy() -> void:
 	_v.adjutant_policy = &"economy"                                    # pvp_*: only profile 2
 	assert_int(_chk(Command.set_adjutant(0, true, 1, 0))).is_equal(C.REJECTED_NO_RIGHTS)
 	assert_int(_v.strikes).is_equal(0)
+	_v.set_auto_economy(0, true)
 	assert_int(_chk(Command.set_adjutant(0, true, 2, 1))).is_equal(C.ACCEPTED)
 	assert_int(_chk(Command.set_adjutant(0, false, 0, 0))).is_equal(C.ACCEPTED)      # turning it off is always fine
 	_v.ranked = true                                                    # the ranked ladder: none
