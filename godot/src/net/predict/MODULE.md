@@ -147,7 +147,7 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 
 ## Open items
 
-- While REQUESTED no INPUT is sent, so a refused switch leaves the held unit silent for about a round trip and it can fly LINK_BRIDGE for a few ticks before the stream resumes.
+- While REQUESTED no INPUT is sent. The 10-tick decay covers a refused switch up to about 300 ms RTT; above that, or when a POSSESS accepted at intake turns invalid before the step (2 s timeout), the held unit flies LINK_BRIDGE until the stream resumes.
 - A possessed ground unit or tower is drawn at the NetSimView render tick: its response lags by the round trip plus the interpolation delay (not predicted, 04 s5.2).
 - WELCOME carries `DOCTRINE_HIDDEN` for every player today, so a doctrine-modified ship predicts with base defs until the own team's doctrine is sent.
 - `busy` (NET-39) = the server's `AutoDock._pick_pad` rule over TEAM_DETAIL pads (occupant or queue head is another ship), plus another ship seen DOCKED inside the pad radius (the occupant before the next 2 Hz row).
