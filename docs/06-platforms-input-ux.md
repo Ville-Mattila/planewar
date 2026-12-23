@@ -982,7 +982,7 @@ Landing in every mission is tail-down (01 s3.1.4): the Dart pitches nose-up, hov
 |---|---|---|---|
 | 0:00-0:20 | Boot; web start gate | tap / click | - |
 | 0:20-0:40 | Age and language (one screen) | pick year; confirm Suomi/English | band stored |
-| 0:40-1:00 | Cold open: camera dives from Commander view to a Dart flying at 300 m (the zoom metaphor, wordless) | watch; one subtitled line | - |
+| 0:40-1:00 | Cold open: camera dives from Commander view to a Dart docked tail-down on the pad (the zoom metaphor, wordless) | watch; one subtitled line | - |
 | 1:00-1:20 | "Climb!" (no direction given) | first strong pitch input | if it is "pull back", invert on and say so |
 | 1:20-2:30 | Turn and throttle through 3 rings, 800 m apart (gate count 3) | stick / LS / mouse; throttle | 3 rings |
 | 2:30-3:30 | Dive gains speed, climb loses it; boost through a ring | dive, boost | ring at > 140 m/s |
@@ -996,7 +996,7 @@ Landing in every mission is tail-down (01 s3.1.4): the Dart pitches nose-up, hov
 
 | Beat | Player does | Success |
 |---|---|---|
-| Guns: 3 drones (static, then slow) | FIRE | 3 kills |
+| Guns: 4 drones (static, then slow) | FIRE | 4 kills |
 | Bombs: derelict crawler; bomb sight in one prompt (Full-tier touch players also meet the bomb-release assist here) | FIRE2 | hit |
 | Training rocket; lock warning; "Flip!" | FLIP | rocket evaded |
 

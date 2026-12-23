@@ -1,9 +1,10 @@
 class_name OnboardingText extends RefCounted
 ## Per-class prompt text (06 s12, s11): key ui.onboarding.<mission>.<step>.<class>, with {btn:<action>} resolved to the
-## active binding's glyph label and {done}/{total} to the step counter.
+## active binding's glyph label, {pad:<button id>} to a fixed pad button's label on the active set, and {done}/{total} to the
+## step counter.
 
 const _SUFFIX: Array[String] = ["touch", "gamepad", "pointer"]      ## InputClass.Kind order
-const _BTN: String = "\\{btn:([a-z0-9_]+)\\}"
+const _BTN: String = "\\{(btn|pad):([a-z0-9_]+)\\}"
 
 
 static func class_suffix(kind: int) -> String:
@@ -20,7 +21,12 @@ static func prompt(mission: StringName, step: OnboardingStep, have: int, kind: i
 	var s: String = TranslationServer.translate(key(mission, step.id, kind))
 	var re: RegEx = RegEx.create_from_string(_BTN)
 	for m: RegExMatch in re.search_all(s):
-		s = s.replace(m.get_string(0), "[%s]" % binding_label(kind, glyph_set, store, StringName(m.get_string(1))))
+		var label: String = ""
+		if m.get_string(1) == "pad":
+			label = Glyphs.pad_label(Glyphs.set_for_class(kind, glyph_set), Glyphs.button_from_id(m.get_string(2)))
+		else:
+			label = binding_label(kind, glyph_set, store, StringName(m.get_string(2)))
+		s = s.replace(m.get_string(0), "[%s]" % label)
 	return s.format({"done": mini(have, step.total), "total": step.total})
 
 

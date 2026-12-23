@@ -3,8 +3,18 @@ class_name OnboardingPromptView extends Control
 ## adds a pulsing icon, then an arrow (ghost hand on touch) at the step's anchor, then "Skip this step". Thin: state from
 ## OnboardingPrompter. The skip control takes a touch of any finger, a click, or a held pad button.
 
-var store: BindingStore = null
-var glyph_set: StringName = &"kbm"
+var store: BindingStore = null:
+	set(v):
+		store = v
+		_refresh()
+var glyph_set: StringName = &"kbm":
+	set(v):
+		glyph_set = v
+		_refresh()
+var reduced_motion: bool = false:     ## 06 s10: no icon pulse and no ghost-hand ripple, full alpha
+	set(v):
+		reduced_motion = v
+		queue_redraw()
 
 var _prompter: OnboardingPrompter = null
 var _anchors: Dictionary = {}         ## anchor name -> Vector2 (view-local), set by the host
@@ -69,13 +79,28 @@ func text() -> String:
 	return OnboardingText.prompt(_prompter.mission, s, _prompter.have(), _prompter.input_kind, glyph_set, store)
 
 
+## The notice now showing ("" none), e.g. that invert pitch was switched on.
+func note_text() -> String:
+	if _prompter == null or _prompter.note == &"":
+		return ""
+	return TranslationServer.translate(_prompter.note)
+
+
+## Pulse strength at `clock_s` for the escalation `level`: 1 when still (no escalation or reduced motion).
+func pulse_alpha(clock_s: float, level: OnboardingPrompter.Level) -> float:
+	if reduced_motion or level == OnboardingPrompter.Level.NONE:
+		return 1.0
+	var wave: float = 0.5 + 0.5 * sin(clock_s * TAU * OnboardingBeats.num("pulse_hz"))
+	return lerpf(OnboardingBeats.num("pulse_min_alpha"), 1.0, wave)
+
+
 func skip_button() -> Button:
 	return _skip
 
 
 func _process(delta: float) -> void:
 	_clock_s += delta
-	if _prompter != null and _prompter.level() != OnboardingPrompter.Level.NONE:
+	if not reduced_motion and _prompter != null and _prompter.level() != OnboardingPrompter.Level.NONE:
 		queue_redraw()
 
 
@@ -141,10 +166,7 @@ func _draw() -> void:
 	var fs: int = font_size()
 	draw_rect(card, UiTokens.UI_BG_1)
 	draw_rect(card, UiTokens.UI_LINE, false, 1.0)
-	var alpha: float = 1.0
-	if _prompter.level() != OnboardingPrompter.Level.NONE:
-		var wave: float = 0.5 + 0.5 * sin(_clock_s * TAU * OnboardingBeats.num("pulse_hz"))
-		alpha = lerpf(OnboardingBeats.num("pulse_min_alpha"), 1.0, wave)
+	var alpha: float = pulse_alpha(_clock_s, _prompter.level())
 	if _icon != null:
 		draw_texture_rect(_icon, Rect2(card.position + Vector2(pad, (card.size.y - icon) * 0.5), Vector2(icon, icon)),
 				false, Color(UiTokens.UI_ACCENT, alpha))
@@ -154,6 +176,11 @@ func _draw() -> void:
 	var str_h: float = font.get_multiline_string_size(text(), HORIZONTAL_ALIGNMENT_LEFT, width, fs).y
 	draw_multiline_string(font, at + Vector2(0.0, (card.size.y - str_h) * 0.5 + font.get_ascent(fs)), text(),
 			HORIZONTAL_ALIGNMENT_LEFT, width, fs, -1, UiTokens.UI_TEXT)
+	if note_text() != "":       # in the skip control's place: a step that just began cannot be offering a skip
+		var strip: Rect2 = Rect2(Vector2(card.position.x, skip_rect(size).position.y), Vector2(card.size.x, card.size.y * 0.5))
+		draw_rect(strip, UiTokens.UI_BG_1)
+		draw_string(font, strip.position + Vector2(pad, (strip.size.y + font.get_ascent(fs)) * 0.5), note_text(),
+				HORIZONTAL_ALIGNMENT_LEFT, strip.size.x - pad * 2.0, fs, UiTokens.UI_WARN)
 	if _prompter.level() >= OnboardingPrompter.Level.ARROW:
 		_draw_pointer(anchor_point(s.anchor), alpha)
 

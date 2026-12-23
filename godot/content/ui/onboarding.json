@@ -1,5 +1,5 @@
 {
-  "_doc": "docs/06 s12 onboarding (UX-36): escalation times, prompt card layout in du, ghost-hand anchors (fractions of the view) and the M1/M2/M3 beats. missions[].objectives is the tutorial acceptance table shared with GD-30 (02 s16.2): the mission JSON must use these ids, kinds and params. Step done_on is objective:<id> (latched), input:pitch, client:alert_jump or event:<name>. Prompt text keys are ui.onboarding.<mission>.<step>.<touch|gamepad|pointer>.",
+  "_doc": "docs/06 s12 onboarding (UX-36): escalation times, prompt card layout in du, ghost-hand anchors (fractions of the view) and the M1/M2/M3 beats. missions[].objectives is the tutorial acceptance table shared with GD-30 (02 s16.2): the mission JSON must use these ids, kinds and params. gate_count is the number of gates a REACH_GATES mission objective must list. Step done_on is objective:<id>, input:pitch, client:alert_jump or event:<name>; all but input:pitch are latched when early. Prompt text keys are ui.onboarding.<mission>.<step>.<touch|gamepad|pointer>.",
   "pulse_s": 20,
   "arrow_s": 45,
   "skip_s": 90,
@@ -14,6 +14,8 @@
   "skip_w_du": 180,
   "skip_h_du": 44,
   "font_du": 14,
+  "note_s": 6,
+  "funnel_max_events": 200,
   "pulse_hz": 1.5,
   "pulse_min_alpha": 0.35,
   "arrow_du": 24,
@@ -23,7 +25,7 @@
     {"id": "m01_landfall",
       "objectives": [
         {"id": "o_take_off", "kind": "TAKE_OFF"},
-        {"id": "o_rings", "kind": "REACH_GATES"},
+        {"id": "o_rings", "kind": "REACH_GATES", "gate_count": 3},
         {"id": "o_uplink", "kind": "CLIMB_TO", "params": {"min_alt_m": 1500, "below_m": 1200}},
         {"id": "o_dock", "kind": "LAND", "params": {"mode": "any"}},
         {"id": "o_release", "kind": "RELEASE", "params": {"count": 2}},
@@ -33,7 +35,7 @@
       ],
       "steps": [
         {"id": "take_off", "done_on": "objective:o_take_off", "icon": "ico_menu_play", "anchor": "throttle"},
-        {"id": "climb", "done_on": "input:pitch", "icon": "ico_cmd_move", "anchor": "stick", "pitch_probe": true},
+        {"id": "climb", "done_on": "input:pitch", "icon": "ico_hud_uplink", "anchor": "stick", "pitch_probe": true},
         {"id": "rings", "done_on": "objective:o_rings", "icon": "ico_cmd_move", "anchor": "stick", "total": 3},
         {"id": "boost_ring", "done_on": "objective:o_rings", "icon": "ico_hud_boost", "anchor": "boost", "count": 2, "total": 3},
         {"id": "rings_finish", "done_on": "objective:o_rings", "icon": "ico_cmd_move", "anchor": "stick", "count": 3, "total": 3},
@@ -78,9 +80,9 @@
         {"id": "solar", "done_on": "objective:o_solar", "icon": "ico_cmd_build", "anchor": "drawer"},
         {"id": "turret", "done_on": "objective:o_turret", "icon": "ico_cmd_build", "anchor": "drawer"},
         {"id": "queue", "done_on": "objective:o_queue", "icon": "ico_cmd_build", "anchor": "drawer"},
-        {"id": "possess", "done_on": "event:possessed", "icon": "ico_hud_possess", "anchor": "centre"},
+        {"id": "possess", "done_on": "event:possessed_tower", "icon": "ico_hud_possess", "anchor": "centre"},
         {"id": "raiders", "done_on": "objective:o_raiders", "icon": "ico_hud_fire", "anchor": "fire", "count": 3, "total": 3},
-        {"id": "release_tower", "done_on": "event:released", "icon": "ico_hud_release", "anchor": "release"},
+        {"id": "release_tower", "done_on": "event:released_tower", "icon": "ico_hud_release", "anchor": "release"},
         {"id": "bomber", "done_on": "objective:o_bomber_1", "icon": "ico_cmd_attack", "anchor": "centre"},
         {"id": "escort", "done_on": "objective:o_escort", "icon": "ico_cmd_move", "anchor": "centre"},
         {"id": "flak", "done_on": "objective:o_bomber_2", "icon": "ico_hud_possess", "anchor": "centre"}

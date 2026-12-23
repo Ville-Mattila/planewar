@@ -15,6 +15,18 @@ func _step_id(p: OnboardingPrompter) -> String:
 	return String(p.current().id) if p.current() != null else ""
 
 
+func _complete(p: OnboardingPrompter, s: OnboardingStep) -> void:
+	if s.objective_id() != &"":
+		if s.count < s.total:
+			p.objective_progress(s.objective_id(), float(s.count) / float(s.total))
+		else:
+			p.objective_done(s.objective_id())
+	elif s.pitch_probe:
+		var _inv: bool = p.on_pitch(1.0)
+	else:
+		p.notify(s.done_on)
+
+
 func test_escalation_at_20_45_90_seconds() -> void:
 	var p: OnboardingPrompter = _new_prompter(FunnelLog.new())
 	p.advance(19.9)
@@ -93,14 +105,91 @@ func test_pitch_probe_needs_a_strong_input_and_reports_pull_back() -> void:
 	assert_str(_step_id(p)).is_equal("rings")
 
 
-func test_transient_signals_count_only_on_their_step() -> void:
+## Every beat of every mission done first, in reverse order: all signals before their steps. Only the pitch probe, which is
+## never latched, waits, and it closes because the first ring is already behind the player.
+func test_every_beat_done_early_in_reverse_order_never_stalls() -> void:
+	for m: StringName in OnboardingBeats.mission_ids():
+		var p: OnboardingPrompter = _new_prompter(FunnelLog.new(), InputClass.Kind.TOUCH, m)
+		var steps: Array[OnboardingStep] = OnboardingBeats.steps(m)
+		for i: int in range(steps.size() - 1, -1, -1):
+			_complete(p, steps[i])
+		assert_str(_step_id(p)).override_failure_message("%s stalls" % m).is_equal("")
+
+
+## Each beat in turn done before all the others, then the rest in order: the first step still shows and the sequence ends.
+func test_each_beat_done_first_then_the_rest_in_order_never_stalls() -> void:
+	for m: StringName in OnboardingBeats.mission_ids():
+		var steps: Array[OnboardingStep] = OnboardingBeats.steps(m)
+		for early: int in steps.size():
+			var p: OnboardingPrompter = _new_prompter(FunnelLog.new(), InputClass.Kind.TOUCH, m)
+			_complete(p, steps[early])
+			for i: int in steps.size():
+				if i != early:
+					if i == 0 and early != 0:     # doing a later beat early skips nothing before it
+						assert_str(_step_id(p)).is_equal(String(steps[0].id))
+					_complete(p, steps[i])
+			assert_str(_step_id(p)).override_failure_message("%s: %s first stalls" % [m, steps[early].id]).is_equal("")
+
+
+## Each transient beat never signalled at all: finishing every objective still ends the sequence, except a transient step
+## with no objective after it (its own signal or "Skip this step" closes it).
+func test_a_missed_transient_beat_closes_when_the_next_objective_is_done() -> void:
+	for m: StringName in OnboardingBeats.mission_ids():
+		var steps: Array[OnboardingStep] = OnboardingBeats.steps(m)
+		var p: OnboardingPrompter = _new_prompter(FunnelLog.new(), InputClass.Kind.TOUCH, m)
+		for s: OnboardingStep in steps:
+			if s.objective_id() != &"":
+				_complete(p, s)
+		var last: OnboardingStep = steps[steps.size() - 1]
+		assert_str(_step_id(p)).override_failure_message("%s stalls" % m) \
+				.is_equal("" if last.objective_id() != &"" else String(last.id))
+
+
+func test_gentle_pitch_then_rings_done_leaves_climb() -> void:
+	var p: OnboardingPrompter = _new_prompter(FunnelLog.new())
+	p.objective_done(&"o_take_off")
+	var _inv: bool = p.on_pitch(0.4)
+	assert_str(_step_id(p)).is_equal("climb")
+	p.objective_progress(&"o_rings", 1.0 / 3.0)
+	assert_str(_step_id(p)).is_equal("boost_ring")
+
+
+func test_tower_possessed_before_the_queue_beat() -> void:
 	var p: OnboardingPrompter = _new_prompter(FunnelLog.new(), InputClass.Kind.GAMEPAD, &"m03_hands_off")
-	p.notify(&"event:possessed")                       # early: forgotten
-	for id: StringName in [&"o_release", &"o_solar", &"o_turret", &"o_queue"]:
+	for id: StringName in [&"o_release", &"o_solar", &"o_turret"]:
 		p.objective_done(id)
-	assert_str(_step_id(p)).is_equal("possess")
-	p.notify(&"event:possessed")
+	p.notify(&"event:possessed_tower")
+	p.objective_done(&"o_queue")
 	assert_str(_step_id(p)).is_equal("raiders")
+
+
+func test_a_release_before_possessing_again_is_stale() -> void:
+	var p: OnboardingPrompter = _new_prompter(FunnelLog.new(), InputClass.Kind.GAMEPAD, &"m03_hands_off")
+	p.notify(&"event:released_tower")
+	p.notify(&"event:possessed_tower")
+	for id: StringName in [&"o_release", &"o_solar", &"o_turret", &"o_queue", &"o_raiders"]:
+		p.objective_done(id)
+	assert_str(_step_id(p)).is_equal("release_tower")
+
+
+func test_pull_back_shows_the_invert_note_for_a_while() -> void:
+	var p: OnboardingPrompter = _new_prompter(FunnelLog.new())
+	p.objective_done(&"o_take_off")
+	assert_bool(p.on_pitch(-0.9)).is_true()
+	assert_str(String(p.note)).is_equal("ui.onboarding.invert_on")
+	p.advance(5.9)
+	assert_str(String(p.note)).is_not_equal("")
+	p.advance(0.2)
+	assert_str(String(p.note)).is_equal("")
+
+
+func test_funnel_log_is_bounded() -> void:
+	var log: FunnelLog = FunnelLog.new()
+	log.permitted = true
+	for i: int in 250:
+		log.record({"n": i})
+	assert_int(log.events().size()).is_equal(200)
+	assert_int(int(str(log.events()[0]["n"]))).is_equal(50)
 
 
 func test_gamepad_hold_skips_only_once_the_offer_shows() -> void:
@@ -162,21 +251,37 @@ func test_unknown_mission_stays_idle() -> void:
 
 
 func test_signals_from_events() -> void:
+	assert_int(OnboardingSignals.KIND_STRUCTURE).is_equal(EntityStore.K_STRUCTURE)
 	var view: ScriptedSimView = ScriptedSimView.new()
-	view.add(7, 0, 0, 0)
+	view.add(7, 0, 0, 0)       # own ship (def < 256)
 	view.add(8, 0, 1, 1)
+	view.add(300, 300, 0, 0)   # own tower
 	var events: Array[SimEvent] = []
-	for row: Array in [[SimEvent.Kind.POSSESSED, 7, 0], [SimEvent.Kind.RELEASED, 7, 0], [SimEvent.Kind.RELEASED, 8, 1],
-			[SimEvent.Kind.LOCK_BROKEN, 8, 7], [SimEvent.Kind.LOCK_BROKEN, 7, 8]]:
+	for row: Array in [[SimEvent.Kind.POSSESSED, 7, 0], [SimEvent.Kind.RELEASED, 7, 0], [SimEvent.Kind.POSSESSED, 300, 0],
+			[SimEvent.Kind.RELEASED, 300, 0], [SimEvent.Kind.RELEASED, 300, 1], [SimEvent.Kind.LOCK_BROKEN, 8, 7],
+			[SimEvent.Kind.LOCK_BROKEN, 7, 8]]:
 		var e: SimEvent = SimEvent.new()
 		e.kind = row[0]
 		e.a = row[1]
 		e.b = row[2]
 		events.append(e)
-	assert_array(OnboardingSignals.from_events(events, view, 0)).contains_exactly(
-			[&"event:possessed", &"event:released", &"event:lock_broken"])
+	var kinds: KindView = KindView.new()
+	kinds.inner = view
+	assert_array(OnboardingSignals.from_events(events, kinds, 0)).contains_exactly(
+			[&"event:possessed_tower", &"event:released_tower", &"event:lock_broken"])
 	var p: OnboardingPrompter = _new_prompter(FunnelLog.new(), InputClass.Kind.TOUCH, &"m02_two_kill_speeds")
 	p.objective_done(&"o_drones")
 	p.objective_done(&"o_beacons")
-	OnboardingSignals.feed(p, events, view, 0)
+	OnboardingSignals.feed(p, events, kinds, 0)
 	assert_str(_step_id(p)).is_equal("rearm")
+
+
+## The scripted view plus def_kind: ids below 256 are ships, the rest structures.
+class KindView extends SimView:
+	var inner: ScriptedSimView
+
+	func def_kind(id: int) -> int:
+		return EntityStore.K_SHIP if id < 256 else EntityStore.K_STRUCTURE
+
+	func owner(id: int) -> int:
+		return inner.owner(id)

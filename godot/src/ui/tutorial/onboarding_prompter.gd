@@ -12,6 +12,7 @@ const _RATIO_SLACK: float = 0.001
 
 var mission: StringName = &""
 var input_kind: int = InputClass.Kind.POINTER
+var note: StringName = &""          ## locale key of a short notice beside the card ("invert pitch is on"), &"" none
 
 var _steps: Array[OnboardingStep] = []
 var _sink: FunnelSink = null
@@ -26,6 +27,8 @@ var _held_s: float = 0.0
 var _ratio: Dictionary[StringName, float] = {}   ## objective id -> 0..1 (latched)
 var _done: Dictionary = {}           ## objective id -> true (latched)
 var _finished: bool = false
+var _seen: Dictionary[StringName, bool] = {}   ## transient signals that arrived before their step (latched)
+var _note_left_s: float = 0.0
 
 
 func _init(p_mission: StringName, sink: FunnelSink, p_input_kind: int) -> void:
@@ -44,6 +47,11 @@ func start() -> void:
 
 
 func advance(delta_s: float) -> void:
+	if note != &"":
+		_note_left_s -= delta_s
+		if _note_left_s <= 0.0:
+			note = &""
+			changed.emit()
 	if current() == null:
 		return
 	_time_s += delta_s
@@ -64,21 +72,31 @@ func set_input_class(kind: int) -> void:
 		changed.emit()
 
 
-## A transient signal ("client:alert_jump", "event:possessed", ...): counts only for the current step.
+## A transient signal ("client:alert_jump", "event:possessed_tower", ...). It counts for the current step; one that arrives
+## early is latched and completes the next step that waits for it (once).
 func notify(name: StringName) -> void:
+	if name == &"event:possessed_tower":
+		var _stale: bool = _seen.erase(&"event:released_tower")     # in a tower again: an earlier release no longer counts
 	var s: OnboardingStep = current()
 	if s != null and s.done_on == name:
 		_set_have(_have + 1)
+	elif not _finished:
+		_seen[name] = true
 
 
 ## First strong pitch input on the probe step (06 s12 1:00-1:20). True when it pulls the nose down, i.e. the player
-## expects the other sign and the host should switch invert pitch on.
+## expects the other sign: the host switches invert pitch on, and `note` says so for note_s.
 func on_pitch(value: float) -> bool:
 	var s: OnboardingStep = current()
 	if s == null or not s.pitch_probe or absf(value) < OnboardingBeats.num("pitch_strong"):
 		return false
-	notify(s.done_on)
-	return value < 0.0
+	_set_have(s.count)
+	if value >= 0.0:
+		return false
+	note = &"ui.onboarding.invert_on"
+	_note_left_s = OnboardingBeats.num("note_s")
+	changed.emit()
+	return true
 
 
 ## Latched progress 0..1 of a mission objective (may arrive before its step).
@@ -154,21 +172,48 @@ func _enter(i: int) -> void:
 		return
 	_emit(STEP_EVENT, current().id, "start", {})
 	changed.emit()
-	_refresh_objective()
+	_settle()
+
+
+## Completes a step the player is already past. An objective step takes its latched progress. A transient step
+## ("input:", "client:", "event:") takes its latched signal, or closes once the next objective step after it is reached.
+func _settle() -> void:
+	var s: OnboardingStep = current()
+	if s == null:
+		return
+	if s.objective_id() != &"":
+		_refresh_objective()
+	elif _seen.erase(s.done_on) or _next_objective_reached():
+		_set_have(s.count)
+
+
+func _next_objective_reached() -> bool:
+	for i: int in range(_index + 1, _steps.size()):
+		var later: OnboardingStep = _steps[i]
+		if later.objective_id() != &"":
+			return _reached(later) >= later.count
+	return false
+
+
+## How many of `s.total` the latched objective state covers.
+func _reached(s: OnboardingStep) -> int:
+	var id: StringName = s.objective_id()
+	if _done.has(id):
+		return s.total
+	if s.total <= 1:       # a single step waits for DONE (a climb's ratio is full before the way back)
+		return 0
+	return floori(_ratio_of(id) * float(s.total) + _RATIO_SLACK)
 
 
 func _refresh_objective() -> void:
 	var s: OnboardingStep = current()
 	if s == null:
 		return
-	var id: StringName = s.objective_id()
-	if id == &"":
+	if s.objective_id() == &"":
+		if _next_objective_reached():
+			_set_have(s.count)
 		return
-	var reached: int = 0
-	if s.total > 1:       # a counter step; a single step waits for DONE (a climb's ratio is full before the way back)
-		reached = floori(_ratio_of(id) * float(s.total) + _RATIO_SLACK)
-	if _done.has(id):
-		reached = s.total
+	var reached: int = _reached(s)
 	if reached > _have:
 		_set_have(reached)
 

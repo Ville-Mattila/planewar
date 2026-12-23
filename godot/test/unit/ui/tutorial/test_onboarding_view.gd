@@ -86,6 +86,33 @@ func test_pad_hold_skips_and_anchor_override() -> void:
 	assert_vector(view.anchor_point(&"centre")).is_equal(Vector2(10, 20))
 
 
+func test_reduced_motion_holds_the_pulse_still() -> void:
+	var view: OnboardingPromptView = _make(InputClass.Kind.TOUCH)[0]
+	var moving: float = view.pulse_alpha(0.5, OnboardingPrompter.Level.ARROW)
+	assert_float(moving).is_less(1.0)
+	view.reduced_motion = true
+	assert_float(view.pulse_alpha(0.5, OnboardingPrompter.Level.ARROW)).is_equal(1.0)
+
+
+func test_invert_note_shows_and_fits() -> void:
+	var made: Array = _make(InputClass.Kind.GAMEPAD)
+	var view: OnboardingPromptView = made[0]
+	var p: OnboardingPrompter = made[1]
+	p.objective_done(&"o_take_off")
+	assert_str(view.note_text()).is_equal("")
+	var _inv: bool = p.on_pitch(-1.0)
+	assert_str(view.note_text()).contains("Invert pitch is on")
+	var font: Font = ThemeDB.get_project_theme().default_font
+	var w: float = font.get_string_size(view.note_text(), HORIZONTAL_ALIGNMENT_LEFT, -1.0, OnboardingPromptView.font_size()).x
+	assert_float(w).is_less_equal(OnboardingBeats.num("card_w_du") - OnboardingBeats.num("pad_du") * 2.0)
+
+
+func test_changing_the_glyph_set_updates_the_skip_text() -> void:
+	var view: OnboardingPromptView = _make(InputClass.Kind.GAMEPAD)[0]
+	view.glyph_set = &"ps"
+	assert_str(view.skip_button().text).starts_with("[R3]")
+
+
 func test_hides_when_the_mission_ends() -> void:
 	var made: Array = _make(InputClass.Kind.TOUCH)
 	var view: OnboardingPromptView = made[0]

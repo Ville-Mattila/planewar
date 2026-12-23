@@ -24,10 +24,10 @@ class_name OnboardingPrompter extends RefCounted
 signal changed
 enum Level { NONE, PULSE, ARROW, SKIP }
 const STEP_EVENT: String; const MISSION_EVENT: String
-var mission: StringName; var input_kind: int
+var mission: StringName; var input_kind: int; var note: StringName
 func _init(p_mission: StringName, sink: FunnelSink, p_input_kind: int) -> void
 func start() -> void;  func advance(delta_s: float) -> void;  func set_input_class(kind: int) -> void
-func notify(name: StringName) -> void                     # transient: "client:alert_jump", "event:*"
+func notify(name: StringName) -> void                     # transient: "client:alert_jump", "event:*"; latched when early
 func on_pitch(value: float) -> bool                       # true: the host switches invert pitch on
 func objective_progress(id: StringName, ratio: float) -> void;  func objective_done(id: StringName) -> void
 func hold_skip(pressed: bool) -> void;  func skip() -> bool;  func finish(result: String) -> void
@@ -38,10 +38,12 @@ static func prompt(mission: StringName, step: OnboardingStep, have: int, kind: i
 static func binding_label(kind: int, glyph_set: StringName, store: BindingStore, action: StringName) -> String
 static func skip_text(kind: int, glyph_set: StringName) -> String; static func skip_button() -> int
 class_name OnboardingSignals extends RefCounted
+const KIND_STRUCTURE: int
 static func from_events(events: Array[SimEvent], view: SimView, slot: int) -> Array[StringName]
 static func feed(prompter: OnboardingPrompter, events: Array[SimEvent], view: SimView, slot: int) -> void
 class_name OnboardingPromptView extends Control           # scenes/ui/onboarding_prompt.tscn
-var store: BindingStore; var glyph_set: StringName
+var store: BindingStore; var glyph_set: StringName; var reduced_motion: bool
+func note_text() -> String;  func pulse_alpha(clock_s: float, level: OnboardingPrompter.Level) -> float
 func bind(prompter: OnboardingPrompter) -> void;  func set_anchor_point(anchor: StringName, at: Vector2) -> void
 func anchor_point(anchor: StringName) -> Vector2;  func text() -> String;  func skip_button() -> Button
 static func card_rect(view_size: Vector2) -> Rect2; static func skip_rect(view_size: Vector2) -> Rect2; static func font_size() -> int
@@ -54,11 +56,18 @@ func record(event: Dictionary) -> void;  func events() -> Array[Dictionary];  fu
 
 ## Invariants
 
-- O1: escalation per step, counted from the step start or its last progress: `pulse_s` 20 (icon pulses), `arrow_s` 45 (arrow; ghost hand on touch), `skip_s` 90 ("Skip this step"). `skip()` works only at SKIP.
-- O2: every step has touch, gamepad and pointer text (`ui.onboarding.<mission>.<step>.<class>`), at most 12 words, icon first.
-- O3: `objective:<id>` progress is latched (it may arrive before its step); `input:`, `client:` and `event:` signals count only while the step is current. A step with `total` 1 completes only on DONE, not on a full ratio.
-- O4: funnel records are local dictionaries `{event, mission, step?, phase start|end, input_class, t_s, result?, dur_s?}`; `onboarding_step` per step (end result done|skipped|abandoned), `onboarding_mission` per mission (end result completed|failed|quit). No network or SDK; nothing is kept without `permitted`.
-- O5: the skip control takes any touch index (press and release inside), a click, or a held `skip_pad_button` (R3, `skip_hold_s`; every other pad button is taken in flight); it sits left of the centre line.
+- O1: escalation per step, counted from the step start or its last progress: `pulse_s` 20 (icon pulses), `arrow_s` 45 (arrow; ghost hand on touch; both and the pulse are static with `reduced_motion`), `skip_s` 90 ("Skip this step"). `skip()` works only at SKIP.
+- O2: every step has touch, gamepad and pointer text (`ui.onboarding.<mission>.<step>.<class>`), at most 12 words, icon first. `climb` gives no direction (it is the invert probe). Pad buttons are written `{pad:<id>}` or `{btn:<action>}`, never by name.
+- O3: a beat done early never stalls the sequence. `objective:<id>` progress and `client:` / `event:` signals are latched
+  until their step (a signal completes one step). A transient step (`input:`, `client:`, `event:`) also closes once the next
+  objective step after it is reached. A step with `total` 1 completes only on DONE, not on a full ratio. `input:pitch` is
+  never latched. Possess / release signals are tower-only.
+- O4: funnel records are local dictionaries `{event, mission, step?, phase start|end, input_class, t_s, result?, dur_s?}`; `onboarding_step` per step (end result done|skipped|abandoned), `onboarding_mission` per mission (end result completed|failed|quit). No network or SDK; nothing is kept without `permitted`, and at most `funnel_max_events` records are kept.
+- O5: the skip control takes any touch index (press and release inside), a click, or a held `skip_pad_button` (R3,
+  `skip_hold_s`); it sits left of the centre line. R3 overlaps 06: s3.1 look back (Chase) and s3.3 ping / ping wheel
+  (Commander). The hold acts only while the skip offer shows (90 s idle); looking back meanwhile is harmless, and M1-M3 have
+  no teammates to ping. 06's control tables still need a line for it.
+- O6: a strong nose-down first input returns true from `on_pitch` and shows `ui.onboarding.invert_on` for `note_s`.
 
 ## Data owned
 
@@ -70,8 +79,13 @@ The acceptance table is shared with GD-30: see `campaign/MODULE.md` "Tutorial ac
 `godot/test/unit/ui/tutorial/test_onboarding_prompter.gd`, `godot/test/unit/ui/tutorial/test_onboarding_beats.gd`,
 `godot/test/unit/ui/tutorial/test_onboarding_view.gd`, `godot/test/unit/campaign/test_onboarding_bridge.gd`
 
-## Open items (host wiring, `app`)
+## Open items (host wiring: task APP-03)
 
-The host creates the prompter per tutorial mission with a `FunnelLog` (`permitted` from the age band), calls `advance` each
-frame, `OnboardingBridge.sync` and `OnboardingSignals.feed` each tick, `on_pitch`, `set_input_class` / `glyph_set`,
-`notify(&"client:alert_jump")`, `set_anchor_point` from the HUD rects, and `finish("quit")` when the player leaves.
+- Create the prompter per tutorial mission with a `FunnelLog` (`permitted` from the age band); call `start`, `advance` each
+  frame, `OnboardingBridge.sync` and `OnboardingSignals.feed` each tick, `on_pitch` (switch invert pitch on when true),
+  `set_input_class`, `notify(&"client:alert_jump")`, and `finish("quit")` when the player leaves; `drain` the log.
+- Set the view's `glyph_set`, `store`, `reduced_motion` and, from the HUD rects, `set_anchor_point`.
+- Do not call `advance` while paused, and call `hold_skip(false)` on pause (a release missed while paused would skip on
+  resume).
+- Parent the view under `HudRoot` so the card stays in the safe area.
+- A pointer player with a captured cursor cannot click Skip: free the cursor while `level()` is SKIP.

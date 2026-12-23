@@ -21,6 +21,8 @@
     "skip_w_du": {"type": "integer", "minimum": 1},
     "skip_h_du": {"type": "integer", "minimum": 44},
     "font_du": {"type": "integer", "minimum": 9},
+    "note_s": {"type": "number", "exclusiveMinimum": 0},
+    "funnel_max_events": {"type": "integer", "minimum": 1},
     "pulse_hz": {"type": "number", "exclusiveMinimum": 0},
     "pulse_min_alpha": {"type": "number", "minimum": 0, "maximum": 1},
     "arrow_du": {"type": "integer", "minimum": 1},
@@ -50,6 +52,7 @@
                 "kind": {"type": "string", "pattern": "^[A-Z_]+$"},
                 "params": {"type": "object"},
                 "optional": {"type": "boolean"},
+                "gate_count": {"type": "integer", "minimum": 1},
                 "assist": {"enum": ["economy", "pilot"]}
               }
             }
@@ -77,6 +80,6 @@
     }
   },
   "required": ["_doc", "pulse_s", "arrow_s", "skip_s", "skip_hold_s", "skip_pad_button", "pitch_strong", "card_w_du", "card_h_du",
-               "card_y_du", "icon_du", "pad_du", "skip_w_du", "skip_h_du", "font_du", "pulse_hz", "pulse_min_alpha", "arrow_du",
+               "card_y_du", "icon_du", "pad_du", "skip_w_du", "skip_h_du", "font_du", "note_s", "funnel_max_events", "pulse_hz", "pulse_min_alpha", "arrow_du",
                "hand_r_du", "anchors", "missions"]
 }

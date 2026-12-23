@@ -82,6 +82,11 @@ same ids, kinds, listed params and `optional` flags (GD-30 adds gate positions, 
 No objective kind covers the M1 alert jump or the M2 flip lock-break: the prompts wait for `client:alert_jump` and
 `event:lock_broken`, which do not decide the mission.
 
+Notes for GD-30. `o_rings` must list exactly 3 gates, and `assist` must match the row. Objectives are evaluated concurrently:
+`o_intercept` (DESTROY 2 Darts) would complete on the first two `o_drones` kills, so give it an `owner` filter. `o_release`
+counts 2 (06 s12: release, then the emergency release; 02 s16.2 names one). `LOCK_BROKEN` (the M2 flip prompt) comes only
+from the pre-launch seeker while the shooter holds its trigger, so script the training shooter to do that.
+
 ## Invariants
 
 - C1: the runtime reads only `SimView` and `SimEvent`s and writes only `Command`s through its sink; it holds no sim reference.

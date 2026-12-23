@@ -86,23 +86,74 @@ func test_table_rows_make_a_valid_mission_def() -> void:
 		assert_array(def.errors).is_empty()
 
 
-## Once GD-30 ships a mission file, it must carry the table's ids, kinds, params and flags.
+## Equal values; JSON numbers may arrive as float or int.
+func _same(a: Variant, b: Variant) -> bool:
+	if (a is int or a is float) and (b is int or b is float):
+		return is_equal_approx(float(str(a)), float(str(b)))
+	return str(a) == str(b)
+
+
+## What a mission file gets wrong against the table rows; empty when it matches.
+func _mismatches(def: MissionDef, rows: Array[Dictionary]) -> Array[String]:
+	var out: Array[String] = []
+	var by_id: Dictionary = {}
+	for o: Variant in def.objectives:
+		by_id[(o as Dictionary).get("id", "")] = o
+	for r: Dictionary in rows:
+		var got: Dictionary = by_id.get(r["id"], {})
+		var got_params: Dictionary = got.get("params", {})
+		if str(got.get("kind", "")) != str(r["kind"]):
+			out.append("%s kind" % r["id"])
+		if got.get("optional", false) != r.get("optional", false):
+			out.append("%s optional" % r["id"])
+		if str(got.get("assist", "")) != str(r.get("assist", "")):
+			out.append("%s assist" % r["id"])
+		var want: Dictionary = r.get("params", {})
+		for k: Variant in want:
+			if not _same(got_params.get(k, ""), want[k]):
+				out.append("%s params.%s" % [r["id"], k])
+		if r.has("gate_count"):
+			var gates: Array = got_params.get("points", got_params.get("features", []))
+			if gates.size() != roundi(float(str(r["gate_count"]))):
+				out.append("%s gates" % r["id"])
+	return out
+
+
+## Once GD-30 ships a mission file, it must carry the table's ids, kinds, params, flags and gate count.
 func test_mission_files_match_the_table() -> void:
 	for m: StringName in MISSIONS:
 		var path: String = "res://content/campaign/%s.json" % m
-		if not FileAccess.file_exists(path):
-			continue
-		var def: MissionDef = MissionDef.from_json(FileAccess.get_file_as_string(path))
-		var by_id: Dictionary = {}
-		for o: Variant in def.objectives:
-			by_id[(o as Dictionary).get("id", "")] = o
-		for r: Dictionary in OnboardingBeats.objectives(m):
-			var got: Dictionary = by_id.get(r["id"], {})
-			assert_str(str(got.get("kind", ""))).override_failure_message("%s %s" % [m, r["id"]]).is_equal(str(r["kind"]))
-			assert_bool(got.get("optional", false)).is_equal(r.get("optional", false))
-			var want: Dictionary = r.get("params", {})
-			for k: Variant in want:
-				assert_str(str((got.get("params", {}) as Dictionary).get(k, ""))).is_equal(str(want[k]))
+		if FileAccess.file_exists(path):
+			var def: MissionDef = MissionDef.from_json(FileAccess.get_file_as_string(path))
+			assert_array(_mismatches(def, OnboardingBeats.objectives(m))).is_empty()
+
+
+func test_the_table_check_rejects_six_gates_and_a_wrong_assist() -> void:
+	var rows: Array[Dictionary] = [_row(&"m01_landfall", "o_rings"), _row(&"m03_hands_off", "o_raiders")]
+	var points: Array = [[0, 0, 0], [1, 0, 0], [2, 0, 0]]
+	var def: MissionDef = MissionDef.new()
+	def.objectives = [{"id": "o_rings", "kind": "REACH_GATES", "params": {"radius_m": 60, "points": points}},
+			{"id": "o_raiders", "kind": "DESTROY", "assist": "pilot", "params": {"def": "dart", "count": 3}}]
+	assert_array(_mismatches(def, rows)).is_empty()
+	def.objectives = [{"id": "o_rings", "kind": "REACH_GATES", "params": {"radius_m": 60, "points": points + points}},
+			{"id": "o_raiders", "kind": "DESTROY", "params": {"def": "dart", "count": 3}}]
+	assert_array(_mismatches(def, rows)).contains_exactly(["o_rings gates", "o_raiders assist"])
+
+
+func test_climb_gives_no_direction() -> void:
+	for kind: int in CLASSES:
+		assert_str(TranslationServer.translate(OnboardingText.key(&"m01_landfall", &"climb", kind))).is_equal("Climb!")
+
+
+func test_gamepad_text_follows_the_glyph_set() -> void:
+	var possess: OnboardingStep = OnboardingStep.from_dict({"id": "possess", "done_on": "event:possessed_tower"})
+	assert_str(OnboardingText.prompt(&"m03_hands_off", possess, 0, InputClass.Kind.GAMEPAD, &"ps", null)).starts_with("[Triangle]")
+	assert_str(OnboardingText.prompt(&"m03_hands_off", possess, 0, InputClass.Kind.GAMEPAD, &"nintendo", null)).starts_with("[X]")
+	var named: RegEx = RegEx.create_from_string("D-pad|\\bpress [ABXY]\\b|\\b[LR][B123]\\b")
+	for m: StringName in MISSIONS:
+		for s: OnboardingStep in OnboardingBeats.steps(m):
+			var raw: String = TranslationServer.translate(OnboardingText.key(m, s.id, InputClass.Kind.GAMEPAD))
+			assert_object(named.search(raw)).override_failure_message(raw).is_null()
 
 
 func test_anchors_are_fractions_with_a_centre_fallback() -> void:
