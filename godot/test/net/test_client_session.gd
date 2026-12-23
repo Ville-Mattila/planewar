@@ -135,8 +135,9 @@ func test_clock_converges_within_2_s_under_target() -> void:
 	_join(rig)
 	var first: int = -1
 	var worst_after: float = 0.0
-	# the estimate reads the server tick minus the one-way latency, seen at the 30 Hz poll (TARGET 50 ms: 2 ticks)
-	var behind: float = ceilf(model.latency_ms / FaultModel.tick_to_ms(1))
+	# the estimate runs the one-way latency behind the server, in 30 Hz polls: TARGET's 50 ms +-15 arrives at the 2nd poll
+	# after the send, and `_step` has already made the 1st, so the newest tick held is the world's minus 1
+	var behind: float = ceilf(model.latency_ms / FaultModel.tick_to_ms(1)) - 1.0
 	for t: int in 240:
 		_step(rig)
 		if first < 0 and cs.decoder.store.newest_tick > 0:
@@ -145,7 +146,7 @@ func test_clock_converges_within_2_s_under_target() -> void:
 			worst_after = maxf(worst_after, absf(cs.clock.clock - (float(rig.world.tick()) - behind)))
 	print("PERF_REPORT name=test_client_session.clock worst_tick_err=%.3f resyncs=%d" % [worst_after, cs.clock.resyncs])
 	assert_int(first).is_greater_equal(0)
-	assert_float(worst_after).is_less(1.0)
+	assert_float(worst_after).is_less(0.5)                                    # a one-tick offset fails
 	assert_int(cs.clock.resyncs).is_less_equal(2)                           # WELCOME sync + at most one first-snapshot resync
 
 
