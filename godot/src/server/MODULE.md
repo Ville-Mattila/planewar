@@ -10,10 +10,12 @@ and R0 C2-04 / C2-12 / C2-27, B.19 A-101, B.32 A-156. NET-38 writes the final co
 | Lane owner tier | Sonnet for links and validators; Opus for `ServerSession.tick()` and handoff flows (NET-15, NET-19) |
 | May depend on | `core`, `content`, `sim`, `sim_ai`, `net`, `platform` (`tools/deps.json`) |
 | Must never touch | `presentation`, `ui`, `input`, `camera`, `app`; Nodes anywhere but `main.gd`; `await`; `Thread` (web is single-threaded, 03 s11; only `app/offline_host.gd` may tick a session on a Thread) |
-| Autoloads used | None in link code; `Log` in `ServerSession.add_bot`, `ServerFeed` (a refused KEYFRAME) and `main.gd`, never per packet or entity |
-| Status | `ClientLink`, `TokenBucket`, `LinkLimits`, `HelloMsg` (NET-14); `ServerSession`, `ServerIngress`, `ServerFeed`, `ServerPeer`, `FrameFiller`, `ShotHarvest`, `TickBudget`, `ServerFlags`, `ServerMain` (NET-15); `ProtocolValidator`, `GhostMemory` (NET-16); everything else planned |
+| Autoloads used | None in link code; `Log` in `ServerSession.add_bot`, `MatchLifecycle`, `MatchConfig.new_world`, `ServerFeed` (a refused KEYFRAME) and `main.gd`, never per packet or entity |
+| Status | `ClientLink`, `TokenBucket`, `LinkLimits`, `HelloMsg` (NET-14); `ServerSession`, `ServerIngress`, `ServerFeed`, `ServerPeer`, `FrameFiller`, `ShotHarvest`, `TickBudget`, `ServerFlags`, `ServerMain` (NET-15); `ProtocolValidator`, `GhostMemory` (NET-16); the match lifecycle (NET-22, `match/MODULE.md`); everything else planned |
 
 ## Public API
+
+The match lifecycle (NET-22: `MatchConfig`, `MatchLifecycle`, `MatchEndMsg`, `StartKits`) is documented in `match/MODULE.md`.
 
 ```gdscript
 class_name TokenBucket extends RefCounted             # server/token_bucket.gd: 04 s11.4 bucket on integer ms
@@ -81,16 +83,18 @@ func start(s: ServerSession, listeners: Array[Transport]) -> void   # then one s
 
 class_name ServerSession extends RefCounted           # server/server_session.gd: the 04 s7 loop
 const SLOTS: int; const TRANSPORT_SHIFT: int; const NO_SEAT: int   # 8; 16; -1
-var budget: TickBudget; var feed: ServerFeed; var phase: int; var limits: LinkLimits; var replay: ReplayWriter   # phase = Protocol.SessionPhase (PLAYING until NET-22)
+var budget: TickBudget; var feed: ServerFeed; var phase: int; var limits: LinkLimits; var replay: ReplayWriter   # phase = Protocol.SessionPhase (MatchLifecycle drives it)
 var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
 var refused: int; var commands_applied: int; var commands_rejected: int
 var seat_slot: PackedInt32Array; var seat_team: PackedInt32Array; var seat_key: PackedInt32Array; var bot_slot: PackedInt32Array; var bot_tier: PackedInt32Array
 var possessed: PackedInt32Array; var epoch: PackedInt32Array   # per slot: possessed EntityId (0 none), possession epoch u16
+var slot_name: PackedStringArray                     # per slot: WELCOME players[].name of a human
 func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null) -> void   # set_ai_hook(driver) once
 func world() -> SimWorld;  func ai() -> AiDriver;  func peers() -> Array[ServerPeer];  func peer_of_slot(slot: int) -> ServerPeer
 func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now_ms() -> int;  func match_slots() -> PackedInt32Array
 func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void
-func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.schedule_bot until AiDriver.add_bot exists (R0 A-181); bad slot / difficulty: Log.error, no change
+func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.add_bot (R0 A-181); bad slot / difficulty: Log.error, no change
+func drop_human_seat(slot: int) -> void               # removes an unclaimed human seat (slot filling)
 func claim_seat(p: ServerPeer) -> int                 # first free human seat or NO_SEAT (ServerIngress)
 func tick() -> void
 func validator() -> ProtocolValidator                 # built on first use (NET-16)
@@ -179,8 +183,8 @@ ServerSession (NET-15; tests in parentheses):
    phase (`test_server_session.gd` phase timings). Signal handlers only gate and queue (I1); the sim sees work only in
    COMMANDS / INPUTS, peers in connection order, so a LocalTransport run replays identically.
 2. S2: the AiDriver is attached with `set_ai_hook` once in `_init` and is called only from inside `SimWorld.step()` (phase
-   SIM); `add_bot` forwards to `AiDriver.schedule_bot` until `AiDriver.add_bot` exists (R0 C2-04, A-181) and records
-   `bot_slot` / `bot_tier`; a bad slot or unknown difficulty is `Log.error` with no call and no change (the spy driver test).
+   SIM); `add_bot` forwards to `AiDriver.add_bot` with the profile id (R0 C2-04, A-181; the session binds the content's
+   profiles) and records `bot_slot` / `bot_tier`; a bad slot or unknown difficulty is `Log.error` with no call and no change (the spy driver test).
 3. S3: one `prepare_tick` and one `Interest.begin_tick` per new world tick; nothing is encoded for a tick that did not advance.
 4. S4: channel-3 order per peer and tick: ENTITY_META -> KEYFRAME -> TEAM_DETAIL(FULL) (scope ALL only; ROSTER_REPAIR has
    none after it) -> POSSESSED for new roster entries -> EVENTS -> ROSTER_REMOVE. META covers every record index of the
@@ -275,12 +279,10 @@ extend the S4 order test if it is on channel 3.
 
 ## Open items
 
-- needs AI-28: `AiDriver.add_bot(slot, profile_id)` (05:106, R0 A-181). needs NET-22: forward `add_bot` to it and delete
-  `_BOT_TIERS`. needs NET-20: `LinkLimits.kick_ban_ms` (REFUSE(RATE_LIMIT) for a kicked peer reconnecting, server I6).
-- needs NET-22: set `validator().adjutant_policy` / `ranked` from MatchConfig (defaults are permissive: the sim still refuses). needs NET-19: POSSESS_ACK
-  (carries the epoch; tests read `epoch_of`), RELEASED, LINK_BRIDGE from `InputBuffer.bridge`. needs NET-20: reconnect
-  (the WELCOME secret is random and unused). needs NET-22: SessionPhase lifecycle, MatchConfig seats, content / map hash,
-  names. needs NET-26: spectators (refused MATCH_FULL today). needs NET-39: TEAM_DETAIL factory / order / pad / supply /
-  field sections (the FULL message carries players only). needs NET-12 / NET-13: the listeners `main.gd` opens.
+- needs NET-20: `LinkLimits.kick_ban_ms` (REFUSE(RATE_LIMIT) for a kicked peer reconnecting, server I6).
+- needs NET-19: POSSESS_ACK (carries the epoch; tests read `epoch_of`), RELEASED, LINK_BRIDGE from `InputBuffer.bridge`.
+  needs NET-20: reconnect (the WELCOME secret is random and unused). needs NET-26: spectators (refused MATCH_FULL today).
+  needs NET-39: TEAM_DETAIL factory / order / pad / supply / field sections (the FULL message carries players only).
+  needs NET-12 / NET-13: the listeners `main.gd` opens.
 - `ShotHarvest` derives shots from new ProjectileStore slots: weapon slot = local weapon def index, seed = slot low byte;
   a shot freed in its spawn tick is not sent. `needs sim`: a per-tick shot record with the mount slot would replace it.

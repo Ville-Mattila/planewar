@@ -1,0 +1,81 @@
+# server/match - MODULE.md
+
+Contract for `godot/src/server/match/**` (NET-22): the process-level match lifecycle of 04 s8 over one `ServerSession`, the
+`MatchConfig` allocation of 04 s9.3 and the `MATCH_END` message of 04 s2.3. Lane rules, dependencies and size limits are
+`server/MODULE.md`'s. A change to "Public API" or "Invariants" is a contract change: contract tests first, same PR.
+
+## Public API
+
+```gdscript
+class_name MatchConfig extends RefCounted           # server/match/match_config.gd: tools/schemas/match_config.schema.json
+const MAP_IDS: PackedStringArray; const ADJUTANT_RANKS: PackedStringArray; const DOCTRINE_PICK_IN_LOBBY: int   # map ids; off < economy < full; 255
+var match_id: String; var mode: StringName; var map_id: String; var team_count: int; var slots: PackedInt32Array
+var player_slot: PackedInt32Array; var player_team: PackedInt32Array; var player_doctrine: PackedInt32Array; var player_name: PackedStringArray
+var caps_profile: StringName; var core_exposure_s: float; var hard_end_s: float   # -1 = null (never fires)
+var join_window_s: float; var load_timeout_s: float; var countdown_s: float; var reconnect_grace_s: float; var doctrine_pick_s: float
+var doctrine_blind: bool; var adjutant_policy: StringName; var ranked: bool; var debug_commands: bool
+var fill_after_s: float; var vs_bot: bool; var rating_weight: float; var bot_tier: StringName
+var spectator_delay_ticks: int; var spectators_max: int; var allow_all_chat: bool; var moving_sun: bool; var replay: bool
+var errors: PackedStringArray
+func ok() -> bool
+static func from_dict(d: Dictionary, content: ContentSet) -> MatchConfig   # never throws; `errors` names every problem
+static func for_mode(mode_id: StringName, map: String, player_count: int, content: ContentSet) -> MatchConfig   # defaults from defs
+func add_player(slot: int, team: int, doctrine: int = DOCTRINE_PICK_IN_LOBBY, display_name: String = "") -> void
+func team_of(slot: int) -> int                       # the player's, else equal consecutive blocks of the sorted slots
+func validate(content: ContentSet) -> PackedStringArray
+static func is_tier(id: StringName, content: ContentSet) -> bool   # easy..brutal with a bot_profiles.json row
+static func mode_def(id: StringName, content: ContentSet) -> ModeDef
+func match_rules(content: ContentSet) -> MatchRules
+func new_world(content: ContentSet, seed_value: int) -> SimWorld   # load_map with match_rules; null on failure
+
+class_name MatchLifecycle extends RefCounted        # server/match/match_lifecycle.gd
+var session: ServerSession; var config: MatchConfig; var phase: int; var end_reason: int   # Protocol.SessionPhase / MatchEndReason (-1 none)
+var result: MatchResult; var result_hash: PackedByteArray; var match_end: PackedByteArray   # set on ENDED / ABORTED
+func _init(p_session: ServerSession, content: ContentSet) -> void   # POOLED
+func allocate(p_config: MatchConfig) -> bool         # POOLED -> ALLOCATED: seats, hashes, validator settings
+func tick() -> void                                  # session.tick(), then the phase machine
+func connected_humans() -> int
+func abort(reason: int = Protocol.MatchEndReason.ABANDONED) -> void   # -> ABORTED
+func mark_reported() -> void                         # ENDED / ABORTED -> REPORTED
+
+class_name MatchEndMsg extends RefCounted           # server/match/match_end_msg.gd: MATCH_END 0x8E + result_hash, static
+const NO_WINNER: int; const PLAYER_FIXED_BYTES: int; const U16_MAX: int; const U32_MAX: int   # 255; 44
+static func result_hash(match_id: String, r: MatchResult) -> PackedByteArray   # SHA-256, 32 bytes
+static func encode(r: MatchResult, reason: int, team_count: int, hash_bytes: PackedByteArray) -> PackedByteArray
+
+class_name StartKits extends RefCounted             # server/match/start_kits.gd
+const MAPS_ROOT: String                              # "res://content/maps/"
+static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true also when the map has no start slot
+```
+
+## Invariants
+
+1. M1: `tick()` replaces `ServerSession.tick()`; `ServerSession.phase` equals `phase`, so the world steps only while PLAYING
+   and a HELLO after ENDED / ABORTED is refused MATCH_ENDED.
+2. M2: ALLOCATED -> LOBBY on the first tick. The window opens when every human of the config is connected or
+   `join_window_s` has passed, and lasts `doctrine_pick_s` (R0 C2-16). No human connecting within `join_window_s` aborts.
+3. M3: LOBBY -> LOADING: in slot order each slot gets `SimWorld.add_player` and its start kit; a slot with no connected
+   human (open, or never joined) loses its seat and becomes a bot via `add_bot(slot, bot_tier)`.
+4. M4: LOADING -> COUNTDOWN when every connected human sent LOADED or after `load_timeout_s`; COUNTDOWN lasts
+   `countdown_s`; world tick 0 is its end.
+5. M5: ENDED on the sim's MATCH_END (reason = `MatchJudge.end_reason`); ABORTED (ABANDONED, winner none) when the config
+   has a human and none has been connected for `reconnect_grace_s`; a returning peer resets the window.
+6. M6: MATCH_STATE goes out on each phase or loaded-mask change before PLAYING (the PLAYING one is ServerFeed's); at the end
+   MATCH_STATE(ENDED) then MATCH_END, once, on channel 0.
+7. M7: `result_hash` = SHA-256(match_id str8, tick u32, winner u8 (255 none), per player in slot order slot u8,
+   score_pilot u32, score_commander u32), little-endian. MATCH_END layout: `match_end_msg.gd`; medals are cut to fit 640 B.
+8. M8: every timer and limit is the config's (`load_timeout_s` also sets the links' LOADED timeout); `for_mode` takes them
+   from modes.json / match_rules.json. `validator().adjutant_policy` / `ranked` / `debug_commands` are the config's.
+
+## Test entry points
+
+`godot/test/net/server/test_match_lifecycle.gd` (scripted lifecycle, abort, abandon, settings, start kits),
+`test_match_config.gd`, `test_match_end_msg.gd`; `tools/tests/test_match_config_schema.py`.
+
+## Open items
+
+- needs content: `doctrine_pick_s` is in no def, so `for_mode` leaves it 0 (the allocation sends it; 04 s9.3 says 20).
+- needs NET-46: DOCTRINE_PICK / LOBBY_STATE, random doctrine for unpicked slots, Adjutant preference (`players[].adjutant`).
+- needs NET-20: bot takeover of a disconnected human. needs NET-28: allocation intake, result POST (`result`, `result_hash`),
+  replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
+- needs net: a client decoder of the per-player MATCH_END tail (`SessionCodec` reads the head only).
