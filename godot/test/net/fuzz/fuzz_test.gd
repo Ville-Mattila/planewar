@@ -189,7 +189,8 @@ func _arm(link: ClientLink, id: int) -> void:
 
 ## 100,000 packets of one client -> server id through decoder, ClientLink and ServerIngress of a live match; the sim is
 ## never stepped, so any change to its serialised state is a packet that reached it. A COMMAND that decodes is a legal
-## command (`test_decodable_commands...` covers those): only the rejected ones are sent here.
+## command (`test_decodable_commands...` covers those): only the rejected ones are sent here. A well-formed LEAVE is a legal
+## request too (NET-19: the seat leaves in the sim), so it is withheld here and sent by `test_only_a_well_formed_leave_leaves`.
 func _sweep_server(id: int) -> void:
 	var rig: ServerRig = _server_rig()
 	var s: ServerSession = rig.session
@@ -212,7 +213,8 @@ func _sweep_server(id: int) -> void:
 			return
 		counts[0 if st == FuzzSeeds.ACCEPTED else 1] += 1
 		var queued: bool = false
-		if id != Protocol.COMMAND or st != FuzzSeeds.ACCEPTED:
+		var leave: bool = b.size() == ServerIngress.LEAVE_BYTES and b[0] == Protocol.LEAVE
+		if not leave and (id != Protocol.COMMAND or st != FuzzSeeds.ACCEPTED):
 			_arm(p.link, id)
 			var ch: int = channel if i % 16 != 0 else rng.randi_range(-1, Protocol.CHANNEL_COUNT)
 			queued = p.link.on_packet(ch, b, i) == ClientLink.Verdict.QUEUED
@@ -243,6 +245,19 @@ func _sweep_server(id: int) -> void:
 		assert_bool(FuzzSeeds.NO_DECODER.has(id) or FuzzSeeds.INGRESS_ONLY.has(id) or counts[0] > 0).is_true()
 	assert_bool(rig.world.serialize() == world_before).override_failure_message("id 0x%02x touched the sim" % id).is_true()
 	assert_int(_worst_us).is_less(STALL_MS * 1000)
+
+
+func test_only_a_well_formed_leave_leaves() -> void:
+	var rig: ServerRig = _server_rig()
+	var p: ServerPeer = rig.session.peers()[0]
+	var good: PackedByteArray = _seeds.seeds(Protocol.LEAVE)[0]
+	var longer: PackedByteArray = good.duplicate()
+	var _a: bool = longer.push_back(0)
+	for b: PackedByteArray in [longer, good]:
+		var _v: int = p.link.on_packet(Protocol.channel_of(Protocol.LEAVE), b, 1)
+		ServerIngress.pump_link(rig.session, p, 1, rig.world.tick())
+		assert_bool(p.link.is_closed()).is_equal(b == good)
+	_clean(Protocol.LEAVE, 0, good)
 
 
 func test_fuzz_hello() -> void:
