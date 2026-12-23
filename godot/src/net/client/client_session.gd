@@ -6,7 +6,8 @@ class_name ClientSession extends RefCounted
 ## through the total decoders (catalogue channel check first, 04 s11.4: a wrong-channel, unknown or oversize message
 ## is dropped and counted), advances the clock (ClientClock: drift estimator, time dilation), sends SNAPSHOT_ACK for
 ## complete ticks only (10 Hz, R0 B.10 A-36), PING (1 Hz) and RosterSync's REQUEST_KEYFRAME, then samples
-## NetSimView at the render tick. Prediction / INPUT are NET-18: `set_pilot_input` stores the input for it.
+## NetSimView at the render tick, then runs `prediction` (NET-18: reconcile, predict to the input tick, INPUT on
+## channel 1; POSSESS_ACK / RELEASED / COMMAND_RESULT and the DEATH / LAUNCHED / TETHERED events drive its state machine).
 
 enum State { CONNECTING, LOADING, PLAYING, RECONNECTING, ENDED }
 
@@ -28,6 +29,8 @@ var refuse_reason: int = -1
 var end_reason: int = -1
 var events: Array[WireEvent] = []           ## decoded this tick (cleared at the start of tick())
 var pilot_input: PilotInput = null          ## the latest local input (Prediction, NET-18)
+var prediction: Prediction                  ## the possessed unit's prediction (NET-18, net/predict)
+var predict_us: int = 0                     ## time of the last Prediction.update (the 03 s10.2 row's prediction share)
 var ticks: int = 0
 var last_tick_us: int = 0
 ## counters
@@ -52,6 +55,8 @@ var _team_wire: TeamStateWire = TeamStateWire.new()
 var _scratch: PackedInt64Array = PackedInt64Array()
 var _ready_ticks: PackedInt32Array = PackedInt32Array()
 var _ready_bytes: Array[PackedByteArray] = []
+var _fresh: bool = false                    # set_pilot_input since the last tick
+var _ack: PossessAck = PossessAck.new()
 
 
 func _init(transport: Transport, player: int) -> void:
@@ -60,6 +65,7 @@ func _init(transport: Transport, player: int) -> void:
 	decoder = SnapshotDecoder.new(0.0, 30, 0, roster_sync.roster)
 	_view = NetSimView.new(roster_sync.roster, decoder)
 	_view.slot_id = player
+	prediction = Prediction.new(_view, decoder)
 	if transport is LocalTransport:
 		_clock_src = (transport as LocalTransport).clock
 	var _a: int = transport.connected.connect(_on_connected)
@@ -70,6 +76,7 @@ func _init(transport: Transport, player: int) -> void:
 ## Content defs (gravity, tick rate, radii) and the loaded map's terrain.
 func configure(content: ContentSet, terrain: Terrain) -> void:
 	configure_defs(NetDefs.new(content), terrain)
+	prediction.configure(content, terrain)
 
 
 ## configure with prepared tables (tests, replays with a recorded content set).
@@ -110,14 +117,23 @@ func ack_tick() -> int:
 func send_command(cmd: Command) -> void:
 	if state == State.ENDED or cmd == null:
 		return
-	var b: PackedByteArray = CommandCodec.encode_message(_cmd_seq & 0xFFFF, maxi(floori(clock.clock), 0), cmd)
+	var seq: int = _cmd_seq & 0xFFFF
+	var b: PackedByteArray = CommandCodec.encode_message(seq, maxi(floori(clock.clock), 0), cmd)
 	if not b.is_empty():
 		_cmd_seq += 1
 		_send(Protocol.CH_CONTROL, b)
+		if cmd.kind == Command.Kind.POSSESS:
+			prediction.request(seq)
+		elif cmd.kind == Command.Kind.RELEASE:
+			prediction.on_release_sent()
+		elif cmd.kind == Command.Kind.HANDOVER:
+			prediction.on_handover_sent()
 
 
+## This tick's pilot input (call before `tick`); a tick without a call reuses the last one under the A-44 mask.
 func set_pilot_input(input: PilotInput) -> void:
 	pilot_input = input
+	_fresh = input != null
 
 
 func leave() -> void:
@@ -144,8 +160,36 @@ func tick() -> void:
 		if ticks % PING_EVERY_TICKS == 0:
 			_send(Protocol.CH_INPUT, SessionCodec.encode_ping(int(now) & 0xFFFFFFFF))
 	_view.sample(clock.render_tick())
+	if state == State.PLAYING:
+		_feed_lead()
+		_predict()
 	ticks += 1
 	last_tick_us = Time.get_ticks_usec() - t0
+
+
+## Prediction after the view is sampled (pads and wrecks are read from it): INPUT with the pushed ticks, COMMAND(RELEASE)
+## on a RELEASE edge (the sim does not act on the bit, 05 C9).
+func _predict() -> void:
+	var t0: int = Time.get_ticks_usec()
+	var n: int = prediction.update(clock.input_tick(), pilot_input, _fresh)
+	predict_us = Time.get_ticks_usec() - t0
+	_fresh = false
+	if prediction.release_pressed:
+		send_command(Command.release(local_player))
+	if n > 0:
+		var b: PackedByteArray = prediction.sender.build(ack_tick())
+		if not b.is_empty():
+			_send(Protocol.CH_INPUT, b)
+
+
+## The input-timing feed of 04 s5.1 (NET-18): `clock` is the newest snapshot tick plus the time since it arrived, so it
+## runs one-way latency behind the server, and an input for tick T arrives about `clock + RTT` (in ticks). T must lead
+## that by INPUT_LEAD_TICKS (late: dilate the lead up) and not by more than EARLY_TICKS (early: down).
+func _feed_lead() -> void:
+	if clock.rtt_ms <= 0.0:
+		return
+	var ahead: float = float(clock.input_tick()) - clock.clock - clock.rtt_ms / clock.tick_ms
+	clock.note_input_timing(1 if ahead < float(ClientClock.INPUT_LEAD_TICKS) else 0, floori(ahead))
 
 
 ## Local milliseconds: the LocalTransport's virtual clock, else the engine's monotonic clock.
@@ -182,6 +226,8 @@ func _on_session(id: int, b: PackedByteArray) -> void:
 		clock.reset()
 		_clock_tick = welcome.tick
 		clock.observe(welcome.tick, now_ms())
+		for k: int in welcome.player_slot.size():
+			prediction.set_doctrine(welcome.player_slot[k], welcome.player_doctrine[k])
 		_set_state(State.LOADING)
 	elif id == Protocol.REFUSE:
 		if not SessionCodec.decode_refuse(b, _scratch):
@@ -229,8 +275,21 @@ func _on_world(id: int, b: PackedByteArray) -> void:
 			_bad()
 	elif id == Protocol.EVENTS:
 		_on_events(b)
+	elif id == Protocol.POSSESS_ACK or id == Protocol.RELEASED or id == Protocol.COMMAND_RESULT:
+		_on_possession(id, b)
 	else:
 		dropped += 1                            # catalogue messages other lanes / tasks consume (NET-18, NET-39, ...)
+
+
+func _on_possession(id: int, b: PackedByteArray) -> void:
+	if id == Protocol.POSSESS_ACK and PossessCodec.decode_ack(b, _ack):
+		prediction.on_possess_ack(_ack)
+	elif id == Protocol.RELEASED and PossessCodec.decode_released(b, _scratch):
+		prediction.on_released(int(_scratch[0]), int(_scratch[1]), int(_scratch[3]))
+	elif id == Protocol.COMMAND_RESULT and PossessCodec.decode_result(b, _scratch):
+		prediction.on_command_result(int(_scratch[0]), int(_scratch[1]))
+	else:
+		_bad()
 
 
 func _on_snapshot(b: PackedByteArray) -> void:
@@ -283,6 +342,8 @@ func _on_events(b: PackedByteArray) -> void:
 			_view.on_tow(e.v[0], e.v[1], false, e.tick)
 		elif e.kind == Protocol.EventKind.WRECK_SALVAGED or e.kind == Protocol.EventKind.DEATH:
 			_view.on_tow(e.v[0], NetTow.NONE, false, e.tick)            # delivery / expiry ends a tow without UNTETHERED
+		if e.kind == Protocol.EventKind.DEATH or e.kind == Protocol.EventKind.LAUNCHED or e.kind == Protocol.EventKind.TETHERED:
+			prediction.on_event(e)                                      # NET-18: dead hold, docked hold, the A-165 latch
 
 
 ## Held snapshot records whose ENTITY_META arrived (RosterSync), decoded in arrival order.
@@ -320,6 +381,7 @@ func _on_connected(conn: int) -> void:
 
 
 func _on_disconnected(_c: int, _reason: int) -> void:
+	prediction.suspend()
 	if state == State.LOADING or state == State.PLAYING:
 		_set_state(State.RECONNECTING)
 	elif state == State.CONNECTING:

@@ -197,6 +197,7 @@ func build_ms_percentile(p: float) -> float
 - P11 (TA-24, ART-15): The Earth is a 6 degree disc exactly at -Z and the sun disc 2 degrees at `sun_dir` (`SkyMoon`). The sky
   includes `moon_light.gdshaderinc` (`ML_NO_LIGHT`): linear constants, output through `ml_encode`, flat space writes
   `SPACE_ENC` (byte 5, 7, 12). Sun = disc + one flat halo (no pow glow); stars cool white, Earth land cool: the sun is the only warm hue.
+- P11b (FEAT-32): `sky_moon.gdshader` reads global `earth_lit` (lit fraction of the Earth disc, default 1.0 = unchanged full Earth) and `moon_light.gdshaderinc` scales `ml_earth_k` by global `earth_shine` (default 1.0); both are registered by `MoonLight.ensure_globals` through `EarthClock` (`presentation/MODULE.md`) and driven from the match clock.
 - P9: Every spatial material includes `src/presentation/shaders/moon_light.gdshaderinc` and works in linear light:
   inputs through `ml_to_linear`, ALBEDO / EMISSION through `ml_encode` (Godot 4.7.2 Compatibility decodes them with
   a polynomial; ART-01 REPORT s3). `MoonLight` constants equal the include's (`test_moon_light.gd`). `sun_dir` is

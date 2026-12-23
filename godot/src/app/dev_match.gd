@@ -2,17 +2,18 @@ class_name DevMatch extends Node
 ## UX-66: the dev offline match entry (`scenes/app/dev_match.tscn`, never exported). Starts a `MatchController` match from
 ## `DevMatchOptions` without the menu flow (boot.tscn and ScreenFlow untouched), mounts `MatchView` with the UX-60
 ## `ChaseCameraDriver` as its camera hook, the ChaseHud (UX-54) and `FlightInstruments` under one HudRoot, and queues the
-## PRODUCE list of `content/ui/dev_match.json`. Dev keys: P possess the entity under the cursor, F1 nearest own Dart,
-## F2 nearest own Siege Crawler, F3 release, F4 Quick Fly (UX-23), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
+## PRODUCE list of `content/ui/dev_match.json`. Dev keys: O possess the entity under the cursor, F1 nearest own Dart,
+## F2 nearest own Siege Crawler, F3 release, F4 Quick Fly (UX-23), F5 Roster (UX-70), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
 
 const MOUNT_SCENE: String = "res://scenes/app/match.tscn"
 const CAPTURE_DIR: String = "user://captures"
 const WARMUP_FRAMES: int = 30
-const KEY_POSSESS: Key = KEY_P
+const KEY_POSSESS: Key = KEY_O   ## P is the ROSTER intent (UX-70)
 const KEY_DART: Key = KEY_F1
 const KEY_CRAWLER: Key = KEY_F2
 const KEY_RELEASE: Key = KEY_F3
 const KEY_QUICK_FLY: Key = KEY_F4
+const KEY_ROSTER: Key = KEY_F5   ## UX-70: the ROSTER intent until the input lane maps P (needs input)
 const KEY_CAPTURE: Key = KEY_F9
 const KEY_HUD: Key = KEY_F10
 
@@ -120,7 +121,8 @@ func _build_view() -> void:
 	orbit.core_dir = core_dir
 	add_child(orbit)
 	orbit.bind(controller.router)
-	orbit.controller.set_focus(core_dir, _tangent(core_dir), opts.altitude_m)
+	var at: Vector3 = core_dir.rotated(Vector3.UP, deg_to_rad(opts.focus_deg))
+	orbit.controller.set_focus(at, _tangent(at), opts.altitude_m)
 	rig = CameraRig.new()
 	add_child(rig)
 	rig.bind(controller, orbit, camera, _content)   # owns the Chase driver and the UX-14 player; stepped by MatchView's camera_hook (03 s10.2 order)
@@ -148,7 +150,9 @@ func _build_hud() -> void:
 	overlay.bind(rig)
 	ui_host = MatchUiHost.new()
 	add_child(ui_host)
+	ui_host.quality = quality
 	ui_host.bind(controller, rig, hud_root, match_view, _content)
+	ui_host.apply_prefs({"pip_2d": opts.pip_2d})
 	hud_root.visible = opts.hud
 
 
@@ -212,6 +216,8 @@ func on_key(code: Key) -> void:
 			controller.router.intent.emit(Intents.RELEASE, {})
 		KEY_QUICK_FLY:
 			controller.router.intent.emit(Intents.QUICK_FLY, {})
+		KEY_ROSTER:
+			controller.router.intent.emit(Intents.ROSTER, {})
 		KEY_CAPTURE:
 			var _w: String = ai_capture(entity_under_cursor())
 		KEY_HUD:
@@ -255,6 +261,10 @@ func _finish() -> void:
 	if n > 0:
 		print("DEV_MATCH frames=%d frame_ms_p50=%.2f p95=%.2f tick=%d possessed=%d" % [
 			n, _ft[n >> 1], _ft[int(float(n - 1) * 0.95)], controller.tick(), controller.possessed_id])
+	if ui_host != null and ui_host.pip != null:
+		var pv: PipView = ui_host.pip
+		print("DEV_MATCH pip mode=%d why=%d renders=%d draw_calls_last=%d peak=%d budget=%d" % [
+			pv.policy.mode(), pv.policy.why(), pv.renders, pv.last_draw_calls, pv.peak_draw_calls, pv.policy.budget()])
 	if not opts.shot_path.is_empty():
 		var _e: Error = get_viewport().get_texture().get_image().save_png(opts.shot_path)
 	get_tree().quit(0)

@@ -273,6 +273,8 @@ func _follow_sun(view: SimView) -> void:
 	if _rules != null and _rules.sun_period_s > 0.0:
 		sun_dir = MatchSun.dir_at(_rules, view.tick())
 		MoonLight.set_sun_dir(sun_dir, _sun)
+	if _rules != null:
+		MatchSun.apply_earth_clock(_rules, view.tick())   # FEAT-32: Earth phase + earthshine over core_exposure_s
 
 
 ## R0 C1-07: the possessed unit draws at the controller's render pose, not the 30 Hz sample.
@@ -343,6 +345,7 @@ func _publish_quality() -> void:
 
 
 func _exit_tree() -> void:
+	EarthClock.reset()
 	if quality != null:
 		if quality.tier_changed.is_connected(_on_tier_changed):
 			quality.tier_changed.disconnect(_on_tier_changed)

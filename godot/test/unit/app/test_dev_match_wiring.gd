@@ -160,6 +160,86 @@ func test_quick_fly_without_a_ship_toasts() -> void:
 	assert_int(texts.size()).is_equal(1)
 
 
+func _alert(kind: int, p: Vector3) -> AlertItem:
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.ALERT
+	ev.a = kind
+	ev.pos = p
+	_inject(ev)
+	return _dev.ui_host.feed_view.feed.items[_dev.ui_host.feed_view.feed.items.size() - 1]
+
+
+func test_pip_hangs_top_left_over_the_feed_and_follows_the_quality_tier() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	assert_object(h.pip).is_not_null()
+	assert_vector(h.pip.position).is_equal(MatchUiHost.PIP_POS)
+	assert_float(h.feed_view.position.y).is_greater_equal(h.pip.position.y + h.pip.size.y)
+	assert_int(h.pip_policy.mode()).is_equal(PipPolicy.Mode.SCHEMATIC if _dev.quality.current.id == &"low" else PipPolicy.Mode.RENDER_3D)
+	assert_int(h.pip.target_fps).is_equal(roundi(Def.num(_dev.quality.current.raw.get("target_fps", 60))))
+	h.apply_prefs({"pip_2d": true})
+	assert_int(h.pip_policy.mode()).is_equal(PipPolicy.Mode.SCHEMATIC)
+	h.apply_prefs({"battery_saver": false, "pip_2d": false})
+	assert_bool(h.pip_policy.force_2d).is_false()
+
+
+func test_settings_pip_2d_and_battery_saver_force_the_2d_pip() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var store: SettingsStore = SettingsStore.new("user://ux15_test_settings.cfg")
+	var old: SettingsStore = App.settings
+	App.settings = store
+	assert_bool(store.set_value(&"pip_2d", true)).is_true()
+	h._on_setting(&"pip_2d")
+	assert_bool(h.pip_policy.force_2d).is_true()
+	assert_bool(store.set_value(&"pip_2d", false)).is_true()
+	assert_bool(store.set_value(&"battery_saver", true)).is_true()
+	h._on_setting(&"battery_saver")
+	assert_bool(h.pip_policy.force_2d).is_true()
+	assert_bool(store.set_value(&"battery_saver", false)).is_true()
+	h._on_setting(&"battery_saver")
+	assert_bool(h.pip_policy.force_2d).is_false()
+	App.settings = old
+	DirAccess.remove_absolute("user://ux15_test_settings.cfg")
+
+
+func test_a_chase_alert_row_opens_the_pip_on_the_alert_for_ten_seconds() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var far: Vector3 = (_core_dir() + Vector3.UP * 0.3).normalized() * Sphere.PLANET_RADIUS
+	var item: AlertItem = _alert(AlertKind.Kind.BASE_UNDER_ATTACK, far)
+	_dev.rig.tier = CameraRig.Tier.CHASE
+	var asked: Array[float] = []
+	var _c1: int = h.pip_requested.connect(func(_p: Vector3, s: float) -> void: asked.append(s))
+	h.on_jump(item)
+	assert_array(asked).is_equal([10.0])
+	assert_int(h.pip_cam.target).is_equal(PipCamera.Target.LAST_ALERT)
+	assert_float(h.pip_cam.focus_dir().distance_to(far.normalized())).is_less(0.001)
+	h.pip._process(10.5)
+	assert_int(h.pip_cam.target).is_equal(PipCamera.Target.HOME)
+
+
+func test_pip_tap_cycles_in_chase_and_jumps_the_camera_in_tactical() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var spot: Vector3 = (_core_dir() + Vector3.UP * 0.3).normalized()
+	h.pip_cam.pin(spot * Sphere.PLANET_RADIUS)
+	h.pip_cam.target = PipCamera.Target.HOME
+	_dev.rig.tier = CameraRig.Tier.CHASE
+	h.pip.tapped.emit()
+	assert_int(h.pip_cam.target).is_equal(PipCamera.Target.PINNED)
+	_dev.rig.tier = CameraRig.Tier.TACTICAL
+	h.pip.tapped.emit()
+	assert_bool(_dev.rig.is_moving()).is_true()
+	assert_float(_dev.rig.orbit.controller.d_f.distance_to(spot)).is_less(0.01)
+
+
+func test_a_p0_alert_in_the_pip_cell_flashes_its_border_and_one_elsewhere_does_not() -> void:
+	var h: MatchUiHost = _dev.ui_host
+	var home: Vector3 = _core_dir() * Sphere.PLANET_RADIUS
+	var _a: AlertItem = _alert(AlertKind.Kind.BASE_UNDER_ATTACK, (_core_dir() + Vector3.UP * 0.5).normalized() * Sphere.PLANET_RADIUS)
+	assert_bool(h.pip_cam.is_flashing()).is_false()
+	var near: AlertItem = _alert(AlertKind.Kind.BASE_UNDER_ATTACK, home)
+	assert_int(near.priority).is_less_equal(1)
+	assert_bool(h.pip_cam.is_flashing()).is_true()
+
+
 func test_moving_sun_reaches_the_bots_economy_and_the_sky_through_the_match_view() -> void:
 	var sun: DevMatch = auto_free(DevMatch.new()) as DevMatch
 	sun.auto_start = false
@@ -180,6 +260,32 @@ func test_moving_sun_reaches_the_bots_economy_and_the_sky_through_the_match_view
 	assert_float(eco.sun_period_s).is_equal(600.0)
 	assert_float(_dev.match_view.sun_dir.distance_to(Vector3.BACK)).is_less(0.0001)   # the default match keeps the fixed sun
 	assert_float(MatchSun.dir_at(rules, 99).distance_to(SunPath.dir_at(600.0, 99.0 / float(_c.rules.tick_hz)))).is_less(0.0001)
+
+
+func test_earth_clock_follows_the_match_view_clock_and_resets_when_it_leaves() -> void:
+	## FEAT-32: removing the `_follow_sun` call or the `_exit_tree` reset in MatchView fails this test.
+	EarthClock.reset()
+	var mv: MatchView = _dev.match_view
+	var rules: MatchRules = mv._rules
+	rules.core_exposure_s = float(_dev.controller.tick() + 60) / float(rules.tick_hz) * 2.0   # tick 60 into the match = 50 %
+	_frames(60)
+	var expect: float = EarthClock.progress(float(_dev.controller.tick()) / float(rules.tick_hz), rules.core_exposure_s)
+	assert_float(expect).is_less(1.0)
+	assert_float(EarthClock.current_progress()).is_greater(0.0)
+	assert_float(EarthClock.current_progress()).is_equal_approx(expect, 0.0001)
+	var parent: Node = mv.get_parent()
+	parent.remove_child(mv)   # leaving the tree runs _exit_tree
+	assert_float(EarthClock.current_progress()).is_equal(1.0)
+	parent.add_child(mv)
+
+
+func test_apply_earth_clock_pushes_the_tick_over_core_exposure() -> void:
+	var rules: MatchRules = MatchRules.new()
+	rules.tick_hz = 30
+	rules.core_exposure_s = 1200.0
+	MatchSun.apply_earth_clock(rules, 600 * rules.tick_hz)
+	assert_float(EarthClock.current_progress()).is_equal(0.5)
+	EarthClock.reset()
 
 
 func test_reduced_motion_reaches_set_b_and_the_router() -> void:
@@ -242,3 +348,63 @@ func test_structure_lost_flashes_an_explosion_light() -> void:
 	ev.pos = _core_dir() * Sphere.PLANET_RADIUS
 	_inject(ev)
 	assert_int(mv.explosion_lights.active_count()).is_equal(1)
+
+
+# --- UX-70: the Roster panel, three open paths and a possess ----------------------------------------------------------
+
+func test_roster_opens_from_the_roster_intent_and_toggles() -> void:
+	_dev.on_key(DevMatch.KEY_ROSTER)
+	assert_bool(_dev.ui_host.roster_panel.is_open).is_true()
+	assert_int(_dev.ui_host.roster_panel.rows.size()).is_equal(2)   # the human and one bot
+	_dev.on_key(DevMatch.KEY_ROSTER)
+	assert_bool(_dev.ui_host.roster_panel.is_open).is_false()
+
+
+func test_roster_opens_from_the_pause_players_item() -> void:
+	var ps: PauseScreen = auto_free((load("res://scenes/ui/screens/pause.tscn") as PackedScene).instantiate()) as PauseScreen
+	ps.configure(PauseModel.items(false, true, PauseModel.SCOPE_IN_PROCESS, false))
+	add_child(ps)
+	assert_bool(ps.button_of(&"players").disabled).is_false()
+	var _c1: int = ps.item_chosen.connect(func(id: StringName) -> void: var _o: bool = _dev.ui_host.on_pause_item(id))
+	ps.button_of(&"players").pressed.emit()
+	assert_bool(_dev.ui_host.roster_panel.is_open).is_true()
+	assert_bool(_dev.ui_host.on_pause_item(&"resume")).is_false()
+
+
+func test_pause_screen_players_item_opens_the_roster_through_the_flow() -> void:
+	var host: Control = auto_free(Control.new()) as Control
+	add_child(host)
+	var flow: ScreenFlow = auto_free(ScreenFlow.new()) as ScreenFlow
+	add_child(flow)
+	flow.setup(host)
+	var boot: BootFlow = auto_free(BootFlow.new()) as BootFlow
+	add_child(boot)
+	boot.pause_host = _dev.ui_host
+	ScreenRoutes.register_all(flow, boot)
+	flow.register(ScreenId.MATCH, func() -> FlowScreen: return FlowScreen.new())
+	assert_bool(flow.start(ScreenId.MATCH)).is_true()
+	assert_bool(flow.go(ScreenId.PAUSE)).is_true()
+	var pause: PauseScreen = (flow.current as ScreenHost).inner as PauseScreen
+	pause.button_of(&"players").pressed.emit()
+	assert_that(flow.current_id).is_equal(ScreenId.MATCH)
+	assert_bool(_dev.ui_host.roster_panel.is_open).is_true()
+
+
+func test_roster_opens_from_the_choosers_roster_choice_and_closing_falls_back_to_tactical() -> void:
+	var id: int = _spawn_dart(0, 0, _core_dir(), 400.0)
+	assert_int(_dev.controller.possess(id).code).is_equal(CommandResult.Code.ACCEPTED)
+	_dev.controller.tick_once()
+	_dev.rig.death_cam_done.emit(_dev.controller.view().pos(id))
+	assert_bool(_dev.ui_host.chooser_view.chooser.choose(2)).is_true()
+	assert_bool(_dev.ui_host.roster_panel.is_open).is_true()
+	_dev.ui_host.roster_panel.close()
+	assert_bool(_dev.rig.is_moving()).is_true()   # Tactical over the Core
+
+
+func test_a_roster_pick_possesses_the_unit() -> void:
+	var id: int = _spawn_dart(0, 0, _core_dir(), 400.0)
+	assert_int(id).is_not_equal(0)
+	_dev.ui_host.open_roster()
+	_dev.ui_host.roster_panel.unit_picked.emit(id)
+	_dev.controller.tick_once()
+	assert_int(_dev.controller.possessed_id).is_equal(id)

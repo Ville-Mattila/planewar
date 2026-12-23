@@ -18,7 +18,7 @@ static func items(online: bool, pause_save: bool, pause_scope: String, surrender
 	out.append(PauseItem.make(&"save", save_ok, &"ui.pause.reason.no_save"))
 	out.append(PauseItem.make(&"load", save_ok, &"ui.pause.reason.no_save"))
 	out.append(PauseItem.make(&"settings"))
-	out.append(PauseItem.make(&"players", online, &"ui.pause.reason.offline"))
+	out.append(PauseItem.make(&"players"))   # UX-70: the Roster panel lists bots offline too
 	out.append(PauseItem.make(&"chat", online, &"ui.pause.reason.offline"))
 	var sur_reason: StringName = &"ui.pause.reason.offline" if not online else &"ui.pause.reason.too_early"
 	out.append(PauseItem.make(&"surrender", online and surrender_ok, sur_reason))

@@ -10,13 +10,11 @@ static func dir_at(rules: MatchRules, tick: int) -> Vector3:
 	return SunPath.dir_at(rules.sun_period_s, float(tick) / float(maxi(rules.tick_hz, 1)), rules.sun_phase_deg)
 
 
-## The driver's Commander economy (null when the driver has none). `AiDriver` keeps its bot brain private
-## (`needs sim_ai: AiDriver.bot_brain()`), so it is read by name until that accessor exists.
+## The driver's Commander economy (null when the driver has none), through `AiDriver.bot_brain()` (AI-28).
 static func economy_of(driver: AiDriver) -> EconomyManager:
 	if driver == null:
 		return null
-	var brain: Object = driver.get(&"_bot_brain")
-	var cb: CommanderBrain = brain as CommanderBrain
+	var cb: CommanderBrain = driver.bot_brain() as CommanderBrain
 	return cb.economy if cb != null else null
 
 
@@ -27,3 +25,9 @@ static func tell_bots(driver: AiDriver, rules: MatchRules) -> bool:
 		return false
 	e.set_sun(rules.sun_period_s, rules.sun_phase_deg)
 	return true
+
+
+## FEAT-32 (08 I-24): pushes the Earth Clock for `tick` into a match whose mode has `core_exposure_s` (a mode without
+## one keeps the full Earth). The match view calls it each frame; `EarthClock.reset()` runs on teardown.
+static func apply_earth_clock(rules: MatchRules, tick: int) -> void:
+	EarthClock.apply(float(tick) / float(maxi(rules.tick_hz, 1)), rules.core_exposure_s)

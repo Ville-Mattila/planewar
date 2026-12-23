@@ -400,6 +400,15 @@ msgstr "return to pad"
 msgid "hud.pending.verb.supply_drop"
 msgstr "drop supplies"
 
+msgid "hud.pip.alert"
+msgstr "ALERT"
+
+msgid "hud.pip.home"
+msgstr "HOME"
+
+msgid "hud.pip.pinned"
+msgstr "PINNED"
+
 msgid "hud.service.ammo"
 msgstr "AMMO"
 
@@ -1164,6 +1173,48 @@ msgstr "No rematch."
 
 msgid "ui.results.vote_passed"
 msgstr "Rematch accepted."
+
+msgid "ui.roster.auto_economy"
+msgstr "Auto economy"
+
+msgid "ui.roster.bot"
+msgstr "Bot {n}"
+
+msgid "ui.roster.close"
+msgstr "Close"
+
+msgid "ui.roster.commanding"
+msgstr "commanding"
+
+msgid "ui.roster.conn.bot"
+msgstr "bot"
+
+msgid "ui.roster.conn.connected"
+msgstr "online"
+
+msgid "ui.roster.conn.disconnected"
+msgstr "disconnected"
+
+msgid "ui.roster.conn.eliminated"
+msgstr "eliminated"
+
+msgid "ui.roster.pick_hint"
+msgstr "Fly this player's unit"
+
+msgid "ui.roster.player"
+msgstr "Player {n}"
+
+msgid "ui.roster.score"
+msgstr "{p} pilot / {c} cmd"
+
+msgid "ui.roster.title"
+msgstr "Players"
+
+msgid "ui.roster.unavailable"
+msgstr "That unit cannot be flown right now"
+
+msgid "ui.roster.who"
+msgstr "{name} (T{team})"
 
 msgid "ui.settings.account.delete"
 msgstr "Delete account"

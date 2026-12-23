@@ -41,6 +41,7 @@ static func ensure_globals() -> void:
 	if _registered:
 		return
 	_registered = true
+	EarthClock.ensure_globals()   # FEAT-32: earth_lit / earth_shine (default full)
 	if ProjectSettings.has_setting("shader_globals/" + String(SUN_DIR_PARAM)):
 		return   # declared in project.godot (get_list() is editor-only, so the project setting is the probe)
 	RenderingServer.global_shader_parameter_add(SUN_DIR_PARAM, RenderingServer.GLOBAL_VAR_TYPE_VEC3, DEFAULT_SUN_DIR)

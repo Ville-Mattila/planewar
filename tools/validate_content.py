@@ -340,6 +340,47 @@ def check_profiles(rep: Report, hz: float, defs: dict[str, Any]) -> None:
         for field, want in cadence_pairs(prom, hz, with_rate):
             if prof.get(field) != want:
                 rep.add(f"{where}/{field}", f"{prof.get(field)} differs from {label} ({want}) (R0 C2-13)")
+    check_profile_mirrors(rep, defs)
+
+
+BP_FILE = "godot/content/defs/bot_profiles.json"
+# R0 A-182 / A-184: (block, key) -> the tier row's field it mirrors. `perception.<tier>` is an object per tier id; the others are
+# arrays in tier order (easy, normal, hard, brutal), `lock_s` is one value for every tier row.
+PERCEPTION_MIRRORS = ("vision", "ghost_memory_s", "reaction_delay_s")
+ARRAY_MIRRORS = (("opening_book", "cmds_per_think", "max_commands_per_think"), ("military", "raid_period_s", "raid_period_s"),
+                 ("military", "siege_period_s", "siege_period_s"), ("military", "concurrent_squads", "concurrent_squads"))
+
+
+def check_profile_mirrors(rep: Report, defs: dict[str, Any]) -> None:
+    """R0 A-182 / A-184 (AI-28): the `bot_profiles` tier row is authoritative; the session blocks that repeat a per-tier value
+    (`perception.<tier>`, `opening_book.cmds_per_think` / `lock_s`, `military.raid_period_s` / `siege_period_s` /
+    `concurrent_squads`) must equal it. Each difference names both paths. `perception.team` and `adjutant_*` rows are not checked."""
+    top = defs.get("bot_profiles")
+    if not isinstance(top, dict):
+        return
+    rows = {p.get("id"): (n, p) for n, p in enumerate(collection(top, "bot_profiles")) if p.get("id") in TIER_PROFILES}
+    for tier, (n, row) in rows.items():
+        block = top.get("perception")
+        if isinstance(block, dict) and isinstance(block.get(tier), dict):
+            for key in PERCEPTION_MIRRORS:
+                mirror_differs(rep, f"{BP_FILE}:/perception/{tier}/{key}", block[tier].get(key), f"{BP_FILE}:/bot_profiles/{n}/{key}", row.get(key))
+        book = top.get("opening_book")
+        if isinstance(book, dict) and "lock_s" in book:
+            mirror_differs(rep, f"{BP_FILE}:/opening_book/lock_s", book["lock_s"], f"{BP_FILE}:/bot_profiles/{n}/human_order_lock_s", row.get("human_order_lock_s"))
+    for blk, key, field in ARRAY_MIRRORS:
+        block = top.get(blk)
+        arr = block.get(key) if isinstance(block, dict) else None
+        if not isinstance(arr, list):
+            continue
+        for i, tier in enumerate(TIER_PROFILES):
+            if tier in rows and i < len(arr):
+                n, row = rows[tier]
+                mirror_differs(rep, f"{BP_FILE}:/{blk}/{key}/{i}", arr[i], f"{BP_FILE}:/bot_profiles/{n}/{field}", row.get(field))
+
+
+def mirror_differs(rep: Report, mirror: str, got: Any, authority: str, want: Any) -> None:
+    if got != want or type(got) is bool or type(want) is bool:
+        rep.add(mirror, f"{got!r} differs from {authority} ({want!r}); the tier row is authoritative (R0 A-182, A-184)")
 
 
 def walk_refs(node: Any, key: str, path: str = ""):

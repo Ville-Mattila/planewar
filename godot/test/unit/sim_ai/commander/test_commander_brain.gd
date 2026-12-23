@@ -104,3 +104,27 @@ func test_brain_bytes_round_trip_and_refuse_junk() -> void:
 	assert_bool(cb2.serialize() == bytes).is_true()
 	assert_bool(Ai23Kit.commander().deserialize(PackedByteArray([9, 9, 9]))).is_false()
 	assert_int(AiDriver.FORMAT).is_equal(3)
+
+
+# AI-28: FORMAT 4 ends with the governor's section; the restored brain gates alike, and a brain without a governor refuses
+# bytes that carry one (and the reverse).
+func test_brain_bytes_carry_the_governor_section() -> void:
+	var gp: GovernorParams = GovernorParams.from_content(Ai23Kit.content(), Ai23Kit.params())
+	var w: SimWorld = _world()
+	var cb: CommanderBrain = Ai23Kit.commander()
+	cb.set_governor(CommandGovernor.new(gp))
+	var _d: AiDriver = _drive(w, cb)
+	var _e: Array[SimEvent] = Ai23Kit.run(w, 120)
+	assert_int(CommanderBrain.FORMAT).is_equal(4)
+	assert_int(cb.governor.st_pass).override_failure_message("the bot sent nothing through the governor").is_greater(0)
+	var bytes: PackedByteArray = cb.serialize()
+	assert_int(bytes[0]).is_equal(CommanderBrain.FORMAT)
+	var cb2: CommanderBrain = Ai23Kit.commander()
+	cb2.set_governor(CommandGovernor.new(gp))
+	assert_bool(cb2.deserialize(bytes)).is_true()
+	assert_bool(cb2.serialize() == bytes).is_true()
+	assert_int(cb2.governor.st_pass).is_equal(cb.governor.st_pass)
+	assert_bool(Ai23Kit.commander().deserialize(bytes)).override_failure_message("no governor, bytes with one").is_false()
+	var plain: PackedByteArray = Ai23Kit.commander().serialize()
+	assert_bool(cb2.deserialize(plain)).is_true()   # empty bytes reset every section
+	assert_int(cb2.governor.st_pass).is_equal(0)

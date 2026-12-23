@@ -34,6 +34,7 @@
 // light() is defined here; a shader that needs its own light() defines ML_NO_LIGHT before the include.
 
 global uniform vec3 sun_dir;
+global uniform float earth_shine;                           // FEAT-32 Earth Clock: 0.6 at 0:00 -> 1.0 at Core Exposure (EarthClock)
 
 const float ML_WRAP = 0.30;
 const vec3 ML_AMB_LOW = vec3(0.00531, 0.00676, 0.01199);   // #2B3142 x 0.22
@@ -92,7 +93,7 @@ vec3 ml_ambient(vec3 n_world, vec3 up) {
 
 // Earthshine strength k (07 s1.5): 1 at the Midnight Pole, 0.45 at the terminator, 0 on the day side.
 float ml_earth_k(vec3 up) {
-	return (ML_EARTH_BASE + (1.0 - ML_EARTH_BASE) * max(0.0, -up.z)) * (1.0 - ml_day(up));
+	return (ML_EARTH_BASE + (1.0 - ML_EARTH_BASE) * max(0.0, -up.z)) * (1.0 - ml_day(up)) * earth_shine;
 }
 
 // albedo: linear base colour. world_pos: fragment position in world space (moon centre = origin).

@@ -400,6 +400,15 @@ msgstr ""
 msgid "hud.pending.verb.supply_drop"
 msgstr ""
 
+msgid "hud.pip.alert"
+msgstr "HÄLYTYS"
+
+msgid "hud.pip.home"
+msgstr "KOTI"
+
+msgid "hud.pip.pinned"
+msgstr "KIINNITETTY"
+
 msgid "hud.service.ammo"
 msgstr "AMMUS"
 
@@ -1163,6 +1172,48 @@ msgid "ui.results.vote_failed"
 msgstr ""
 
 msgid "ui.results.vote_passed"
+msgstr ""
+
+msgid "ui.roster.auto_economy"
+msgstr ""
+
+msgid "ui.roster.bot"
+msgstr ""
+
+msgid "ui.roster.close"
+msgstr ""
+
+msgid "ui.roster.commanding"
+msgstr ""
+
+msgid "ui.roster.conn.bot"
+msgstr ""
+
+msgid "ui.roster.conn.connected"
+msgstr ""
+
+msgid "ui.roster.conn.disconnected"
+msgstr ""
+
+msgid "ui.roster.conn.eliminated"
+msgstr ""
+
+msgid "ui.roster.pick_hint"
+msgstr ""
+
+msgid "ui.roster.player"
+msgstr ""
+
+msgid "ui.roster.score"
+msgstr ""
+
+msgid "ui.roster.title"
+msgstr ""
+
+msgid "ui.roster.unavailable"
+msgstr ""
+
+msgid "ui.roster.who"
 msgstr ""
 
 msgid "ui.settings.account.delete"
