@@ -55,6 +55,11 @@ func end_overlay(id: int) -> void:
 		_inner.end_overlay(id)
 
 
+func adjutant_alert(team: int, player: int, def_id: int, pos: Vector3) -> void:
+	if _inner != null:
+		_inner.adjutant_alert(team, player, def_id, pos)
+
+
 func pathing() -> Pathing:
 	return _inner.pathing() if _inner != null else null
 
