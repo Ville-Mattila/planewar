@@ -14,6 +14,7 @@ var _failed: StringName = &""
 
 
 func before_test() -> void:
+	App.offline_match = false   # MatchController suites leave it true; suite order varies per runner (TA-77)
 	_window = auto_free(Node.new()) as Node
 	add_child(_window)
 	_flow = auto_free(BootFlow.new()) as BootFlow
