@@ -8,11 +8,13 @@ const ENEMY_START: String = "enemy_start"
 var tag: StringName = &""          ## "" unless the place is a mission tag
 var enemy_start: bool = false
 var token: SiteToken = null
+var written: String = ""       ## as the script wrote it (log lines)
 
 
 ## Null for text outside the grammar.
 static func parse(text: String) -> ScriptPlace:
 	var p: ScriptPlace = ScriptPlace.new()
+	p.written = text
 	if text.begins_with(TAG_PREFIX):
 		p.tag = StringName(text.substr(TAG_PREFIX.length()))
 		return p if p.tag != &"" else null

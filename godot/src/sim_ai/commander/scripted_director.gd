@@ -127,7 +127,7 @@ func act(step: ScriptStep, host: CommanderHost) -> int:
 
 
 # The wave: its exact composition is gathered once, then one MOVE per route leg and the ATTACK, each sent when the leg
-# before it is reached (`run.issued` = legs sent, `run.cand_k` = legs reached). A flight never stalls the step.
+# before it is reached or times out (`run.issued` = legs sent, `run.cand_k` = legs passed). A flight never stalls the step.
 func _wave(step: ScriptStep, host: CommanderHost) -> int:
 	var run: BookRun = _cur.run
 	if run.issued == 0 and not _gather_wave(step, host):
@@ -139,15 +139,19 @@ func _wave(step: ScriptStep, host: CommanderHost) -> int:
 		if run.issued > 0 and run.cand_k != run.issued:
 			var from: Vector3 = _dir(step.route[run.issued - 1], host)
 			if not _route.arrived(_v, _cur.wave, _point(from, _p.move_agl_m)):
-				run.due_tick = _tick   # in flight: the stall clock starts over
-				return OpeningBook.Out.WAIT
-			run.cand_k = run.issued   # latched: the leg stays reached while the next one waits for the cap
+				if float(_tick - run.wait_tick) < _p.leg_timeout_s * float(_hz):
+					run.due_tick = _tick   # in flight: the stall clock starts over
+					return OpeningBook.Out.WAIT
+				Log.warn(&"ai", "script %s (slot %d) step %d: leg %d to %s not reached in %.0f s, skipped" % [_cur.book.id, _cur.slot,
+						run.cursor, run.issued, step.route[run.issued - 1].written, _p.leg_timeout_s])
+			run.cand_k = run.issued   # latched: the leg stays passed while the next one waits for the cap
 		if host.cmds_left <= 0:
 			return OpeningBook.Out.WAIT
 		var out: int = _leg(step, run.issued, host)
 		if out != OpeningBook.Out.DONE:
 			return out
 		run.issued += 1
+		run.wait_tick = _tick   # this leg's flight clock
 	_cur.wave.clear()
 	st_waves += 1
 	return OpeningBook.Out.DONE
