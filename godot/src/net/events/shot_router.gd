@@ -2,14 +2,16 @@ class_name ShotRouter extends RefCounted
 ## Per-client PROJECTILE_BATCH assembly (R0 C2-35): only shots whose shooter is in the client's roster are sent,
 ## each batch goes out on the tick it was fired and once more on the next tick (loss tolerance; the client dedupes
 ## by (shooter, seed, tick), `ShotTracker`). Packets split at COUNT_MAX items so none exceeds 1,200 B.
+## `EventAudience.resend_shots` false drops the second send.
 
 var _refs: PackedInt32Array = PackedInt32Array()
 
 
 ## Appends the previous tick's packets, then this tick's, to `aud.shot_out`; remembers this tick's for the re-send.
 func route(tick: int, shots: ShotBuffer, aud: EventAudience) -> void:
-	for p: PackedByteArray in aud.shots_last:
-		aud.shot_out.append(p)
+	if aud.resend_shots:
+		for p: PackedByteArray in aud.shots_last:
+			aud.shot_out.append(p)
 	var fresh: Array[PackedByteArray] = []
 	var _r: int = _refs.resize(shots.count)
 	var picked: PackedInt32Array = PackedInt32Array()

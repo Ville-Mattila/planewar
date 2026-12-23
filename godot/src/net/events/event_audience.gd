@@ -13,6 +13,7 @@ var cells: PackedByteArray = PackedByteArray()
 var outbox: Array[PackedByteArray] = []
 var shot_out: Array[PackedByteArray] = []
 var shots_last: Array[PackedByteArray] = []     # packets of the previous tick, re-sent once (R0 C2-35)
+var resend_shots: bool = true                   # false: the governor drops the re-send (04 s4.2)
 
 
 func _init(r: Roster = null) -> void:
