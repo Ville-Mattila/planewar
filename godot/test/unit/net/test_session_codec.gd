@@ -185,3 +185,24 @@ func test_fuzz_refuse_match_state_pong_match_end_100000_each() -> void:
 	assert_int(_fuzz([SessionCodec.encode_match_state(3, 10, 0, 1)], 0x82, Protocol.MATCH_STATE)).is_greater(0)
 	assert_int(_fuzz([SessionCodec.encode_pong(5, 6, 7)], 0x8B, Protocol.PONG)).is_greater(0)
 	assert_int(_fuzz([end], 0x8E, Protocol.MATCH_END)).is_greater(0)
+
+
+## NET-23: what an encoder cuts to a byte limit stays well-formed, so its own decoder takes it.
+func test_utf8_clip_cuts_at_a_character_boundary() -> void:
+	for text: String in ["", "abc", "äöäöäöäöäöäöäöäöäöäöäöäöäö", "a€€€€€€€€€€€€€€€€€€€€€€€€€€", "😀😀😀😀😀😀😀"]:
+		for limit: int in range(0, 30):
+			var b: PackedByteArray = SessionCodec.utf8_clip(text, limit)
+			assert_int(b.size()).is_less_equal(limit)
+			assert_bool(SessionCodec.utf8_ok(b, 0, b.size())).is_true()
+			assert_bool(text.begins_with(b.get_string_from_utf8())).is_true()
+			var whole: PackedByteArray = text.to_utf8_buffer()
+			assert_int(b.size()).is_greater_equal(mini(whole.size(), limit) - 3)
+
+
+func test_welcome_with_a_long_non_ascii_name_decodes() -> void:
+	var w: WelcomeInfo = WelcomeInfo.new()
+	var _s: int = w.secret.resize(Protocol.SECRET_BYTES)
+	var _h: int = w.map_hash.resize(Protocol.HASH_BYTES)
+	w.add_player(0, 0, 0, 0, 0, "a€€€€€€€€€€€€")
+	var out: WelcomeInfo = WelcomeInfo.new()
+	assert_bool(SessionCodec.decode_welcome(SessionCodec.encode_welcome(w), out)).is_true()
