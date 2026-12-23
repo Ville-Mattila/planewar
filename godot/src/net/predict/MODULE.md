@@ -130,7 +130,7 @@ static func epoch_older(a: int, b: int) -> bool       # u16 serial order
 
 - `test/unit/net/test_possess_codec.gd`: sizes vs catalogue, round trips, malformed table, epoch wrap, 100,000 mutations per id (0x89, 0x8A, 0x83).
 - `test/unit/net/test_predict_parts.gd`: PredictCorrect (kept bit for bit / rounding-edge slack / band clamp / ORI tolerance), PredictPilot A-178 stamps, PredictLatch, PredictSmooth, PredictRing, pinned LandingController ordinals.
-- `test/net/test_prediction.gd` (prediction_test): Dart full-stick at 150 ms RTT and TARGET, towing Hauler (A-178) through turns, a drop and a hook: p95 < 1 m, no hard snap.
+- `test/net/test_prediction.gd` (prediction_test): Dart full-stick at 150 ms RTT (clean, and with the 04 s5.3 3 % loss) and TARGET, towing Hauler (A-178) through turns, a drop and a hook: p95 < 1 m, no hard snap.
 - `test/net/test_prediction_machine.gd`: the 04 s5.2 transitions, stale ACK / RELEASED, old-epoch inputs rejected, A-44 reuse, teleport = one hard snap.
 - `test/unit/net/test_pad_pose.gd`: PadPose vs BuildFootprint bit for bit (all structures.json footprints, 4 rotations, cube edges / corners), exact recovery from wire-error positions, no-match fallback.
 - `test/net/test_prediction_dock.gd`: auto-dock parity (first-prediction error and corrections at the same-RTT free-flight level, pad placed by `Build.stamp`), docked hold and launch, loaded Hauler, empty Hauler hook (no assist while held), hook lost (<= 1 reconciliation).

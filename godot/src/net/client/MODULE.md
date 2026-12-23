@@ -208,6 +208,9 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   never feed the clock.
 - CS6: `NetSimView` passes TEST-02 (`factories/net_sim_view_factory.gd`); its `exempt()` names exactly the failing clauses,
   each with a 04 s5.6 / s3.7 reason or an Open item (`test_factory_exempts_exactly_the_failing_clauses`).
+- CS9 (R0 A-192): `NetSimView.set_team_state` applies a TEAM_STATE only when its tick is not older than the one held: an
+  older one after a newer one is ignored, a duplicate changes nothing. A duplicate SNAPSHOT is STALE before its records are
+  read, so it is never held and causes no ROSTER_GAP request (`test/net/test_channel2_rules.gd`).
 - CS7: no Nodes, `await`, `Thread` or `WorkerThreadPool`; `tick()` is the only per-frame entry (web single-threaded).
 
 ## Performance budget
