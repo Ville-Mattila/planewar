@@ -5,6 +5,6 @@
   "engines": { "node": ">=22.13 <23" },
   "scripts": {
     "start": "node --experimental-strip-types --no-warnings src/server.ts",
-    "test": "node --experimental-strip-types --no-warnings --test test/join_token.test.ts test/fleet_contract_test.ts test/fleet_ops_test.ts test/fleet_durability_test.ts test/fleet_reap_test.ts"
+    "test": "node --experimental-strip-types --no-warnings --test test/join_token.test.ts test/fleet_contract_test.ts test/fleet_ops_test.ts test/fleet_durability_test.ts test/fleet_reap_test.ts test/agent_test.ts test/agent_fleet_test.ts test/agent_rules_test.ts"
   }
 }

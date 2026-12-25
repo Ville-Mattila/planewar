@@ -30,6 +30,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import mission_entities  # noqa: E402
 from content_hash import HashError, content_hash  # noqa: E402
 from schemalite import SchemaStore, Validator, check_schema  # noqa: E402
 
@@ -96,10 +97,20 @@ def schema_for(store: SchemaStore, stem: str, pointer: str = "") -> tuple[dict, 
     return store.resolve(pointer, name)
 
 
-def validate(val: Validator, rep: Report, rel: str, data: Any, stem: str, pointer: str = "") -> None:
+def validate(val: Validator, rep: Report, rel: str, data: Any, stem: str, pointer: str = "") -> bool:
+    """Reports every schema error; True when there was none."""
+    before = len(rep.errors)
     sch, doc = schema_for(val.store, stem, pointer)
     for path, msg in val.validate(data, sch, doc):
         rep.add(f"{rel}:{path or '/'}", msg)
+    return len(rep.errors) == before
+
+
+def check_mission(val: Validator, rep: Report, root: Path, rel: str, data: Any) -> None:
+    """A mission against its schema, then the cross-file rules, which read only a mission of the right shape."""
+    if validate(val, rep, rel, data, "mission"):
+        check_mission_scripts(rep, root, rel, data)
+        mission_entities.check(rep, root, rel, data)
 
 
 def collection(data: Any, stem: str) -> list[dict]:
@@ -372,16 +383,6 @@ def check_ping_names(rep: Report, root: Path) -> None:
                 rep.add(f"godot/content/defs/build_orders.json:/build_orders/{n}/steps/{i}/ping", f"unknown ping '{st.get('ping')}'")
 
 
-def declared_tags(node: Any) -> set[str]:
-    """Every `tag` value under a mission's `rules.start_kit`: the entities the mission places and names."""
-    if isinstance(node, dict):
-        own = {node["tag"]} if isinstance(node.get("tag"), str) else set()
-        return own.union(*(declared_tags(v) for v in node.values())) if node else own
-    if isinstance(node, list):
-        return set().union(*(declared_tags(v) for v in node))
-    return set()
-
-
 def check_mission_scripts(rep: Report, root: Path, rel: str, mission: Any) -> None:
     """05 s7.10 (AI-34): every `bots[].script` of a mission is a campaign script, and each tag it names is placed."""
     if not isinstance(mission, dict):
@@ -390,8 +391,7 @@ def check_mission_scripts(rep: Report, root: Path, rel: str, mission: Any) -> No
     if not isinstance(books, dict):
         return   # a tree without build_orders.json (partial test roots) has nothing to resolve against
     scripts = {b.get("id"): b for b in books.get("build_orders", []) if isinstance(b, dict) and "mode" in b}
-    rules = mission.get("rules")
-    tags = declared_tags(rules.get("start_kit")) if isinstance(rules, dict) else set()
+    tags = mission_entities.declared_tags(mission)
     for n, bot in enumerate(mission.get("bots") or []):
         sid = bot.get("script") if isinstance(bot, dict) else None
         if sid is None:
@@ -401,7 +401,7 @@ def check_mission_scripts(rep: Report, root: Path, rel: str, mission: Any) -> No
             rep.add(where, f"unknown script '{sid}' (no build_orders.json entry with mode)")
             continue
         for tag in sorted(script_tags(scripts[sid].get("steps", [])) - tags):
-            rep.add(where, f"script '{sid}' names tag '{tag}', which the mission's start_kit does not place")
+            rep.add(where, f"script '{sid}' names tag '{tag}', which no entry of the mission's entities declares")
 
 
 def check_profiles(rep: Report, hz: float, defs: dict[str, Any]) -> None:
@@ -676,10 +676,10 @@ def run_examples(val: Validator, rep: Report, root: Path, stems: set[str]) -> No
         if envelope is not None:
             for key, body in sorted(data.items()):
                 validate(val, rep, f"{rel}:/{key}", {**envelope, "id": key, **body}, stem, spec.get("pointer", ""))
+        elif stem == "mission":
+            check_mission(val, rep, root, rel, data)
         else:
             validate(val, rep, rel, data, stem, spec.get("pointer", ""))
-        if stem == "mission":
-            check_mission_scripts(rep, root, rel, data)
         if stem == "map_recipe" and not spec.get("pointer"):
             check_recipe_ids(rep, rel, data)
         if stem == "ships" and isinstance(data, dict):
@@ -877,8 +877,7 @@ def check_campaign(val: Validator, rep: Report, root: Path, stems: set[str]) -> 
         rel = path.relative_to(root).as_posix()
         data = load_json(path, rep, rel)
         if data is not None and "mission" in stems:
-            validate(val, rep, rel, data, "mission")
-            check_mission_scripts(rep, root, rel, data)
+            check_mission(val, rep, root, rel, data)
 
 
 def run(root: Path) -> Report:

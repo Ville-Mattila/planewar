@@ -49,6 +49,7 @@ var rules: Dictionary = {}               ## the raw `rules` block (start_kit, al
 var assist_options: PackedStringArray = PackedStringArray()
 var bots: Array = []
 var objectives: Array = []               ## of Dictionary { id, kind, params, assist, optional }
+var entities: Array = []                 ## of Dictionary { tag, def, slot, place, at_s, after, delay_s, respawn_s } (R0 A-195, checked by MissionEntities)
 var fail: Array = []                     ## of Dictionary { kind, params }
 var triggers: Array = []                 ## of Dictionary { at_s, do, key }
 var medals: Dictionary = {}
@@ -58,9 +59,11 @@ var sun_phase_deg: float = 0.0
 var cold_trap_sunlit_mult: float = -1.0  ## negative = use economy.json's
 var core_exposure_s: float = 0.0
 var hard_end_s: float = 0.0
+var start_ore: int = -1                  ## R0 A-200: per player, whole numbers; -1 = economy.json's
+var start_ice: int = -1
 
 const SPEC: Dictionary = {
-	"n": "map", "i": "player_slot", "l": "teams bots objectives fail triggers", "d": "rules medals", "a": "assist_options",
+	"n": "map", "i": "player_slot", "l": "teams bots objectives entities fail triggers", "d": "rules medals", "a": "assist_options",
 	"req": "id map player_slot teams objectives fail",
 }
 
@@ -74,6 +77,7 @@ static func from_dict(d: Dictionary) -> MissionDef:
 	m._check_objectives()
 	m._check_fail()
 	m._check_triggers()
+	MissionEntities.check(m)
 	return m
 
 
@@ -106,8 +110,48 @@ func _read_rules() -> void:
 	cold_trap_sunlit_mult = Def.num(rules.get("cold_trap_sunlit_mult", -1.0))
 	core_exposure_s = Def.num(rules.get("core_exposure_s", 0.0))
 	hard_end_s = Def.num(rules.get("hard_end_s", 0.0))
+	start_ore = _stock("start_ore")
+	start_ice = _stock("start_ice")
 	if rules.has("sun_axis") and not (typeof(rules["sun_axis"]) == TYPE_STRING and str(rules["sun_axis"]) == "x"):
 		errors.append("%s: rules.sun_axis must be \"x\" (v1), got %s" % [ERR_SUN_AXIS, str(rules["sun_axis"])])
+
+
+# A whole `rules` number, -1 when absent or refused (`MissionEntities.check` then records the error).
+func _stock(key: String) -> int:
+	return roundi(Def.num(rules[key])) if rules.has(key) and MissionEntities.is_whole(rules[key]) else -1
+
+
+## Every slot on `teams`, in file order.
+func team_slots() -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for t: Variant in teams:
+		if typeof(t) == TYPE_ARRAY:
+			out.append_array(Def._ints(t))
+	return out
+
+
+## Index in `teams` of the team `slot` is on, -1 when on none.
+func team_of(slot: int) -> int:
+	for i: int in teams.size():
+		if typeof(teams[i]) == TYPE_ARRAY and Def._ints(teams[i]).has(slot):
+			return i
+	return -1
+
+
+## The slots that get the standard start kit: every slot on `teams` when `rules.start_kit` is null or absent (A-195 (4)).
+func kit_slots() -> PackedInt32Array:
+	var kit: Variant = rules.get("start_kit")
+	return Def._ints(kit) if typeof(kit) == TYPE_ARRAY else team_slots()
+
+
+func has_objective(oid: String) -> bool:
+	for o: Variant in objectives:
+		if typeof(o) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = o
+		if str(d.get("id", "")) == oid:
+			return true
+	return false
 
 
 func _check_teams() -> void:

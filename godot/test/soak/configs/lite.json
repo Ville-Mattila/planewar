@@ -1,0 +1,16 @@
+{
+	"_doc": "TA-34 nightly soak (01 ADR-11, 03 TA-34): caps lite (R0 B.7: 4 slots), 4 Commander bots 2v2 on cradle, the offline web/mobile think cadence (05 s10).",
+	"name": "lite",
+	"map": "cradle",
+	"mode": "skirmish",
+	"caps_profile": "lite",
+	"seed": 3403,
+	"minutes": 30,
+	"difficulty": "normal",
+	"doctrines": ["vanguard", "bulwark", "foundry"],
+	"slots": [0, 2, 4, 6],
+	"teams": [0, 1, 0, 1],
+	"ai_offline": true,
+	"stall_tick_ms": 5000,
+	"stop": "minutes"
+}

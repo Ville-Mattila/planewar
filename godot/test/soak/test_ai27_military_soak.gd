@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 ## cadence, seed 27): every bot launches at least 3 raids and at least 1 siege. Prints the per-bot counts (raids
 ## launched / reached STRIKE, sieges launched / reached STRIKE, aborts fired in INGRESS / in STRIKE, muster PRODUCE
 ## commands, defence GUARDs),
-## cross-team hits and the wall time. Dev-box soak (about 1 min wall); not in the CI gdUnit shards (CI proves the raid
+## cross-team hits and the wall time. Dev-box soak (about 7 min wall in 2026-12); nightly job `soak-gdunit`, not in the PR gdUnit shards (CI proves the raid
 ## launch in test/sim/ai/test_ai27_raid_launch.gd).
 ## timing: wall time is report-only (R0 B.17 A-97)
 

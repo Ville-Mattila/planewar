@@ -1,0 +1,16 @@
+{
+	"_doc": "TA-34, the base of GD-24 SOAK-A (02 s18): 8 Commander bots 4v4, caps standard, until a winner or the skirmish hard end at 40:00 (modes.json hard_end_s); the match must end within `minutes`.",
+	"name": "soak_a",
+	"map": "cradle",
+	"mode": "skirmish",
+	"caps_profile": "standard",
+	"seed": 3404,
+	"minutes": 41,
+	"difficulty": "normal",
+	"doctrines": ["vanguard", "bulwark", "foundry"],
+	"slots": [0, 1, 2, 3, 4, 5, 6, 7],
+	"teams": [0, 1, 0, 1, 0, 1, 0, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "match_end"
+}
