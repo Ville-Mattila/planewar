@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 
 MAGIC = b"PWR1"
 END_MAGIC = b"PWRE"
-PROTOCOL_VERSION = 5   # NET-66: dome charge byte in the barrel slot of a dome def (no replay frame change in the fixture); 4 = NET-65 (R0 A-178): pilot block TOWING bit; no record layout change (3 = NET-63 tow events + flags bit 6)
+PROTOCOL_VERSION = 6   # NET-70: PLAYER_STATUS flag bit 2, no replay record change; 5 = NET-66: dome charge byte in the barrel slot of a dome def (no replay frame change in the fixture); 4 = NET-65 (R0 A-178): pilot block TOWING bit; no record layout change (3 = NET-63 tow events + flags bit 6)
 FRAME_HEADER = 9
 FOOTER = 44
 KEYFRAME, DELTA, EVENTS, CHAT, INPUT_SUMMARY, PROJECTILES = 1, 2, 3, 4, 5, 6
