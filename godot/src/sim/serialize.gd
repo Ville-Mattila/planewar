@@ -7,11 +7,11 @@ class_name SimSerialize
 ## state, Combat's fire state and shield domes, orders, pathing, vision, economy (`EconomyHub`: Build, Economy, Construction, Production),
 ## the queued hook events (A-71), the AI hook's opaque bytes and the Spatial index of the last step 7 (TA-65). Events are not included: the caller drains them each tick.
 ## Versioning: `FORMAT` counts layout changes; there is no migration, a world is only read by the format that wrote it.
-## `check` names the reason a byte array is refused so a save slot UI can say "from an older version". Saves are for the
+## `check` (and `last_status` after a `read`) names the reason a byte array is refused so a save slot UI can say "from an older version". Saves are for the
 ## same build on the same machine (ADR-03/06): the bytes are a function of the state alone.
 
 const MAGIC: int = 0x57535750   ## "PWSW" little-endian
-const FORMAT: int = 21          ## 4: Combat fire state (GD-36); 5: TA-21 vision pass clocks, zstd file; 6: raw-body SHA-256 in the header; 7: TA-19 economy section; 8: TA-58 content hash; 9: TA-57 pending hook events; 10: GD-17 launch bay + replenish targets (Production state); 11: TA-65 the step-7 Spatial index (no rebuild on load); 12: GD-10 the shield domes (after the fire state, in the combat section); 13: GD-15 Docking (pad queues, service records, landing log, pilot track) at the end of the economy section; 14: GD-27 `ScoreKeeper` (ledger, assist hit ring, dead-shooter ring, sortie flights, Ore spent high-water, match_win flag) after Docking in the economy section; 15: GD-12 `OreFields` (the field table and the Ore left) after the ScoreKeeper in the economy section; 16: GD-14 `IceNodes` (the Cold Trap table and the Ice left) after the Ore Fields; 17: GD-20 `MatchJudge` state in `MatchState` (the clock section); 18: GD-50 `BarrelSlew` (ground barrel elevations) after the entity store; 19: GD-55 the 8 `Salvage.dock_latch` ids (A-164) at the end of the Ice section of the economy block, then the `AutoDock` per-player landing records, once; 20: GD-33 sun phase and Cold Trap multiplier in the rules; 21: AI-33b `Squad` floats as f64 in the hook bytes (`MilitaryManager.FORMAT` 2)
+const FORMAT: int = 22          ## 4: Combat fire state (GD-36); 5: TA-21 vision pass clocks, zstd file; 6: raw-body SHA-256 in the header; 7: TA-19 economy section; 8: TA-58 content hash; 9: TA-57 pending hook events; 10: GD-17 launch bay + replenish targets (Production state); 11: TA-65 the step-7 Spatial index (no rebuild on load); 12: GD-10 the shield domes (after the fire state, in the combat section); 13: GD-15 Docking (pad queues, service records, landing log, pilot track) at the end of the economy section; 14: GD-27 `ScoreKeeper` (ledger, assist hit ring, dead-shooter ring, sortie flights, Ore spent high-water, match_win flag) after Docking in the economy section; 15: GD-12 `OreFields` (the field table and the Ore left) after the ScoreKeeper in the economy section; 16: GD-14 `IceNodes` (the Cold Trap table and the Ice left) after the Ore Fields; 17: GD-20 `MatchJudge` state in `MatchState` (the clock section); 18: GD-50 `BarrelSlew` (ground barrel elevations) after the entity store; 19: GD-55 the 8 `Salvage.dock_latch` ids (A-164) at the end of the Ice section of the economy block, then the `AutoDock` per-player landing records, once; 20: GD-33 sun phase and Cold Trap multiplier in the rules; 21: AI-33b `Squad` floats as f64 in the hook bytes (`MilitaryManager.FORMAT` 2); 22: AI-59 `AiDriver` FORMAT 4 in the hook bytes (size and digest, the Adjutant section always announced); a unit's queue ends as its brain reports it
 const HASH_BYTES: int = 32
 const HEADER_BYTES: int = 12 + 2 * HASH_BYTES   ## magic, format, raw size (u32 each), SHA-256 of the raw body, content hash
 const COMPRESSION: int = FileAccess.COMPRESSION_ZSTD
@@ -26,7 +26,11 @@ const _CAPS_STATE: PackedStringArray = ["id", "units", "structures", "projectile
 const _COLLISION_STATE: PackedStringArray = ["ep_gen", "ep_last", "born_gen", "born_tick"]
 const _VISION_STATE: PackedStringArray = ["last_pass"]
 
-enum Status { OK, TOO_SHORT, BAD_MAGIC, OLD_FORMAT, NEWER_FORMAT, CONTENT_MISMATCH }   # append-only; CONTENT_MISMATCH: TA-58, only `check_content` returns it
+enum Status { OK, TOO_SHORT, BAD_MAGIC, OLD_FORMAT, NEWER_FORMAT, CONTENT_MISMATCH, HOOK_REFUSED, CORRUPT }   # append-only; CONTENT_MISMATCH: TA-58, only `check_content` returns it; HOOK_REFUSED, CORRUPT (AI-59, A-198): only in `last_status`
+
+## Why the last `read` returned null (R0 B.41 A-198); OK when it returned a world. `check` / `check_content` run neither the
+## body nor the hook, so HOOK_REFUSED (the AI hook refused its bytes) and CORRUPT (the body did) are known only here.
+static var last_status: Status = Status.OK
 
 
 ## OK when `bytes` start with this build's magic and `FORMAT`; otherwise the reason `read` returns null.
@@ -154,10 +158,12 @@ static func size_report(w: SimWorld) -> PackedInt32Array:
 
 
 ## A world equal to the one `write` saw, with `hook` attached and handed its bytes; null when the bytes are refused
-## (`check` != OK), corrupt, malformed, or the map fails to load.
+## (`check` != OK, or by the hook), corrupt, malformed, or the map fails to load: `last_status` says which.
 static func read(bytes: PackedByteArray, content: ContentSet, hook: SimAiHook) -> SimWorld:
-	if check_content(bytes, content) != Status.OK:
+	last_status = check_content(bytes, content)
+	if last_status != Status.OK:
 		return null
+	last_status = Status.CORRUPT         # until the body has passed every check
 	var raw: PackedByteArray = unpack(bytes)
 	if raw.is_empty():
 		return null
@@ -190,10 +196,12 @@ static func read(bytes: PackedByteArray, content: ContentSet, hook: SimAiHook) -
 	if buf.get_available_bytes() != 0 or not _indices_ok(w):
 		return null
 	w.rng = Rng.from_state(rng_b)
+	var hook_b: PackedByteArray = hv
+	if hook != null and not hook.deserialize(hook_b):   # last: every check above has passed
+		last_status = Status.HOOK_REFUSED
+		return null
 	w._hook = hook
-	if hook != null:
-		var hook_b: PackedByteArray = hv
-		hook.deserialize(hook_b)          # last: every check above has passed
+	last_status = Status.OK
 	w.vision.rebuild_lists()
 	return w
 

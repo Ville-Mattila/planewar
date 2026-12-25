@@ -1462,6 +1462,9 @@ msgstr "That unit cannot be flown right now"
 msgid "ui.roster.who"
 msgstr "{name} (T{team})"
 
+msgid "ui.save.incompatible"
+msgstr "Saved by another game version; it cannot be loaded."
+
 msgid "ui.settings.account.delete"
 msgstr "Delete account"
 

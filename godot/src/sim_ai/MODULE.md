@@ -31,15 +31,13 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
 # AI-09 (FORMAT 2): land_phase / land_attempts / land_abort / land_flags (u8), land_bearing / land_mark / land_ga_dir (Vector3),
 # integ (Vector2), ground_h / lift (f32) per slot; pad_claim by pad slot, written after the records (non-zero, ascending)
 const LAND_BUSY: int; const LAND_THREAT: int; const LAND_FOREIGN: int       # land_flags bits, refreshed at think; AI-15: LAND_OPEN, LAND_POINT are kept across thinks
-# AI-08 (FORMAT 3): overlay / ov_flags (u8) per slot after fire_mask; the overlays use `integ`
-# AI-11 (FORMAT 4): form_slot / form_state / sep_age (u8) per slot after ov_flags, form_order (i32) after last_wake, sep_push (Vector3) after land_ga_dir; NO_SLOT = 255; form_slot k + ROSTER_WIDTH = overflow escort; sep_age = Separation.AGE_* flags
+# AI-08 (FORMAT 3): overlay / ov_flags (u8) per slot after fire_mask; the overlays use `integ`; AI-11 (FORMAT 4): form_slot / form_state / sep_age (u8) per slot after ov_flags, form_order (i32) after last_wake, sep_push (Vector3) after land_ga_dir; NO_SLOT = 255; form_slot k + ROSTER_WIDTH = overflow escort; sep_age = Separation.AGE_* flags
 const NO_SLOT: int; const ROSTER_WIDTH: int      # form_roster (by escortee slot * ROSTER_WIDTH + class slot -> escort EntityId) is derived: rebuilt by deserialize, not in the bytes
 const OV_PULL_UP: int; const OV_RTB_SENT: int; const OV_POSSESSED: int; const OV_SVC_PAUSED: int      # ov_flags bits (OV_SVC_PAUSED: AI-45, an ALERT WAITING_FOR_ICE / WAITING_FOR_ORE named this docked ship; no new bytes; `AiBrain.hears_service_pause()` false by default, true for the Dart family; the `_scan_overlays` fast skip ignores the bit)
 # AI-13 (FORMAT 5): sub / passes / prev_mode / wp / bflags (u8) after land_flags, seen_tick / mark_tick / burst_tick / order_tick (i32) after form_order, home / goal (Vector3) after sep_push, hp_mark / clear_m / aim_err (f32) after lift
 # AI-14 (FORMAT 6): lock_tick (i32) after order_tick: the start tick of the Lancer's current rocket lock hold (0 = none); FORMAT 5 bytes are refused
 # AI-17 (FORMAT 7): the AiHitLog record (21 bytes: tick i32, victim i32, team u8, pos 3 x f32) per slot after rtb_floor, before the path; FORMAT 6 bytes are refused
-# AI-16 (FORMAT 8): the AiGround record (35 bytes) per slot after the hit record, before the path; FORMAT 7 bytes are refused
-# AI-53 (FORMAT 9): orbit_i (f32) per slot after rtb_floor, before the hit record; FORMAT 8 bytes are refused
+# AI-16 (FORMAT 8): the AiGround record (35 bytes) per slot after the hit record, before the path; AI-53 (FORMAT 9): orbit_i (f32) per slot after rtb_floor, before the hit record; FORMAT 8 bytes are refused
 var orbit_i: PackedFloat32Array                    # AI-53: the DartModes orbit's radial integrator (inward only, in [-0.5, 0]; brains/MODULE.md DB9)
 var ground: AiGround                               # AI-16: the ground follower's state by slot (route progress, stuck window, strikes, threat tick)
 var tower_target_count: PackedByteArray; var counted_class: int   # AI-17 (derived, not in the bytes): target_count for registered entities of `counted_class` only; `AiDriver.set_brain` sets it for a brain whose `counts_targets()` is true (before registration and before deserialize, like the brains)
@@ -81,15 +79,17 @@ func set_bot_script(slot: int, script_id: StringName) -> bool;  func think_perio
 func register(id: int, cls: int) -> bool;  func unregister(id: int) -> bool;  func wake(id: int, tick: int) -> bool;  func on_event(ev: SimEvent) -> void          # SPAWN registers by def class (AI-37, A-71); HIT wakes; DEATH unregisters and wakes hunters; BOMB_IMPACT -> on_impact (AI-18)
 func set_class_table(table: PackedByteArray) -> void                         # AI-37: def id -> class byte (AiClassTable); empty: SPAWN registers nothing
 func schedule_bot(slot: int, tier: int) -> void;  func unschedule_bot(slot: int) -> void;  func bot_due(slot: int, tier: int, tick: int) -> bool
-func add_bot(slot: int, profile_id: StringName) -> void;  func set_adjutant_runner(a: Adjutant) -> void;  func adjutant() -> Adjutant;  func set_adjutant(slot: int, profile_id: StringName, enabled: bool, toggles: int) -> void   # AI-28 (R0 A-181): easy / normal / hard / brutal -> schedule_bot; an unknown or `adjutant_*` id or a bad slot: Log.error, no change; AI-29: sim_ai/adjutant/MODULE.md; its state is a last, optional section of `serialize`
+func add_bot(slot: int, profile_id: StringName) -> void;  func set_adjutant_runner(a: Adjutant) -> void;  func adjutant() -> Adjutant;  func set_adjutant(slot: int, profile_id: StringName, enabled: bool, toggles: int) -> void   # AI-28 (R0 A-181): easy / normal / hard / brutal -> schedule_bot; an unknown or `adjutant_*` id or a bad slot: Log.error, no change; AI-29: sim_ai/adjutant/MODULE.md; its state is the last section of `serialize`
 func bind_profiles(c: ContentSet) -> void;  func bot_brain() -> AiBrain   # AI-28: the tier ids add_bot resolves (AiSession.make binds them); the Commander brain, read-only (MatchSun.economy_of)
-func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void;  func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> void
+func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void;  func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool   # AI-59 (R0 A-198): false = refused whole, the driver empty as the session made it; wholly empty bytes = fresh, true
 func stats() -> Dictionary;  func reset_stats() -> void;  func set_overlay_params(cls: int, p: OverlayParams) -> void;  func set_terrain(t: Terrain) -> void   # stats: + "overlay_ticks" (AI-08); per-class overlays; the map's Terrain (default flat datum)
-const FORMAT: int                                   # AI-22: 2 (the TeamIntel section after AiState; FORMAT 1 bytes are refused)
+const FORMAT: int                                   # = AiDriverCodec.FORMAT
 func set_intel(intel: TeamIntel) -> void;  func threat_map(team: int) -> ThreatMap;  func perception(team: int) -> Perception   # AI-22: per-team intel (sim_ai/perception/MODULE.md), refreshed before the brains; AI-14: set_intel also binds it to every brain
+class_name AiDriverCodec                         # AI-59 (R0 A-198): the driver's S4 bytes, FORMAT 4: FORMAT u8, body size u32, hash(body) u32, body = flags, reg counter, bots, RNG, then SECTIONS (state, intel, bot_brain, adjutant), each always written behind its length (0 = none); const FORMAT, HEADER_BYTES: int, SECTIONS: PackedStringArray
+static func write(d: AiDriver) -> PackedByteArray;  static func pack(body: PackedByteArray) -> PackedByteArray;  static func read(d: AiDriver, bytes: PackedByteArray) -> bool
 class_name AiBots extends RefCounted             # AI-28: the driver's bot table (slots, tiers, 90 / 30 / 30 / 30 periods, stagger 4, the S4 bytes); `tier_of` -1: unknown or Adjutant id
 var slot: PackedInt32Array; var tier: PackedInt32Array;  func _init(periods: PackedInt32Array) -> void;  func bind_profiles(c: ContentSet) -> void;  func tier_of(id: StringName) -> int
-func schedule(s: int, t: int) -> void;  func unschedule(s: int) -> void;  func due(s: int, t: int, tick: int) -> bool;  func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> void
+func schedule(s: int, t: int) -> void;  func unschedule(s: int) -> void;  func due(s: int, t: int, tick: int) -> bool;  func write(b: StreamPeerBuffer) -> void;  func read(b: StreamPeerBuffer) -> bool
 ```
 
 ```gdscript
@@ -239,7 +239,7 @@ does not think; at the end it is woken. LINK_BRIDGE is `Assist.link_bridge` in `
 
 - Unbound, `CommandSink` refuses everything (base behaviour). Bound, every call forwards unchanged: it never decides validity.
 - `drive` never writes a POSSESSED entity's slot (S11, enforced by `SimSink`).
-- Hook bytes: `SimAiHook.serialize / deserialize` are the opaque S4 bytes appended to `SimWorld.serialize()`.
+- Hook bytes: `SimAiHook.serialize / deserialize` are the opaque S4 bytes appended to `SimWorld.serialize()`; bytes that are cut, altered or of another FORMAT are refused whole (A-198, `test/sim/ai/test_save_refusal.gd`): no world loads with a part of its AI state.
 
 - Think when `(tick + stagger) % P == 0`, `stagger` = per-entity round-robin counter (serialized): each entity thinks exactly 30/P times per 30 ticks, phases equally loaded. `P` = 10 (online), 15 offline/Lite or cut-ladder rung 1.
 - Wake: next `on_tick`, accepted at most once per 5 ticks per entity. Bots: `(tick + 4 * slot) % P == 0`, P = 90/30/30/30 by tier (R0 C2-13).

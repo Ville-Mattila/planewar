@@ -25,6 +25,7 @@ var _hook: PackedByteArray
 
 func before() -> void:
 	_w = Ai23Kit.world(59, &"cradle", true, &"vanguard", &"vanguard", true, OrderRig.content())
+	_w.add_player(0, 0, &"vanguard", PlayerTable.KIND_HUMAN)
 	_d = OrderRig.new_driver(_w.terrain())
 	_w.set_ai_hook(_d)
 	_d.schedule_bot(2, 1)
@@ -86,11 +87,11 @@ func test_bytes_cut_inside_each_section_are_refused() -> void:
 	var body: PackedByteArray = _hook.slice(AiDriverCodec.HEADER_BYTES)
 	var secs: Array[Vector2i] = _sections(body)
 	for k: int in secs.size():
-		var name: String = AiDriverCodec.SECTIONS[k]
-		var mid: int = secs[k].x + secs[k].y / 2
-		_refused(_hook.slice(0, AiDriverCodec.HEADER_BYTES + mid), "%s cut" % name)
-		_refused(AiDriverCodec.pack(body.slice(0, mid)), "%s cut, header made to match" % name)
-		_refused(AiDriverCodec.pack(body.slice(0, secs[k].x - 4)), "%s and what follows left out" % name)
+		var sec: String = AiDriverCodec.SECTIONS[k]
+		var mid: int = secs[k].x + (secs[k].y >> 1)
+		_refused(_hook.slice(0, AiDriverCodec.HEADER_BYTES + mid), "%s cut" % sec)
+		_refused(AiDriverCodec.pack(body.slice(0, mid)), "%s cut, header made to match" % sec)
+		_refused(AiDriverCodec.pack(body.slice(0, secs[k].x - 4)), "%s and what follows left out" % sec)
 
 
 # The section's own reader: five bytes gone from its end, every length and the digest made to match.
@@ -108,7 +109,7 @@ func test_an_altered_byte_is_refused() -> void:
 	var secs: Array[Vector2i] = _sections(_hook.slice(AiDriverCodec.HEADER_BYTES))
 	for k: int in secs.size():
 		var bad: PackedByteArray = _hook.duplicate()
-		var at: int = AiDriverCodec.HEADER_BYTES + secs[k].x + secs[k].y / 2
+		var at: int = AiDriverCodec.HEADER_BYTES + secs[k].x + (secs[k].y >> 1)
 		bad[at] = bad[at] ^ 1
 		_refused(bad, "%s: a bit altered" % AiDriverCodec.SECTIONS[k])
 	var old: PackedByteArray = _hook.duplicate()

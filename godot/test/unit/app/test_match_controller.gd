@@ -141,7 +141,7 @@ func test_load_refuses_a_format_20_save_with_a_message() -> void:
 	var res: Result = other.load_bytes(MatchSave.pack(s.setup, s.tick, old), _content())
 	assert_bool(res.ok).is_false()
 	assert_str(res.message).contains("world bytes refused: OLD_FORMAT")
-	assert_int(res.code).is_equal(ERR_FILE_UNRECOGNIZED)   # the entry shows ui.save.incompatible
+	assert_int(res.error).is_equal(ERR_FILE_UNRECOGNIZED)   # the entry shows ui.save.incompatible
 
 
 # AI-59, R0 A-198: a save whose AI section is damaged is refused with the exact status, and the running match goes on untouched.
@@ -160,7 +160,7 @@ func test_load_refuses_a_save_with_a_damaged_ai_section() -> void:
 	var res: Result = _mc.load_file(path, _content())
 	assert_bool(res.ok).is_false()
 	assert_str(res.message).contains("HOOK_REFUSED")
-	assert_int(res.code).is_equal(ERR_FILE_UNRECOGNIZED)
+	assert_int(res.error).is_equal(ERR_FILE_UNRECOGNIZED)
 	assert_object(_mc.world()).is_same(running)
 	assert_int(_mc.tick()).is_equal(60)
 	assert_bool(running.serialize() == before).is_true()
@@ -170,7 +170,7 @@ func test_load_refuses_a_save_with_a_damaged_ai_section() -> void:
 	bad[bad.size() - 1] = bad[bad.size() - 1] ^ 0xFF
 	res = _mc.load_bytes(bad, _content())
 	assert_str(res.message).contains("CORRUPT")
-	assert_int(res.code).is_equal(ERR_FILE_CORRUPT)
+	assert_int(res.error).is_equal(ERR_FILE_CORRUPT)
 
 
 # Hands a world's own hook bytes back, `cut` bytes shorter.

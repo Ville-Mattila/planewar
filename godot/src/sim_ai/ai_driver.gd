@@ -6,7 +6,7 @@ class_name AiDriver extends SimAiHook
 
 const MAX_CLASSES: int = 16
 const WAKE_MIN_GAP: int = 5
-const FORMAT: int = 3                   ## AI-23: + the bot brain's section (FORMAT 1 and 2 bytes are refused)
+const FORMAT: int = AiDriverCodec.FORMAT
 
 var state: AiState = AiState.new()
 
@@ -321,80 +321,20 @@ func reset_stats() -> void:
 	_stats_overlay_ticks = 0
 
 
-## S4 bytes: FORMAT, flags, reg counter, bots, rng state, then the length-prefixed AiState, TeamIntel and bot-brain blobs.
+## S4 bytes (`AiDriverCodec`, FORMAT 4).
 func serialize() -> PackedByteArray:
-	var b: StreamPeerBuffer = StreamPeerBuffer.new()
-	b.put_u8(FORMAT)
-	b.put_u8((1 if _offline else 0) | (2 if _rung1 else 0))
-	b.put_32(_reg_counter)
-	_bots_t.write(b)
-	var _e1: Error = b.put_data(_rng.state())
-	var st: PackedByteArray = state.serialize()
-	b.put_u32(st.size())
-	var _e2: Error = b.put_data(st)
-	var ib: PackedByteArray = _intel.serialize() if _intel != null else PackedByteArray()
-	b.put_u32(ib.size())
-	var _e3: Error = b.put_data(ib)
-	var bb: PackedByteArray = _bot_brain.serialize() if _bot_brain != null else PackedByteArray()
-	b.put_u32(bb.size())
-	var _e4: Error = b.put_data(bb)
-	var ab: PackedByteArray = _adj.serialize() if _adj != null else PackedByteArray()
-	if not ab.is_empty():   # AI-29: absent while no slot has an Adjutant, so those bytes are unchanged
-		b.put_u32(ab.size())
-		var _e5: Error = b.put_data(ab)
-	return b.data_array
+	return AiDriverCodec.write(self)
 
 
-## Restores `serialize` bytes (config such as periods and brains stays as constructed). Empty or bad bytes reset to empty.
-func deserialize(bytes: PackedByteArray) -> void:
-	for b: AiBatch in _batches:
-		b.ids.clear()
-		b.due.clear()
-	if _intel != null:
-		var _none: bool = _intel.deserialize(PackedByteArray())
-	var _no_bot: bool = _bot_brain == null or _bot_brain.deserialize(PackedByteArray())
-	var _no_adj: bool = _adj == null or _adj.deserialize(PackedByteArray())
-	_bots_t.slot.clear()
-	_bots_t.tier.clear()
-	var _cleared: bool = state.deserialize(PackedByteArray())
-	if bytes.size() < 6:
-		return
-	var b: StreamPeerBuffer = StreamPeerBuffer.new()
-	b.data_array = bytes
-	if b.get_u8() != FORMAT:
-		return
-	var flags: int = b.get_u8()
-	_offline = (flags & 1) != 0
-	_rung1 = (flags & 2) != 0
-	_reg_counter = b.get_32()
-	_bots_t.read(b)
-	var pos: int = b.get_position()
-	if pos + Rng.STATE_BYTES + 4 > bytes.size():
-		return
-	_rng = Rng.from_state(bytes.slice(pos, pos + Rng.STATE_BYTES))
+## Restores `serialize` bytes (config such as periods and brains stays as constructed). False: refused, and the driver is empty,
+## never partly restored (R0 B.41 A-198); wholly empty bytes are a fresh state (true).
+func deserialize(bytes: PackedByteArray) -> bool:
+	return AiDriverCodec.read(self, bytes)
+
+
+# The restored stream, handed to every brain (which also drops its cached lists).
+func _bind_rng(r: Rng) -> void:
+	_rng = r
 	for br: AiBrain in _brains:
 		if br != null:
-			br.bind_rng(_rng)
-	b.seek(pos + Rng.STATE_BYTES)
-	var len_st: int = b.get_u32()
-	pos = b.get_position()
-	if not state.deserialize(bytes.slice(pos, pos + len_st)):
-		return
-	var intel_bytes: PackedByteArray = _tail(bytes, pos + len_st)
-	var bot_bytes: PackedByteArray = _tail(bytes, pos + len_st + 4 + intel_bytes.size())
-	var adj_bytes: PackedByteArray = _tail(bytes, pos + len_st + 8 + intel_bytes.size() + bot_bytes.size())
-	if (_intel != null and not _intel.deserialize(intel_bytes)) or (_bot_brain != null and not _bot_brain.deserialize(bot_bytes)) \
-			or (_adj != null and not _adj.deserialize(adj_bytes)):
-		var _reset: bool = state.deserialize(PackedByteArray())   # a bad intel or bot-brain section refuses the whole blob
-		return
-	for s: int in state.capacity:
-		if state.cls[s] != AiState.NO_CLASS:
-			var _ok: bool = _batches[state.cls[s]].add(state.eid[s])
-
-
-# The length-prefixed section at `at` (empty when absent or truncated).
-static func _tail(bytes: PackedByteArray, at: int) -> PackedByteArray:
-	if at + 4 > bytes.size():
-		return PackedByteArray()
-	var n: int = bytes.decode_u32(at)
-	return bytes.slice(at + 4, at + 4 + n) if at + 4 + n <= bytes.size() else PackedByteArray()
+			br.bind_rng(r)
