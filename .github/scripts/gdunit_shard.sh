@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # TA-68: run one gdUnit4 shard and apply the TA-67 guard (> 0 test cases reported).
-# usage: gdunit_shard.sh <layer: unit|sim|net> <shard: all|<subdir>|rest> <report-name>
+# usage: gdunit_shard.sh <layer: unit|sim|net|soak> <shard: all|<subdir>|rest> <report-name>
+#   layer soak is nightly only (nightly.yml job soak-gdunit, R0 A-186.6); it never joins the PR matrix.
 #   all     every test under test/<layer>
 #   <dir>   only test/<layer>/<dir>
 #   a+b     several subdirs of test/<layer>, '+'-separated (TA-71), e.g. sim/combat+sim/steer
