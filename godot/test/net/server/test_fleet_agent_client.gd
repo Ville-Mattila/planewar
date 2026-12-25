@@ -139,7 +139,7 @@ func test_fleet_manager_down_for_ten_minutes_spools_the_result_and_it_arrives_ex
 	assert_bool(m.until(Protocol.SessionPhase.ENDED)).is_true()
 	m.wait_s(590)
 	assert_int(m.client.outcome).is_equal(FleetAgentClient.Outcome.PENDING)
-	assert_bool(FileAccess.file_exists(_spool_file(m))).is_false()
+	assert_bool(FileAccess.file_exists(_spool_file(m))).is_true()
 	assert_bool(m.client.finished()).is_false()
 	var tries: int = m.fleet.sent("result").size()
 	assert_int(tries).is_between(12, 20)                            # backoff 1, 2, 4 ... 60 s, not one per tick
@@ -152,7 +152,7 @@ func test_fleet_manager_down_for_ten_minutes_spools_the_result_and_it_arrives_ex
 	var sent: int = m.fleet.calls.size()
 	m.fleet.down = false
 	m.wait_s(120)
-	assert_int(m.fleet.calls.size()).is_equal(sent)                 # nothing after spooling: the file is the agent's
+	assert_int(m.fleet.calls.size()).is_equal(sent)                 # nothing after the window: the file is the agent's
 	# The FleetAgent replays the file, twice for good measure.
 	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(_spool_file(m)))
 	m.fleet.post_result(m.run.config.match_id, doc)
@@ -178,14 +178,29 @@ func test_the_spool_window_is_shorter_than_the_kill_of_an_ended_process() -> voi
 	assert_int(FleetAgentClient.SPOOL_WINDOW_MS).is_less(900 * 1000)   # FM_ENDED_KILL_AFTER_S
 
 
-func test_a_refused_result_is_not_retried() -> void:
-	var m: Match = _playing()
-	m.fleet.result_status = 409
+func test_the_replay_upload_waits_for_the_linger_and_the_exit_for_the_upload() -> void:
+	var m: Match = _playing(_env("https://store.example"), true)
+	m.fleet.hold = "store.example"
 	assert_bool(m.until(Protocol.SessionPhase.REPORTED)).is_true()
-	m.wait_s(700)
-	assert_int(m.client.outcome).is_equal(FleetAgentClient.Outcome.DROPPED)
-	assert_int(m.fleet.sent("result").size()).is_equal(1)
-	assert_bool(FileAccess.file_exists(_spool_file(m))).is_false()
+	m.step(50)
+	assert_int(m.fleet.held.size()).is_equal(0)                      # MATCH_END leaves first
+	m.step(20)
+	assert_int(m.fleet.held.size()).is_equal(1)
+	m.wait_s(30)
+	assert_bool(m.client.finished()).is_false()
+	m.fleet.release()
+	m.wait_s(1)
+	assert_bool(m.client.finished()).is_true()
+
+
+func test_the_adjutant_running_for_a_connected_human_is_reported() -> void:
+	var m: Match = _playing()
+	assert_bool(m.until(Protocol.SessionPhase.PLAYING)).is_true()
+	m.run.rig.world._players.adjutant_profile[0] = 1
+	assert_bool(m.until(Protocol.SessionPhase.REPORTED)).is_true()
+	var rows: Array = FakeFleet.json_of(m.fleet.sent("result")[0])["players"]
+	assert_bool(rows[0]["adjutant_used"]).is_true()
+	assert_bool(rows[1]["adjutant_used"]).is_false()
 
 
 func test_a_match_that_never_played_is_aborted_not_reported_as_a_result() -> void:

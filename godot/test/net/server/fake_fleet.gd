@@ -1,6 +1,7 @@
 class_name FakeFleet extends RefCounted
-## Test helper (NET-30): FleetManager behind `FleetAgentClient.opener`. It records every request, answers at once, and
-## keeps the first result per match id (the real service is idempotent on it).
+## Test helper (NET-30): FleetManager behind `FleetAgentClient.opener`. It records every request, answers at once (or,
+## with `hold`, when `release` is called; the request has arrived either way), and keeps the first result per match id
+## (the real service is idempotent on it).
 
 
 class Call extends FleetHttpCall:
@@ -14,6 +15,8 @@ class Call extends FleetHttpCall:
 
 
 var down: bool = false
+var hold: String = ""                              ## answers to URLs containing this wait for `release`
+var held: Array[FleetHttpCall] = []
 var result_status: int = 200
 var upload_status: int = 201
 var beat_reply: String = ""
@@ -24,6 +27,20 @@ var forwards: int = 0                              ## results forwarded to Nakam
 
 func open(method: int, url: String, headers: PackedStringArray, body: PackedByteArray, _timeout_ms: int) -> FleetHttpCall:
 	calls.append({"method": method, "url": url, "headers": headers, "body": body})
+	var call: FleetHttpCall = _answer(method, url, body)
+	if not hold.is_empty() and url.contains(hold):
+		call.done = false
+		held.append(call)
+	return call
+
+
+func release() -> void:
+	for call: FleetHttpCall in held:
+		call.done = true
+	held.clear()
+
+
+func _answer(method: int, url: String, body: PackedByteArray) -> FleetHttpCall:
 	if down:
 		return Call.new(0)
 	if method == HTTPClient.METHOD_PUT:

@@ -209,6 +209,107 @@ static func _ask(listener: AllocListener, port: int, head: String, body: String)
 	return reply.get_string_from_utf8()
 
 
+func test_a_config_without_a_match_id_is_refused() -> void:
+	var config: Dictionary = (_fixture()["relay_config"] as Dictionary).duplicate(true)
+	var _e: bool = config.erase("match_id")
+	assert_int(_host().allocate({"config": config})).is_equal(422)
+
+
+func test_the_http_call_gives_up_at_its_deadline() -> void:
+	var server: TCPServer = TCPServer.new()
+	var _l: Error = server.listen(0, "127.0.0.1")                    # accepts in the backlog, never answers
+	var call: FleetHttpCall = FleetHttpCall.start(HTTPClient.METHOD_POST,
+			"http://127.0.0.1:%d/" % server.get_local_port(), PackedStringArray(), PackedByteArray(), 300)
+	var from: int = Time.get_ticks_msec()
+	while not call.done and Time.get_ticks_msec() - from < 3000:
+		call.poll()
+		OS.delay_msec(5)
+	assert_bool(call.done).is_true()
+	assert_int(call.status).is_equal(0)
+	server.stop()
+
+
+static func _listening(listener: AllocListener) -> int:
+	for p: int in range(AllocListener.PORT_BASE + 140, AllocListener.PORT_BASE + 200):
+		if listener.listen(p) == OK:
+			return p
+	return 0
+
+
+static func _connect(host: String, port: int) -> StreamPeerTCP:
+	var peer: StreamPeerTCP = StreamPeerTCP.new()
+	var _c: Error = peer.connect_to_host(host, port)
+	return peer
+
+
+static func _spin(listener: AllocListener, peers: Array[StreamPeerTCP], ms: int) -> void:
+	var from: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < ms:
+		listener.poll()
+		for peer: StreamPeerTCP in peers:
+			var _p: Error = peer.poll()
+			var n: int = peer.get_available_bytes() if peer.get_status() == StreamPeerTCP.STATUS_CONNECTED else 0
+			if n > 0:
+				var _got: Array = peer.get_data(n)
+		OS.delay_msec(5)
+
+
+func test_the_listener_is_on_loopback_only() -> void:
+	var listener: AllocListener = AllocListener.new()
+	var port: int = _listening(listener)
+	var outside: String = ""
+	for a: String in IP.get_local_addresses():
+		if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
+			outside = a
+			break
+	assert_str(outside).override_failure_message("this host has no non-loopback IPv4 address").is_not_empty()
+	var peers: Array[StreamPeerTCP] = [_connect(outside, port), _connect("127.0.0.1", port)]
+	_spin(listener, peers, 2500)
+	assert_int(peers[0].get_status()).is_not_equal(StreamPeerTCP.STATUS_CONNECTED)
+	assert_int(peers[1].get_status()).is_equal(StreamPeerTCP.STATUS_CONNECTED)
+	listener.close()
+
+
+func test_the_listener_holds_at_most_four_connections() -> void:
+	var listener: AllocListener = AllocListener.new()
+	var port: int = _listening(listener)
+	var peers: Array[StreamPeerTCP] = []
+	for i: int in AllocListener.MAX_CONNECTIONS + 1:
+		peers.append(_connect("127.0.0.1", port))
+		_spin(listener, peers, 100)
+	_spin(listener, peers, 300)
+	for i: int in AllocListener.MAX_CONNECTIONS:
+		assert_int(peers[i].get_status()).is_equal(StreamPeerTCP.STATUS_CONNECTED)
+	assert_int(peers[-1].get_status()).is_not_equal(StreamPeerTCP.STATUS_CONNECTED)
+	listener.close()
+
+
+func test_a_slow_caller_is_cut_off_after_three_seconds() -> void:
+	var listener: AllocListener = AllocListener.new()
+	var port: int = _listening(listener)
+	var peers: Array[StreamPeerTCP] = [_connect("127.0.0.1", port)]
+	_spin(listener, peers, 200)
+	var _s: Error = peers[0].put_data("POST /alloc".to_ascii_buffer())
+	_spin(listener, peers, 2000)
+	assert_int(peers[0].get_status()).is_equal(StreamPeerTCP.STATUS_CONNECTED)
+	_spin(listener, peers, 1500)
+	assert_int(peers[0].get_status()).is_not_equal(StreamPeerTCP.STATUS_CONNECTED)
+	listener.close()
+
+
+func test_headers_are_capped_and_do_not_count_against_the_body() -> void:
+	var listener: AllocListener = AllocListener.new()
+	listener.handler = func(_body: Dictionary) -> int: return 200
+	var port: int = _listening(listener)
+	var endless: String = "a".repeat(AllocListener.HEAD_MAX + 4)          # no end of the headers
+	assert_str(_ask(listener, port, endless, "")).starts_with("HTTP/1.1 413")
+	var body: String = "{}".rpad(AllocListener.MAX_BYTES, " ")
+	var head: String = "POST /allocate HTTP/1.1\r\nX-Pad: %s\r\nContent-Length: %d\r\n\r\n" \
+			% ["p".repeat(4000), body.length()]
+	assert_str(_ask(listener, port, head, body)).starts_with("HTTP/1.1 200")
+	listener.close()
+
+
 func test_mutated_requests_get_a_status_or_wait_and_never_reach_the_handler_without_the_bearer() -> void:
 	var listener: AllocListener = AllocListener.new()
 	listener.token = "s3cret"
@@ -223,7 +324,7 @@ func test_mutated_requests_get_a_status_or_wait_and_never_reach_the_handler_with
 	for i: int in 5000:
 		var b: PackedByteArray = good.duplicate()
 		for _k: int in rng.randi_range(1, 6):
-			b[rng.randi_range(0, b.size() - 1)] = rng.randi_range(1, 127)
+			b[rng.randi_range(0, b.size() - 1)] = rng.randi_range(0, 255)
 		var status: int = listener._answer(b.slice(0, rng.randi_range(0, b.size())))
 		assert_bool(status in [0, 200, 400, 401, 404, 411, 413]).is_true()
 	log_.uninstall()
