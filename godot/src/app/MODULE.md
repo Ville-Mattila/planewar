@@ -1,7 +1,7 @@
 # app - MODULE.md
 
 Contract for `godot/src/app/**` (01 s9.3, 06 s8). UX-24 lands the screen state machine; boot flow,
-`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`, the online source (APP-02) in `app/online/MODULE.md`. A change to "Public API" or
+`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`, the online source (APP-02) in `app/online/MODULE.md`, the crash hook (NET-41) in `app/crash/MODULE.md`. A change to "Public API" or
 "Invariants" is a contract change: update the contract tests first, in the same PR; `tools/gen_module_api.py --check`
 must pass; <= 300 lines.
 
@@ -124,9 +124,14 @@ func to_dict() -> Dictionary;  static func from_dict(d: Dictionary) -> MatchSetu
 class_name MatchWorldBuilder extends RefCounted   # UX-39: SimWorld from a setup; static
 const MAPS_ROOT: String; const FEATURES_FILE: String;  static var last_error: String
 static func map_dir(setup: MatchSetup) -> String;  static func rules_for(setup: MatchSetup, content: ContentSet) -> MatchRules
-static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false) -> SimWorld   # load_map, add_player, spawn_start_kit at start_slots, Cold Trap cells; null + last_error
+static func map_features(setup: MatchSetup) -> Dictionary;  static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false, mission: MissionDef = null) -> SimWorld   # GD-64 mission: its rules and start_kit slots; load_map, add_player, spawn_start_kit at start_slots, Cold Trap cells; null + last_error
 static func make_driver(setup: MatchSetup, content: ContentSet, w: SimWorld) -> AiDriver                      # AiSession.make
 static func register_kit_units(w: SimWorld, d: AiDriver) -> void                                              # drains the kit SPAWN events into d.on_event
+class_name MissionSpawner extends RefCounted   # GD-64 (R0 A-196): places a mission's `entities`; a mission with `errors` never runs (`last_error`; `build_world` returns null too); host order and save order in the file header (never place between a drain and a save)
+var last_error: String;  func _init(mission: MissionDef, map_features: Dictionary, content: ContentSet, terrain: Terrain) -> void;  static func copy_rules(mission: MissionDef, rules: MatchRules) -> void
+func place_start(w: SimWorld) -> bool;  func place_due(w: SimWorld) -> void;  func after_tick(w: SimWorld, objectives: Array[ObjectiveState]) -> void   # before step 1; right before each step; last in each tick
+func start_tags(d: ScriptedDirector) -> void;  func resume_tags(d: ScriptedDirector) -> void;  func features() -> Dictionary;  func entity_id(i: int) -> int
+func save_state() -> Dictionary;  func restore(state: Dictionary) -> bool   # JSON-safe: ids, due flags, death ticks
 class_name MatchSave extends RefCounted      # UX-39: magic "PWMS", FORMAT 1, JSON header (setup, tick), SimWorld.serialize bytes
 const MAGIC: PackedByteArray; const FORMAT: int; const HEAD_BYTES: int
 var setup: MatchSetup; var tick: int; var world_bytes: PackedByteArray
@@ -282,6 +287,7 @@ static func match_id() -> PackedByteArray;  static func sign(keys: JoinKeys, slo
 - `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
 - `godot/test/unit/app/test_dev_match.gd` (UX-66: PRODUCE list, 300 ticks + possess a Dart by Intents.POSSESS, injected input moves it, F3 release -> AUTO, Siege Crawler GROUND, HUD switch, ai_capture)
 - `godot/test/unit/app/test_dev_match_wiring.gd` (UX-69: one event in, one effect out per hooked system; quality bound; tier budget; sun told to the bots)
+- `godot/test/unit/app/test_mission_spawner.gd` (GD-64: a fixture mission in host order; timed / after / respawn, 300-tick save-load, save on the placing tick)
 
 ## Open items
 - TA-31: the Deck 60 -> 30 fps drop (06 s9.4, p95 > 25 ms) and the planet mesher variant per tier (only A until S-WORLD-1) are not implemented; local lights are published, not applied.

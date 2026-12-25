@@ -21,7 +21,7 @@ enum Reject { OK, ELIMINATED, PREREQ, CAP, OCCUPIED, SLOPE, NODE, NOT_VISIBLE, E
               NO_PRESENCE, SPACING, FUNDS, SPEND_LOCKED }                    # 0-13 frozen (sim/MODULE.md Enumerations)
 func can_place(player: int, def_id: int, cell: int, rotation: int) -> Build.Reject   # the one placement validator (03 s3.6)
 func place(player: int, def_id: int, cell: int, rotation: int) -> int        # site EntityId or 0; reserves the footprint, no payment
-func stamp(player: int, def_id: int, cell: int, rotation: int, finished: bool) -> int   # unvalidated `place` (finished: the start kit); 0 when the store is full
+func stamp(player: int, def_id: int, cell: int, rotation: int, finished: bool) -> int   # unvalidated `place` (finished: the start kit); 0 when the store is full ; possessable per its def (GD-64)
 func release_site(s: int) -> void                                            # frees the footprint of structure slot `s` (death / cancelled site)
 func lock_blocks(player: int, cost_ore: int) -> bool                         # early share lock (02 s6.4, C3-08): the one definition, used by can_place and Economy.try_pay
 func lock_applies(player: int) -> bool;  func early_spend_left(player: int) -> int                  # GD-47: lock window open and 2+ active teammates; left = max(0, early_share_ore + delivered - spent), -1 when not applying (SimView reads)

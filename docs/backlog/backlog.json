@@ -616,7 +616,7 @@
       " 03 TA-42"
     ],
     "status": "todo",
-    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there"
+    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there; from TA-32 (#344): the nightly rows carry `ts` (UTC, ISO 8601) and the shape tools/perf_report.py reads, and perf/history.jsonl is kept from one nightly run to the next (today each job uploads its own artifact), so that `perf_report.py check` really judges; until then it says \"nothing judged\""
   },
   {
     "id": "TA-27",
@@ -1358,7 +1358,7 @@
       " 03 TA-22"
     ],
     "status": "todo",
-    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only)"
+    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only); from TA-32 (#344): perf_tick's history rows carry `ts` (UTC, ISO 8601) like bench_snapshot.gd's"
   },
   {
     "id": "TA-23",
@@ -2053,7 +2053,10 @@
       "03 s12.1",
       " 03 TA-32"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-25",
+    "pr": 344,
+    "notes": "Perf overlay (F3, real frame interval avg / worst), web console line while shown, tools/perf_report.py; Haiku author, Sonnet from round 3; not mounted in a match yet"
   },
   {
     "id": "TA-34",
@@ -2070,8 +2073,11 @@
       "01 ADR-11",
       " 03 TA-34"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-186.6: nightly.yml gains job soak-gdunit on the nightly cron and workflow_dispatch running every godot/test/soak/test_*.gd through .github/scripts/gdunit_shard.sh soak all soak (usage comment updated, TA-67 zero-case guard kept, timeout 30 min, reports uploaded); soak suites never join the PR gdunit matrix (03 s14.5 PR budget 15 min); wall time report-only (A-97); this clause does not depend on TA-22 and may land as the task's first commit; from AI-26 (#306): the nightly soak job runs test/soak/test_ai26_pole_vanguard.gd and adds a bulwark_standard pole-Outpost case (CI's sim-ai-b shard runs only foundry_standard)"
+    "status": "done",
+    "acceptance_append": "; R0 A-186.6: nightly.yml gains job soak-gdunit on the nightly cron and workflow_dispatch running every godot/test/soak/test_*.gd through .github/scripts/gdunit_shard.sh soak all soak (usage comment updated, TA-67 zero-case guard kept, timeout 30 min, reports uploaded); soak suites never join the PR gdunit matrix (03 s14.5 PR budget 15 min); wall time report-only (A-97); this clause does not depend on TA-22 and may land as the task's first commit; from AI-26 (#306): the nightly soak job runs test/soak/test_ai26_pole_vanguard.gd and adds a bulwark_standard pole-Outpost case (CI's sim-ai-b shard runs only foundry_standard)",
+    "merged": "2026-12-25",
+    "pr": 346,
+    "notes": "nightly soak matrix (standard, reduced, lite, soak_a to the hard end) with real caps, bots and AI-alive checks, dated perf rows"
   },
   {
     "id": "TA-35",
@@ -4140,7 +4146,8 @@
       " R0 C3-20",
       " 02 GD-24"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from TA-34 (#346), same files: a test for the mismatch branch of SoakRunner._not_as_configured; the comment on SoakMonitor.observe names the old constant MOVE_SAMPLE_TICKS; engine errors (`ERROR: ...`) must fail the soak report as `[ERROR]` lines do; watch soak_a's time against its 20-minute step limit"
   },
   {
     "id": "GD-25",
@@ -4220,7 +4227,9 @@
       "UX-23",
       "UX-22",
       "TA-41",
-      "HUM-07"
+      "HUM-07",
+      "APP-05",
+      "UX-72"
     ],
     "milestone": "M3",
     "acceptance": "Report with the 02 s18.4 metrics, top 10 issues filed as tasks; slice judged 'fun to fly, understandable to command' by the owner",
@@ -4519,7 +4528,8 @@
       " R0 C2-39",
       " 04 NET-21"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-70 (#347): decide by 04 and 06 whether chat to all and pings from a `TEAM_OUT` player reach teams that still play (both are dropped today) and test it"
   },
   {
     "id": "NET-22",
@@ -4676,8 +4686,11 @@
       " R0 C1-12",
       " 04 NET-29"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)"
+    "status": "done",
+    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)",
+    "merged": "2026-12-25",
+    "pr": 343,
+    "notes": "FleetAgent: process pool supervisor with 6 slots, spool, crash bundles with the partial replay, bounded state, systemd unit, RUNBOOK"
   },
   {
     "id": "NET-30",
@@ -4696,7 +4709,7 @@
       " 04 NET-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test"
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle"
   },
   {
     "id": "OPS-04",
@@ -4854,7 +4867,8 @@
       " 01 ADR-13",
       " 04 NET-40"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-41 (#345): the scrub shared with crash reports also drops `dbPassword=`, `nicknames:`, `session = x` (with spaces), `android_id=` and `api_key=`, and keeps script lines in ui_tokens.gd and token_bucket.gd; CrashReporter._drop_request gets a null check; one CI test on Linux runs crash_probe.gd --mode=fault and scrubs its real output"
   },
   {
     "id": "NET-41",
@@ -4871,7 +4885,10 @@
       "R0 C2-24",
       " 04 NET-41"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 345,
+    "notes": "opt-in crash reports: scrubbed on client and server, sent at the next launch, deleted without consent"
   },
   {
     "id": "NET-42",
@@ -5028,7 +5045,7 @@
       " 06 UX-26"
     ],
     "status": "todo",
-    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport; from APP-02 (#335) review: the session id and reconnect secret survive a client restart (user:// only, cleared at match end, never logged), so Rejoin works after a crash; from NET-46 (#339): the pick screen reads LOBBY_STATE and sends DOCTRINE_PICK (net/lobby/MODULE.md; countdown 0xFFFF = window not open); a test takes the online source through a server that has a lobby, with and without a pick, to PLAYING; dev_match --serve gets a lobby so the flow can be tried on one machine; from R0 A-208 (#341): a friends panel in its smallest form on the Online screen (06 s8): add by Nakama username, accept or decline, remove, and Watch on a friend who is in a match, which starts spectating through APP-04's match entry; a refused Watch shows one neutral line"
+    "acceptance_append": "; from APP-02 (#335) review: joining from the lobby starts the online match through APP-04's single match entry (OnlineMatchController as the source), and leaving or losing it returns to the menu with the reason; tested headless over LocalTransport; from APP-02 (#335) review: the session id and reconnect secret survive a client restart (user:// only, cleared at match end, never logged), so Rejoin works after a crash; from NET-46 (#339): the pick screen reads LOBBY_STATE and sends DOCTRINE_PICK (net/lobby/MODULE.md; countdown 0xFFFF = window not open); a test takes the online source through a server that has a lobby, with and without a pick, to PLAYING; dev_match --serve gets a lobby so the flow can be tried on one machine; from R0 A-208 (#341): a friends panel in its smallest form on the Online screen (06 s8): add by Nakama username, accept or decline, remove, and Watch on a friend who is in a match, which starts spectating through APP-04's match entry; a refused Watch shows one neutral line; from APP-04 (#350): the doctrine pick happens on the ClientSession that MatchFlow creates during LOADING, and showing LOBBY frees the match: keep it or hand the session over; the client's 60 s load wait also covers the pick window; mark_loaded is sent before the view is warm, against net/lobby/MODULE.md"
   },
   {
     "id": "UX-31",
@@ -5089,7 +5106,7 @@
       " 06 UX-42"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open; from R0 A-204, A-209 (#341): scores come from the TEAM_DETAIL `players[]` rows; no economy figures are shown; the client enters SPECTATING without delay when its own slot carries `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` (R0 A-209), online and in offline skirmish, and returns to it after a reconnect"
+    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open; from R0 A-204, A-209 (#341): scores come from the TEAM_DETAIL `players[]` rows; no economy figures are shown; the client enters SPECTATING without delay when its own slot carries `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` (R0 A-209), online and in offline skirmish, and returns to it after a reconnect; from APP-04 (#350): MatchRequest.online has no role and `join` always sends PLAYER, so add the spectator role; the PiP pin button waits for the selection bar of UX-72: here only PipCamera.pin and its call are ready"
   },
   {
     "id": "GD-29",
@@ -5317,7 +5334,7 @@
       " 02 GD-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning"
+    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning; from GD-64 (#348): a docked Dart with full service that nobody possesses launches by itself about 0.5 s after the start, so the host possesses it before the first step, and after a respawn between place_due and step; slopes are not checked for placed structures, so the mission places them on ground the map really has flat"
   },
   {
     "id": "GD-31",
@@ -5439,7 +5456,7 @@
       " 06 UX-33"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-190 Q3 (PR #292): UX-33 inherits QualityDownshift unchanged (one step, never raises in a match) and adds the 06 s9.3 mobile thermal proxy (p90 > 1.3 x budget for 20 s) as a second trigger feeding the same step-down (whichever fires first steps once); its two numbers go in quality_tiers.json as an optional sub-block of benchmark with defaults; UX-33 does not edit 03's three downshift values; TA-31's QualitySelector.MOBILE_FPS (30) moves to quality_tiers.json with it; the headless boot log of the ART-18 pre-warm is in the PR (the on-device hitch check is in QA-07)"
+    "acceptance_append": "; R0 A-190 Q3 (PR #292): UX-33 inherits QualityDownshift unchanged (one step, never raises in a match) and adds the 06 s9.3 mobile thermal proxy (p90 > 1.3 x budget for 20 s) as a second trigger feeding the same step-down (whichever fires first steps once); its two numbers go in quality_tiers.json as an optional sub-block of benchmark with defaults; UX-33 does not edit 03's three downshift values; TA-31's QualitySelector.MOBILE_FPS (30) moves to quality_tiers.json with it; the headless boot log of the ART-18 pre-warm is in the PR (the on-device hitch check is in QA-07); from QA-01 (#342): settings or the F3 overlay show the resolved quality tier and what chose it (rows M-02 and D-01 wait on it); `permissions/vibrate` is set on both Android presets when haptics are built (grant for godot/export_presets.cfg; row M-07); settle the doc mismatches 03 s13 against 06 s9.3 (when a downshift happens, A-190 Q3; the HIGH fps cap) and R3 s3 Deck 30 fps default against 01 s8.2 (60 / 30), and update the sheets that quote them"
   },
   {
     "id": "UX-34",
@@ -5534,7 +5551,8 @@
       " 01 ADR-13",
       " 06 UX-41"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-41 (#345) and R0 A-214: crash reports are opt-in, off by default, never under 13; the privacy text names what they hold (log lines, build, platform)"
   },
   {
     "id": "DOC-02",
@@ -6296,7 +6314,10 @@
       "06 s9",
       " 01 s8.2"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-25",
+    "pr": 342,
+    "notes": "Device and browser test sheets (8 devices, 116 procedures) and README; Haiku author, Sonnet from round 3; rows that wait on a task stay empty"
   },
   {
     "id": "QA-05",
@@ -6319,7 +6340,7 @@
       " 06 s10"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-34: the Deck checklist (06 s9.4) all pass on a real Steam Deck, with the 60 -> 30 fps observation"
+    "acceptance_append": "; from UX-34: the Deck checklist (06 s9.4) all pass on a real Steam Deck, with the 60 -> 30 fps observation; from QA-01 (#342): a row that is empty in docs/qa/device-matrix was not measured and does not count as passed; read the N-A notes of M-05, D-04 and D-06 before closing"
   },
   {
     "id": "QA-04",
@@ -9340,7 +9361,8 @@
     "size_days": 0.5,
     "depends_on": [
       "UX-51",
-      "UX-39"
+      "UX-39",
+      "APP-05"
     ],
     "milestone": "M3",
     "acceptance": "When a match runs, the app instantiates godot/scenes/ui/chase_hud.tscn under the HudRoot (hud_root.tscn), and ChaseHudHost is given view (the active SimView), possessed_id (on possess/release) and shield_until_s, with layout() and set_profile() called on resize and profile change; nothing possessed hides both widgets; a scene test drives a possess/release cycle through the host; windowed screenshot from a running match with a possessed Siege Crawler (barrel readout visible) and a Dart (hidden). If no match controller exists yet, depend on the task that creates it and say so",
@@ -10596,8 +10618,11 @@
       "godot/src/sim/MODULE.md",
       "godot/src/campaign/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; Godot's JSON reads every number as a float, so MissionDef tests start_ore / start_ice for a whole value, not for the type int"
+    "status": "done",
+    "acceptance_append": "; Godot's JSON reads every number as a float, so MissionDef tests start_ore / start_ice for a whole value, not for the type int",
+    "merged": "2026-12-25",
+    "pr": 348,
+    "notes": "Mission entities: SimWorld.spawn_placed, entities in the mission schema, MissionPlaces, MissionSpawner, mission save, start stock; Build.stamp sets possessable"
   },
   {
     "id": "UX-68",
@@ -10686,6 +10711,51 @@
     "merged": "2026-12-19",
     "pr": 313,
     "notes": "Roster panel"
+  },
+  {
+    "id": "UX-71",
+    "title": "input: mouse, keyboard and gamepad emit every Tactical / Commander intent of 06 s3.3 (possess, Quick Fly, select, orders, build, groups, alerts, ping, back)",
+    "lane": "input",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "UX-03",
+      "UX-20",
+      "UX-21",
+      "UX-45"
+    ],
+    "milestone": "M3",
+    "acceptance": "In RTS mode the KBM and Gamepad columns of the 06 s3.3 table are emitted as Intents with the payload keys their listeners in ui/rts already read (SelectionSet / PickMath, OrderResolver, PlacementMachine, ProductionDrawer, ControlGroups, QuickFly); one table-driven test has a row per action and class and fails when a row of 06 s3.3 has no binding. Timing rules by injected clock: double-click, LMB drag against click, hold RMB 0.4 s, hold X, hold A, hold Y 0.5 s, group hold 0.5 / 0.6 s. Context rules: while a placement is armed LMB / T / RMB / Esc and A / RB / B drive the ghost and nothing else; while the drawer has focus LB / RB are tabs; B and Esc give one BACK, never two actions; the flight mode's own R (release) and F (dock) are unchanged and never leak into RTS mode in the press that switches modes. The bindings go through the BindingStore of UX-09 where it covers them, keys are physical keys, and Finnish and US layouts are tested. Touch gestures already emitted stay as they are; touch flight buttons remain UX-06. rts_camera_mapper.gd keeps its tests. input/MODULE.md lists every intent with its source; no per-event allocation beyond today's",
+    "docs": [
+      "docs/06-platforms-input-ux.md s2.5",
+      "docs/06-platforms-input-ux.md s3.3",
+      "godot/src/input/MODULE.md",
+      "godot/src/ui/rts/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "UX-72",
+    "title": "ui: the Tactical / Commander HUD parts that nothing builds yet: selection bar, order menu, group bar, full resource bar, compass and globe, health bars, Commander icons",
+    "lane": "ui/rts+presentation",
+    "tier": "Sonnet",
+    "size_days": 3,
+    "depends_on": [
+      "APP-05",
+      "UX-20",
+      "ART-20"
+    ],
+    "milestone": "M4",
+    "acceptance": "Each part as 06 describes it, mounted in the host of APP-05: selection bar (POSSESS, FOLLOW, ADD, clear, the PiP pin button that UX-42 needs), ORDERS radial for mouse, pad and touch, group bar 1-5, resource bar with its details, compass with long-press home and the globe map, health bars on selected, damaged and hovered units, icon LOD in the Commander tier. Usable by touch, gamepad and KBM alone; safe areas and text scale; unit tests per part, screenshots at 1280x720 and a phone size; frame cost inside the ui row of 01 s8. A part 06 does not describe well enough is reported instead of invented",
+    "docs": [
+      "docs/06-platforms-input-ux.md s3.3",
+      "docs/06-platforms-input-ux.md s7",
+      "docs/07-art-audio-content.md",
+      "godot/src/ui/rts/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
+    ],
+    "status": "todo"
   },
   {
     "id": "TA-77",
@@ -10847,7 +10917,7 @@
       "godot/src/app/MODULE.md"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize"
+    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md; from APP-04 (#350): `prepare` runs after a save is loaded, but the script must be bound before SimWorld.deserialize; MatchFlow needs a public way to end a match with a mission result; a first run must never end at the menu with \"The match could not be started\""
   },
   {
     "id": "APP-04",
@@ -10872,5 +10942,34 @@
     ],
     "status": "todo",
     "acceptance_append": "; from APP-02 (#335) review: the online source reconnects in the real client: client.reconnect.connectors is set, a drop shows RECONNECTING without a death cam, a second loss is reported, the end of the 120 s window returns to the menu with its reason, and winner_team() and _reject_code read NET-20's match_result and command_results (a refusal matched to its command by sequence number); tested over LocalTransport with two losses; from NET-20 (#336) review: a command sent while RECONNECTING gets a normal sequence number but never a result, so the app drops its pending commands when the link is lost and does not wait for them"
+  },
+  {
+    "id": "APP-05",
+    "title": "app: a playable match with mouse and keyboard and gamepad: possess, release and Quick Fly, selection and orders, production drawer and placement mounted in the match MatchFlow starts",
+    "lane": "app+ui+presentation",
+    "tier": "Sonnet",
+    "size_days": 3,
+    "depends_on": [
+      "APP-04",
+      "UX-71",
+      "UX-20",
+      "UX-21",
+      "UX-22",
+      "UX-23",
+      "TA-32",
+      "BUG-8"
+    ],
+    "milestone": "M3",
+    "acceptance": "A new host in godot/src/app/match/ (match_controller.gd is at 390 and match_ui_host.gd at 318 lines) mounts the finished ui/rts parts in the match of MatchFlow, offline and, where the client can, online: PickMath and SelectionSet with a marker on selected units, OrderResolver with order and rally submission, ControlGroups, the production drawer with DrawerContext filled at 4 Hz and command_ready submitted, PlacementController / Machine / Rings with a ghost and its valid / invalid tint (offline through can_place, online by the client-side rules), QuickFly, POSSESS on the selection or under the cursor, and the finished HUD parts without a home (bomb sight, threat overlay with its hints and toasts, service panel). A minimal resource bar shows ore, ice, power, units against the cap and the match clock. Also: offline RELEASE (today only ClientSession turns the PilotInput bit into a command) with a test that a possessed ship is released by key and pad; mouse captured in flight and free in RTS mode, menus and on focus loss (06 line 854); rts_mapper.viewport_size set and kept on resize; MatchUiHost.toast shown; Esc closes the topmost thing first. End-to-end test headless through real input events, no direct calls: from the menu start a 1v1 skirmish, place and finish a structure, produce a Dart, possess it, fly, release it, order it to a point, and see a built tower fire (BUG-8). From TA-32 (#344): mount the performance overlay in every build type with F3 and one keyboard-free toggle in the pause menu, its fps reading taken from its own window, and move DevMatch's release key off F3. From QA-01 (#342): update docs/qa/device-matrix for the mounted overlay, with the wording points of https://github.com/Ville-Mattila/planewar/pull/342#issuecomment-8075258117. No cost while nothing is selected; perf note; screenshots of building, of a selection with orders, and of flying. Opus review",
+    "docs": [
+      "docs/06-platforms-input-ux.md s3.3",
+      "docs/06-platforms-input-ux.md s7",
+      "docs/02-game-design.md s5",
+      "godot/src/app/MODULE.md",
+      "godot/src/ui/rts/MODULE.md",
+      "godot/src/ui/hud/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
+    ],
+    "status": "todo"
   }
 ]

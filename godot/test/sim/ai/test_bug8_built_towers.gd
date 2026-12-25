@@ -147,7 +147,6 @@ func test_a_possessed_and_released_built_tower_goes_back_to_autopilot() -> void:
 	var w: SimWorld = Bug8Kit.world()
 	var d: AiDriver = Bug8Kit.driver(w)
 	var tw: int = _finished(w, &"autocannon_turret")
-	w.store().flags[EntityId.slot(tw)] |= EntityStore.F_POSSESSABLE   # `Build.stamp` sets it itself from GD-64 (#348) on
 	var foe: int = Bug8Kit.raider(w, tw, 400.0, 150.0)
 	assert_int(Bug8Kit.shoot(w, tw, foe, 5 * HZ)).is_greater(0)
 	assert_int(w.apply_command(Command.possess(0, tw)).code).is_equal(CommandResult.Code.ACCEPTED)

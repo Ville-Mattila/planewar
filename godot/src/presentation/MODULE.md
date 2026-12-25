@@ -224,6 +224,39 @@ static func apply(elapsed_s: float, exposure_s: float) -> void
 static func reset() -> void
 ```
 
+TA-32 perf overlay (03 s12.1): F3 toggles it; mountable scene `scenes/presentation/perf/perf_overlay.tscn` (mounting is app's).
+
+```gdscript
+class_name PerfOverlay extends CanvasLayer
+const TOGGLE_KEY: Key = KEY_F3
+const SAMPLE_PERIOD_S: float = 1.0
+var console_on_web: bool = true
+var on_web: bool = OS.has_feature("web")
+var web_sink: Callable = Callable()
+var clock_usec: Callable = Callable()
+var last_line: String = ""
+static func web_print_due(on_web_build: bool, shown: bool, opt_in: bool) -> bool
+static func is_toggle_event(event: InputEvent) -> bool
+func toggle() -> void
+func sample_now() -> String
+class_name PerfOverlayWindow extends RefCounted
+var period_s: float = 1.0
+var windows_done: int = 0
+var last_avg_ms: float = -1.0
+var last_worst_ms: float = -1.0
+func _init(p_period_s: float = 1.0) -> void
+func reset() -> void
+func step(now_usec: int) -> bool
+class_name PerfOverlayMetrics extends RefCounted
+const LINE_PREFIX: String = "PERF_OVERLAY "
+static func read(window: PerfOverlayWindow) -> Dictionary
+static func static_mb(raw_bytes: float) -> float
+static func ms_text(v: float) -> String
+static func mb_text(v: float) -> String
+static func format_line(m: Dictionary) -> String
+static func console_line(m: Dictionary) -> String
+```
+
 ## Invariants
 
 - V1: `setup` pre-instantiates exactly `view_cap` `EntityView` nodes and never creates or frees view nodes afterwards; at most `view_cap` are bound (`bound_count()`), nearest first.
@@ -236,6 +269,7 @@ static func reset() -> void
 - V8: `VfxRouter.route` is a pure table over `SimEvent.Kind`; kinds without an effect route to the empty id. HIT adds smoke when hp01 is below `smoke_hp01` (0.75 / 0.5 / 0.25).
 - V9: Pools never allocate Nodes per frame; `VfxPool` recycles oldest-first when full.
 - V10: Decals lie in the surface tangent plane (spec 7.10 says camera-facing; a flat scorch reads better on slopes).
+- V11 (TA-32): the perf overlay measures and samples only while visible, also in a paused tree (1 s wall-time windows; `frame` = wall interval between frames, avg and worst; each show resets it: `--` until the first window; static memory `n/a` when 0). Never reads the sim. Web lines only while shown (`web_print_due`), via `print` (D9).
 
 ## Data owned
 
@@ -257,7 +291,7 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_earth_clock.gd` (FEAT-32 ramp; goldens `feat32_earth_clock_*` in `test/golden/world/goldens.json`), `godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
+`godot/test/unit/presentation/test_earth_clock.gd` (FEAT-32 ramp; goldens `feat32_earth_clock_*` in `test/golden/world/goldens.json`), `godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25), `godot/test/unit/presentation/test_perf_overlay.gd` (TA-32 F3 overlay). Perf history reporter: `tools/perf_report.py` (`tools/tests/test_perf_report.py`, real writer rows in `tools/tests/fixtures/perf/`). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
 
 ## How to add X
 

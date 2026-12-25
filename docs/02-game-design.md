@@ -1024,6 +1024,11 @@ Medals per mission: **bronze** = complete; **silver** = complete + any one optio
     { "id": "o4", "kind": "STOCKPILE", "params": { "resource": "ice", "amount": 1500, "before_s": 1200 }, "assist": "economy" },
     { "id": "o5", "kind": "SURVIVE_UNTIL", "params": { "s": 1080 } },
     { "id": "opt1", "kind": "NO_EVENT", "params": { "alert": "TOWER_OFFLINE" }, "optional": true } ],
+  "entities": [
+    { "tag": "dusk_gap", "place": { "feature": "mid_trap_r2", "bearing_deg": 0, "distance_m": 900, "alt_m": 300 } },
+    { "tag": "dusk_picket", "def": "sensor_mast", "slot": 6, "place": { "lat": -20.0, "lon": 250.0, "facing_deg": 180 } },
+    { "def": "bomber", "slot": 6, "place": { "slot": 6, "alt_m": 400 }, "at_s": 780 },
+    { "tag": "trainer", "def": "dart", "slot": 2, "place": { "dock": "core" }, "after": "o5", "delay_s": 5, "respawn_s": 5 } ],
   "fail": [ { "kind": "CORE_LOST" }, { "kind": "POWER_BELOW", "params": { "ratio": 0.5, "seconds": 90, "after_s": 540 } } ],
   "triggers": [ { "at_s": 540, "do": "DIALOGUE", "key": "campaign_m05.nightfall" } ],
   "medals": { "par_s": 1500 } }
@@ -1031,21 +1036,13 @@ Medals per mission: **bronze** = complete; **silver** = complete + any one optio
 
 Strings derive from the id (`campaign_m05.title`, `campaign_m05.briefing`); triggers name explicit keys in the same `campaign_<mission>.` domain. `rules.start_kit: null` means the standard kit of Section 8.1 for every slot (`start_ore` / `start_ice` are whole numbers per player, summed into the team pool; R0 B.41 A-200); an array of slot numbers gives it to those slots only (`[]` = no kit), and everything else a mission starts with is an entry of `entities` (R0 B.41 A-195; a mission no longer lists a kit of its own). `bots[].script` ids are run by 05's `ScriptedDirector` as command sources.
 
-**`entities`** (optional; R0 B.41 A-195, A-196): the units and structures a mission places, and the named places its scripts and objectives refer to. An entry is `{ tag, def, slot, place, at_s, after, delay_s, respawn_s }`; only `place` is always required. Shapes (illustrative; not in the example above until GD-64 extends `mission.schema.json`):
-
-```
-"entities": [
-  { "tag": "dusk_gap", "place": { "feature": "mid_trap_r2", "bearing_deg": 0, "distance_m": 900, "alt_m": 300 } },
-  { "tag": "dusk_picket", "def": "sensor_mast", "slot": 6, "place": { "lat": -20.0, "lon": 250.0, "facing_deg": 180 } },
-  { "def": "bomber", "slot": 6, "place": { "slot": 6, "alt_m": 400 }, "at_s": 780 },
-  { "tag": "trainer", "def": "dart", "slot": 0, "place": { "dock": "tag:home_core" }, "respawn_s": 5 } ]
-```
+**`entities`** (optional; R0 B.41 A-195, A-196): the units and structures a mission places, and the named places its scripts and objectives refer to. An entry is `{ tag, def, slot, place, at_s, after, delay_s, respawn_s }`; only `place` is always required. The example above shows the four shapes: a named place, a structure present from the start, a timed ship and a docked ship that is placed again after a crash. A ship can also dock on a structure of the same file: `"dock": "tag:<tag>"`.
 
 - `def` + `slot`: what is placed and for which slot (a slot on `teams`). Without `def` the entry is a named place only and needs a `tag`.
 - `tag`: unique in the mission and different from every feature id of the map. A bot script names it as `tag:<tag>` (05 s7.10); objective params take it wherever they take a map feature id (`near_feature`, `features`), as the entry's position.
 - `place`: one anchor, which is `lat` + `lon` (degrees), `feature` (an id in the map's `features.json`), `slot` (that start slot's Core site) or `dock`; an optional offset `bearing_deg` + `distance_m` from the anchor (0 = north, 90 = east, great-circle metres, as Section 9.1); an optional `facing_deg` (default 0). A ship has either `alt_m` > 0 (airborne that high above the terrain, on autopilot) or `dock` (`"tag:<tag>"` of an earlier structure entry, or `core` / `shipyard` for the owner's own kit: DOCKED tail-down on a free pad). A place-only entry may carry `alt_m` (a ring or route point at height). Structures, towers and ground units stand on the terrain and are complete.
 - Timing: nothing = before the first tick; `at_s` = at that second; `after` = an objective id, placed `delay_s` after it is done (for player-paced tutorials); `respawn_s` = placed again that long after its unit dies.
-- Every slot on `teams` has a Core, from the kit or from an entry. The match host places entities through `SimWorld.spawn_placed`; the mission runtime never spawns.
+- Every slot on `teams` has exactly one Core, from the kit or from an entry without `at_s` / `after`. The match host places entities through `SimWorld.spawn_placed`; the mission runtime never spawns.
 
 Objective kinds: `TAKE_OFF`, `REACH_GATES`, `CLIMB_TO`, `LAND` (`mode` auto / manual / any, `min_grade` a `LandingGrade.Grade` name), `DESTROY` (filter, count, `before_s`), `PROTECT` (filter, `min_alive`), `BUILD` (def, count, near, `before_s`), `PRODUCE` (def, count), `HAVE_UNITS`, `INCOME_RATE`, `STOCKPILE`, `POWER_RATIO`, `CAPTURE`, `HOLD`, `TOW_SALVAGE`, `POSSESS`, `RELEASE`, `ORDER`, `DOCK_IN`, `SURVIVE_UNTIL`, `NO_EVENT` (a `SimEvent.Kind` or `AlertKind` name), `CAMERA_TIER` (`tier`: an 06 camera tier id reached by the local player; evaluated from the client-side camera state the campaign module receives from `ui`). There is no kind for a prompt beat (Section 16.2, R0 B.41 A-197). Every objective may carry `"assist": "economy"` or `"pilot"` (C3-10) and `"optional": true`. Fail kinds: `CORE_LOST`, `ALLY_CORE_LOST`, `ENTITY_LOST`, `ENEMY_DELIVERS`, `POWER_BELOW`, `TIME_UP`. The runtime acts only through `Command`s (via `CommandSinkBase`) and reads only `SimView` and `SimEvent`s.
 
@@ -1366,3 +1363,4 @@ Contracts shared with other docs are frozen in R0 Part B (field names B.1, maps 
 | R0 B.37 A-174 (GD-59, 2026-12-11) | GD-59: the C-06 row carries the CI figures of the held legs (100 / 100 %, floors 60 / 80, band met, 8 and 12 shells, `hp01` 0.20 at release) and the shipped-hull-rules control; the two s10.4 Flak rows carry the measured shells and damage in place of '12.4 s under fire' and '~50 % hits', outcomes unchanged | 10.4, 18.3 |
 | R0 A-187.1 (ART-29 PR #286, 2026-12-12) | s9.2 Contested Ore: cradle and rimewater lat +3 -> +2 (M6, 236 m); anvil pair restated as baked (lat +1 / lon +21.0 is the M6 midpoint field, lat +6 / lon +26.5 the second); amounts unchanged | 9.2 |
 | R0 B.41 A-195, A-196, A-197 (PM-02 rulings on the AI-34 PR #334 and UX-36 PR #331 questions, 2026-12-23) | 16.2: the M1 alert jump and the M2 flip are prompt beats, not objectives (rows M1, M2 and a new paragraph; the acceptance table is unchanged). 16.3: the optional `entities` array (tag, def, slot, place, timing), `rules.start_kit` as null or a list of slots, tags usable as feature names in objective params; the JSON example is unchanged until the schema follows. Schema, `MissionDef`, the sim method and the host follow in GD-64 | 16.2, 16.3 |
+| R0 B.41 A-195, A-200 (GD-64, 2026-12-25) | 16.3: the JSON example gains `entities` (the schema accepts it now) and replaces the illustrative block; a slot has exactly one Core, placed before the first tick | 16.3 |
