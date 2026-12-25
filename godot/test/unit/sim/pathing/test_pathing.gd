@@ -257,6 +257,40 @@ func test_route_cache_hits_and_set_weight_invalidates() -> void:
 	assert_bool(p.result_cells(t4).has(cells[cells.size() >> 1])).is_false()
 
 
+# P1 (AI-60): cells of the found route, or beside a diagonal step of it, are blocked after the search passed them: the
+# ticket is searched again before it is answered, and the cache never serves the stale route.
+func test_a_cell_blocked_during_the_search_is_not_on_the_answer() -> void:
+	var s: int = Sphere.cell_of(Vector3(1.0, 0.0, 0.0), N)
+	var g: int = Sphere.cell_of(Vector3(1.0, 0.35, 0.12), N)                  # straight and diagonal steps
+	var region: PackedInt32Array = NavTestKit.region_around(s, 60)
+	var plain: Pathing = _window(region, Rng.new(1), false)
+	var route: PackedInt32Array = plain.result_cells(_solve(plain, s, g, 0))
+	assert_int(route.size()).is_greater(20)
+	var beside: int = -1
+	var after: int = -1                                                        # the cell the diagonal step leads to
+	for k: int in range(1, route.size()):
+		var a: int = route[k - 1]
+		var b: int = route[k]
+		if beside < 0 and (a & 0xFF) != (b & 0xFF) and (a >> 8) != (b >> 8):
+			beside = (a & ~0xFF) | (b & 0xFF)
+			after = b
+	assert_int(beside).is_greater_equal(0)
+	for pair: PackedInt32Array in [PackedInt32Array([route[2], route[2]]), PackedInt32Array([beside, after])]:
+		var p: Pathing = _window(region, Rng.new(1), false, 20)
+		var tk: int = p.request(_dir(s), _dir(g), 0)
+		while p.grid._tag[pair[1]] != p.grid._sid * 2 + 1:                     # until the search has closed that cell
+			var _u: int = p.advance()
+		assert_int(p.status(tk)).is_equal(Pathing.ST_PENDING)
+		p.set_weight(pair[0], PathGrid.W_BLOCKED)
+		while p.pending() > 0:
+			var _u: int = p.advance()
+		assert_int(p.status(tk)).is_equal(Pathing.ST_DONE)
+		assert_str(NavTestKit.validate(p, p.result_cells(tk), s, g, 0)).is_equal("")
+		var again: int = _solve(p, s, g, 0)
+		assert_int(p.cache_hits).is_equal(1)
+		assert_str(NavTestKit.validate(p, p.result_cells(again), s, g, 0)).is_equal("")
+
+
 func test_identical_requests_give_identical_results_and_tick_split() -> void:
 	var runs: Array[PackedInt32Array] = []
 	for run: int in 2:

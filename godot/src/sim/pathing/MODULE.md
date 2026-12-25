@@ -108,7 +108,9 @@ func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPee
 
 - P1: every DONE result is a chain of `Sphere.neighbours8` steps from the start cell to the goal cell; every cell after
   the start is passable for the mask (weight not 0 / 255, slope <= mask); no diagonal step has a blocked orthogonal
-  cell beside it, so no straight segment between consecutive centres touches a blocked cell.
+  cell beside it, so no straight segment between consecutive centres touches a blocked cell. That holds at the tick the
+  ticket is DONE (AI-60): a found route that a `set_weight` blocked while the search ran is neither answered nor cached; the
+  ticket stays at the head and is searched again (`test_a_cell_blocked_during_the_search_is_not_on_the_answer`).
 - P2: ST_NO_PATH only when the goal is unreachable for the mask (region exhaustion is a proof: the region graph is a
   superset of cell connectivity while `orphans == 0`; `test_region_graph_is_consistent_with_cell_adjacency`).
 - P3: at `heuristic_pct` 0 with `hier_min_cells` covering the query, the route cost equals brute-force Dijkstra under
@@ -147,6 +149,10 @@ None. Consumes no `Command`; `set_weight` is called by Build / structure placeme
 
 03 s4.2 row 3b: 0.5 ms per tick (unchanged until S-SIM-1 on the pinned runner, R0 B.11 A-55 / A-62). Measured in `docs/spikes/TA-20/REPORT.md`
 at 120 expansions, dev box quiet: amortised 0.27-0.34 ms, p95 1.56-1.70 ms, max 3.6 ms; ~15 us per expansion in-tick (cold arrays), 4.55 us warm.
+
+Time to an answer (AI-60, 120 units per tick, cache cleared, all pairs of start slots + 60 random pairs, both masks; ticks): longest single search
+rimewater 439, anvil 312, cradle 146. Queue of 88 tickets asked in one tick (8 players x 8 Harvesters to their nearest Ore Fields + 3 Crawlers to the
+farthest start), last answer: rimewater 10,250, anvil 9,056, cradle 574. Weighted ground floods most of the region corridor (~50,000 expansions for 515 cells).
 
 ## Test entry points
 
