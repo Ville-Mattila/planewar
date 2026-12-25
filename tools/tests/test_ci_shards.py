@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CI = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 ENTRY = re.compile(r'- \{ name: (\S+), layer: (\w+), shard: ("[^"]*"|[^,\s]+)(?:, dirs: "([^"]*)")? \}')
-# Layers that hold test_*.gd suites but are deliberately outside the gdUnit matrix: perf notes and long soaks (dev box).
+# Layers that hold test_*.gd suites but are deliberately outside the gdUnit matrix: perf notes (dev box) and long soaks (nightly.yml).
 NOT_IN_CI = {"perf", "soak"}
 
 
