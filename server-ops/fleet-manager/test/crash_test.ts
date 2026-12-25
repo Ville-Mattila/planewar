@@ -1,6 +1,6 @@
 // NET-41: POST /v1/crash. Run: npm test (no install).
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -100,6 +100,20 @@ crashScenario("reports are pruned after 30 days", async (rig, files) => {
   rig.advance(3601);
   pruneCrashes(rig.svc);
   assert.equal(files().length, 0);
+});
+
+test("a starting server prunes what expired while it was down", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "pw-crash-"));
+  try {
+    mkdirSync(join(dir, "client"));
+    const old = join(dir, "client", `${1_800_000_000_000 - (KEEP_DAYS + 1) * 86_400_000}-${"a".repeat(16)}.json`);
+    writeFileSync(old, "{}");
+    const rig = await new Rig(["gh1"], undefined, { ...config(["gh1"]), crashDir: dir }).start();
+    rig.stop();
+    assert.ok(!existsSync(old));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the stored tail is scrubbed again on the server", () => {

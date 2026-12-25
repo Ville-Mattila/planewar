@@ -3,7 +3,7 @@
 // rate limit: it is never stored or logged, and a report has no account or device field (unknown keys are refused).
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { schemaErrors, type Schema } from "./schema.ts";
 import type { Reply, Service } from "./service.ts";
@@ -107,7 +107,24 @@ function take(svc: Service, key: string): boolean {
   return true;
 }
 
-/** Deletes reports older than KEEP_DAYS; does work at most once an hour, so the server tick may call it freely. */
+/** Prunes while `server` listens: at the start, then hourly. createHttpServer registers it. */
+export function schedulePruning(svc: Service, server: Server): void {
+  server.once("listening", () => {
+    const run = (): void => {
+      try {
+        pruneCrashes(svc);
+      } catch (e) {
+        svc.log("error", { message: (e as Error).message });
+      }
+    };
+    run();
+    const timer = setInterval(run, HOUR_MS);
+    timer.unref();
+    server.once("close", () => clearInterval(timer));
+  });
+}
+
+/** Deletes reports older than KEEP_DAYS; does work at most once an hour. */
 export function pruneCrashes(svc: Service): void {
   const s = stateOf(svc);
   const now = svc.now();

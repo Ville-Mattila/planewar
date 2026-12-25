@@ -3,7 +3,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { allocate, hostLoads, register } from "./allocator.ts";
-import { CRASH_PATH, crashMetrics, crashRoute } from "./crash.ts";
+import { CRASH_PATH, crashMetrics, crashRoute, schedulePruning } from "./crash.ts";
 import { abort, heartbeat, report, result } from "./matches.ts";
 import { DRAIN, UUID } from "./requests.ts";
 import { schemaErrors } from "./schema.ts";
@@ -192,5 +192,6 @@ export function createHttpServer(svc: Service): Server {
   });
   server.requestTimeout = 10_000;
   server.headersTimeout = 5_000;
+  schedulePruning(svc, server);
   return server;
 }

@@ -1,6 +1,5 @@
 // Entry point (NET-28): `npm start`. Configuration is the environment (server-ops/RUNBOOK.md); a bad one exits 2.
 import { loadConfig, type Config } from "./config.ts";
-import { pruneCrashes } from "./crash.ts";
 import { pump } from "./forwarder.ts";
 import { createHttpServer } from "./http.ts";
 import { sweep } from "./matches.ts";
@@ -23,7 +22,6 @@ server.listen(cfg.port, cfg.bind, () => svc.log("listening", { bind: cfg.bind, p
 const timer = setInterval(() => {
   try {
     sweep(svc);
-    pruneCrashes(svc);
     for (const job of [pump(svc), reap(svc)]) job.catch((e: Error) => svc.log("error", { message: e.message }));
   } catch (e) {
     svc.log("error", { message: (e as Error).message });
