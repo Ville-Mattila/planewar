@@ -1,0 +1,2 @@
+{"budget_us":4000,"client_encode_us_p95":8990,"encode_sum_us_p50":28056,"encode_sum_us_uncached_p50":26333,"n":940,"p50":38444,"p95":58749,"p99":67542,"prepare_us_p50":10429,"row":"snapshot_prepare_plus_encode_8c","runner":"local","scenario":"bench_snapshot_canonical_8c","sha":"local","ts":"2026-12-25T18:25:47Z"}
+{"budget_us":4000,"interest_us_p50":3204,"interest_us_p95":5930,"n":940,"p50":41355,"p95":69361,"p99":80374,"row":"row12_prepare_interest_encode_8c","runner":"local","scenario":"bench_snapshot_interest_8c","sha":"local","ts":"2026-12-25T18:25:54Z"}

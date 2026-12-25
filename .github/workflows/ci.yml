@@ -170,9 +170,10 @@ jobs:
           - { name: unit-sim-a, layer: unit, shard: "sim/combat+sim/steer+sim/docking" }
           - { name: unit-sim-b, layer: unit, shard: "sim/economy+sim/harvest+sim/salvage+sim/scoring+sim/production+sim/relay+sim/ground+sim/control+sim/orders+sim/vision" }
           - { name: unit-sim-c, layer: unit, shard: "rest:sim", dirs: "combat steer docking economy harvest salvage scoring production relay ground control orders vision" }
-          # unit-app = test/unit/app; unit-rest = every other test/unit entry except sim and app (TA-77).
+          # unit-app = test/unit/app; unit-sim-ai = test/unit/sim_ai (TA-34); unit-rest = every other test/unit entry (TA-77).
           - { name: unit-app, layer: unit, shard: "app" }
-          - { name: unit-rest, layer: unit, shard: rest, dirs: "sim app" }
+          - { name: unit-sim-ai, layer: unit, shard: "sim_ai" }
+          - { name: unit-rest, layer: unit, shard: rest, dirs: "sim app sim_ai" }
           # TA-73/TA-77: test/sim/ai is four shards. sim-ai-a, -b and -d name heavy files; sim-ai-c is "rest:ai" minus
           # those files (SHARD_DIRS must list a + b + d), so new ai tests land in c. sim-rest = every other test/sim entry.
           - { name: sim-ai-a, layer: sim, shard: "ai/test_sc41_all_books.gd+ai/test_sc47_save_load_ai_state.gd+ai/test_swarm_separation.gd+ai/test_sc_crawler_ceiling.gd+ai/test_sc_dart_terrain.gd+ai/test_ai25_power_band.gd+ai/test_ai26_roster.gd" }
