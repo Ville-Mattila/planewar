@@ -12,13 +12,23 @@ var statuses: Array[Array] = [[], [], [], []]      ## per client: [slot, status,
 var results: Array[Array] = [[], [], [], []]       ## per client: COMMAND_RESULT codes
 var detail_rows: PackedInt32Array = [0, 0, 0, 0]   ## per client: TEAM_DETAIL rows of the team sections since `clear`
 var _wire: TeamDetailWire = TeamDetailWire.new()
-var _heard: Array[LocalTransport] = []
 var _steps: int = 0
 
 
-## `rules` null: WorldTestKit's at 30 Hz.
-func _init(rules: MatchRules = null) -> void:
-	world = WorldTestKit.world(7, rules)
+## `rules` null: WorldTestKit's at 30 Hz. `loaded`: a deserialized world of an earlier rig, served by a new session.
+func _init(rules: MatchRules = null, loaded: SimWorld = null) -> void:
+	world = loaded if loaded != null else WorldTestKit.world(7, rules)
+	if loaded == null:
+		_populate()
+	run = ReconnectRig.new(world)
+	for p: int in HUMANS:
+		var cs: ClientSession = run.add_client(p, team_of(p))
+		cs.reconnect.connectors[0] = _connect.bind(p)          # a reconnect's table arrives before the next `step`
+		_hear(p)
+	run.rig.session.add_bot(4, &"easy")
+
+
+func _populate() -> void:
 	world.add_player(2, 2, &"", PlayerTable.KIND_HUMAN)
 	world.add_player(3, 0, &"", PlayerTable.KIND_HUMAN)
 	world.add_player(4, 0, &"", PlayerTable.KIND_BOT)
@@ -28,11 +38,6 @@ func _init(rules: MatchRules = null) -> void:
 		var r: int = WorldTestKit.spawn(world, &"refinery", p, team, site(p, 0.02, 0.0))
 		set_hp(r, 100.0 + 10.0 * p)
 		var _d: int = WorldTestKit.spawn(world, &"dart", p, team, site(p, 0.01, 80.0), Vector3(0.0, 0.0, 40.0))
-	run = ReconnectRig.new(world)
-	for p: int in HUMANS:
-		var _cs: ClientSession = run.add_client(p, team_of(p))
-		_hear(p)
-	run.rig.session.add_bot(4, &"easy")
 
 
 static func team_of(slot: int) -> int:
@@ -73,17 +78,16 @@ func peer(slot: int) -> ServerPeer:
 
 func step(n: int = 1) -> void:
 	for _i: int in n:
-		for k: int in HUMANS:
-			if run.rig.endpoints[k] != _heard[k]:
-				_hear(k)
 		_steps += 1
 		for k: int in HUMANS:
 			run.rig.frozen[k] = int(_steps % 7 == 0)   # client jitter: acks in lockstep with the server's 15-tick tier
 		run.step()                                     # schedule could miss every C frame for good
-		run.rig.frozen.fill(0)
 		for k: int in HUMANS:
+			if run.rig.frozen[k] != 0:
+				continue                               # not ticked: its results are still the last tick's
 			for r: Vector3i in client(k).command_results:
 				results[k].append(r.y)
+		run.rig.frozen.fill(0)
 
 
 func clear() -> void:
@@ -94,9 +98,9 @@ func clear() -> void:
 	detail_rows.fill(0)
 
 
-## The newest flags client `k` was sent for `slot`, -1 = none.
+## The newest flags client `k` was sent for `slot`, 0 = none sent (so a "told TEAM_OUT" check fails without a message).
 func flags_of(k: int, slot: int) -> int:
-	var out: int = -1
+	var out: int = 0
 	for row: PackedInt32Array in statuses[k]:
 		if row[0] == slot:
 			out = row[3]
@@ -129,11 +133,15 @@ func wrong_records(k: int) -> Array[String]:
 	return out
 
 
+func _connect(k: int) -> Transport:
+	var t: Transport = run.connector(k)
+	if t != null:
+		_hear(k)
+	return t
+
+
 func _hear(k: int) -> void:
 	var ep: LocalTransport = run.rig.endpoints[k]
-	if _heard.size() <= k:
-		_heard.append(ep)
-	_heard[k] = ep
 	var _c: int = ep.packet.connect(_on_packet.bind(k))
 
 

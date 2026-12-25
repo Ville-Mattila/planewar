@@ -6,22 +6,30 @@ class_name TeamOut extends RefCounted
 ## recorded: the match is over, so nobody switches and no PLAYER_STATUS says TEAM_OUT.
 
 var mask: int = 0                           ## bit per team
+var _read: bool = false                     ## the sim's state has been read once (a loaded match has no event left)
 
 
 func has(team: int) -> bool:
 	return team >= 0 and (mask >> team) & 1 != 0
 
 
-## Once per tick, after the drained events have set the session phase. A team's defeat eliminates a player of it in that
-## tick (MatchJudge), so only PLAYER_ELIMINATED is looked at.
+## Once per tick, after the drained events have set the session phase. Defeated is the sim's state
+## (`TeamStateView.eliminated`); it is read on the first playing tick and on every tick a player is eliminated (a team's
+## defeat eliminates a player of it in that tick, MatchJudge), since `team_state` scans the entity store.
 func track(s: ServerSession) -> void:
 	if s.phase != Protocol.SessionPhase.PLAYING:
 		return
-	var view: SimView = s.world().view()
+	var due: bool = not _read
 	for e: SimEvent in s.last_events:
-		if e.kind != SimEvent.Kind.PLAYER_ELIMINATED or has(e.team) or not view.team_state(e.team).eliminated:
+		due = due or e.kind == SimEvent.Kind.PLAYER_ELIMINATED
+	if not due:
+		return
+	_read = true
+	var view: SimView = s.world().view()
+	for team: int in GhostMemory.TEAMS:
+		if has(team) or not view.team_state(team).eliminated:
 			continue
-		mask |= 1 << e.team
+		mask |= 1 << team
 		for p: ServerPeer in s.peers():
 			if p.link.state == ClientLink.State.PLAYING:
 				mark(p)

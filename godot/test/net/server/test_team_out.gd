@@ -25,6 +25,7 @@ func test_a_defeated_team_of_three_watches_in_place_and_the_others_play_on() -> 
 	assert_int(session.possessed_of(0)).is_equal(own)
 	assert_bool(t.client(0).prediction.flying()).is_true()
 	var order: int = t.world.view().order_head(mate).kind
+	assert_int(t.detail_rows[0]).is_greater(0)                    # a team row (that order): "scores only" below can fail
 	# Its own Core lost while the team still has one: ELIMINATED_COMMANDER, but still a player.
 	t.kill_core(0)
 	t.step(20)
@@ -64,7 +65,7 @@ func test_a_defeated_team_of_three_watches_in_place_and_the_others_play_on() -> 
 		for slot: int in [0, 3, 4]:
 			assert_int(t.flags_of(k, slot) & Protocol.PSTATUS_TEAM_OUT).is_equal(Protocol.PSTATUS_TEAM_OUT)
 		for slot: int in [1, 2]:
-			assert_int(maxi(t.flags_of(k, slot), 0) & Protocol.PSTATUS_TEAM_OUT).is_equal(0)
+			assert_int(t.flags_of(k, slot) & Protocol.PSTATUS_TEAM_OUT).is_equal(0)
 	assert_int(t.client(1).view().players.status[4]).is_equal(Protocol.PlayerStatus.ELIMINATED_COMMANDER)
 	# Not one of the spectators_max.
 	assert_int(session.spectators.live(session)).is_equal(0)
@@ -82,9 +83,11 @@ func test_a_defeated_team_of_three_watches_in_place_and_the_others_play_on() -> 
 	t.run.rig.send_input(0, PilotInput.new())
 	var _c: int = t.client(0).send_command(Command.possess(0, own))
 	var _d: int = t.client(0).send_command(Command.order(0, PackedInt32Array([own]), _move()))
+	var _f: int = t.client(0).send_command(Command.set_adjutant(0, true, 0, AdjutantParams.TOGGLES_ALL))
 	var _e: int = t.client(1).send_command(Command.order(1, PackedInt32Array([foe]), _move()))
 	t.step(40)
-	assert_array(t.results[0]).is_equal([CommandResult.Code.REJECTED_NO_RIGHTS, CommandResult.Code.REJECTED_NO_RIGHTS])
+	assert_array(t.results[0]).is_equal([CommandResult.Code.REJECTED_NO_RIGHTS, CommandResult.Code.REJECTED_NO_RIGHTS,
+			CommandResult.Code.REJECTED_NO_RIGHTS])
 	assert_int(session.commands_applied).is_equal(applied + 1)    # team 1's order
 	assert_int(t.peer(0).inputs.accepted + t.peer(0).inputs.rejected_epoch + t.peer(0).inputs.rejected_window).is_equal(inputs_seen)
 	assert_bool(t.run.log[0].has(Protocol.TEAM_STATE)).is_false()
@@ -121,6 +124,8 @@ func _assert_watching(t: TeamOutRig, k: int, foe: int, third: int) -> void:
 	assert_int(t.peer(k).store.team).is_equal(0)
 	assert_bool(t.holds(k, foe) and t.holds(k, third)).is_true()
 	assert_array(t.wrong_records(k)).is_empty()
+	assert_bool(t.run.log[k].has(Protocol.TEAM_STATE)).is_false()  # nor in the join keyframe's block
+	assert_int(t.detail_rows[k]).is_equal(0)                        # nor team rows in its TEAM_DETAIL(FULL)
 	var before: int = t.run.rig.session.commands_applied
 	var _c: int = t.client(k).send_command(Command.possess(k, t.find(&"dart", k)))
 	t.step(5)
@@ -144,6 +149,41 @@ func test_a_team_that_surrenders_watches_too() -> void:
 		assert_bool(t.peer(slot).team_out).is_false()
 
 
+func test_an_open_hand_over_request_lapses_at_the_defeat() -> void:
+	var t: TeamOutRig = _joined()
+	var own: int = t.find(&"dart", 0)
+	var _p: int = t.client(0).send_command(Command.possess(0, own))
+	t.step(10)
+	var _r: int = t.client(3).send_command(CommandPayload.simple(3, Command.Kind.REQUEST_POSSESS, own))
+	t.step(5)
+	var control: ControlMachine = t.world.get("_control") as ControlMachine
+	assert_int(control.request_from(own)).is_equal(3)
+	t.kill_core(0)
+	t.kill_core(3)
+	t.step(1)
+	assert_int(control.request_from(own)).is_equal(-1)
+
+
+func test_a_loaded_match_still_knows_who_is_out_when_they_rejoin() -> void:
+	var t: TeamOutRig = _joined()
+	t.kill_core(1)
+	t.step(5)
+	assert_int(t.run.rig.session.team_out.mask).is_equal(1 << 1)
+	var driver: AiDriver = AiDriver.new()
+	driver.bind_profiles(WorldTestKit.content())
+	var world: SimWorld = SimWorld.deserialize(t.world.serialize(), WorldTestKit.content(), driver)
+	assert_object(world).is_not_null()
+	var loaded: TeamOutRig = TeamOutRig.new(null, world)         # a new session: the elimination event is in the past
+	assert_int(loaded.run.rig.join_all(200)).is_less(200)
+	loaded.step(60)
+	assert_int(loaded.run.rig.session.team_out.mask).is_equal(1 << 1)
+	assert_bool(loaded.peer(1).team_out and loaded.peer(1).interest.spectator).is_true()
+	assert_bool(loaded.holds(1, loaded.find(&"core", 2))).is_true()
+	assert_int(loaded.flags_of(0, 1) & Protocol.PSTATUS_TEAM_OUT).is_equal(Protocol.PSTATUS_TEAM_OUT)
+	for slot: int in [0, 2, 3]:
+		assert_bool(loaded.peer(slot).team_out).is_false()
+
+
 func test_no_switch_when_the_match_ends_in_the_same_tick() -> void:
 	var t: TeamOutRig = _joined()
 	t.clear()
@@ -156,7 +196,7 @@ func test_no_switch_when_the_match_ends_in_the_same_tick() -> void:
 		assert_bool(t.peer(k).team_out).is_false()
 		assert_bool(t.run.log[k].has(Protocol.KEYFRAME)).is_false()
 		for slot: int in TeamOutRig.HUMANS:
-			assert_int(maxi(t.flags_of(k, slot), 0) & Protocol.PSTATUS_TEAM_OUT).is_equal(0)
+			assert_int(t.flags_of(k, slot) & Protocol.PSTATUS_TEAM_OUT).is_equal(0)
 
 
 static func _move() -> OrderSpec:
