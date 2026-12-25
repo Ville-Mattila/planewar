@@ -10187,7 +10187,10 @@
       "godot/src/sim/pathing/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/334#issuecomment-7999331398"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 349,
+    "notes": "long routes no longer hold up the queue: instant answers leave the running search alone, unreachable goals proven at once"
   },
   {
     "id": "AI-50",
@@ -10804,7 +10807,7 @@
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
     "status": "todo",
-    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint"
+    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review)"
   },
   {
     "id": "TA-77",
