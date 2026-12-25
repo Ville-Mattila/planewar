@@ -1,0 +1,20 @@
+{
+	"_doc": "02 s18.1 SOAK-F commander_only (R0 C3-20, BAL-34): a Normal Commander bot against Easy, sides swapping, no bot ever possesses a unit (a possession fails the run), all 3 maps, to the end; 2 matches a night.",
+	"name": "soak_f_commander_only",
+	"map": "cradle",
+	"maps": ["cradle", "anvil", "rimewater"],
+	"mode": "pvp_1v1",
+	"caps_profile": "standard",
+	"seed": 3520,
+	"minutes": 31,
+	"difficulty": "normal",
+	"ladder": [["normal", "easy"]],
+	"doctrines": "random",
+	"slots": [0, 2],
+	"teams": [0, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "match_end",
+	"matches": 2,
+	"commander_only": true
+}

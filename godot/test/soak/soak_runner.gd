@@ -1,8 +1,9 @@
 class_name SoakRunner
 extends RefCounted
-## TA-34: plays bot-vs-bot matches of a SoakConfig on the shipped offline path (MatchWorldBuilder + ServerSession) for
+## TA-34 / GD-24: plays bot-vs-bot matches of a SoakConfig on the shipped offline path (MatchWorldBuilder + ServerSession) for
 ## `minutes` sim-minutes; a match that ends early is followed by one on the next seed (`stop` "match_end": the run ends
-## with the first match instead). `lines` collects the report (SOAK_MINUTE, SOAK_ROW <json>, SOAK_FAIL, SOAK_END) for
+## with the first match instead). A config with `matches` > 0 (the 02 s18.1 balance configs) plays that many matches of at
+## most `minutes` each. Every match carries a BalanceProbe whose fields join its `match` row. `lines` collects the report (SOAK_MINUTE, SOAK_ROW <json>, SOAK_FAIL, SOAK_END) for
 ## the caller to print and `tools/soak_report.py` to parse. Stops at the first failed check.
 
 const SCHEMA: int = 1
@@ -15,6 +16,9 @@ var done: bool = false
 var sim_ticks: int = 0
 var monitor: SoakMonitor = SoakMonitor.new()
 var match_rows: Array[Dictionary] = []
+var probe: BalanceProbe = null        ## of the running match
+var probe_enabled: bool = true        ## false: tests compare the sim with and without the probe
+var first_match: int = 0              ## global index of this run's first match (seed, map, rung), set before `advance`
 
 var _content: ContentSet
 var _session: ServerSession = null
@@ -27,6 +31,9 @@ var _caps: CapsDef = null
 var _all_us: PackedInt32Array = PackedInt32Array()
 var _minute_us: PackedInt32Array = PackedInt32Array()
 var _minute_p95: PackedInt32Array = PackedInt32Array()
+var _probe_us: PackedInt32Array = PackedInt32Array()
+var _limit_ticks: int = 0             ## per match, `matches` > 0 only
+var _cut: bool = false                ## the bots were silenced (commands_until_s) since the last minute check
 var _started_usec: int = 0
 
 
@@ -35,8 +42,10 @@ func _init(p_config: SoakConfig, content: ContentSet, ticks: int = 0) -> void:
 	config = p_config
 	_content = content
 	_target_ticks = ticks if ticks > 0 else config.minutes * TICKS_PER_MINUTE
+	_limit_ticks = _target_ticks
 	_need_end = config.stop == "match_end" and ticks <= 0
 	_seed = config.seed_value
+	first_match = 0
 	_started_usec = Time.get_ticks_usec()
 
 
@@ -72,7 +81,8 @@ func _start_match() -> bool:
 	if bad != "":
 		_fail(bad)
 		return false
-	var setup: MatchSetup = config.setup(_seed)
+	_seed = config.seed_value + first_match + match_rows.size()
+	var setup: MatchSetup = config.setup(_seed, first_match + match_rows.size())
 	var w: SimWorld = MatchWorldBuilder.build_world(setup, _content)
 	if w == null:
 		_fail("world: %s" % MatchWorldBuilder.last_error)
@@ -84,7 +94,7 @@ func _start_match() -> bool:
 	MatchWorldBuilder.register_kit_units(w, d)
 	d.set_offline_profile(config.ai_offline)
 	_session = ServerSession.new(w, _content, d)
-	_session.map_id = String(config.map_id)
+	_session.map_id = String(setup.map_id)
 	for s: MatchSlot in setup.slots:
 		_session.add_bot(s.slot, s.difficulty)
 	monitor.forget()
@@ -94,6 +104,11 @@ func _start_match() -> bool:
 	if bad != "":
 		_fail(bad)
 		return false
+	_cut = false
+	probe = null
+	if probe_enabled:
+		probe = BalanceProbe.new(StringName(config.name), _seed)
+		probe.bind(w, _content, setup, d, config.commander_only)
 	return true
 
 
@@ -102,8 +117,9 @@ func _unknown_name() -> String:
 	_caps = _content.match_rules.caps.get(config.caps_profile)
 	if _caps == null:
 		return "unknown caps profile '%s'" % config.caps_profile
-	if not MatchConfig.is_tier(config.difficulty, _content):
-		return "unknown difficulty '%s'" % config.difficulty
+	for tier: StringName in config.tiers():
+		if not MatchConfig.is_tier(tier, _content):
+			return "unknown difficulty '%s'" % tier
 	for m: ModeDef in _content.modes:
 		if m.id == config.mode:
 			return ""
@@ -138,6 +154,7 @@ func _step() -> void:
 	var us: int = Time.get_ticks_usec() - t0
 	sim_ticks += 1
 	_match_ticks += 1
+	_observe_probe(w)
 	var _a: bool = _all_us.push_back(us)
 	var _b: bool = _minute_us.push_back(us)
 	if w.tick() != before + 1:
@@ -156,16 +173,39 @@ func _step() -> void:
 		return
 	if sim_ticks % TICKS_PER_MINUTE == 0 and not _minute():
 		return
+	if probe != null and config.commander_only and probe.possessions > 0:
+		_fail("commander_only: a bot possessed a unit")
+		return
+	if config.commands_until_s > 0 and _match_ticks == config.commands_until_s * _content.rules.tick_hz:
+		for s: int in config.slots:
+			_session.ai().unschedule_bot(s)
+		_cut = true
+	_end_of_match()
+
+
+func _observe_probe(w: SimWorld) -> void:
+	if probe == null:
+		return
+	var t0: int = Time.get_ticks_usec()
+	probe.on_tick(w.view(), _session.last_events)
+	var _a: bool = _probe_us.push_back(Time.get_ticks_usec() - t0)
+
+
+func _end_of_match() -> void:
 	var ended: bool = _session.phase == Protocol.SessionPhase.ENDED
-	if _need_end and not ended and sim_ticks >= _target_ticks:
+	var balance: bool = config.matches > 0
+	var reached: bool = (_match_ticks >= _limit_ticks) if balance else (sim_ticks >= _target_ticks)
+	if _need_end and not ended and reached:
 		_fail("no match end within %d sim-minutes" % config.minutes)
 		return
-	if ended or sim_ticks >= _target_ticks:
-		_match_row(ended)
-		_session = null
-		_seed += 1
-		if sim_ticks >= _target_ticks or (ended and config.stop == "match_end"):
-			_finish()
+	if not (ended or reached):
+		return
+	_match_row(ended)
+	_session = null
+	var last: bool = match_rows.size() >= config.matches if balance \
+			else (reached or (ended and config.stop == "match_end"))
+	if last:
+		_finish()
 
 
 func _minute() -> bool:
@@ -179,6 +219,9 @@ func _minute() -> bool:
 		roundi(moved), _wall_s()])
 	_minute_us.clear()
 	var silent: PackedInt32Array = monitor.take_silent_bots(config.slots)
+	if _cut or (config.commands_until_s > 0 and _match_ticks >= config.commands_until_s * _content.rules.tick_hz):
+		silent.clear()
+		_cut = false
 	if moved < monitor.min_moved_m:
 		_fail("stall: no unit moved during sim-minute %d" % m)
 		return false
@@ -195,8 +238,19 @@ func _match_row(ended: bool) -> void:
 	row.merge({"match": match_rows.size() + 1, "ticks": _match_ticks if w != null else 0, "ended": ended,
 		"ok": failure == "", "fail": failure, "winner_team": w.judge().winner() if ended else -1,
 		"end_reason": w.judge().end_reason() if ended else -1})
+	var p: BalanceProbe = probe if probe != null else BalanceProbe.new(StringName(config.name), _seed)
+	if probe_enabled:
+		row.merge(p.finish(w.judge().winner() if ended else -1))
+		if _probed_map() != "":
+			row["map"] = _probed_map()
+	probe = null
 	match_rows.append(row)
 	_emit(row)
+
+
+# The map of the probed match ("" without a probe): `maps` cycles, the config's `map` is only the default.
+func _probed_map() -> String:
+	return String(probe.ctx.setup.map_id) if probe != null and probe.ctx != null else ""
 
 
 # The keys every row carries. `ts`: UTC, ISO 8601 with offset (what tools/perf_report.py reads).
@@ -208,9 +262,6 @@ func _row(type: String, row_seed: int) -> Dictionary:
 
 func _finish() -> void:
 	done = true
-	var total: int = 0
-	for v: int in _all_us:
-		total += v
 	var row: Dictionary = _row("run", config.seed_value)
 	var cap: Dictionary = {}
 	var reached: Dictionary = {}
@@ -223,14 +274,24 @@ func _finish() -> void:
 		reached = {"units": monitor.peak_player_units >= _caps.units,
 			"structures": monitor.peak_player_structures >= _caps.structures,
 			"projectiles": monitor.peak_projectiles >= _caps.projectiles, "wrecks": monitor.peak_wrecks >= _caps.wrecks}
-	row.merge({"stop": config.stop, "sim_ticks": sim_ticks, "matches": match_rows.size(), "ok": failure == "",
+	row.merge({"stop": config.stop, "matches_planned": config.matches, "match_limit_ticks": _limit_ticks,
+		"probe_us": {"mean": _mean(_probe_us), "p95": SoakMonitor.percentile(_probe_us, 0.95),
+			"max": SoakMonitor.percentile(_probe_us, 1.0)},
+		"sim_ticks": sim_ticks, "matches": match_rows.size(), "ok": failure == "",
 		"fail": failure, "wall_s": _wall_s(),
 		"tick_us": {"p50": SoakMonitor.percentile(_all_us, 0.5), "p95": SoakMonitor.percentile(_all_us, 0.95),
 			"p99": SoakMonitor.percentile(_all_us, 0.99), "max": SoakMonitor.percentile(_all_us, 1.0),
-			"mean": floori(float(total) / float(maxi(_all_us.size(), 1)))},
+			"mean": _mean(_all_us)},
 		"minute_p95_us": Array(_minute_p95), "peak": peak, "cap": cap, "cap_reached": reached})
 	_emit(row)
 	var _a: bool = lines.push_back("SOAK_END ticks=%d ok=%d" % [sim_ticks, 1 if failure == "" else 0])
+
+
+static func _mean(values: PackedInt32Array) -> int:
+	var total: int = 0
+	for v: int in values:
+		total += v
+	return floori(float(total) / float(maxi(values.size(), 1)))
 
 
 func _fail(why: String) -> void:

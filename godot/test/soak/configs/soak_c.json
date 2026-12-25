@@ -1,0 +1,18 @@
+{
+	"_doc": "02 s18.1 SOAK-C: 1v1 Hard mirror, the 3x3 Doctrine matrix on cradle, to the end. Weekly only (nightly n = 0): run with --count for GD-25's weekly job.",
+	"name": "soak_c",
+	"map": "cradle",
+	"maps": ["cradle"],
+	"mode": "pvp_1v1",
+	"caps_profile": "standard",
+	"seed": 3440,
+	"minutes": 31,
+	"difficulty": "hard",
+	"doctrines": "matrix",
+	"slots": [0, 2],
+	"teams": [0, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "match_end",
+	"matches": 9
+}

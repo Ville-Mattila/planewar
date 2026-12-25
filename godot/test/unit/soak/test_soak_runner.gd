@@ -129,6 +129,57 @@ func test_percentile_is_nearest_rank() -> void:
 	assert_int(v[0]).is_equal(50)
 
 
+# TA-34 append: every branch of SoakRunner._not_as_configured.
+func test_a_world_that_is_not_the_configured_match_is_named() -> void:
+	var r: SoakRunner = _runner("lite", 1800)
+	var _a: bool = r.advance(1)
+	var w: SimWorld = r.world()
+	assert_str(r._not_as_configured(w)).is_empty()
+	var lite: CapsDef = r._caps
+	r._caps = _content().match_rules.caps.get(&"standard")
+	assert_str(r._not_as_configured(w)).contains("world caps [30, 30, 600, 60]")
+	assert_str(r._not_as_configured(w)).contains("are not profile 'lite' [80, 60, 2000, 200]")
+	r._caps = lite
+	var bots: PackedInt32Array = r.session().bot_slot.duplicate()
+	var extra: bool = r.session().bot_slot.push_back(7)
+	assert_bool(extra).is_false()
+	assert_str(r._not_as_configured(w)).is_equal("5 bots registered, 4 configured")
+	r.session().bot_slot = bots.slice(0, 3)
+	assert_str(r._not_as_configured(w)).is_equal("bot of slot 6 is not registered")
+	r.session().bot_slot = bots
+	var _b: bool = r.config.slots.push_back(1)
+	assert_str(r._not_as_configured(w)).is_equal("5 slots, profile 'lite' allows 4")
+
+
+func test_a_balance_config_plays_its_matches_on_cycling_maps_and_seeds() -> void:
+	var c: SoakConfig = SoakConfig.load_file(DIR + "soak_b.json")
+	c.matches = 2
+	var r: SoakRunner = SoakRunner.new(c, _content(), 60)
+	r.first_match = 1
+	while r.advance(60):
+		pass
+	assert_str(r.failure).is_empty()
+	assert_int(r.match_rows.size()).is_equal(2)
+	assert_str(str(r.match_rows[0]["map"])).is_equal("anvil")
+	assert_str(str(r.match_rows[1]["map"])).is_equal("rimewater")
+	assert_int(r.match_rows[0]["seed"]).is_equal(c.seed_value + 1)
+	assert_int(r.match_rows[1]["seed"]).is_equal(c.seed_value + 2)
+	var text: String = "\n".join(r.lines)
+	assert_str(text).contains("\"matches_planned\":2")
+	assert_str(text).contains("\"probe_us\"")
+
+
+func test_bots_silenced_at_commands_until_are_not_a_stall() -> void:
+	var c: SoakConfig = SoakConfig.load_file(DIR + "soak_f.json")
+	c.matches = 1
+	c.commands_until_s = 30
+	var r: SoakRunner = SoakRunner.new(c, _content(), 3600)
+	while r.advance(600):
+		pass
+	assert_str(r.failure).is_empty()
+	assert_int(r.sim_ticks).is_equal(3600)
+
+
 func _runner(profile: String, ticks: int) -> SoakRunner:
 	var c: SoakConfig = SoakConfig.load_file(DIR + profile + ".json")
 	assert_str(c.error).is_empty()

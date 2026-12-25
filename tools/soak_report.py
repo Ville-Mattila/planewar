@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""TA-34: check the nightly soak logs of godot/test/soak/soak_match.tscn and collect their rows into results.jsonl.
+"""TA-34 / GD-24: check the nightly soak logs of godot/test/soak/soak_match.tscn and collect their rows into results.jsonl.
 
-A log fails when it has no `SOAK_END ... ok=1`, has a `SOAK_FAIL`, a `SOAK_CONFIG_ERROR`, a `[ERROR]` log line or a
-GDScript script / parse error (Godot carries on after those and still exits 0), has no `run` row, lacks a `SOAK_MINUTE`
-line, or covers fewer than --min-minutes sim-minutes (a `stop: match_end` run needs an ended match instead).
+A log fails when it has no `SOAK_END ... ok=1`, has a `SOAK_FAIL`, a `SOAK_CONFIG_ERROR`, a `[ERROR]` log line, an
+engine `ERROR:` line or a GDScript script / parse error (Godot carries on after those and still exits 0), has no `run`
+row, lacks a `SOAK_MINUTE` line, or covers fewer than --min-minutes sim-minutes (a `stop: match_end` run needs an ended
+match instead). A balance run (`matches_planned` > 0, GD-24) needs that many `match` rows, each ended or cut at the
+config's match length. Every `match` row needs `bal` with exactly BAL-01..BAL-34 and a `bal_null` reason for each null.
 `SOAK_FAIL` / `SOAK_CONFIG_ERROR` are reported first; repeated errors are cut to SHOWN with a count. Wall-clock figures
 are reported, never gated (R0 B.17 A-97: hosted runners). --out also gets one perf row per passing run in the 03 s12.1
 shape {ts, sha, runner, scenario, row, p50, p95, p99} (milliseconds) for tools/perf_report.py.
@@ -17,7 +19,8 @@ import sys
 
 TICKS_PER_MINUTE = 1800
 HEADLINE = re.compile(r"^SOAK_FAIL|^SOAK_CONFIG_ERROR")
-BAD_LINE = re.compile(r"SCRIPT ERROR|Parse Error|^\[ERROR\]")
+BAD_LINE = re.compile(r"SCRIPT ERROR|Parse Error|^\[ERROR\]|^\s*(USER )?ERROR:")
+BAL_IDS = tuple(f"BAL-{n:02d}" for n in range(1, 35))
 SHOWN = 5
 END = re.compile(r"^SOAK_END ticks=(\d+) ok=(\d)")
 
@@ -25,6 +28,7 @@ END = re.compile(r"^SOAK_END ticks=(\d+) ok=(\d)")
 def check_log(path: str, min_minutes: int) -> tuple[list[dict], list[str]]:
     """The rows of `path` and its failures as `file:line: message`, the harness's own verdict first."""
     rows: list[dict] = []
+    bal_errors: list[str] = []
     headline: list[str] = []
     errors: list[str] = []
     noisy: list[str] = []
@@ -44,12 +48,49 @@ def check_log(path: str, min_minutes: int) -> tuple[list[dict], list[str]]:
                 rows.append(json.loads(line[len("SOAK_ROW "):]))
             except json.JSONDecodeError as exc:
                 errors.append(f"{path}:{n}: SOAK_ROW is not JSON ({exc.msg})")
+            else:
+                bal_errors += [f"{path}:{n}: {e}" for e in check_bal(rows[-1])]
         elif END.match(line):
             end = (n, END.match(line))
     if len(noisy) > SHOWN:
         noisy = noisy[:SHOWN] + [f"{path}:{len(lines)}: {len(noisy) - SHOWN} more error lines not shown"]
+    errors += bal_errors
     errors += _check_run(path, lines, rows, end, minutes, min_minutes)
     return rows, headline + errors + noisy
+
+
+def check_bal(row: dict) -> list[str]:
+    """The GD-24 fields of one `match` row: every BAL id and no other, a reason for exactly the null ones."""
+    if row.get("type") != "match":
+        return []
+    bal, why = row.get("bal"), row.get("bal_null")
+    if not isinstance(bal, dict) or not isinstance(why, dict):
+        return ["match row without bal / bal_null"]
+    errors = []
+    missing = [k for k in BAL_IDS if k not in bal]
+    if missing:
+        errors.append(f"bal is missing {', '.join(missing)}")
+    unknown = sorted(set(bal) - set(BAL_IDS))
+    if unknown:
+        errors.append(f"bal has unknown ids {', '.join(unknown)}")
+    unexplained = sorted(k for k, v in bal.items() if v is None and not why.get(k))
+    if unexplained:
+        errors.append(f"null without a reason: {', '.join(unexplained)}")
+    stale = sorted(k for k in why if bal.get(k) is not None)
+    if stale:
+        errors.append(f"a reason on a measured field: {', '.join(stale)}")
+    return errors
+
+
+def _check_matches(path: str, n: int, rows: list[dict], run: dict) -> list[str]:
+    matches = [r for r in rows if r.get("type") == "match"]
+    errors = []
+    if len(matches) != run["matches_planned"]:
+        errors.append(f"{path}:{n}: {len(matches)} match rows, {run['matches_planned']} planned")
+    for r in matches:
+        if not r.get("ended") and (run.get("stop") == "match_end" or r.get("ticks", 0) < run["match_limit_ticks"]):
+            errors.append(f"{path}:{n}: match {r.get('match')} neither ended nor ran its length ({r.get('ticks')} ticks)")
+    return errors
 
 
 def _check_run(path: str, lines: list[str], rows: list[dict], end, minutes: int, min_minutes: int) -> list[str]:
@@ -63,7 +104,9 @@ def _check_run(path: str, lines: list[str], rows: list[dict], end, minutes: int,
     run = next((r for r in rows if r.get("type") == "run"), None)
     if run is None:
         errors.append(f"{path}:{n}: no run row")
-    if run is not None and run.get("stop") == "match_end":
+    if run is not None and run.get("matches_planned"):
+        errors += _check_matches(path, n, rows, run)
+    elif run is not None and run.get("stop") == "match_end":
         if not any(r.get("type") == "match" and r.get("ended") for r in rows):
             errors.append(f"{path}:{n}: no match ended")
     elif ticks < min_minutes * TICKS_PER_MINUTE:
@@ -89,13 +132,15 @@ def perf_rows(rows: list[dict]) -> list[dict]:
 def summary_table(rows: list[dict]) -> str:
     """Markdown table of the run rows (times are the whole tick, sim + AI + feed). Caps are per player."""
     out = ["| config | caps | sim min | matches | tick p50 us | p95 us | p99 us | max us | wall s | "
-           "units per player / cap | structures per player / cap |",
-           "|---|---|---|---|---|---|---|---|---|---|---|"]
+           "units per player / cap | structures per player / cap | probe mean / p95 us |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in (r for r in rows if r.get("type") == "run"):
         t, p, c = r["tick_us"], r["peak"], r.get("cap", {})
+        probe = r.get("probe_us", {})
         out.append(f"| {r['config']} | {r['caps_profile']} | {r['sim_ticks'] // TICKS_PER_MINUTE} | {r['matches']} | "
                    f"{t['p50']} | {t['p95']} | {t['p99']} | {t['max']} | {r['wall_s']} | "
-                   f"{p['player_units']} / {c.get('units', '?')} | {p['player_structures']} / {c.get('structures', '?')} |")
+                   f"{p['player_units']} / {c.get('units', '?')} | {p['player_structures']} / {c.get('structures', '?')} | "
+                   f"{probe.get('mean', '?')} / {probe.get('p95', '?')} |")
     return "\n".join(out) + "\n"
 
 
