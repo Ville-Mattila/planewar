@@ -198,6 +198,7 @@ const RECORD_BYTES: int                            # 35: five i32, three u8, a V
 const RUN_UNKNOWN: int                             # 255: brake_run after a tick the AI did not drive (refused drive, ground SAFETY enter)
 var idx: PackedInt32Array; var req: PackedInt32Array; var ver: PackedInt32Array; var stuck_tick: PackedInt32Array; var threat: PackedInt32Array   # route progress; tick of the ticket / last refused request; path-grid face stamp; stuck window start; last threat tick
 var faces: PackedByteArray; var strikes: PackedByteArray; var brake_run: PackedByteArray; var stuck_pos: PackedVector3Array   # faces the route crosses (bit per face); stuck strikes (05 s5.7); position at the window start
+var dropped: PackedInt32Array;  func release_dropped(sink: CommandSink) -> void   # AI-60: tickets of units unregistered in this step, released by on_tick; empty between steps, not in the bytes
 func resize(slots: int) -> void;  func clear(s: int) -> void;  func write(b: StreamPeerBuffer, s: int) -> void;  func read(b: StreamPeerBuffer, s: int) -> void
 class_name GroundParams extends RefCounted         # AI-16: the `follow` block of an autopilot def + the BRAKE hold of ground_common (05 s5.7, R0 C2-09); no defaults
 const KEYS: PackedStringArray                      # lookahead_m 40, kp_yaw 2.0, thrust_turn 0.4, turn_slow_deg 45, pivot_m, arrive_m, path_wait_ticks (deprecated by AI-60: read by nothing, GF2), stuck_progress_m 5, stuck_window_s 10, deviate_m, aim_every_ticks

@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Unit tests for sim/pathing (TA-20, S-NAV-1; 03 s3.6, R0 C1-05): optimality against brute-force Dijkstra on small
 ## grids (in-face, across a cube edge, at a cube corner), slope-blocked cells, ticket FIFO fairness, the per-tick
-## expansion cap, hierarchy consistency (P1-P8 in sim/pathing/MODULE.md), route cache and determinism.
+## expansion cap, hierarchy consistency (P1-P8, P12, P13 in sim/pathing/MODULE.md), route cache and determinism.
 
 const R: float = Sphere.PLANET_RADIUS
 const N: int = Sphere.GRID_PATH
@@ -289,6 +289,178 @@ func test_a_cell_blocked_during_the_search_is_not_on_the_answer() -> void:
 		var again: int = _solve(p, s, g, 0)
 		assert_int(p.cache_hits).is_equal(1)
 		assert_str(NavTestKit.validate(p, p.result_cells(again), s, g, 0)).is_equal("")
+
+
+# region the head of the queue always ends (P12, P13; AI-60)
+## Ticks the ticket of `s` -> `g` takes on `p`; `each` (tick index, pathing) runs before every advance.
+func _ticks_to_answer(p: Pathing, s: int, g: int, mask: int, each: Callable = Callable()) -> int:
+	var tk: int = p.request(_dir(s), _dir(g), mask)
+	var n: int = 0
+	while p.status(tk) == Pathing.ST_PENDING and n < 5000:
+		if each.is_valid():
+			each.call(n)
+		var _u: int = p.advance()
+		n += 1
+	return n
+
+
+## The whole grid at weight 3 (a search floods), 120 units per tick, one short route (`near_s` -> `near_g`) in the cache.
+func _slow_grid(near_s: int, near_g: int) -> Pathing:
+	var p: Pathing = Pathing.new(120)
+	p.set_heuristic_pct(25)
+	var w: PackedByteArray = PackedByteArray()
+	var _r: int = w.resize(PathGrid.CELLS)
+	w.fill(3)
+	assert_bool(p.set_weights(w)).is_true()
+	assert_int(p.status(_solve(p, near_s, near_g, 0))).is_equal(Pathing.ST_DONE)
+	return p
+
+
+func test_requests_answered_at_once_leave_the_running_search_alone() -> void:
+	var s: int = Sphere.cell_of(Vector3(1.0, 0.0, 0.0), N)
+	var g: int = Sphere.cell_of(Vector3(0.0, 1.0, 0.3), N)
+	var a: int = Sphere.cell_of(Vector3(-1.0, 0.0, 0.0), N)
+	var b: int = Sphere.cell_of(Vector3(-1.0, 0.1, 0.0), N)
+	var alone: int = _ticks_to_answer(_slow_grid(a, b), s, g, 0)
+	assert_int(alone).is_greater(30)
+	for goal: int in [b, a]:                                                   # a cache hit; start cell = goal cell
+		var p: Pathing = _slow_grid(a, b)
+		var each: Callable = func(_n: int) -> void:
+			var tk: int = p.request(_dir(a), _dir(goal), 0)
+			assert_int(p.status(tk)).is_equal(Pathing.ST_DONE)
+			p.release(tk)
+		assert_int(_ticks_to_answer(p, s, g, 0, each)).is_equal(alone)
+
+
+# Cached, trivial, new and released requests in every tick of a long search, up to a full pool: it ends when it does alone,
+# and every ticket after it is answered.
+func test_a_flood_of_requests_never_delays_the_running_search() -> void:
+	var s: int = Sphere.cell_of(Vector3(1.0, 0.0, 0.0), N)
+	var g: int = Sphere.cell_of(Vector3(0.0, 1.0, 0.3), N)
+	var a: int = Sphere.cell_of(Vector3(-1.0, 0.0, 0.0), N)
+	var b: int = Sphere.cell_of(Vector3(-1.0, 0.1, 0.0), N)
+	var alone: int = _ticks_to_answer(_slow_grid(a, b), s, g, 0)
+	var p: Pathing = _slow_grid(a, b)
+	var kept: PackedInt32Array = PackedInt32Array()
+	var refused: PackedInt32Array = PackedInt32Array([0])
+	var each: Callable = func(n: int) -> void:
+		p.release(p.request(_dir(a), _dir(b), 0))
+		p.release(p.request(_dir(a), _dir(a), 0))
+		p.release(p.request(_dir(a + 2 + n % 5), _dir(b + 3), 0))               # queued, then dropped
+		for k: int in 4:
+			var tk: int = p.request(_dir(a + k), _dir(b + 4 + n % 7), 0)
+			if tk == Pathing.NO_TICKET:
+				refused[0] += 1
+			else:
+				var _a: bool = kept.push_back(tk)
+	assert_int(_ticks_to_answer(p, s, g, 0, each)).is_equal(alone)
+	assert_int(refused[0]).is_greater(0)                                       # the pool was full
+	var guard: int = 0
+	while p.pending() > 0 and guard < 5000:
+		var _u: int = p.advance()
+		guard += 1
+	assert_int(p.pending()).is_equal(0)
+
+
+# Flat ground with one cell, `s`, steeper than the mask.
+func _steep_start(p: Pathing, s: int, mask: int) -> void:
+	for c: int in PathGrid.CELLS:
+		p.grid.slope_q[c] = 0
+	p.override_slope(s, mask + 10)
+
+
+func test_a_start_without_a_region_gets_its_unreachable_goal_proven_at_once() -> void:
+	var s: int = Sphere.cell_of(Vector3(1.0, 0.05, 0.04), N)
+	var g: int = Sphere.cell_of(Vector3(0.0, 1.0, 0.3), N)
+	var p: Pathing = Pathing.new(120)
+	_steep_start(p, s, 20)
+	for c: int in Sphere.neighbours8(g, N):
+		p.set_weight(c, PathGrid.W_BLOCKED)                                       # the goal is walled in
+	p.prepare(20)
+	assert_int(p.clusters.region_of(s, 0)).is_equal(-1)
+	assert_int(_ticks_to_answer(p, s, g, 20)).is_less(6)
+	assert_int(p.status(_solve(p, s, g, 20))).is_equal(Pathing.ST_NO_PATH)
+	var open_goal: int = Sphere.cell_of(Vector3(1.0, 0.3, 0.3), N)
+	var tk: int = _solve(p, s, open_goal, 20)
+	assert_int(p.status(tk)).is_equal(Pathing.ST_DONE)
+	assert_str(NavTestKit.validate(p, p.result_cells(tk), s, open_goal, 20)).is_equal("")
+
+
+# The start stands on a wall one cell wide: its neighbours on the two sides lie in regions cut off from each other. A goal on
+# either side is found, one on neither is proven unreachable.
+func test_a_start_without_a_region_leaves_to_whichever_side_the_goal_is_on() -> void:
+	var s: int = Sphere.cell_of(Vector3(1.0, 0.05, 0.04), N)
+	var i0: int = s & 0xFF
+	var j0: int = (s >> 8) & 0xFF
+	var face: int = s & ~0xFFFF
+	var p: Pathing = Pathing.new(120)
+	for i: int in range(i0 - 20, i0 + 21):                                     # a ring with a wall through the start
+		for j: int in range(j0 - 20, j0 + 21):
+			if absi(i - i0) == 20 or absi(j - j0) == 20 or i == i0:
+				p.set_weight(face | (j << 8) | i, PathGrid.W_BLOCKED)
+	p.prepare(0)
+	assert_int(p.clusters.region_of(s, 0)).is_equal(-1)
+	for k: int in 4:                                                           # out to the two sides, not along the wall
+		var n: int = p.grid.neighbour_cell(s, k)
+		assert_int(p.clusters.exit_region(s, k, 0)).is_equal(p.clusters.region_of(n, 0))
+		assert_bool(p.clusters.exit_region(s, k, 0) >= 0).is_equal(((n ^ s) & 0xFF) != 0)
+	for side: int in [-10, 10]:
+		var g: int = face | (j0 << 8) | (i0 + side)
+		var tk: int = _solve(p, s, g, 0)
+		assert_int(p.status(tk)).override_failure_message("side %d" % side).is_equal(Pathing.ST_DONE)
+		assert_str(NavTestKit.validate(p, p.result_cells(tk), s, g, 0)).is_equal("")
+	var out: int = face | (j0 << 8) | (i0 + 40)
+	assert_int(_ticks_to_answer(p, s, out, 0)).is_less(40)                      # every region of the map, not every cell
+	assert_int(p.status(_solve(p, s, out, 0))).is_equal(Pathing.ST_NO_PATH)
+	for n: int in Sphere.neighbours8(s, N):
+		p.set_weight(n, PathGrid.W_BLOCKED)                                       # and with no way out at all
+	assert_int(p.status(_solve(p, s, face | (j0 << 8) | (i0 + 10), 0))).is_equal(Pathing.ST_NO_PATH)
+
+
+# An unreachable goal close by, from a start with a region: proven in the region search, not by a flood (`hier_min_cells` 0).
+func test_an_unreachable_goal_close_by_is_proven_at_once() -> void:
+	var s: int = Sphere.cell_of(Vector3(1.0, 0.05, 0.04), N)
+	var g: int = s + 8
+	var p: Pathing = Pathing.new(120)
+	for c: int in Sphere.neighbours8(g, N):
+		p.set_weight(c, PathGrid.W_BLOCKED)
+	p.prepare(0)
+	assert_int(p.clusters.region_of(s, 0)).is_greater_equal(0)
+	assert_int(_ticks_to_answer(p, s, g, 0)).is_less(6)
+	assert_int(p.status(_solve(p, s, g, 0))).is_equal(Pathing.ST_NO_PATH)
+
+
+# Eight units of one cluster ask for one goal in one tick: the first is searched, the others are served by its route (a copy or
+# a short splice), and a splice that misses is searched once, not spliced again.
+func test_the_cache_is_read_again_when_a_search_starts() -> void:
+	var s: int = Sphere.cell_of(Vector3(1.0, 0.05, 0.04), N)
+	s = s - (s & 0xF) + 4                                                      # inside one 16-cell cluster
+	var g: int = Sphere.cell_of(Vector3(1.0, 0.9, 0.3), N)
+	var a: int = Sphere.cell_of(Vector3(-1.0, 0.0, 0.0), N)
+	var p: Pathing = _slow_grid(a, a + 3)
+	var alone: int = _ticks_to_answer(_slow_grid(a, a + 3), s, g, 0)
+	var hits: int = p.cache_hits
+	var tks: PackedInt32Array = PackedInt32Array()
+	for k: int in 8:
+		var _a: bool = tks.push_back(p.request(_dir(s + (k >> 1)), _dir(g), 0))
+	assert_int(p.pending()).is_equal(8)
+	var n: int = 0
+	while p.pending() > 0:
+		var _u: int = p.advance()
+		n += 1
+	assert_int(p.cache_hits - hits).is_equal(7)
+	assert_int(n).is_less(alone + 8)
+	for k: int in 8:
+		assert_str(NavTestKit.validate(p, p.result_cells(tks[k]), s + (k >> 1), g, 0)).is_equal("")
+	var pocket: int = s + 8                                                    # same cluster, walled in: the splice misses
+	for c: int in Sphere.neighbours8(pocket, N):
+		p.set_weight(c, PathGrid.W_BLOCKED)
+	var again: int = _solve(p, s, g, 0)
+	assert_int(p.status(again)).is_equal(Pathing.ST_DONE)
+	var misses: int = p.splice_misses
+	assert_int(p.status(_solve(p, pocket, g, 0))).is_equal(Pathing.ST_NO_PATH)
+	assert_int(p.splice_misses - misses).is_equal(1)
+# endregion
 
 
 func test_identical_requests_give_identical_results_and_tick_split() -> void:

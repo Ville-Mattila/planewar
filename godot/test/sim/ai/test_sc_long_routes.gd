@@ -2,7 +2,8 @@ extends GdUnitTestSuite
 ## AI-60 scenarios (05 s5.7, sim_ai/MODULE.md GF2): ground units on routes whose A* search takes longer than the old
 ## one-second wait. On the shipped maps every ordered unit waits for its one search, then drives and arrives, with no
 ## strike and no second request: several drives queued at once on `rimewater`, one long drive on `cradle` and on
-## `anvil` (with a repath in mid-drive), a bot's siege, and a save during the search. The sim runs the shipped defs and path budget.
+## `anvil` (with a repath in mid-drive), a bot's siege, and a save during the search. A unit that asks for a place it cannot
+## reach, or dies while it waits, holds up nobody. The sim runs the shipped defs and path budget.
 
 const HZ: int = 30
 const OLD_WAIT: int = 30                   ## the wait after which a search was a strike and started again before AI-60
@@ -191,3 +192,83 @@ func test_a_bot_siege_starts_drives_and_shells() -> void:
 	assert_int(_w.view().ammo(id)).is_less(ammo)
 	assert_int(_w.view().order_head(id).target).is_equal(t)
 	assert_float(_w.view().pos(id).distance_to(_w.view().pos(t))).is_between(950.0, 1200.0)
+
+
+# Eight players on `cradle` with a Refinery and four mining Harvesters each, and one Siege Crawler on a cell too steep for it,
+# under a MOVE into a pocket walled in by wrecks: it asks again and again, and the Harvesters do not wait for it. (Before the
+# fix every such search took a minute, and a Harvester's cached request started it over: 29 of 32 never got a route.)
+func test_a_move_that_cannot_be_reached_does_not_hold_up_the_harvesters_of_eight_players() -> void:
+	_world(&"cradle")
+	var sites: MapSites = Ai23Kit.sites(&"cradle")
+	var pa: Pathing = _w._pathing
+	var at: Vector3 = _steep_spot(sites.slot_dir(0))
+	var goal: Vector3 = _spot(at.slerp(sites.slot_dir(1), 0.3))
+	for c: int in Sphere.neighbours8(PathGrid.cell_of(goal), PathGrid.N):
+		pa.set_weight(c, PathGrid.W_BLOCKED)
+	var harvesters: PackedInt32Array = PackedInt32Array()
+	for p: int in 8:
+		if p > 2:
+			_w.add_player(p, p % 2, &"", PlayerTable.KIND_BOT)
+		var home: Vector3 = _spot(sites.slot_dir(p))
+		var side: Vector3 = home.cross(Vector3.UP).normalized()
+		var team: int = _w._players.team[p]
+		var _f: int = IntelKit.spawn(_w, &"refinery", p, team, _w.terrain().surface_point(home))
+		for k: int in 4:
+			var d: Vector3 = _spot(home.rotated(side.rotated(home, float(k) * PI * 0.5), 0.015))
+			var _a: bool = harvesters.push_back(EntityId.slot(IntelKit.spawn(_w, &"harvester", p, team, _w.terrain().surface_point(d))))
+	var from: Vector3 = _w.terrain().surface_point(at)
+	var crawler: int = Ai17Kit.spawn_many(_w, &"siege_crawler", 0, from, Vector3.ZERO, DartKit.heading(from, goal))
+	OverlayKit.ok(_w, Command.order(0, PackedInt32Array([crawler]), OrderSpec.make(OrderSpec.Kind.MOVE, 0, _w.terrain().surface_point(goal))))
+	var wait: PackedInt32Array = PackedInt32Array()
+	var _r: int = wait.resize(harvesters.size())
+	var routed: Dictionary[int, bool] = {}
+	var longest: int = 0
+	var asked: int = 0
+	for _t: int in 90 * HZ:
+		Ai16Kit.step(_w)
+		asked += 1 if _d.state.path_ticket[EntityId.slot(crawler)] >= 0 else 0
+		for i: int in harvesters.size():
+			var s: int = harvesters[i]
+			wait[i] = wait[i] + 1 if _d.state.path_ticket[s] >= 0 else 0
+			longest = maxi(longest, wait[i])
+			if _d.state.path.has(s):
+				routed[s] = true
+	prints("SC long routes: longest Harvester wait", longest, "ticks; Crawler waited", asked, "strikes", _c.stats_strikes)
+	assert_int(_c.stats_strikes).is_greater(0)                                   # it asked, and was told no
+	assert_int(routed.size()).is_equal(harvesters.size())
+	assert_int(longest).is_less(3 * HZ)
+
+
+# The centre of a cell too steep for a Siege Crawler, beside a passable one, on a spiral around `dir`.
+func _steep_spot(dir: Vector3) -> Vector3:
+	var g: PathGrid = _w._pathing.grid
+	var lq: int = PathGrid.limit_q_of(Pathing.mask_for(Ai18Kit.def().max_slope_deg))
+	var side: Vector3 = dir.cross(Vector3.UP).normalized()
+	for k: int in range(200, 8000):
+		var cell: int = PathGrid.cell_of((dir + side.rotated(dir, float(k) * 2.399963) * 0.003 * sqrt(float(k))).normalized())
+		if g.passable(cell, lq):
+			continue
+		for i: int in 4:
+			if g.passable(g.neighbour_cell(cell, i), lq):
+				return g.center_dir(cell)
+	fail("no steep cell beside a passable one")
+	return dir
+
+
+# The Siege Crawler whose long search runs is killed: its ticket is released in the same step and the next unit's search runs.
+func test_a_unit_that_dies_while_it_waits_leaves_the_queue() -> void:
+	_world(&"rimewater")
+	var a: Dictionary = _send(&"siege_crawler", &"rimewater", Vector3(0, 2, 0.5))
+	Ai16Kit.step(_w, OLD_WAIT)                                                   # the Crawler is at the head
+	var b: Dictionary = _send(&"harvester", &"rimewater", Vector3(6, 1, 0.35))
+	Ai16Kit.step(_w, OLD_WAIT)
+	var ticket: int = _d.state.path_ticket[a["slot"] as int]
+	assert_int(_w._pathing.status(ticket)).is_equal(Pathing.ST_PENDING)
+	assert_int(_w._pathing.pending()).is_equal(2)
+	OverlayKit.ok(_w, CommandPayload.debug_set(0, a["id"] as int, CommandPayload.SET_KILL, 0.0))
+	Ai16Kit.step(_w, 3)
+	assert_bool(_w.view().alive(a["id"] as int)).is_false()
+	assert_int(_w._pathing.status(ticket)).is_equal(Pathing.ST_UNKNOWN)
+	assert_int(_w._pathing.pending()).is_equal(1)
+	assert_bool(_d.state.ground.dropped.is_empty()).is_true()
+	assert_bool(_d.state.path_ticket[b["slot"] as int] >= 0).is_true()
