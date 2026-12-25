@@ -103,7 +103,7 @@ func test_brain_bytes_round_trip_and_refuse_junk() -> void:
 	assert_bool(cb2.deserialize(bytes)).is_true()
 	assert_bool(cb2.serialize() == bytes).is_true()
 	assert_bool(Ai23Kit.commander().deserialize(PackedByteArray([9, 9, 9]))).is_false()
-	assert_int(AiDriver.FORMAT).is_equal(3)
+	assert_int(AiDriver.FORMAT).is_equal(4)
 
 
 # AI-28: FORMAT 4 ends with the governor's section; the restored brain gates alike, and a brain without a governor refuses

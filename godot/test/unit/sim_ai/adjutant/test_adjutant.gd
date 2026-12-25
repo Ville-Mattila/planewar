@@ -154,7 +154,7 @@ func test_the_driver_bytes_round_trip_with_an_adjutant() -> void:
 	var _a: int = Ai29Kit.run(w, 30 * HZ)
 	var bytes: PackedByteArray = hook.driver.serialize()
 	var other: AiDriver = Ai29Kit.driver(w)
-	other.deserialize(bytes)
+	assert_bool(other.deserialize(bytes)).is_true()
 	assert_array(other.serialize()).is_equal(bytes)
 	assert_int(other.adjutant().profile_of(0)).is_equal(AdjutantParams.ASSIST)
 

@@ -197,7 +197,7 @@ func test_driver_bytes_round_trip_continue_identically() -> void:
 	a.state.target[3] = 99
 	var bytes: PackedByteArray = a.serialize()
 	var b: AiDriver = AiTestKit.driver(0)
-	b.deserialize(bytes)
+	assert_bool(b.deserialize(bytes)).is_true()
 	assert_bool(b.serialize() == bytes).is_true()
 	assert_int(b.think_period()).is_equal(15)
 	var ba: AiTestKit.CountBrain = _brain(a)
@@ -207,7 +207,11 @@ func test_driver_bytes_round_trip_continue_identically() -> void:
 	AiTestKit.run(b, v, 23, 40)
 	assert_bool(ba.thinks == bb.thinks).is_true()
 	assert_bool(a.serialize() == b.serialize()).is_true()
-	b.deserialize(PackedByteArray())
+	assert_bool(b.deserialize(bytes.slice(0, bytes.size() - 5))).is_false()   # A-198: refused whole, nothing kept
+	assert_int(b.stats()["registered"]).is_equal(0)
+	assert_int(b._bots_t.slot.size()).is_equal(0)
+	assert_bool(b.deserialize(bytes)).is_true()
+	assert_bool(b.deserialize(PackedByteArray())).is_true()   # wholly empty: a fresh state
 	assert_int(b.stats()["registered"]).is_equal(0)
 
 

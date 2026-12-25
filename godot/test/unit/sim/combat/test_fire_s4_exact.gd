@@ -40,10 +40,11 @@ class BurstHook extends SimAiHook:
 		b.put_var(ids)
 		return b.data_array
 
-	func deserialize(bytes: PackedByteArray) -> void:
+	func deserialize(bytes: PackedByteArray) -> bool:
 		var b: StreamPeerBuffer = StreamPeerBuffer.new()
 		b.data_array = bytes
 		ids = b.get_var()
+		return true
 
 
 class Ref:
