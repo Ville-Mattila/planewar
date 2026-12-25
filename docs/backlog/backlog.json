@@ -616,7 +616,7 @@
       " 03 TA-42"
     ],
     "status": "todo",
-    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there"
+    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there; from TA-32 (#344): the nightly rows carry `ts` (UTC, ISO 8601) and the shape tools/perf_report.py reads, and perf/history.jsonl is kept from one nightly run to the next (today each job uploads its own artifact), so that `perf_report.py check` really judges; until then it says \"nothing judged\""
   },
   {
     "id": "TA-27",
@@ -1358,7 +1358,7 @@
       " 03 TA-22"
     ],
     "status": "todo",
-    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only)"
+    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only); from TA-32 (#344): perf_tick's history rows carry `ts` (UTC, ISO 8601) like bench_snapshot.gd's"
   },
   {
     "id": "TA-23",
@@ -2053,7 +2053,10 @@
       "03 s12.1",
       " 03 TA-32"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-25",
+    "pr": 344,
+    "notes": "Perf overlay (F3, real frame interval avg / worst), web console line while shown, tools/perf_report.py; Haiku author, Sonnet from round 3; not mounted in a match yet"
   },
   {
     "id": "TA-34",
@@ -4677,8 +4680,11 @@
       " R0 C1-12",
       " 04 NET-29"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)"
+    "status": "done",
+    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)",
+    "merged": "2026-12-25",
+    "pr": 343,
+    "notes": "FleetAgent: process pool supervisor with 6 slots, spool, crash bundles with the partial replay, bounded state, systemd unit, RUNBOOK"
   },
   {
     "id": "NET-30",
@@ -4697,7 +4703,7 @@
       " 04 NET-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test"
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle"
   },
   {
     "id": "OPS-04",
