@@ -28,8 +28,11 @@ static func rules_for(setup: MatchSetup, content: ContentSet) -> MatchRules:
 ## A world with every slot's player and start kit, no AI hook yet; null (reason in `last_error`) on any failure.
 ## `debug_commands` turns on DEBUG_SPAWN / DEBUG_SET for the world (tests and dev builds only, rules.json default false).
 ## `mission` (GD-64): its rule fields replace the setup's and only the slots of `rules.start_kit` get the kit; `MissionSpawner` places the rest.
+## One with `errors` builds no world.
 static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false, mission: MissionDef = null) -> SimWorld:
 	last_error = ""
+	if mission != null and not mission.is_valid():
+		return _fail(mission.errors[0])
 	if setup.slots.is_empty():
 		return _fail("setup has no slots")
 	var feat: Dictionary = map_features(setup)

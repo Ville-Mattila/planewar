@@ -52,6 +52,11 @@ func test_a_round_trip_keeps_every_state() -> void:
 	assert_int(o.state(0).index).is_equal(1)
 	assert_int(o.state(1).count).is_equal(1)
 	assert_int(o.state(3).status).is_equal(ObjectiveState.Status.DONE)
+	assert_float(o.state(3).done_at_s).is_greater(0.0)                             # the `after` entries count from it
+	assert_float(o.state(3).done_at_s).is_equal(h.state(3).done_at_s)
+	assert_float(o.state(2).acc_s).is_equal(60.0)                                  # Ore earned in the open INCOME_RATE window
+	assert_float(o.runtime._fails[1].acc_s).is_greater(0.0)                        # seconds of low power
+	assert_float(o.runtime._fails[1].acc_s).is_equal(h.runtime._fails[1].acc_s)
 	assert_float(o.runtime.elapsed_s()).is_equal(h.runtime.elapsed_s())
 	assert_bool(o.runtime.assist_used()).is_true()
 	assert_array(Array(o.runtime.take_dialogue())).is_equal(["campaign_x.a"])

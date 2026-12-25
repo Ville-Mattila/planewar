@@ -25,12 +25,14 @@ var _died: PackedInt32Array = PackedInt32Array()   ## per entry with `respawn_s`
 var _told: Dictionary = {}                         ## entries whose failed placement was logged (not state)
 
 
+## A mission with `errors` never runs: `last_error` is set, `place_start` and `restore` return false and nothing is placed.
 func _init(mission: MissionDef, map_features: Dictionary, content: ContentSet, terrain: Terrain) -> void:
-	_mission = mission
+	_mission = mission if mission.is_valid() else MissionDef.new()
+	last_error = "" if mission.is_valid() else mission.errors[0]
 	_content = content
 	_height_at = terrain.height_at
-	_places = MissionPlaces.new(mission, map_features, content.economy.start_adjacent_dist_m)
-	var n: int = mission.entities.size()
+	_places = MissionPlaces.new(_mission, map_features, content.economy.start_adjacent_dist_m)
+	var n: int = _mission.entities.size()
 	var _r: int = _ids.resize(n) | _due.resize(n) | _died.resize(n)
 	_ids.fill(EntityId.NULL_ID)
 	_due.fill(0)
@@ -51,6 +53,8 @@ static func copy_rules(mission: MissionDef, rules: MatchRules) -> void:
 
 ## Places every untimed entry in file order, before step 1. False (reason in `last_error`): the mission does not load.
 func place_start(w: SimWorld) -> bool:
+	if last_error != "":
+		return false
 	if not _places.errors.is_empty():
 		last_error = _places.errors[0]
 		return false
@@ -112,6 +116,8 @@ func save_state() -> Dictionary:
 
 ## Takes back `save_state` (numbers may have become floats in a JSON header); false and no change when it is not one of this mission.
 func restore(state: Dictionary) -> bool:
+	if last_error != "":
+		return false
 	var ids: PackedInt32Array = _ints(state.get(_IDS), 0)
 	var due: PackedInt32Array = _ints(state.get(_DUE), 0)
 	var died: PackedInt32Array = _ints(state.get(_DIED), -1)

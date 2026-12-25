@@ -52,6 +52,17 @@ class MissionSchema(Tree):
             shutil.copy(MISSIONS / "pass_long_night.json", self.root / REL)
             self.fails("set", ["rules", key], value, f"/rules/{key}")
 
+    def test_a_wrong_type_is_a_finding_not_a_traceback(self) -> None:
+        for path, value in ((["entities", 0, "place", "alt_m"], "high"), (["entities", 2, "after"], []), (["entities", 0, "tag"], ["a"]),
+                            (["entities"], 5), (["bots"], 5), (["bots", 0, "script"], ["s"]), (["teams"], 5)):
+            with self.subTest(path=path):
+                shutil.copy(MISSIONS / "pass_long_night.json", self.root / REL)
+                self.patch(REL, "set", path, value)
+                code, out = run(self.root)
+                self.assertEqual(code, 1, out)
+                self.assertNotIn("Traceback", out)
+                self.assertIn(f"{REL}:/{path[0]}", out)
+
     def test_cross_file_rules_run_on_campaign_files(self) -> None:
         self.fails("set", ["entities", 1, "def"], "no_such_mast", "no_such_mast")
         self.fails("set", ["rules", "start_kit"], [0, 1], "slot 2 has 0 Cores")

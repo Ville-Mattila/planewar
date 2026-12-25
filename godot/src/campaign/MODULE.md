@@ -116,7 +116,7 @@ from the pre-launch seeker while the shooter holds its trigger, so script the tr
 - C8: INCOME_RATE is a lower bound (positive stock increments per window; same-tick spending nets against income).
 - C9: ENEMY_DELIVERS needs `def` and never counts a structure (an Ice Extractor emptying its buffer is not a delivery).
 
-- C10 (R0 A-196 (4)): PRODUCE counts a SPAWN of the tick's own step only. A placed, respawned or kit unit enters between two
+- C10 (R0 A-196 (2)): PRODUCE counts a SPAWN of the tick's own step only. A placed, respawned or kit unit enters between two
   steps, so its SPAWN carries the tick before (sim S5).
 - C11: `deserialize` on a runtime of the same mission, then the same views and events, gives the same states and the same bytes
   as the uninterrupted run. The host saves after `on_tick` and before it places anything.

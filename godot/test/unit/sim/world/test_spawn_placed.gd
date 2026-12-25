@@ -112,6 +112,7 @@ func test_a_docked_dart_is_possessed_and_launched() -> void:
 	var s: int = _slot(id)
 	var n: Vector3 = w.store().up[_slot(core)]
 	assert_int(w.store().flags[s] & EntityStore.F_DOCKED).is_equal(EntityStore.F_DOCKED)
+	assert_int(w.store().flags[s] & EntityStore.F_LANDED).is_equal(EntityStore.F_LANDED)   # a service pad: as `Touchdown` leaves it
 	assert_int(w.store().link[s]).is_equal(core)
 	assert_float(w.store().fwd[s].dot(n)).is_equal_approx(1.0, 0.0001)             # tail-down
 	assert_int(w.view().pad_occupant(core)).is_equal(id)
@@ -140,6 +141,7 @@ func test_a_docked_ship_stays_on_a_shipyard_launch_pad() -> void:
 	assert_int(id).is_not_equal(NONE)
 	assert_int(K.count_kind(K.run(w, 30), SimEvent.Kind.LAUNCHED)).is_equal(0)     # not enrolled in LaunchBay
 	assert_int(w.store().link[_slot(id)]).is_equal(yard)
+	assert_int(w.store().flags[_slot(id)] & EntityStore.F_LANDED).is_equal(0)      # a launch pad: DOCKED only
 
 
 func test_a_pad_that_is_not_free_refuses() -> void:
@@ -153,9 +155,34 @@ func test_a_pad_that_is_not_free_refuses() -> void:
 	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, refinery)).is_equal(NONE)        # no pad
 	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, first)).is_equal(NONE)           # a ship
 	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, 0x7FFFFFF)).is_equal(NONE)       # nothing there
-	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, core, 1)).is_equal(NONE)         # an enemy pad
 	assert_int(_place(w, &"harvester", SITE, Vector3.ZERO, 0.0, core)).is_equal(NONE)               # not a ship
 	assert_int(w.store().live_count()).is_equal(live)
+
+
+func test_a_free_enemy_pad_refuses() -> void:
+	var w: SimWorld = WorldTestKit.world()                                         # slots 0 and 1 on two teams
+	var core: int = _place(w, &"core", EAST_SITE, Vector3.ZERO, 0.0, NONE, 1)
+	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, core, 0)).is_equal(NONE)
+	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, core, 1)).is_not_equal(NONE)     # its owner may
+
+
+func test_a_pad_a_ship_is_queued_for_refuses() -> void:
+	var w: SimWorld = K.solo_world(false)
+	var core: int = _place(w, &"core", EAST_SITE)
+	var waiting: int = _place(w, &"dart", EAST_SITE, Vector3.ZERO, 300.0)
+	var queue: PadQueue = w.economy().docking.queue
+	queue.update(PackedInt32Array([waiting]), PackedInt32Array([core]), 1)
+	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, core)).is_equal(NONE)
+	queue.remove(waiting)
+	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, core)).is_not_equal(NONE)
+
+
+func test_a_pad_still_being_built_refuses() -> void:
+	var w: SimWorld = K.solo_world(false)
+	var pad: int = w.economy().build.stamp(0, K.def(&"pad"), Sphere.cell_of(EAST_SITE, Sphere.GRID_BUILD), 0, false)
+	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, pad)).is_equal(NONE)
+	w.store().flags[_slot(pad)] &= ~EntityStore.F_BUILDING
+	assert_int(_place(w, &"dart", Vector3.ZERO, Vector3.ZERO, 0.0, pad)).is_not_equal(NONE)
 
 
 func test_refused_placements_change_nothing() -> void:

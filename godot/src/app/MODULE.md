@@ -127,7 +127,7 @@ static func map_dir(setup: MatchSetup) -> String;  static func rules_for(setup: 
 static func map_features(setup: MatchSetup) -> Dictionary;  static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false, mission: MissionDef = null) -> SimWorld   # GD-64 mission: its rules and start_kit slots; load_map, add_player, spawn_start_kit at start_slots, Cold Trap cells; null + last_error
 static func make_driver(setup: MatchSetup, content: ContentSet, w: SimWorld) -> AiDriver                      # AiSession.make
 static func register_kit_units(w: SimWorld, d: AiDriver) -> void                                              # drains the kit SPAWN events into d.on_event
-class_name MissionSpawner extends RefCounted   # GD-64 (R0 A-196): places a mission's `entities`; host order and save order in the file header (never place between a drain and a save)
+class_name MissionSpawner extends RefCounted   # GD-64 (R0 A-196): places a mission's `entities`; a mission with `errors` never runs (`last_error`; `build_world` returns null too); host order and save order in the file header (never place between a drain and a save)
 var last_error: String;  func _init(mission: MissionDef, map_features: Dictionary, content: ContentSet, terrain: Terrain) -> void;  static func copy_rules(mission: MissionDef, rules: MatchRules) -> void
 func place_start(w: SimWorld) -> bool;  func place_due(w: SimWorld) -> void;  func after_tick(w: SimWorld, objectives: Array[ObjectiveState]) -> void   # before step 1; right before each step; last in each tick
 func start_tags(d: ScriptedDirector) -> void;  func resume_tags(d: ScriptedDirector) -> void;  func features() -> Dictionary;  func entity_id(i: int) -> int

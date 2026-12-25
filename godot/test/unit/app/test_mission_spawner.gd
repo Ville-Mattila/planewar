@@ -236,6 +236,23 @@ func test_an_untimed_entry_that_does_not_fit_fails_the_load() -> void:
 	assert_str(lost.sp.last_error).contains("no_such_feature")
 
 
+func test_a_mission_with_errors_never_runs() -> void:
+	var good: Host = _host()
+	for patch: Dictionary in [{"rules": {"start_kit": {"core": 1}}}, {"entities": ["x"]}]:
+		var bad: MissionDef = _mission(patch)
+		assert_array(bad.errors).is_not_empty()
+		assert_object(MatchWorldBuilder.build_world(good.setup, good.content, false, bad)).is_null()
+		assert_str(MatchWorldBuilder.last_error).is_equal(bad.errors[0])
+		var sp: MissionSpawner = MissionSpawner.new(bad, MatchWorldBuilder.map_features(good.setup), good.content, good.w.terrain())
+		assert_str(sp.last_error).is_equal(bad.errors[0])
+		var live: int = good.w.store().live_count()
+		assert_bool(sp.place_start(good.w)).is_false()
+		sp.after_tick(good.w, [])
+		sp.place_due(good.w)
+		assert_int(good.w.store().live_count()).is_equal(live)
+		assert_bool(sp.restore(sp.save_state())).is_false()
+
+
 func test_restore_refuses_a_state_that_is_not_this_mission_s() -> void:
 	var h: Host = _host()
 	var good: Dictionary = h.sp.save_state()

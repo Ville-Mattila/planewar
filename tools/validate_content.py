@@ -97,10 +97,20 @@ def schema_for(store: SchemaStore, stem: str, pointer: str = "") -> tuple[dict, 
     return store.resolve(pointer, name)
 
 
-def validate(val: Validator, rep: Report, rel: str, data: Any, stem: str, pointer: str = "") -> None:
+def validate(val: Validator, rep: Report, rel: str, data: Any, stem: str, pointer: str = "") -> bool:
+    """Reports every schema error; True when there was none."""
+    before = len(rep.errors)
     sch, doc = schema_for(val.store, stem, pointer)
     for path, msg in val.validate(data, sch, doc):
         rep.add(f"{rel}:{path or '/'}", msg)
+    return len(rep.errors) == before
+
+
+def check_mission(val: Validator, rep: Report, root: Path, rel: str, data: Any) -> None:
+    """A mission against its schema, then the cross-file rules, which read only a mission of the right shape."""
+    if validate(val, rep, rel, data, "mission"):
+        check_mission_scripts(rep, root, rel, data)
+        mission_entities.check(rep, root, rel, data)
 
 
 def collection(data: Any, stem: str) -> list[dict]:
@@ -666,11 +676,10 @@ def run_examples(val: Validator, rep: Report, root: Path, stems: set[str]) -> No
         if envelope is not None:
             for key, body in sorted(data.items()):
                 validate(val, rep, f"{rel}:/{key}", {**envelope, "id": key, **body}, stem, spec.get("pointer", ""))
+        elif stem == "mission":
+            check_mission(val, rep, root, rel, data)
         else:
             validate(val, rep, rel, data, stem, spec.get("pointer", ""))
-        if stem == "mission":
-            check_mission_scripts(rep, root, rel, data)
-            mission_entities.check(rep, root, rel, data)
         if stem == "map_recipe" and not spec.get("pointer"):
             check_recipe_ids(rep, rel, data)
         if stem == "ships" and isinstance(data, dict):
@@ -868,9 +877,7 @@ def check_campaign(val: Validator, rep: Report, root: Path, stems: set[str]) -> 
         rel = path.relative_to(root).as_posix()
         data = load_json(path, rep, rel)
         if data is not None and "mission" in stems:
-            validate(val, rep, rel, data, "mission")
-            check_mission_scripts(rep, root, rel, data)
-            mission_entities.check(rep, root, rel, data)
+            check_mission(val, rep, root, rel, data)
 
 
 def run(root: Path) -> Report:
