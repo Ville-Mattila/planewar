@@ -92,10 +92,16 @@ same ids, kinds, listed params and `optional` flags (GD-30 adds gate positions, 
 No objective kind covers the M1 alert jump or the M2 flip lock-break: the prompts wait for `client:alert_jump` and
 `event:lock_broken`, which do not decide the mission.
 
-Notes for GD-30. `o_rings` must list exactly 3 gates, and `assist` must match the row. Objectives are evaluated concurrently:
+Notes for mission files. `o_rings` must list exactly 3 gates, and `assist` must match the row. Objectives are evaluated concurrently:
 `o_intercept` (DESTROY 2 Darts) would complete on the first two `o_drones` kills, so give it an `owner` filter. `o_release`
 counts 2 (06 s12: release, then the emergency release; 02 s16.2 names one). `LOCK_BROKEN` (the M2 flip prompt) comes only
-from the pre-launch seeker while the shooter holds its trigger, so script the training shooter to do that.
+from the pre-launch seeker while the shooter holds its trigger, so script the training shooter to do that (not possible yet, see Open items).
+
+Shipped tutorial files (GD-30). The host contract they rely on: the entry tagged `trainer` is the player's ship, possessed
+before the first step and after each respawn (between `place_due` and `step`); `bots[].script` is set before `add_bot` and
+`register_kit_units`. Repeated `order` steps in a script (`build_orders.json`, mode `replace`) are how a Dart placed again
+after a death, or back from rearming, gets its order. M2's armed Darts attack after `o_beacons`; M3's Flak Battery is an
+entity `after: o_escort`.
 
 ## Invariants
 
@@ -142,14 +148,22 @@ Not on a hot path: one call per tick on the host; O(live entities) for the snaps
 `godot/test/unit/campaign/test_mission_entities.gd`, `godot/test/unit/campaign/test_mission_places.gd`, `godot/test/unit/campaign/test_mission_state_io.gd` (GD-64; C10, C11)
 `tools/tests/test_mission_schema.py` (the mission schema under tools/schemas, checked by validate_content on the campaign content dir)
 (helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
+`godot/test/unit/campaign/test_shipped_missions.gd` (every shipped file loads; bot scripts exist)
+`godot/test/sim/campaign/test_missions.gd` (M1-M3 on the real sim with a scripted player, the fail conditions, flat ground
+under placed structures; helpers `mission_run.gd` host loop, `mission_pilot.gd` input-only pilot)
 
 ## How to add X (recipes for the cheapest tier)
 
 New objective kind: add the name to `MissionDef.OBJECTIVE_KINDS` (append), its required params to `REQUIRED`, a `match` arm in
-`ObjectiveEvents.step` or `ObjectiveStates.step`, a scripted-view test, and a line in 02 s16.3.
+`ObjectiveEvents.step` or `ObjectiveStates.step`, a scripted-view test, a line in 02 s16.3, and the schema step: the name in
+`$defs.objective_kind` and one `oneOf` branch of `$defs.objective` in `tools/schemas/mission.schema.json` (same required
+params and either-or keys; `tools/tests/test_mission_schema.py` compares the two).
 
 ## Open items
 
-- GD-30 / GD-31 mission files; `ContentDB.missions` / `mission(id)` loader (content, N8) is not wired yet: `MissionDef.from_json` is the entry.
+- Not scriptable (GD-30; needs new script steps or event kinds, Architect): M1 fuel set to 22 % and the forced dive; M2 a
+  harmless locking rocket for the flip prompt; M2 optional "no gun kill over 15 hits" (no objective counts hits) and
+  "Harvester undamaged" (`HARVESTER_ATTACKED` is never emitted). M2 therefore ships no optional objective.
+- GD-31 mission files; `ContentDB.missions` / `mission(id)` loader (content, N8) is not wired yet: `MissionDef.from_json` is the entry.
 - UX-36 (`OnboardingBridge`) consumes `objective_states()`; `app` calls `on_camera_tier`; AI-34 `ScriptedDirector` runs the `bots[].script` ids.
 - FEAT-37: SL-2 wingmen scoring `pilot` objectives (the credit rule here is the hook).

@@ -144,6 +144,93 @@
         {"do": "ping", "ping": "ATTACK_HERE", "to": "enemy_start"},
         {"do": "wave", "defs": {"dart": 3}, "target": "enemy_start", "when": "t>=870"}
       ]
+    },
+    {
+      "id": "m02_marrow_drones",
+      "status": "core",
+      "tags": [],
+      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M2: the four claim drones orbit their area on HOLD, so the first wave never shoots (06 s12 static, then slow).",
+      "doctrine": null,
+      "mode": "replace",
+      "reactive": false,
+      "steps": [
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 4, "to": "tag:drone_area", "when": "have:dart>=4"}
+      ]
+    },
+    {
+      "id": "m02_marrow_strike",
+      "status": "core",
+      "tags": [],
+      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M2: the two armed Darts attack the Co-op Harvester once the mission has placed them, one Dart per step and again after each rearm (a level AI bomb run often misses a driving Harvester, so the steps repeat until one hits).",
+      "doctrine": null,
+      "mode": "replace",
+      "reactive": false,
+      "steps": [
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"},
+        {"do": "order", "kind": "attack", "unit": "dart", "n": 1, "to": "tag:harvester_home", "when": "have:dart>=1"}
+      ]
+    },
+    {
+      "id": "m03_marrow_raid",
+      "status": "core",
+      "tags": [],
+      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M3: the three deck raiders orbit low over the base on HOLD, where the Autocannon Turret reaches them; the step repeats so that a Dart placed again after a death joins the deck.",
+      "doctrine": null,
+      "mode": "replace",
+      "reactive": false,
+      "steps": [
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"},
+        {"do": "order", "kind": "hold", "unit": "dart", "n": 3, "to": "tag:raid_deck", "when": "have:dart>=1"}
+      ]
+    },
+    {
+      "id": "m03_marrow_bomber",
+      "status": "core",
+      "tags": [],
+      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M3: the Bomber runs at the Harvester convoy (the attack run flies its high band over the Autocannon), again after each rearm. Both Bomber slots use it.",
+      "doctrine": null,
+      "mode": "replace",
+      "reactive": false,
+      "steps": [
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"},
+        {"do": "order", "kind": "attack", "unit": "bomber", "n": 1, "to": "tag:convoy", "when": "have:bomber>=1"}
+      ]
     }
   ]
 }
