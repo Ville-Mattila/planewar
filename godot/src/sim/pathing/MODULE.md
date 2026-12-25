@@ -129,7 +129,8 @@ func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPee
   `test_requests_answered_at_once_leave_the_running_search_alone`, `test_a_flood_of_requests_never_delays_the_running_search`,
   `test_a_start_without_a_region_*`.
 - P13 (AI-60): the cache is read at `request` and again when the ticket reaches the head, so units that ask together for one
-  goal from one cluster search once (`test_the_cache_is_read_again_when_a_search_starts`).
+  goal from one cluster search once (`test_the_cache_is_read_again_when_a_search_starts`). Not for a route longer than the
+  cache's 128 cells (`PathCache.STRIDE`): it is never cached.
 - P5: tickets are served FIFO: `done_tick` is non-decreasing in request order (cache answers excepted: they are DONE
   at `request`); a released ticket never delays later ones.
 - P6: identical calls (weights, terrain, requests, advance count) give identical cells and identical units per tick;
@@ -164,7 +165,8 @@ at 120 expansions, dev box quiet: amortised 0.27-0.34 ms, p95 1.56-1.70 ms, max 
 
 Time to an answer (AI-60, 120 units per tick, cache cleared, all pairs of start slots + 60 random pairs, both masks; ticks): longest single search
 rimewater 439, anvil 312, cradle 146. Queue of 88 tickets asked in one tick (8 players x 8 Harvesters to their nearest Ore Fields + 3 Crawlers to the
-farthest start), last answer: rimewater 10,250, anvil 9,056, cradle 574. Weighted ground floods most of the region corridor (~50,000 expansions for 515 cells).
+farthest start), last answer: rimewater 10,025, anvil 8,696, cradle 571 (10,250 / 9,056 / 574 before the cache was read again: the 24 long routes are
+never cached and decide it). All 88 to the farthest start: 35,340 / 26,538 / 1,877, unchanged. A goal that cannot be reached: a few ticks to ~20. Weighted ground floods most of the region corridor (~50,000 expansions for 515 cells).
 
 ## Test entry points
 
