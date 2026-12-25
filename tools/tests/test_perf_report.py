@@ -149,6 +149,8 @@ class RunsAndSkipsTest(unittest.TestCase):
                 os.environ[pr.PINNED_ENV] = old
         self.assertEqual(code, 0)
         self.assertIn("0 keys gated", out)
+        self.assertIn("SUMMARY check: 0 key(s) gated, nothing judged", out)
+        self.assertNotIn("no regression", out)
 
     def test_env_pinned_list_is_used_when_no_flag(self) -> None:
         old = os.environ.get(pr.PINNED_ENV)
@@ -210,6 +212,14 @@ class AbWiringTest(unittest.TestCase):
         code, out = _run(["ab", str(b), str(h)])
         self.assertEqual(code, 1)
         self.assertIn("SUMMARY ab: 1 key(s) compared", out)
+
+    def test_no_common_keys_says_nothing_judged(self) -> None:
+        b = _write([_row("ubuntu-hosted", "base", 0, 10.0)])
+        h = _write([_row("ubuntu-hosted", "head", 0, 12.6, row="other")])
+        code, out = _run(["ab", str(b), str(h)])
+        self.assertEqual(code, 0)
+        self.assertIn("SUMMARY ab: 0 key(s) compared, nothing judged", out)
+        self.assertNotIn("no regression", out)
 
 
 if __name__ == "__main__":

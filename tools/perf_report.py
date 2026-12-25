@@ -173,7 +173,8 @@ def check(rows: list[Row], head_sha: str | None, pinned: set[str], threshold: fl
                          f"(7-day median {median:.3f} +{threshold:.0%})")
         else:
             lines.append(f"PASS {name}: {METRIC} {head.value:.3f} vs 7-day median {median:.3f}")
-    lines.append(f"SUMMARY check: {gated} key(s) gated, {'FAIL' if failed else 'no regression'}")
+    verdict = "FAIL" if failed else "no regression" if gated else "nothing judged"
+    lines.append(f"SUMMARY check: {gated} key(s) gated, {verdict}")
     return (1 if failed else 0), lines
 
 
@@ -200,7 +201,8 @@ def ab(base: list[Row], head: list[Row], threshold: float) -> tuple[int, list[st
             lines.append(f"PASS {name}: head {METRIC} {h:.3f} vs base {b:.3f}")
     if not common:
         lines.append("NOTICE no common keys between base and head: 0 keys gated")
-    lines.append(f"SUMMARY ab: {len(common)} key(s) compared, {'FAIL' if failed else 'no regression'}")
+    verdict = "FAIL" if failed else "no regression" if common else "nothing judged"
+    lines.append(f"SUMMARY ab: {len(common)} key(s) compared, {verdict}")
     return (1 if failed else 0), lines
 
 

@@ -233,12 +233,12 @@ const SAMPLE_PERIOD_S: float = 1.0
 var console_on_web: bool = true
 var on_web: bool = OS.has_feature("web")
 var web_sink: Callable = Callable()
+var clock_usec: Callable = Callable()
 var last_line: String = ""
 static func web_print_due(on_web_build: bool, shown: bool, opt_in: bool) -> bool
 static func is_toggle_event(event: InputEvent) -> bool
 func toggle() -> void
 func sample_now() -> String
-
 class_name PerfOverlayWindow extends RefCounted
 var period_s: float = 1.0
 var windows_done: int = 0
@@ -246,11 +246,11 @@ var last_avg_ms: float = -1.0
 var last_worst_ms: float = -1.0
 func _init(p_period_s: float = 1.0) -> void
 func reset() -> void
-func step(now_usec: int, delta_s: float) -> bool
-
+func step(now_usec: int) -> bool
 class_name PerfOverlayMetrics extends RefCounted
 const LINE_PREFIX: String = "PERF_OVERLAY "
 static func read(window: PerfOverlayWindow) -> Dictionary
+static func static_mb(raw_bytes: float) -> float
 static func ms_text(v: float) -> String
 static func mb_text(v: float) -> String
 static func format_line(m: Dictionary) -> String
@@ -269,7 +269,7 @@ static func console_line(m: Dictionary) -> String
 - V8: `VfxRouter.route` is a pure table over `SimEvent.Kind`; kinds without an effect route to the empty id. HIT adds smoke when hp01 is below `smoke_hp01` (0.75 / 0.5 / 0.25).
 - V9: Pools never allocate Nodes per frame; `VfxPool` recycles oldest-first when full.
 - V10: Decals lie in the surface tangent plane (spec 7.10 says camera-facing; a flat scorch reads better on slopes).
-- V11 (TA-32): the perf overlay measures and samples only while visible (1 s windows; `frame` = wall interval between frames, avg and worst; `--` before the first window; static memory `n/a` when 0). Never reads the sim. Web lines only while shown (`web_print_due`), via `print` (D9).
+- V11 (TA-32): the perf overlay measures and samples only while visible, also in a paused tree (1 s wall-time windows; `frame` = wall interval between frames, avg and worst; each show resets it: `--` until the first window; static memory `n/a` when 0). Never reads the sim. Web lines only while shown (`web_print_due`), via `print` (D9).
 
 ## Data owned
 
