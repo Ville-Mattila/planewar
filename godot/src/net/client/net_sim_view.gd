@@ -19,6 +19,8 @@ const BYTE_MAX: float = 255.0               ## u8 fractions (hp, flip_cooldown01
 const FUEL_DS: float = 0.1                  ## pilot block fuel unit (04 s3.3)
 const NONE: int = 255
 const TEAMS: int = 8
+const SHOT_STRIDE: int = 4                  ## read_shots info row: shooter roster index, seed, spawn tick, team (NET-67)
+const SHOT_TEAM: int = 3
 
 var team_id: int = 0                        ## the client's team (WELCOME)
 var slot_id: int = -1                       ## the client's player slot (WELCOME)
@@ -30,6 +32,7 @@ var pose: NetPose
 var tow: NetTow                             ## NET-63: wreck <-> towing ship pairs from TETHERED / UNTETHERED
 var detail: TeamDetailState               ## TEAM_DETAIL rows and DOCKED pairs (NET-39)
 var players: NetPlayers = NetPlayers.new()
+var shots: NetShots = NetShots.new()      ## PROJECTILE_BATCH shots (NET-67): no EntityId, never in projectiles_near
 var roster: Roster
 var decoder: SnapshotDecoder
 var defs: NetDefs = NetDefs.new()
@@ -81,6 +84,7 @@ func reset_state() -> void:
 	var capacity: PackedInt32Array = detail.field_capacity
 	detail = TeamDetailState.new(roster)
 	detail.field_capacity = capacity
+	shots = NetShots.new()
 	stale = false
 
 
@@ -90,6 +94,11 @@ func sample(at_render_tick: float) -> void:
 	tow.apply(at_render_tick)
 	pose.sample(at_render_tick)
 	stale = pose.stale
+	shots.step(self)
+
+
+func read_shots(out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int: return shots.read(self, out_pos, out_vel, out_info)
+func read_bursts(out_pos: PackedVector3Array) -> int: return shots.read_bursts(out_pos)
 
 
 ## TETHERED (`tethered`, wreck index, ship index) / UNTETHERED, WRECK_SALVAGED or a wreck's DEATH (not tethered) stamped
@@ -138,8 +147,7 @@ func set_team_state(w: TeamStateWire) -> void:
 
 
 ## TEAM_STATE.flags (TeamStateView bits 1, 2, 4 CORE_SHIELD_UP, 8) of the own team; 0 otherwise / before the first.
-func team_flags(t: int) -> int:
-	return team_wire.flags if t == team_id and team_wire.tick > 0 else 0
+func team_flags(t: int) -> int: return team_wire.flags if t == team_id and team_wire.tick > 0 else 0
 
 
 ## The 04 s3.7 `unknown` bit (R0 B.23 A-117): a carried accessor of `id` is not received, or `id` is not live.
@@ -154,7 +162,7 @@ func field_unknown(id: int, accessor: StringName) -> bool:
 	return i < 0 or NetUnknown.field(self, i, accessor)
 
 
-## Roster index of a live replicated unit / structure / wreck EntityId, else -1 (projectile ids: entry_of).
+## Roster index of a live replicated unit / structure / wreck EntityId, else -1 (projectiles: entry_of).
 func index_of(id: int) -> int:
 	if id <= 0 or EntityId.is_projectile(id):
 		return -1
@@ -165,7 +173,7 @@ func index_of(id: int) -> int:
 
 
 ## Roster index of any live replicated EntityId incl. projectile entities (A-112), else -1: alive / pos / vel / basis / def_id /
-## owner / team / radius / def_kind / read_poses / cell and proximity lists; other accessors answer a projectile id's default.
+## owner / team / radius / def_kind / read_poses / cell and proximity lists; others answer the default.
 func entry_of(id: int) -> int:
 	if id <= 0 or not EntityId.is_projectile(id):
 		return index_of(id)
@@ -176,8 +184,7 @@ func entry_of(id: int) -> int:
 
 
 ## True when roster index `i` has an entry and a replicated state (the live set every list accessor walks).
-func live(i: int) -> bool:
-	return roster.has(i) and pose.present(i)
+func live(i: int) -> bool: return roster.has(i) and pose.present(i)
 
 
 ## EntityId of roster index `i`.
@@ -186,8 +193,7 @@ func id_at(i: int) -> int:
 
 
 ## The own possessed unit's roster index while a pilot block has arrived, else -1.
-func own_index() -> int:
-	return _own()
+func own_index() -> int: return _own()
 
 
 func _own() -> int:
@@ -335,8 +341,7 @@ func visible_enemy_ships(t: int, out: PackedInt32Array) -> int: return NetRoster
 
 func ids_in_cell(cell: int) -> PackedInt32Array: return NetRosterQueries.in_cell(self, cell)
 
-func ids_near(p: Vector3, r: float, mask: int) -> PackedInt32Array:
-	return NetRosterQueries.near(self, p, r, mask)
+func ids_near(p: Vector3, r: float, mask: int) -> PackedInt32Array: return NetRosterQueries.near(self, p, r, mask)
 
 
 ## Replicated projectile entities within `r` whose team bit is in `team_mask` (A-112; client-spawned slugs have no id).
@@ -351,7 +356,6 @@ func tech_available(t: int, d: int) -> bool:
 	return NetRosterQueries.tech_available(self, t, d)
 
 
-## TEAM_DETAIL reads delegate to NetTeamReads (own team only).
 func order_head(id: int) -> OrderSpec: return NetTeamReads.order_head(self, id)
 func pending_order(id: int) -> OrderSpec: return NetTeamReads.pending_order(self, id)
 func order_issuer(id: int) -> int: return NetTeamReads.order_issuer(self, id)
@@ -375,7 +379,7 @@ func player_state(slot: int) -> PlayerStateView:
 	return NetTeamReads.player_state(self, slot, _player_views[slot])
 
 
-## TEAM_STATE reads delegate to NetOwnReads (own team only; other teams ZERO / unknown).
+## TEAM_STATE and TEAM_DETAIL reads delegate to NetOwnReads / NetTeamReads (own team only; other teams ZERO / unknown).
 func stockpile(t: int) -> Vector3: return NetOwnReads.stockpile(self, t)
 
 func stockpile_cap(t: int) -> Vector2i: return NetOwnReads.stockpile_cap(self, t)
@@ -386,8 +390,7 @@ func unit_count(player: int) -> int: return NetOwnReads.unit_count(self, player)
 
 
 ## True when a TEAM_STATE for team `t` (the own team) has arrived.
-func team_flags_known(t: int) -> bool:
-	return t == team_id and team_wire.tick > 0
+func team_flags_known(t: int) -> bool: return t == team_id and team_wire.tick > 0
 
 
 ## R0 B.11 A-56 over the sampled mirror (projectiles A-112): NetRosterQueries.read_poses, the EntityViewPool.sync hot path.

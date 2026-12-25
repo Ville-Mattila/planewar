@@ -10,6 +10,8 @@ class_name ShotTracker extends RefCounted
 
 const KEY_KEEP_TICKS: int = 8
 const MAX_LIVE: int = 1024
+const HIT_KEEP_TICKS: int = 150            ## a HIT names shots spawned at most this long before it (the longest life, flak)
+const HIT_MEMORY: int = 64                 ## HITs remembered for a batch that arrives after its HIT (channel 3 vs 2)
 
 var shooter: PackedInt32Array = PackedInt32Array()
 var weapon_slot: PackedInt32Array = PackedInt32Array()
@@ -18,12 +20,17 @@ var yaw_q: PackedInt32Array = PackedInt32Array()
 var pitch_q: PackedInt32Array = PackedInt32Array()
 var spawn_tick: PackedInt32Array = PackedInt32Array()
 var burst_tick: PackedInt32Array = PackedInt32Array()      # -1 for slugs and rail slugs
+var end_tick: PackedInt32Array = PackedInt32Array()        # render tick the shot is gone (range or HIT), -1 unset
+var flying: PackedByteArray = PackedByteArray()            # 1 once `launch` placed it
+var origin: PackedVector3Array = PackedVector3Array()      # world position at spawn_tick
+var velocity: PackedVector3Array = PackedVector3Array()    # world m/s, straight
 var duplicates: int = 0
 var rejected: int = 0
 var late: int = 0                                           # batches dropped as older than the key memory
 var _seen: Dictionary[int, int] = {}                        # key -> tick
 var _newest: int = -1                                       # newest accepted batch tick
 var _scratch: ShotBuffer = ShotBuffer.new()
+var _hits: PackedInt32Array = PackedInt32Array()           # (attacker ref, seed, tick) rows, oldest first
 
 
 func count() -> int:
@@ -64,6 +71,43 @@ func _register(i: int) -> void:
 	var _a4: bool = pitch_q.append(_scratch.pitch_q[i])
 	var _a5: bool = spawn_tick.append(_scratch.tick)
 	var _a6: bool = burst_tick.append(-1 if _scratch.fuse[i] < 0 else _scratch.tick + _scratch.fuse[i])
+	var _a7: bool = end_tick.append(_remembered_hit(_scratch.shooter[i], _scratch.seed_byte[i], _scratch.tick))
+	var _a8: bool = flying.append(0)
+	var _a9: bool = origin.append(Vector3.ZERO)
+	var _b0: bool = velocity.append(Vector3.ZERO)
+
+
+## The tick of a remembered HIT that names a shot of (attacker, seed) spawned at `spawn`, else -1.
+func _remembered_hit(attacker_ref: int, seed_value: int, spawn: int) -> int:
+	for r: int in range(0, _hits.size(), 3):
+		if _hits[r] == attacker_ref and _hits[r + 1] == seed_value and _names(_hits[r + 2], spawn):
+			return _hits[r + 2]
+	return -1
+
+
+static func _names(hit: int, spawn: int) -> bool:
+	return hit >= spawn and hit - spawn <= HIT_KEEP_TICKS
+
+
+## Places live shot `i`: its world position at spawn_tick and its constant velocity.
+func launch(i: int, at: Vector3, v: Vector3) -> void:
+	origin[i] = at
+	velocity[i] = v
+	flying[i] = 1
+
+
+## Shot `i` is gone from render tick `at_tick` on; the earliest end wins.
+func end_at(i: int, at_tick: int) -> void:
+	end_tick[i] = at_tick if end_tick[i] < 0 else mini(end_tick[i], at_tick)
+
+
+## Removes every shot whose end the render tick has reached.
+func retire(render_tick: float) -> void:
+	var i: int = shooter.size() - 1
+	while i >= 0:
+		if end_tick[i] >= 0 and render_tick >= float(end_tick[i]):
+			_remove_at(i)
+		i -= 1
 
 
 ## Appends the indices of flak shells whose burst tick is `now_tick` or earlier to `out`, and removes them.
@@ -76,12 +120,25 @@ func take_due_bursts(now_tick: int, out: PackedInt32Array) -> void:
 		i -= 1
 
 
-## Retires the live shot named by a HIT (attacker roster index + seed). True when one was found.
-func remove_hit(attacker_ref: int, seed_value: int) -> bool:
-	for i: int in shooter.size():
-		if shooter[i] == attacker_ref and seed_byte[i] == seed_value:
-			_remove_at(i)
+## Retires the live shot named by a HIT (attacker roster index + seed). True when one was found. Without `at_tick` it
+## goes now. With the HIT's tick (the render time is behind it) the newest matching shot ends there (`retire`), and the
+## HIT is remembered for a copy of the batch that arrives after it.
+func remove_hit(attacker_ref: int, seed_value: int, at_tick: int = -1) -> bool:
+	if at_tick >= 0:
+		if _hits.size() >= HIT_MEMORY * 3:
+			_hits = _hits.slice(3)
+		var _a: bool = _hits.append(attacker_ref)
+		var _b: bool = _hits.append(seed_value)
+		var _c: bool = _hits.append(at_tick)
+	var i: int = shooter.size() - 1
+	while i >= 0:
+		if shooter[i] == attacker_ref and seed_byte[i] == seed_value and (at_tick < 0 or _names(at_tick, spawn_tick[i])):
+			if at_tick < 0:
+				_remove_at(i)
+			else:
+				end_at(i, at_tick)
 			return true
+		i -= 1
 	return false
 
 
@@ -102,6 +159,10 @@ func _remove_at(i: int) -> void:
 	pitch_q.remove_at(i)
 	spawn_tick.remove_at(i)
 	burst_tick.remove_at(i)
+	end_tick.remove_at(i)
+	flying.remove_at(i)
+	origin.remove_at(i)
+	velocity.remove_at(i)
 
 
 func _prune_keys() -> void:

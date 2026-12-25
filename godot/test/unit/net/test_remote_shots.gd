@@ -1,0 +1,214 @@
+extends GdUnitTestSuite
+## NET-67: PROJECTILE_BATCH shots behind NetSimView: launch from the shooter's replicated pose, straight flight, end at
+## range, HIT or fuse; the HIT-before-batch memory; ProjectilePools draws them once (own shots too); hostile input.
+
+const HZ: float = 30.0
+
+var _w: SimWorld
+var _rig: NetViewRig
+var _cs: ClientSession
+var _ship: int = 0
+
+
+func before_test() -> void:
+	_w = WorldTestKit.world()
+	var _c: int = WorldTestKit.spawn(_w, &"core", 0, 0, WorldTestKit.at(0.0, 0.0))
+	_ship = WorldTestKit.spawn(_w, &"dart", 0, 0, WorldTestKit.at(400.0, 0.0), Vector3(0.0, 60.0, 0.0))
+	for _i: int in 3:
+		_w.step()
+	_rig = NetViewRig.new(_w, WorldTestKit.content())
+	_cs = _rig.add_client(0, 0)
+	for _t: int in 40:                                                    # the world steps through the join: clocks agree
+		_tick()
+	assert_int(_cs.state).is_equal(ClientSession.State.PLAYING)
+
+
+func _tick() -> void:
+	_w.step()
+	_rig.send_tick(_w.tick())
+	_rig.pump()
+
+
+func _ref() -> int:
+	return EntityId.slot(_ship)
+
+
+static func _weapon(id: StringName) -> int:
+	var c: ContentSet = WorldTestKit.content()
+	for k: int in c.weapons.size():
+		if c.weapons[k].id == id:
+			return k
+	return -1
+
+
+func _batch(tick: int, weapon: StringName, seed_value: int, fuse: int = -1) -> PackedByteArray:
+	var s: ShotBuffer = ShotBuffer.new()
+	s.clear(tick)
+	s.add_q(_ship, _weapon(weapon), seed_value, 0, 0, fuse)
+	return ProjectileBatch.encode(tick, s, PackedInt32Array([_ref()]), 0, 1)
+
+
+## Snapshots run until the render tick passes `tick`.
+func _render_past(tick: int) -> void:
+	_tick()                                                               # the view samples at least once
+	for _i: int in 90:
+		if _cs.render_tick() > float(tick):
+			return
+		_tick()
+
+
+func _read() -> Array:
+	var p: PackedVector3Array = PackedVector3Array()
+	var v: PackedVector3Array = PackedVector3Array()
+	var info: PackedInt32Array = PackedInt32Array()
+	var n: int = _cs.view().read_shots(p, v, info)
+	return [n, p, v, info]
+
+
+func test_a_shot_is_launched_from_the_shooters_muzzle_and_flies_straight() -> void:
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 7))
+	assert_int(_read()[0]).is_equal(0)                                   # the render tick has not reached the spawn
+	_render_past(at)
+	var got: Array = _read()
+	assert_int(got[0]).is_equal(1)
+	var p: PackedVector3Array = got[1]
+	var v: PackedVector3Array = got[2]
+	var info: PackedInt32Array = got[3]
+	assert_array(Array(info)).is_equal([_ref(), 7, at, 0])
+	var view: NetSimView = _cs.view()
+	var speed: float = view.defs.shot_speed[_weapon(&"gun_dart")]
+	assert_float(speed).is_equal(700.0)
+	var fwd: Vector3 = -view.basis(_ship).z
+	assert_float((v[0] - view.vel(_ship) - fwd * speed).length()).is_less(2.0)
+	var age: float = (view.render_tick - float(at)) / HZ
+	var expected: Vector3 = view.pos(_ship) + (v[0] - view.vel(_ship)) * age + fwd * view.radius(_ship)
+	assert_float(p[0].distance_to(expected)).is_less(2.0)
+	_tick()
+	var later: PackedVector3Array = _read()[1]
+	assert_float(later[0].distance_to(p[0])).is_equal_approx(v[0].length() / HZ, 1.0)
+	assert_bool(view.projectiles_near(p[0], 1.0e5, 0xFF).is_empty()).is_true()      # no EntityId (R0 A-112)
+	view.sample(float(at) - 0.5)                                        # a clock correction steps back: stays out
+	assert_int(_read()[0]).is_equal(1)
+
+
+func test_a_shot_ends_at_its_projectiles_lifetime() -> void:
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 1))
+	var life: int = _cs.view().defs.shot_life[_weapon(&"gun_dart")]
+	assert_int(life).is_equal(35)                                         # slug_light 1.15 s at 30 Hz
+	_render_past(at + life - 3)
+	assert_int(_read()[0]).is_equal(1)
+	_render_past(at + life)
+	assert_int(_read()[0]).is_equal(0)
+	assert_int(_cs.view().shots.tracker.count()).is_equal(0)
+
+
+func test_a_hit_ends_the_shot_it_names_when_the_render_tick_reaches_it() -> void:
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 3))
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 4))
+	var t: ShotTracker = _cs.view().shots.tracker
+	assert_bool(t.remove_hit(_ref(), 3, at + 4)).is_true()
+	assert_bool(t.remove_hit(_ref(), 9, at + 4)).is_false()
+	_render_past(at + 1)
+	assert_int(_read()[0]).is_equal(2)                                    # the HIT is still ahead of the render time
+	_render_past(at + 4)
+	var got: Array = _read()
+	assert_int(got[0]).is_equal(1)
+	assert_int((got[3] as PackedInt32Array)[1]).is_equal(4)
+
+
+func test_a_hit_that_overtakes_its_batch_still_ends_the_shot_and_only_that_one() -> void:
+	var at: int = _w.tick()
+	var t: ShotTracker = _cs.view().shots.tracker
+	assert_bool(t.remove_hit(_ref(), 3, at + 3)).is_false()              # channel 3 before channel 2
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 3))
+	_render_past(at + 3)
+	assert_int(_read()[0]).is_equal(0)
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at + 6, &"gun_dart", 3))    # a later shot with the seed byte reused
+	_render_past(at + 7)
+	assert_int(_read()[0]).is_equal(1)
+
+
+func test_a_flak_shell_bursts_once_at_its_fuse() -> void:
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 1, 8))
+	var bursts: PackedVector3Array = PackedVector3Array()
+	_render_past(at + 1)
+	assert_int(_cs.view().read_bursts(bursts)).is_equal(0)
+	_render_past(at + 8)
+	assert_int(_cs.view().read_bursts(bursts)).is_equal(1)
+	var t: ShotTracker = _cs.view().shots.tracker
+	assert_int(t.count()).is_equal(0)
+	assert_int(_cs.view().read_bursts(bursts)).is_equal(0)
+
+
+func test_a_hit_before_the_fuse_bursts_the_shell_there() -> void:
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 2, 30))
+	var _h: bool = _cs.view().shots.tracker.remove_hit(_ref(), 2, at + 5)
+	_render_past(at + 5)
+	var bursts: PackedVector3Array = PackedVector3Array()
+	assert_int(_cs.view().read_bursts(bursts)).is_equal(1)
+	assert_int(_read()[0]).is_equal(0)
+
+
+func test_projectile_pools_draw_each_batch_shot_once_and_burst_once() -> void:
+	var pools: ProjectilePools = auto_free(ProjectilePools.new())
+	add_child(pools)
+	pools.setup(32)
+	var fx: VfxPool = auto_free(VfxPool.new())
+	add_child(fx)
+	fx.setup(32)
+	pools.weapon_driver = WeaponVfxDriver.new(WeaponVfx.new(fx))
+	pools.weapon_driver.setup(WorldTestKit.content().projectiles)
+	pools.weapon_driver.local_owner = 0                                   # the shooter is the local pilot's own ship
+	var at: int = _w.tick()
+	for _copy: int in 2:                                                  # the server's two sends
+		_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 5))
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 6, 6))
+	_render_past(at + 1)
+	pools.sync(_cs.view(), PackedInt32Array())
+	assert_int(pools.remote_shots).is_equal(2)
+	assert_int(pools.instance_total()).is_equal(2)
+	assert_int(pools.weapon_driver.spawned).is_equal(0)                   # no second muzzle flash for the own shot
+	_render_past(at + 6)
+	pools.sync(_cs.view(), PackedInt32Array())
+	pools.sync(_cs.view(), PackedInt32Array())
+	assert_int(pools.instance_total()).is_equal(1)
+	assert_int(pools.bursts).is_equal(1)
+
+
+func test_an_unknown_weapon_slot_or_shooter_is_never_drawn_and_never_throws() -> void:
+	var at: int = _w.tick()
+	var s: ShotBuffer = ShotBuffer.new()
+	s.clear(at)
+	s.add_q(_ship, 127, 1, 0, 0, 3)
+	s.add_q(_ship, 0, 2, 127, -127)
+	_cs.receive(Protocol.CH_SNAPSHOT, ProjectileBatch.encode(at, s, PackedInt32Array([_ref(), 0xFFFE]), 0, 2))
+	_render_past(at + 3)
+	assert_int(_read()[0]).is_equal(0)
+	_render_past(at + _cs.view().defs.shot_max_life)
+	assert_int(_cs.view().shots.tracker.count()).is_equal(0)
+
+
+func test_random_batches_never_throw() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 67
+	var good: PackedByteArray = _batch(_w.tick(), &"gun_dart", 1, 4)
+	for i: int in 2000:
+		var b: PackedByteArray = good.duplicate()
+		for _k: int in 1 + rng.randi_range(0, 3):
+			b[rng.randi_range(1, b.size() - 1)] = rng.randi_range(0, 255)
+		_cs.receive(Protocol.CH_SNAPSHOT, b)
+		if i % 200 == 0:
+			_tick()
+			var _r: Array = _read()
+	assert_int(_cs.view().shots.tracker.count()).is_less_equal(ShotTracker.MAX_LIVE)
+
+
+func test_a_reconnect_reset_forgets_the_shots() -> void:
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(_w.tick(), &"gun_dart", 1))
+	_cs.view().reset_state()
+	assert_int(_cs.view().shots.tracker.count()).is_equal(0)

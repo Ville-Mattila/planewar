@@ -69,12 +69,14 @@ func advance(now_ms: float) -> void;  func stalled(now_ms: float) -> bool;  func
 
 class_name NetSimView extends SimView                 # net/client/net_sim_view.gd (04 s5.6, s3.7); every SimView accessor overridden except the ones listed below
 const K_STRUCTURE: int; const K_SHIP: int; const K_GROUND: int; const K_WRECK: int; const F_ALIVE: int; const F_DOCKED: int; const F_POSSESSABLE: int; const F_TETHERED: int   # EntityStore mirrors
-const MASK_PROJECTILE: int; const BOOST_MASK: int; const SERVICE_DOCKED: int; const BYTE_MAX: float; const FUEL_DS: float; const NONE: int; const TEAMS: int
+const MASK_PROJECTILE: int; const BOOST_MASK: int; const SERVICE_DOCKED: int; const BYTE_MAX: float; const FUEL_DS: float; const NONE: int; const TEAMS: int; const SHOT_STRIDE: int; const SHOT_TEAM: int
 var team_id: int; var slot_id: int; var possessed_index: int; var render_tick: float; var stale: bool; var team_wire: TeamStateWire; var pose: NetPose; var tow: NetTow; var detail: TeamDetailState; var players: NetPlayers
 var roster: Roster; var decoder: SnapshotDecoder; var defs: NetDefs; var terrain: Terrain
 func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void;  func bind(net_defs: NetDefs, map_terrain: Terrain) -> void
 func sample(at_render_tick: float) -> void            # R0 C2-12 signature
 func reset_state() -> void                            # NET-20: a new connection; defs, terrain, field capacities stay
+var shots: NetShots                                   # NET-67: the PROJECTILE_BATCH shots (no EntityId, not in SimView)
+func read_shots(out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int;  func read_bursts(out_pos: PackedVector3Array) -> int   # info rows: shooter roster index, seed, spawn tick, team
 func on_team_message(b: PackedByteArray, at_tick: int) -> bool   # TEAM_STATE / TEAM_DETAIL / PLAYER_STATUS
 func set_possessor(index: int, player: int) -> void;  func set_team_state(w: TeamStateWire) -> void
 func on_roster_remove(index: int) -> void             # NET-63: ROSTER_REMOVE ends the removed wreck's pair / voids a removed ship's count
@@ -96,7 +98,8 @@ func production_queue(factory: int) -> PackedInt32Array;  func production_progre
 func field_remaining(node: int) -> int;  func player_score(slot: int) -> Vector2i;  func team_state(t: int) -> TeamStateView;  func player_state(slot: int) -> PlayerStateView
 # inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, path_grid_version,
 #   landing_grade_last, team_owed (GD-57, A-169), match_arc, match_phase
-
+class_name NetShots extends RefCounted                # net/client/net_shots.gd (NET-67): launches ShotTracker's shots at the render tick
+var tracker: ShotTracker;  const MAX_BURSTS: int;  func step(v: NetSimView) -> void;  func read(v: NetSimView, out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int;  func read_bursts(out_pos: PackedVector3Array) -> int
 class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int, dome_up: bool = false) -> int   # net/client/class_flags.gd (NET-63): flags bit 6 per def class; NET-66: a dome def = shield up
 
 class_name NetTow extends RefCounted                  # net/client/net_tow.gd (NET-63): wreck <-> ship pairs from the tow events, stamped and applied at the render tick
@@ -106,7 +109,6 @@ static func is_wreck_index(i: int) -> bool
 func queue(wreck: int, ship: int, on: bool, at_tick: int) -> void;  func apply(render_tick: float) -> void
 func on_remove(i: int) -> void
 func pair_of(w: int) -> int;  func tows(s: int) -> bool;  func tethered(i: int, flag_b: int) -> bool;  func link_unknown(w: int, flag_b: int) -> bool
-
 class_name NetUnknown                                 # net/client/net_unknown.gd; static: which accessor of which entity is not received
 const NEVER: PackedStringArray; const PENDING: PackedStringArray; const DETAIL: PackedStringArray; const CARRIED: PackedStringArray; const PILOT: PackedStringArray
 static func field(v: NetSimView, i: int, accessor: StringName) -> bool;  static func any_carried(v: NetSimView, i: int) -> bool
@@ -155,6 +157,7 @@ static func fine_to_world(fine: int, cell: int) -> Vector3;  static func canonic
 class_name NetDefs extends RefCounted                 # net/client/net_defs.gd: per-def tables from a ContentSet (base defs)
 var tick_hz: int; var gravity: float; var hp: PackedFloat32Array; var fuel_s: PackedFloat32Array; var radius: PackedFloat32Array; var possessable: PackedByteArray; var pad: PackedByteArray; var gravity_def: PackedByteArray; var kind: PackedInt32Array
 var barrel_def: PackedByteArray; var barrel_lo: PackedFloat64Array; var barrel_hi: PackedFloat64Array   # NET-61: BarrelSlew's def rule, radians
+var shot_speed: PackedFloat32Array; var shot_life: PackedInt32Array; var shot_max_life: int   # NET-67: per weapon local index, ticks
 var hauler: PackedByteArray                           # NET-63: 1 = ship def with cargo_ice or tow_slots (ClassFlags)
 var factory: PackedByteArray; var tower: PackedByteArray; var extractor: PackedByteArray; var unit_defs: PackedInt32Array; var doctrine_ids: PackedStringArray   # NET-39
 var dome: PackedByteArray                             # NET-66: 1 = structure def with a `shield` / `integrated_shield` block (ClassFlags)
@@ -238,6 +241,7 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   older one after a newer one is ignored, a duplicate changes nothing. A duplicate SNAPSHOT is STALE before its records are
   read, so it is never held and causes no ROSTER_GAP request (`test/net/test_channel2_rules.gd`).
 - CS10 (NET-26): with WELCOME.slot 255 a SNAPSHOT is also accepted on CH_EVENTS (the delayed, reliable stream).
+- CS11 (NET-67): a batch shot shows once, from its spawn tick to its lifetime, a HIT's tick or its fuse (`test_remote_shots*.gd`).
 - CS7: no Nodes, `await`, `Thread` or `WorkerThreadPool`; `tick()` is the only per-frame entry (web single-threaded).
 
 ## Performance budget
@@ -252,7 +256,7 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 `test/unit/net/test_client_clock.gd`, `test/unit/net/test_team_state_codec.gd`, `test/unit/net/test_session_codec.gd`,
 `test/unit/net/test_net_sim_view.gd` (with `known_blip_fixture.gd`, shared with `test_known_blip_presentation.gd`), `test/unit/net/test_net_tow_view.gd` and `test/net/test_tow_replication.gd` (NET-63),
 `test/unit/sim/contract/factories/net_sim_view_factory.gd` (TEST-02), `test/net/test_client_session.gd`,
-`test/net/test_client_session_perf.gd`; helpers `test/net/net_view_rig.gd`, `test/unit/net/net_fuzz.gd`.
+`test/net/test_client_session_perf.gd`, `test/unit/net/test_remote_shots.gd`, `test/net/test_remote_shots_link.gd` (NET-67); helpers `test/net/net_view_rig.gd`, `test/unit/net/net_fuzz.gd`.
 
 ## Open items
 
@@ -267,9 +271,8 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   **GD-45** aligns `LocalSimView` and adds the TEST-02 clause for both views.
 - CQ-2 closed by A-111, landed in NET-39: `team_state` (own team from TEAM_STATE + TEAM_DETAIL players; others the
   default view with `unknown`), `player_state`, `order_head`, `pending_order`.
-- CQ-3 closed by A-113 (TEST-5): the scene's CONTROL is 2 and the factory's `tolerance` is one wire quantum (1 / 255)
-  for the u8 fields of 04 s3.3; `control_state` and `flip_cooldown01` pass the contract unexempted.
-- CQ-4 closed by A-114: a split wreck's radius is the def radius with `field_unknown(radius)` (hull / n is not sent).
+- CQ-3 (A-113) and CQ-4 (A-114) closed: `control_state` / `flip_cooldown01` pass TEST-02 at one wire quantum; a split
+  wreck's radius is the def radius with `field_unknown(radius)`.
 - CQ-5 closed by R0 B.23 A-116: `overlay`, `cargo`, `cargo_kind` are not replicated (`NetUnknown.NEVER`); `link`: the wreck's tow end
   is received since NET-63 (R0 B.34 A-165): `link(wreck)` = the towing ship from TETHERED / UNTETHERED pairs (events stamped with the packet
   tick, applied by `sample`), `flags()` reports F_TETHERED on both ends from the pairs and never from bit 6 on a ship (a ferrying
@@ -280,8 +283,8 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 - A-115: every 03 budget row is p95; `test_client_session_perf.gd` gates p95 through PerfGate (report-only off the pinned
   runner). Dev box: ClientSession.tick p50 0.49-0.60 ms, p95 1.09-1.30 ms (hosted CI 0.92 / 1.97 ms; tier-C ticks);
   no row re-priced. NET-18 adds prediction to the same row.
-- `projectiles_near` returns the replicated projectile entities (NET-58); client-spawned PROJECTILE_BATCH slugs have no
-  `EntityId` and are not listed (04 s3.7 "approximate by design", A-112).
+- `projectiles_near` returns the replicated entities only (A-112); batch shots are `read_shots` (NET-67). `needs sim:` HIT
+  carries no `extra[1]` seed yet, so a HIT names only the seed-0 shot and other hit shots fly on to their lifetime.
 - `read_poses` over the canonical 940 entities costs 3.4 ms dev box / 5.1 ms CI, over the 03 s10.2 "entity sync 2.4 ms"
   row it is charged to; owner TA-52 (EntityViewPool.sync switch and re-measure, R0 B.11 A-56) with net support.
 - NET-66 closed GD-41 / GD-38, `PROTOCOL_VERSION` 5. `shield01` = charge / cap of a dome def: the NET-61 def-gated tier-A byte

@@ -95,6 +95,9 @@ func _on_world(s: ClientSession, id: int, b: PackedByteArray) -> void:
 			_bad(s)
 	elif id == Protocol.EVENTS:
 		_on_events(s, b)
+	elif id == Protocol.PROJECTILE_BATCH:
+		if s._view.shots.tracker.accept(b, s._now_tick()) < 0:
+			_bad(s)
 	elif id == Protocol.POSSESS_ACK or id == Protocol.RELEASED or id == Protocol.COMMAND_RESULT:
 		_on_possession(s, id, b)
 	else:
@@ -164,6 +167,8 @@ func _on_events(s: ClientSession, b: PackedByteArray) -> void:
 			s._view.on_tow(e.v[0], e.v[1], false, e.tick)
 		elif e.kind == Protocol.EventKind.WRECK_SALVAGED or e.kind == Protocol.EventKind.DEATH:
 			s._view.on_tow(e.v[0], NetTow.NONE, false, e.tick)            # delivery / expiry ends a tow without UNTETHERED
+		elif e.kind == Protocol.EventKind.HIT:
+			var _h: bool = s._view.shots.tracker.remove_hit(e.v[1], e.v[2], e.tick)   # NET-67: attacker, seed
 		if e.kind == Protocol.EventKind.DEATH or e.kind == Protocol.EventKind.LAUNCHED or e.kind == Protocol.EventKind.TETHERED:
 			s.prediction.on_event(e)                                      # NET-18: dead hold, docked hold, the A-165 latch
 

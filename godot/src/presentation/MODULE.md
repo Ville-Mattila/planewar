@@ -176,6 +176,7 @@ const NEUTRAL: Color = Color(1.0, 0.91, 0.66)
 var faces: Array[MultiMeshPool] = []
 var weapon_driver: WeaponVfxDriver = null   # ART-42: optional; sync() ends with weapon_driver.observe(view, ids)
 var dropped: int = 0
+var remote_shots: int = 0; var bursts: int = 0   # NET-67: a NetSimView's batch shots (read_shots / read_bursts), drawn by sync
 func setup(capacity_per_face: int) -> void
 static func face_of(d: Vector3) -> int
 func limit_total(total: int) -> void
