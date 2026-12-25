@@ -1,6 +1,6 @@
 class_name SessionStats extends RefCounted
 ## The counters of one ServerSession that no link keeps for the match (04 s14; NET-35): commands by kind and result,
-## snapshot bytes by tier, and what closed links had counted (`retire`). `with_live` adds the open links to a copy, so a
+## snapshot bytes by tier, reconnects (counted by ReconnectFlow.joined), and what closed links had counted (`retire`). `with_live` adds the open links to a copy, so a
 ## reader sees match totals. Nothing here runs per entity; `command` is rate limited by the link.
 
 const SLOTS: int = 8
@@ -58,11 +58,11 @@ func retire(p: ServerPeer) -> void:
 		return
 	for b: int in p.bytes_out:
 		bytes_out[slot] += b
+	bytes_out[slot] += p.link.bytes_out_direct
 	bytes_in[slot] += p.link.bytes_in
 	governor_ticks[slot] += p.governor.reduced_ticks + p.governor.critical_ticks
 	keyframe_resets[slot] += resets
 	strikes[slot] += p.link.strikes
-	reconnects[slot] += 1 if p.reconnecting and p.joined else 0
 
 
 ## A copy with `peers` (the open links) folded in.

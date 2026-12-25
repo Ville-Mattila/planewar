@@ -128,6 +128,8 @@ func joined(s: ServerSession, p: ServerPeer) -> void:
 	var was: int = status[slot]
 	var back: bool = p.reconnecting or was == Protocol.PlayerStatus.DISCONNECTED_GRACE \
 			or was == Protocol.PlayerStatus.BOT_TAKEOVER or was == Protocol.PlayerStatus.LEFT
+	if back:
+		s.stats.reconnects[slot] += 1          # NET-35: a seat taken again, by secret, token or after LEFT
 	status[slot] = Protocol.PlayerStatus.RECONNECTED if back else Protocol.PlayerStatus.CONNECTED
 	grace_until[slot] = 0
 	if _adjutant_prior[slot] != NO_HOOK:

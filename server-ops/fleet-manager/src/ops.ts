@@ -11,12 +11,20 @@ export const CERT_EVERY_MS = 3_600_000;
 
 const certs = new WeakMap<Service, Map<string, number>>(); // domain -> notAfter, unix seconds
 
+const unsetWarned = new WeakSet<Service>();
+
 /** Reads every `FM_CERT_DOMAINS` certificate. A domain that cannot be read keeps its last date, or 0 before there was
- * one, so that a certificate nobody can see raises the alert. */
+ * one, so that a certificate nobody can see raises the alert. With no domain configured nothing is watched: that is
+ * logged once. */
 export async function refreshCerts(svc: Service, probe: CertExpiry = certExpiry): Promise<void> {
   const known = certs.get(svc) ?? new Map<string, number>();
   certs.set(svc, known);
-  await Promise.all((svc.cfg.certDomains ?? []).map(async (domain) => {
+  const domains = svc.cfg.certDomains ?? [];
+  if (domains.length === 0 && !unsetWarned.has(svc)) {
+    unsetWarned.add(svc);
+    svc.log("cert_domains_unset", { message: "FM_CERT_DOMAINS is unset: no certificate expiry is exported or alerted" });
+  }
+  await Promise.all(domains.map(async (domain) => {
     const at = await probe(domain);
     if (at !== null) known.set(domain, at);
     else {

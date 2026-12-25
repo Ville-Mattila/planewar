@@ -4,6 +4,7 @@ class_name MetricsPusher extends RefCounted
 ## The URL must name a loopback or private address, so the process token never leaves the host.
 
 const TIMEOUT_MS: int = 4000
+const WARN_MS: int = 60000                         ## at most one "push failed" line per minute
 const LOCAL_HOST: String = "^(127\\.\\d+\\.\\d+\\.\\d+|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+" \
 		+ "|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|localhost|\\[::1\\]|\\[f[cd][0-9a-fA-F:]+\\])$"
 
@@ -19,6 +20,7 @@ var _http: HTTPClient = null
 var _body: PackedByteArray = PackedByteArray()
 var _deadline_ms: int = 0
 var _requested: bool = false
+var _warned_ms: int = -WARN_MS
 
 
 func _init(url: String, token: String) -> void:
@@ -48,7 +50,7 @@ func push(body: PackedByteArray, now_ms: int) -> void:
 	_requested = false
 	_deadline_ms = now_ms + TIMEOUT_MS
 	if _http.connect_to_host(_host, _port) != OK:
-		_finish(false)
+		_finish(false, now_ms)
 
 
 func poll(now_ms: int) -> void:
@@ -57,23 +59,28 @@ func poll(now_ms: int) -> void:
 	var _e: Error = _http.poll()
 	var status: HTTPClient.Status = _http.get_status()
 	if now_ms >= _deadline_ms:
-		_finish(false)
+		_finish(false, now_ms)
 	elif status == HTTPClient.STATUS_RESOLVING or status == HTTPClient.STATUS_CONNECTING \
 			or status == HTTPClient.STATUS_REQUESTING:
 		return
 	elif _requested:
-		_finish(_http.has_response() and _http.get_response_code() >= 200 and _http.get_response_code() < 300)
+		var code: int = _http.get_response_code() if _http.has_response() else 0
+		_finish(code >= 200 and code < 300, now_ms, code)
 	elif status == HTTPClient.STATUS_CONNECTED:
 		_requested = true
 		var headers: PackedStringArray = ["Authorization: Bearer %s" % _token, "Content-Type: application/json"]
 		if _http.request_raw(HTTPClient.METHOD_POST, _path, headers, _body) != OK:
-			_finish(false)
+			_finish(false, now_ms)
 	else:
-		_finish(false)
+		_finish(false, now_ms)
 
 
-func _finish(ok: bool) -> void:
+## `code` is the HTTP status of the answer, 0 when there was none. The line names no URL and no token.
+func _finish(ok: bool, now_ms: int, code: int = 0) -> void:
 	sent += 1 if ok else 0
 	failed += 0 if ok else 1
+	if not ok and now_ms - _warned_ms >= WARN_MS:
+		_warned_ms = now_ms
+		Log.warn(&"server", "metric push failed (HTTP status %d), %d so far" % [code, failed])
 	_http.close()
 	_http = null

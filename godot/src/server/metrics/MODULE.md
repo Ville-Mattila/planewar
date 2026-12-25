@@ -51,7 +51,7 @@ const QUANTILES: PackedFloat64Array; const QUANTILE_NAMES: PackedStringArray
 func step(session: ServerSession, now_ms: int) -> Array[Array]   # one slice; the whole set every PHASE_COUNT + 2 calls
 
 class_name MetricsPusher extends RefCounted           # server/metrics/metrics_pusher.gd
-const TIMEOUT_MS: int; const LOCAL_HOST: String
+const TIMEOUT_MS: int; const WARN_MS: int; const LOCAL_HOST: String
 var sent: int; var failed: int; var error: String
 func _init(url: String, token: String) -> void
 func busy() -> bool;  func push(body: PackedByteArray, now_ms: int) -> void;  func poll(now_ms: int) -> void
@@ -76,11 +76,20 @@ One JSON object per line: `{t, level, match_id, tick, tag, event, msg?}` plus th
 ## Metric set
 
 `MatchMetrics` pushes `pw_tick_ms{phase, quantile}` (every `TickBudget` phase and `total`, over its 30 s window),
-`pw_entities`, `pw_projectiles`, `pw_clients`, per playing player link `pw_bytes_out_per_s` / `pw_bytes_in_per_s` /
+`pw_entities`, `pw_projectiles`, `pw_clients` (playing player links, spectators left out), per playing player link `pw_bytes_out_per_s` / `pw_bytes_in_per_s` /
 `pw_rtt_ms` / `pw_loss_pct` / `pw_governor_level{slot}`, and the match totals `pw_snapshot_bytes{tier}`,
 `pw_keyframes_total{reason}`, `pw_commands_total{kind, result}` (client commands; a bot's go through the sim),
 `pw_strikes_total`, `pw_replay_bytes`. The FleetAgent takes nothing else (`server-ops/fleet-manager/src/agent/metrics.ts`):
 a new metric or label is added there and to the fixture in the same PR.
+
+## What the counts mean
+
+- `reconnects`: counted by `ReconnectFlow.joined` when a seat is taken again (by secret, by a new join token, or a
+  seat after its player QUIT), at LOADED.
+- `bytes_out`: every payload byte sent to the slot's links, `ClientLink.bytes_out_direct` (WELCOME, COMMAND_RESULT)
+  included; `bytes_in`: every payload byte received from them.
+- `pw_loss_pct` is the sampled tick's unreliable drop share; a WebSocket link reports none, so it is always 0 there.
+- A push that fails is logged (WARN, status only) at most once per `WARN_MS`.
 
 ## Invariants
 
@@ -93,7 +102,8 @@ a new metric or label is added there and to the fixture in the same PR.
 
 ## Test entry points
 
-`godot/test/net/server/test_server_metrics.gd`; soak `godot/test/soak/metrics_soak.tscn` (with
+`godot/test/net/server/test_server_metrics.gd` (shapes, log, push),
+`test_server_metrics_values.gd` (every count against an independent one); soak `godot/test/soak/metrics_soak.tscn` (with
 the FleetAgent's `soak_metrics` script (server-ops RUNBOOK) for a real agent behind it).
 
 ## Open items

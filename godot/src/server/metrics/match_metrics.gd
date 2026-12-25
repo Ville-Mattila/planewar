@@ -36,7 +36,7 @@ func _match(session: ServerSession) -> void:
 	var total: SessionStats = session.stats.with_live(session.peers())
 	var clients: int = 0
 	for p: ServerPeer in session.peers():
-		clients += 1 if p.is_playing() else 0
+		clients += 1 if p.is_playing() and not p.spectating else 0
 	_add("pw_entities", {}, session.feed.interest.all_ids.size())
 	_add("pw_projectiles", {}, session.world().projectiles().live_count())
 	_add("pw_clients", {}, clients)

@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AgentRig } from "./agent_rig.ts";
+import { AgentRig, FAKE } from "./agent_rig.ts";
 import { DOC, docMetrics, parseScrape } from "./observability_lib.ts";
 
 const [out, ...flags] = process.argv.slice(2);
@@ -16,7 +16,9 @@ assert.ok(out && process.env.GODOT_BIN, "usage: GODOT_BIN=... soak_metrics.ts OU
 const ticks = flags.find((f) => f.startsWith("--ticks=")) ?? "--ticks=900";
 mkdirSync(out, { recursive: true });
 
-const rig = await new AgentRig().start();
+// The stand-in processes must outlive the Godot soak, which takes minutes on a busy machine.
+const SOAK_TIMEOUT_MS = 840_000;
+const rig = await new AgentRig().start({ serverCmd: [process.execPath, FAKE, `--lifetime-ms=${SOAK_TIMEOUT_MS + 60_000}`] });
 await rig.warm();
 const url = `http://127.0.0.1:${rig.agent.port}`;
 let log = "";
@@ -25,7 +27,7 @@ let last: any = null;
 const child = spawn(process.env.GODOT_BIN, ["--headless", "--path", fileURLToPath(new URL("../../../godot", import.meta.url)),
   "res://test/soak/metrics_soak.tscn", "--", ticks], {
   env: { ...process.env, PW_METRICS_URL: `${url}/slots/0/metrics`, PW_PROCESS_TOKEN: rig.pool.procs.get(0)!.token },
-  stdio: ["ignore", "pipe", "pipe"], timeout: 420_000,
+  stdio: ["ignore", "pipe", "pipe"], timeout: SOAK_TIMEOUT_MS,
 });
 child.stdout.on("data", (c) => log += c);
 child.stderr.on("data", (c) => log += c);

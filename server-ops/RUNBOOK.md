@@ -32,7 +32,7 @@ exits 2 and names the variable, never the value.
 | `FM_CRASH_DIR` | no | where client crash reports are kept; default `crash/` beside `FM_DB_PATH` |
 | `FM_ENDED_KILL_AFTER_S` | no | default 900: a process still listed this long after its result is killed. Must be longer than the result spool window of the match processes (600 s, 04 s9.4); 600 or less is refused |
 | `FM_RETENTION_DAYS` | no | default 14: finished matches, results and report keys are pruned after it |
-| `FM_CERT_DOMAINS` | no | comma list of public names (`fleet.<domain>,gh1.eu.<domain>`) whose certificate expiry is exported; checked hourly on 443 |
+| `FM_CERT_DOMAINS` | no | comma list of public names (`fleet.<domain>,gh1.eu.<domain>`) whose certificate expiry is exported; checked hourly on 443. Unset = no certificate is watched (`pw-cert` cannot fire; FleetManager logs `cert_domains_unset` once) |
 | `FM_OPS_DIR` | no | where `log-upload.stamp` and `restore-drill.stamp` are; default beside `FM_DB_PATH` |
 
 One FleetManager signs for one region's keys (v1: `eu-central`).
@@ -129,12 +129,12 @@ Alerts and what to do:
 | `pw-host-down` | a configured host not registered for 1 min | the host, `systemctl status planewar-fleet-agent` |
 | `pw-cert` | a certificate expires within 7 days, or was never readable | Caddy's log on that name |
 | `pw-disk-game` / `pw-disk-control` | disk > 80 % | state directory bounds below; journald size |
-| `pw-log-upload-game` / `-control` | no `log-upload.stamp` touch for 26 h | the upload timer (NET-44) |
-| `pw-restore-drill` | no `restore-drill.stamp` touch for 35 days | run the restore drill (NET-44) |
+| `pw-log-upload-game` / `-control` | no `log-upload.stamp` touch for 26 h (paused until NET-44) | the upload timer (NET-44) |
+| `pw-restore-drill` | no `restore-drill.stamp` touch for 35 days (paused until NET-44) | run the restore drill (NET-44) |
 
 The stamps are written by jobs NET-44 builds (the upload job touches `log-upload.stamp` in `FA_STATE_DIR` on a game host
-and `FM_OPS_DIR` on the control host, readable by the service; the drill touches `restore-drill.stamp`). Until then those
-three alerts fire, which is right: nothing uploads and nothing has been restored.
+and `FM_OPS_DIR` on the control host, readable by the service; the drill touches `restore-drill.stamp`). Until those jobs
+exist the three alerts ship paused (`isPaused: true` in `alerts.json`): NET-44 switches them on when it adds the jobs.
 
 Local check without Godot: `npm test` (`test/observability_test.ts`). With Godot, a soak behind a real agent:
 `GODOT_BIN=... node --experimental-strip-types --no-warnings test/soak_metrics.ts <out dir>` writes the log lines and both

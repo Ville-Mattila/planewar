@@ -6,14 +6,15 @@ import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { startAgent } from "../src/agent/agent.ts";
 import { parsePush } from "../src/agent/metrics.ts";
 import { pump } from "../src/forwarder.ts";
 import { opsMetrics, refreshCerts } from "../src/ops.ts";
 import { resultHash } from "../src/requests.ts";
 import { LOG_UPLOAD_STAMP, RESTORE_DRILL_STAMP } from "../src/ops_metrics.ts";
-import { AgentRig, until } from "./agent_rig.ts";
+import { AgentRig, fileJournal, until } from "./agent_rig.ts";
 import {
-  ALERTS, DASHBOARD, DOC, PENDING, docMetrics, docRow, evaluate, fires, metricsOf, parseScrape, queryProblems, rules,
+  ALERTS, DASHBOARD, DOC, docMetrics, docRow, evaluate, fires, metricsOf, parseScrape, queryProblems, rules,
   targets, type Rule, type Series,
 } from "./observability_lib.ts";
 import { F, uuid } from "./rig.ts";
@@ -34,6 +35,16 @@ async function push(body: unknown, slot = 0, token = slotToken): Promise<number>
   const r = await fetch(agentUrl(`/slots/${slot}/metrics`), {
     method: "POST", body: typeof body === "string" ? body : JSON.stringify(body),
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+  });
+  await r.body?.cancel();
+  return r.status;
+}
+
+async function crashReport(): Promise<number> {
+  const r = await fetch(`http://127.0.0.1:${(rig.fm!.address() as AddressInfo).port}/v1/crash`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ build_id: "0.1.0+0/0a1b2c3d", platform: "windows", signal: "unclean_exit",
+      log_tail: "ERROR: boom", session_kind: "offline" }),
   });
   await r.body?.cancel();
   return r.status;
@@ -69,6 +80,7 @@ const stateDir = (): string => rig.cfg.stateDir;
 before(async () => {
   rig.fmCfg.opsDir = join(rig.dir, "ops");
   rig.fmCfg.certDomains = CERT_DOMAINS;
+  rig.fmCfg.crashDir = join(rig.dir, "crash");
   await rig.start();
   await rig.warm();
   rig.agent.metrics.disk = () => 40;
@@ -77,6 +89,7 @@ before(async () => {
   await refreshCerts(rig.svc!, async () => Math.floor(Date.now() / 1000) + 60 * DAY);
   slotToken = rig.pool.procs.get(0)!.token;
   assert.equal(await push(withTick(18)), 204);
+  assert.equal(await crashReport(), 204);
   healthy = await scrape();
 });
 after(() => rig.stop());
@@ -84,9 +97,23 @@ after(() => rig.stop());
 const rule = (uid: string): Rule => rules(ALERTS).find((r) => r.uid === uid)!;
 const staged = new Set<string>();
 
+/** The rules NET-44 switches on: their stamps are written by jobs it builds. */
+const PAUSED = ["pw-log-upload-control", "pw-log-upload-game", "pw-restore-drill"];
+/** The rule as it behaves once switched on. */
+const live = (uid: string): Rule => ({ ...rule(uid), paused: PAUSED.includes(uid) ? false : rule(uid).paused });
+
+/** Quiet again at the first evaluation after the failure is gone. */
+function assertClears(uid: string, broken: Series[], restored: Series[]): void {
+  const r = live(uid);
+  const now = Date.now() / 1000;
+  const lasted = [{ t: now - r.forS - 10, series: broken }, { t: now - 10, series: broken }];
+  assert.equal(fires(r, lasted), true, `${uid} was not firing`);
+  assert.equal(fires(r, [...lasted, { t: now, series: restored }]), false, `${uid} did not clear`);
+}
+
 /** Quiet while healthy, quiet after a blip shorter than "for", firing once the failure has lasted it. */
 function assertFires(uid: string, broken: Series[]): void {
-  const r = rule(uid);
+  const r = live(uid);
   const now = Date.now() / 1000;
   assert.ok(evaluate(r.expr, broken, now).size > 0, `${uid}: no series`);
   assert.equal(fires(r, [{ t: now - r.forS, series: healthy }, { t: now, series: healthy }]), false, `${uid} healthy`);
@@ -127,9 +154,6 @@ describe("04 s14 coverage", () => {
 describe("dashboard and rules against the scrape", () => {
   test("no panel asks for a metric or label the scrape does not produce", () => {
     for (const t of targets(DASHBOARD)) assert.deepEqual(queryProblems(t.expr, t.legend, healthy), [], t.panel);
-    for (const name of Object.keys(PENDING)) {
-      assert.ok(!healthy.some((s) => s.name === name), `${name} is produced now: take it out of PENDING`);
-    }
     const ids = DASHBOARD.panels.map((p: any) => p.id);
     assert.equal(new Set(ids).size, ids.length);
   });
@@ -137,7 +161,7 @@ describe("dashboard and rules against the scrape", () => {
   test("no rule asks for a metric or label the scrape does not produce", () => {
     for (const r of rules(ALERTS)) {
       assert.deepEqual(queryProblems(r.expr, "", healthy), [], r.uid);
-      assert.ok(!metricsOf(r.expr).some((n) => n in PENDING || n.startsWith("nakama_")), r.uid);
+      assert.ok(!metricsOf(r.expr).some((n) => n.startsWith("nakama_")), r.uid);
       assert.ok(evaluate(r.expr, healthy, Date.now() / 1000).size > 0, `${r.uid} has no series when healthy`);
     }
   });
@@ -166,11 +190,29 @@ describe("dashboard and rules against the scrape", () => {
     assert.equal(listed.length, by.length, "04 s14 gained or lost an alert");
     for (const [i, [text]] of by.entries()) assert.match(listed[i], text);
     assert.deepEqual(rules(ALERTS).map((r) => r.uid).sort(), by.flatMap(([, uids]) => uids).sort());
-    for (const [uid, forS, limit] of [["pw-no-warm", 30, 1], ["pw-slow-tick", 120, 25], ["pw-dead-letter", 600, 0]] as const) {
-      assert.deepEqual([rule(uid).forS, rule(uid).threshold], [forS, limit], uid);
+  });
+
+  test("each rule has its limit, duration and no-data state, and only the three of NET-44 are paused", () => {
+    const want: Record<string, [string, number, number, string]> = {
+      "pw-no-warm": ["lt", 1, 30, "Alerting"],
+      "pw-slow-tick": ["gt", 25, 120, "OK"],
+      "pw-dead-letter": ["gt", 0, 600, "OK"],
+      "pw-host-down": ["lt", 1, 60, "Alerting"],
+      "pw-cert": ["lt", 7 * DAY, 3600, "OK"],
+      "pw-disk-game": ["gt", 80, 300, "OK"],
+      "pw-disk-control": ["gt", 80, 300, "OK"],
+      "pw-log-upload-game": ["gt", 26 * 3600, 300, "OK"],
+      "pw-log-upload-control": ["gt", 26 * 3600, 300, "OK"],
+      "pw-restore-drill": ["gt", 35 * DAY, 3600, "OK"],
+    };
+    assert.deepEqual(Object.fromEntries(rules(ALERTS).map((r) => [r.uid, [r.op, r.threshold, r.forS, r.noData]])), want);
+    assert.deepEqual(rules(ALERTS).filter((r) => r.paused).map((r) => r.uid).sort(), PAUSED);
+    // A silent FleetManager is itself the failure these two watch for.
+    const now = Date.now() / 1000;
+    for (const r of rules(ALERTS)) {
+      const silent = [{ t: now - r.forS, series: [] }, { t: now, series: [] }];
+      assert.equal(fires(r, silent), ["pw-no-warm", "pw-host-down"].includes(r.uid), r.uid);
     }
-    assert.equal(rule("pw-cert").threshold, 7 * DAY);
-    assert.equal(rule("pw-restore-drill").threshold, 35 * DAY);
   });
 });
 
@@ -201,6 +243,37 @@ describe("the push intake", () => {
     rig.agent.metrics.now = Date.now;
   });
 
+  test("a push of more than 600 samples is refused", async () => {
+    const samples = (n: number) => Array.from({ length: n }, (_, i) =>
+      ["pw_commands_total", { kind: "k", result: [...String(i)].map((d) => "abcdefghij"[Number(d)]).join("") }, 1]);
+    assert.ok(parsePush({ match_id: "", samples: samples(600) }));
+    assert.equal(parsePush({ match_id: "", samples: samples(601) }), null);
+    assert.equal(await push({ match_id: "", samples: samples(601) }), 400);
+  });
+
+  test("a new process in the slot does not inherit its predecessor's series", async () => {
+    const before = rig.pool.procs.get(3)!;
+    assert.equal(await push(PUSH, 3, before.token), 204);
+    const of3 = async (): Promise<boolean> =>
+      (await scrape()).some((s) => s.name === "pw_clients" && s.labels.process === "3");
+    assert.ok(await of3());
+    await rig.poke(3, "exit", { code: 1 });
+    await until("a new process in slot 3", async () => {
+      const now = rig.pool.procs.get(3);
+      return now !== undefined && now.tag !== before.tag && now.ready;
+    }, 30_000);
+    assert.ok(!(await of3()), "the old process's series are still there");
+    await until("the pool is warm again", async () => (await rig.fmGet("/v1/health")).warm_total === 7);
+  });
+
+  test("an unset FM_CERT_DOMAINS is said once", async () => {
+    const said: string[] = [];
+    const svc = { ...rig.svc!, cfg: { ...rig.svc!.cfg, certDomains: [] }, log: (event: string) => void said.push(event) };
+    await refreshCerts(svc, async () => 0);
+    await refreshCerts(svc, async () => 0);
+    assert.deepEqual(said, ["cert_domains_unset"]);
+  });
+
   test("a spawned process is told where to push", async () => {
     const env = await rig.poke(2, "env");
     assert.equal(env.PW_METRICS_URL, `http://127.0.0.1:${rig.agent.port}/slots/2/metrics`);
@@ -211,30 +284,55 @@ describe("the push intake", () => {
 describe("staged failures", () => {
   test("slow tick: a match process pushes a p95 of 60 ms", async () => {
     assert.equal(await push(withTick(60)), 204);
-    assertFires("pw-slow-tick", await scrape());
+    const broken = await scrape();
+    assertFires("pw-slow-tick", broken);
     assert.equal(await push(withTick(18)), 204);
+    assertClears("pw-slow-tick", broken, await scrape());
   });
 
   test("disks fill up", async () => {
-    rig.agent.metrics.disk = () => 91;
-    assertFires("pw-disk-game", await scrape());
+    rig.agent.metrics.disk = () => 81;
+    const game = await scrape();
+    assertFires("pw-disk-game", game);
+    rig.agent.metrics.disk = () => 80;
+    assertClears("pw-disk-game", game, await scrape());
     rig.agent.metrics.disk = () => 40;
-    assertFires("pw-disk-control", parseScrape(opsMetrics(rig.svc!, () => 91).join("\n")));
+    const control = parseScrape(opsMetrics(rig.svc!, () => 81).join("\n"));
+    assertFires("pw-disk-control", control);
+    assertClears("pw-disk-control", control, parseScrape(opsMetrics(rig.svc!, () => 80).join("\n")));
   });
 
   test("certificate with 3 days left, and one that cannot be read", async () => {
-    await refreshCerts(rig.svc!, async () => Math.floor(Date.now() / 1000) + 3 * DAY);
-    assertFires("pw-cert", await scrape());
+    const inDays = (d: number) => async () => Math.floor(Date.now() / 1000) + d * DAY;
+    await refreshCerts(rig.svc!, inDays(3));
+    const broken = await scrape();
+    assertFires("pw-cert", broken);
     await refreshCerts(rig.svc!, async () => null);
     assertFires("pw-cert", await scrape()); // the last date it saw is kept
+    await refreshCerts(rig.svc!, inDays(60));
+    assertClears("pw-cert", broken, await scrape());
+
+    rig.fmCfg.certDomains = [...CERT_DOMAINS, "never.example"];
+    await refreshCerts(rig.svc!, async (d) => d === "never.example" ? null : inDays(60)());
+    const unread = await scrape();
+    assert.equal(unread.find((s) => s.name === "fm_cert_expiry_timestamp_seconds"
+      && s.labels.domain === "never.example")?.value, 0);
+    assertFires("pw-cert", unread);
+    await refreshCerts(rig.svc!, inDays(60));
+    assertClears("pw-cert", unread, await scrape());
+    rig.fmCfg.certDomains = CERT_DOMAINS;
   });
 
   test("log uploads and the restore drill stop", async () => {
-    stamp(stateDir(), LOG_UPLOAD_STAMP, 2 * DAY);
-    stamp(opsDir(), LOG_UPLOAD_STAMP, 2 * DAY);
+    stamp(stateDir(), LOG_UPLOAD_STAMP, 27 * 3600);
+    stamp(opsDir(), LOG_UPLOAD_STAMP, 27 * 3600);
     stamp(opsDir(), RESTORE_DRILL_STAMP, 36 * DAY);
     const broken = await scrape();
-    for (const uid of ["pw-log-upload-game", "pw-log-upload-control", "pw-restore-drill"]) assertFires(uid, broken);
+    for (const uid of PAUSED) assertFires(uid, broken);
+    stamp(stateDir(), LOG_UPLOAD_STAMP, 3600);
+    for (const name of [LOG_UPLOAD_STAMP, RESTORE_DRILL_STAMP]) stamp(opsDir(), name, 3600);
+    const restored = await scrape();
+    for (const uid of PAUSED) assertClears(uid, broken, restored);
   });
 
   test("Nakama refuses a result until it is a dead letter", async () => {
@@ -247,20 +345,32 @@ describe("staged failures", () => {
       await pump(rig.svc!);
       return /^fm_dead_letter [1-9]/m.test(await fmScrape());
     });
-    assertFires("pw-dead-letter", await scrape());
+    const broken = await scrape();
+    assertFires("pw-dead-letter", broken);
+    rig.svc!.db.exec("DELETE FROM dead_letter"); // the operator has dealt with it
+    rig.nakama.down = false;
     rig.clockOffsetMs = 0;
+    assertClears("pw-dead-letter", broken, await scrape());
   });
 
   test("the host is drained: no warm process is left", async () => {
     assert.equal(await rig.fmPost("/v1/hosts/gh1/drain", rig.fmCfg.adminToken, { grace_s: 2400 }), 202);
     await until("no warm process", async () => (await rig.fmGet("/v1/health")).warm_total === 0);
-    assertFires("pw-no-warm", await scrape());
+    const broken = await scrape();
+    assertFires("pw-no-warm", broken);
+    assert.equal(await rig.fmPost("/v1/hosts/gh1/undrain", rig.fmCfg.adminToken, {}), 204);
+    await until("a warm process again", async () => (await rig.fmGet("/v1/health")).warm_total > 0, 30_000);
+    assertClears("pw-no-warm", broken, await scrape());
   });
 
   test("the agent stops: the host is down", async () => {
     await rig.agent.stop();
     rig.clockOffsetMs += 61_000;
-    assertFires("pw-host-down", parseScrape(await fmScrape()));
+    const broken = parseScrape(await fmScrape());
+    assertFires("pw-host-down", broken);
+    rig.agent = await startAgent(rig.cfg, fileJournal(rig.dir), () => {});
+    await until("the host is registered again", async () => /^fm_host_up\{host="gh1"\} 1$/m.test(await fmScrape()));
+    assertClears("pw-host-down", broken, parseScrape(await fmScrape()));
   });
 
   test("every rule has had its failure", () => {

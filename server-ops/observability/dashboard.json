@@ -137,6 +137,7 @@
     "type": "prometheus",
     "uid": "planewar-prometheus"
    },
+   "description": "pw_clients counts playing player links; spectators are left out.",
    "fieldConfig": {
     "defaults": {
      "unit": "short"
@@ -274,6 +275,7 @@
     "type": "prometheus",
     "uid": "planewar-prometheus"
    },
+   "description": "Share of the unreliable packets of the sampled tick that the transport dropped. Always 0 for WebSocket clients: a WebSocket link loses nothing the transport can see (watch RTT and the governor level there).",
    "fieldConfig": {
     "defaults": {
      "unit": "percent"
@@ -1033,7 +1035,7 @@
   },
   {
    "type": "timeseries",
-   "title": "Client crash reports per build and platform (NET-41)",
+   "title": "Client crash reports per build and platform",
    "datasource": {
     "type": "prometheus",
     "uid": "planewar-prometheus"

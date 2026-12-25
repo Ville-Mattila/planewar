@@ -37,6 +37,7 @@ var dropped_queue: int = 0             ## evicted or refused because a bounded q
 var malformed: int = 0
 var packets_in: int = 0
 var bytes_in: int = 0                  ## payload bytes received, dropped packets included (NET-35)
+var bytes_out_direct: int = 0          ## payload bytes sent here, past ServerPeer.send: WELCOME, COMMAND_RESULT ...
 
 var _packets: TokenBucket
 var _bytes: TokenBucket
@@ -242,7 +243,7 @@ func accept(w: WelcomeInfo, now_ms: int) -> bool:
 	expected_map_hash = w.map_hash
 	welcomed_ms = now_ms
 	state = State.LOADING
-	transport.send(conn, Protocol.CH_CONTROL, b, true)
+	_send_control(b)
 	return true
 
 
@@ -250,7 +251,7 @@ func accept(w: WelcomeInfo, now_ms: int) -> bool:
 func refuse(reason: int, server_version: int, text: String, now_ms: int) -> void:
 	if state >= State.CLOSING:
 		return
-	transport.send(conn, Protocol.CH_CONTROL, SessionCodec.encode_refuse(reason, server_version, text), true)
+	_send_control(SessionCodec.encode_refuse(reason, server_version, text))
 	_begin_close(CloseReason.REFUSED, now_ms)
 
 
@@ -263,7 +264,7 @@ func start_playing() -> void:
 func send_command_result(seq: int, code: int, detail: int) -> void:
 	var b: PackedByteArray = PackedByteArray([Protocol.COMMAND_RESULT, 0, 0, code & 0xFF, detail & 0xFF])
 	b.encode_u16(1, seq & 0xFFFF)
-	transport.send(conn, Protocol.CH_CONTROL, b, true)
+	_send_control(b)
 
 
 ## Adds `n` strikes at `now_ms`; reaching `strike_limit` inside `strike_window_ms` kicks the link (ADMIN_NOTICE KICK,
@@ -276,7 +277,7 @@ func add_strike(n: int, now_ms: int) -> void:
 		var t: PackedByteArray = KICK_TEXT.to_utf8_buffer()
 		var b: PackedByteArray = PackedByteArray([Protocol.ADMIN_NOTICE, Protocol.AdminNotice.KICK, t.size()])
 		b.append_array(t)
-		transport.send(conn, Protocol.CH_CONTROL, b, true)
+		_send_control(b)
 		_begin_close(CloseReason.KICKED, now_ms)
 
 
@@ -309,6 +310,11 @@ func on_transport_closed() -> void:
 
 func is_closed() -> bool:
 	return state == State.CLOSED
+
+
+func _send_control(b: PackedByteArray) -> void:
+	transport.send(conn, Protocol.CH_CONTROL, b, true)
+	bytes_out_direct += b.size()
 
 
 func _begin_close(reason: CloseReason, now_ms: int) -> void:

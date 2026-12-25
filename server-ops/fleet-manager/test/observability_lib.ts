@@ -10,8 +10,6 @@ export const DOC = file("../../../docs/04-networking-and-backend.md");
 /** Nakama's own endpoint (server/metrics.go, default prefix): nothing here can produce or check these. */
 export const EXTERNAL = new Set(["nakama_sessions", "nakama_matchmaker_tickets", "nakama_matchmaker_active_tickets",
   "nakama_latency_sum", "nakama_latency_count"]);
-/** Queried before the task that exports it has merged. */
-export const PENDING: Record<string, string> = {};
 
 export interface Series {
   name: string;
@@ -46,7 +44,7 @@ export function queryProblems(expr: string, legend: string, series: Series[]): s
   const labels = new Set<string>(["instance", "job"]);
   let checked = false;
   for (const [, name, selector] of found) {
-    if (EXTERNAL.has(name) || name in PENDING) continue;
+    if (EXTERNAL.has(name)) continue;
     checked = true;
     const own = series.filter((s) => s.name === name);
     if (own.length === 0) {
@@ -73,6 +71,7 @@ export interface Rule {
   threshold: number;
   forS: number;
   noData: string;
+  paused: boolean;
 }
 
 export function seconds(duration: string): number {
@@ -90,7 +89,8 @@ export function rules(alerts: any): Rule[] {
       throw new Error(`rule ${r.uid} is not a threshold on its query`);
     }
     if (forS % seconds(g.interval) !== 0) throw new Error(`rule ${r.uid}: "for" is not a multiple of the interval`);
-    return { uid: r.uid, expr: query.model.expr, op: c.type, threshold: c.params[0], forS, noData: r.noDataState };
+    return { uid: r.uid, expr: query.model.expr, op: c.type, threshold: c.params[0], forS, noData: r.noDataState,
+      paused: r.isPaused === true };
   }));
 }
 
@@ -107,13 +107,16 @@ export function evaluate(expr: string, series: Series[], now: number): Map<strin
   return new Map(hit.map((s) => [JSON.stringify(s.labels), m[1] ? now - s.value : m[3] ? s.value - now : s.value]));
 }
 
-/** True when some series has met the condition at every evaluation for the rule's "for", up to the last one. */
+/** True when some series has met the condition at every evaluation for the rule's "for", up to the last one. A paused
+ * rule never fires; a rule with noDataState Alerting also counts an empty result as met. */
 export function fires(rule: Rule, history: { t: number; series: Series[] }[]): boolean {
+  if (rule.paused) return false;
   const since = new Map<string, number>();
   for (const { t, series } of history) {
     const values = evaluate(rule.expr, series, t);
     const met = new Set([...values].filter(([, v]) => rule.op === "gt" ? v > rule.threshold : v < rule.threshold)
       .map(([k]) => k));
+    if (values.size === 0 && rule.noData === "Alerting") met.add("no data");
     for (const k of since.keys()) if (!met.has(k)) since.delete(k);
     for (const k of met) if (!since.has(k)) since.set(k, t);
   }
