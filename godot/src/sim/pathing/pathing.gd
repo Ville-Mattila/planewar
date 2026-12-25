@@ -300,13 +300,16 @@ func _found(sl: int) -> void:
 		var key: int = PathCache.key_of(_t_start[sl], _t_goal[sl], _t_mask[sl])
 		var n1: int = grid.write_path(_t_cells, base, MAX_CELLS)
 		var tail: int = cache.length[_join_e] - _join_k - 1
-		if cache.lookup(key, grid) != _join_e or n1 < 0 or n1 + tail > MAX_CELLS:
+		if cache.lookup(key, grid) != _join_e or n1 <= 0 or n1 + tail > MAX_CELLS:
 			_exhausted(sl)
 			return
 		_copy_cached(sl, n1, _join_e, _join_k + 1)
 		_finish(sl, ST_DONE, n1 + tail)
 		return
 	var n: int = grid.write_path(_t_cells, base, MAX_CELLS)
+	if n == 0:                                       # blocked while it ran (P1): search again, still at the head
+		var _u: int = _start_job(sl)
+		return
 	if n < 0:
 		_finish(sl, ST_NO_PATH, 0)
 		return
