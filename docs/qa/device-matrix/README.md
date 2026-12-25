@@ -13,7 +13,7 @@ One CSV sheet per device or browser run. Each sheet opens in any spreadsheet app
 | `spec` | The doc's spec text for the row (06 s9 and 01 s8.2 cells, copied). |
 | `start_state` | What the tester sets up before the step. |
 | `steps` | Numbered steps. |
-| `observe` | What the tester sees or reads. A line starting "not specified in <section>" means the doc gives no way to observe that item; it is listed in the PR body. |
+| `observe` | What the tester sees or reads, and where a build gives no way to see it. |
 | `pass_condition` | The pass condition, with its number where the doc gives one. |
 | `result` | `PASS`, `FAIL` or `N-A` (N-A needs the reason in `notes`). |
 | `measured`, `tester`, `date`, `notes` | Filled in by the tester only from a run on the device. |
@@ -35,23 +35,70 @@ All result columns (`result` to `notes`) are empty on purpose. QA-05 needs a dat
 
 Row id prefixes: `P0` = 06 s9.0 platform set; `W` = 06 s9.1 Web; `PT` = 06 s9.2 Portal (v1.1 adapter, v1.0 no-op checks); `M` = 06 s9.3 Mobile; `D` = 06 s9.4 Steam and Deck (`D-05` is the Verified checklist parent row; `D-06` is the 60 -> 30 fps observation for QA-05); `V` = Deck Verified: `V-01` to `V-06` are the six 06 s9.4 items, `V-07` to `V-10` are the R3 s3 Deck items the 06 row lacks; `C` = 06 s9.5 Store compliance UX; `B` = 01 s8.2 budgets; `X-01` 3 GB boot (03 s14.4), `X-02` positional audio (07 s8.3), `X-03` first-use hitch and `X-04` 25-minute Low-tier match (QA-07 rows, from R0 C1-25, 07 s6 ART-18, UX-33 and QA-07 acceptance).
 
-## Tools
+## Before a run
 
-- The F3 overlay (TA-32, being built now) shows frame, sim, draw, tri and mem. The rows name it as the frame-time and counter tool. Its lines map to 03 s12.1: `frame` = frame time, `draw` = RENDER_TOTAL_DRAW_CALLS_IN_FRAME, `tri` = RENDER_TOTAL_PRIMITIVES_IN_FRAME, `mem` = RENDER_VIDEO_MEM_USED (video memory, not resident memory). Until TA-32 lands, the overlay is not available and the frame-time rows cannot be run.
-- Browser Network tab for transfer sizes and for the portal/ad request checks (PT rows).
-- Android Perfetto trace (03 s12.1) for X-03.
+**Clean state** ("first run" rows). Reinstalling does not by itself remove saved data.
+
+| Platform | How |
+|---|---|
+| Windows | Uninstall in Steam, delete `%APPDATA%\Godot\app_userdata\PLANEWAR`, install again. |
+| Steam Deck | Uninstall, delete the game's folder under `steamapps/compatdata/<appid>` (Desktop Mode), install again. |
+| Android | Uninstall, or Settings > Apps > PLANEWAR > Storage > Clear storage and cache. |
+| Web | Clear site data and cache for the game's origin. |
+
+**First run and later runs** (06 s8, s9.1): a first run shows the age screen and then Mission 1, never the main menu; later runs go to the menu (web: after "Tap to start").
+
+**Run M** (the load for the budget rows B-01 to B-04) is written out in each row. It stands in for the S-WORLD-1 scene, which TA-25 delivers and which release exports exclude today. A PASS under Run M is provisional; a FAIL stands.
+
+## Measuring tools
+
+None of these needs a change to the build. A PC with `adb` is needed for the Android rows.
+
+- **PresentMon** (Windows frame times): `PresentMon --process_name planewar.exe --output_file run.csv`; take p95 of the between-presents column.
+- **MangoHud log** (Steam Deck): Steam launch options `MANGOHUD_CONFIG=log_interval=0,autostart_log=1,output_folder=/home/deck mangohud %command%`; the CSV has one frame time per frame. If no file appears, record the row as N-A with that reason.
+- **Android frame statistics:** `adb shell dumpsys SurfaceFlinger --timestats -clear -enable`, play, then `adb shell dumpsys SurfaceFlinger --timestats -dump`; use the `present2present` histogram of the `com.planewar.game` layer. p95, p90 and the median are read by summing its buckets. For 20 s files (M-05), run on the PC: `while :; do adb shell dumpsys SurfaceFlinger --timestats -clear -enable; sleep 20; adb shell dumpsys SurfaceFlinger --timestats -dump > t_$(date +%H%M%S).txt; done`
+- **Console frame recorder** (browsers; phone through `chrome://inspect`): select the game's frame as the console context, paste the line below, call `pwReset()` at the start of the window and `pwStats()` at its end.
+
+```js
+(()=>{const t=[];let p;const f=n=>{if(p!==undefined){const d=n-p;t.push(d);if(d>50)console.log('long frame',Math.round(d),'ms at',new Date().toLocaleTimeString())}p=n;requestAnimationFrame(f)};requestAnimationFrame(f);window.pwReset=()=>{t.length=0};window.pwStats=()=>{const s=[...t].sort((a,b)=>a-b);const q=x=>s[Math.floor(x*(s.length-1))];return {frames:s.length,p50:q(0.5),p90:q(0.9),p95:q(0.95),over50:s.filter(x=>x>50).length,max:q(1)}}})();
+```
+
+- **Perfetto** (X-03, B-07 on Android): System tracing on the phone, opened in ui.perfetto.dev (03 s12.1).
+- **F3 overlay** (TA-32, PR #344), used only for draw calls and triangles. It is hidden until F3 is pressed and shows one sample per second of `fps | frame | sim | draw | tri | mem static, video`; on web it also prints each sample to the browser console as `PERF_OVERLAY ...`. It gives no per-frame record, no worst frame and no tier, its static-memory figure reads 0 in release builds, and no screen mounts it yet. So frame times and memory are measured with the tools above and the operating system's own.
+
+## What rows wait on
+
+A row whose task below has not merged stays empty (not N-A, not FAIL). Once it has merged, a missing feature is a FAIL.
+
+| Rows | Wait on |
+|---|---|
+| Any row that needs a match from the menu (`B`, `W`, `M`, `D`, `V`, `X`) | APP-04 |
+| First run into Mission 1 (`P0-1` to `P0-3`, `W-09`) | GD-30, APP-03 |
+| Web shell, storage, stall, orientation (`W-01`, `W-04` to `W-09`); map packs on web | UX-31, TA-28 |
+| Touch flight on a phone (all phone match rows) | UX-06 |
+| Online, friends, chat, report, deletion, unlocks (`C-02` to `C-05`; Run M on phone and web) | UX-26, UX-35, NET-36, UX-40 |
+| Mobile tiers, battery saver, thermal, resume, haptics (`M-04` to `M-07`) | UX-33 |
+| Deck keyboard, cap rule, cloud (`D-03`, `D-04`, `D-06`, `V-06`) | UX-34, REL-01 |
+| Store pages and own-site URL (`P0`, `W-01`, `PT`, `B-05`) | REL-01, REL-02, REL-03 |
+| Draw calls and triangles on Android, Deck and web (`B-02`, `B-03`) | TA-32, plus the overlay mounted in the release build |
+| Resolved quality tier (`M-02`, tier part of `D-01`) | no task shows it: N-A until the build does |
 
 ## Assumptions to confirm
 
-- Firefox and Edge run on the PC-mid hardware; the sheets use the Web-desktop budget column. 01 s8.2 has no Firefox or Edge column; the row says so.
-- The 3 GB device runs both builds. Its native rows use the Android-mid budget column; its Chrome rows (`-C`) use the Web-mobile column. 01 s8.2 does not name the 3 GB device as a reference device.
-- The web build is run in the browser for the 3 GB device's Chrome rows (`-C`); the native rows (`-N`) are the Play build.
+- Firefox and Edge run on the PC-mid hardware with the Web-desktop budget column; 01 s8.2 has no column for them.
+- The 3 GB device runs both builds: native rows (`-N`) use the Android-mid column, Chrome rows (`-C`) the Web-mobile column. It is not a 01 s8.2 reference device.
+- "Boundary year" for the month question (06 s9.5) is taken as current year minus 13, 16 or 18, from the ADR-08 bands.
+- A p95 up to 17.0 ms (33.5 ms) counts as 60 fps (30 fps), because a capped build sits on the limit and the timer jitters.
 
-## Doc notes (not resolved here; reported to the coordinator)
+## Doc notes (not resolved here; the rows record them)
 
-- 03 s13 and 06 s9.3 both define a downshift: 03's rule is a 10 s average over target by 25 % for 20 s, and 06's mobile proxy is p90 over 1.3 x budget for 20 s. UX-33's acceptance says whichever fires first steps once. M-05 checks both.
-- R3 s3 says the default Deck configuration runs at 30 fps at 800p; 01 s8.2 and 06 s9.4 say 60 fps at 800p with 30 fps as the Deck Verified minimum. V-04 uses the 30 fps minimum from 06 s9.4; B-01 uses the 60 fps target from 01 s8.2.
-- 06 s9.3 gives the mobile fps cap as 30 with 60 optional on HIGH; 03 s13 gives 60 / 0 (uncapped) for HIGH. Not checked here beyond M-02's tier rule.
+- Time to menu on web: 06 s9.1 gives 12 s for later runs, 01 s8.2 gives 20 s (`W-09`, `B-06`).
+- Downshift: 03 s13 (10 s average over target by 25 % for 20 s) and 06 s9.3 (p90 over 1.3 x budget for 20 s); UX-33 says the first to fire steps once (`M-05`, `D-06`).
+- End of the 120 s reconnect window: 06 s9.1 offers "Rejoin"; APP-04's acceptance_append returns to the menu with a reason (`W-06`).
+- Deck with an external pad: the 06 s9.4 Deck row says Deck glyphs, the Glyphs row maps by pad name (`D-02`).
+- Text size: 06 s10 A11Y-04 reads as font size, Valve's Deck rule as character height (`V-03`).
+- R3 s3 says the default Deck configuration runs at 30 fps; 01 s8.2 targets 60 (`V-04` uses 30, `B-01` uses 60).
+- 06 s9.3 gives the mobile cap as 30 with 60 optional on HIGH; 03 s13 gives HIGH 60 target, uncapped.
 
 ## Completeness check
 
