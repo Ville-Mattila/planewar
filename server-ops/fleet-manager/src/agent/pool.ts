@@ -8,13 +8,14 @@ import { request } from "node:http";
 import { connect } from "node:net";
 import { join } from "node:path";
 import type { AgentConfig } from "./config.ts";
-import type { CrashBundles } from "./crash.ts";
+import type { Crash, CrashBundles } from "./crash.ts";
 import { list, oldestFirst, prune } from "./house.ts";
 import type { Journal } from "./journal.ts";
 
 const FORWARD_MS = 2500; // inside FleetManager's 3 s ACK timeout (04 s9.2)
 const TERM_GRACE_MS = 5000;
 const EXIT_WAIT_MS = 2000;
+const BUNDLE_TRIES = 3;
 const QUICK_FAILURES = 2; // boot failures that respawn at once; later ones back off
 const BACKOFF_MAX_MS = 30_000;
 const UNALLOCATED_BUNDLE_EVERY_MS = 10 * 60_000; // a boot crash loop uploads one bundle per slot in this time
@@ -57,7 +58,8 @@ export class Pool {
   private bootFailures = new Map<number, number>();
   private bundledMs = new Map<number, number>();
   private collecting = new Set<Promise<void>>();
-  private unbundled = new Set<string>(); // replay directories whose crash bundle is not on disk (yet)
+  private unbundled = new Set<string>(); // replay directories whose crash bundle is still being written
+  private pauses = new Set<() => void>(); // waits between bundle tries, cut short by stop()
   private stopped = false;
 
   constructor(cfg: AgentConfig, journal: Journal, bundles: CrashBundles, log: Log) {
@@ -205,15 +207,44 @@ export class Pool {
   private bundle(p: Proc, why: string): void {
     const keys = Object.entries(this.cfg.childEnv).filter(([k]) => !k.endsWith("_URL")).map(([, v]) => v);
     const secrets = [p.token, this.cfg.agentSecret, ...keys];
-    this.unbundled.add(p.replayDir);
-    const work = this.bundles.collect({ tag: p.tag, slot: p.slot, matchId: p.matchId, replayDir: p.replayDir, secrets, why })
-      .then(() => {
-        this.unbundled.delete(p.replayDir);
-        return this.bundles.flush();
-      })
+    const crash = { tag: p.tag, slot: p.slot, matchId: p.matchId, replayDir: p.replayDir, secrets, why };
+    const work = this.writeBundle(crash)
       .catch((e: Error) => this.log("crash_bundle_failed", { slot: p.slot, message: e.message }))
       .finally(() => this.collecting.delete(work));
     this.collecting.add(work);
+  }
+
+  // A few tries (a full disk may clear); after the last one the replay is left to the pruning.
+  private async writeBundle(c: Crash): Promise<void> {
+    this.unbundled.add(c.replayDir);
+    try {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await this.bundles.collect(c);
+          break;
+        } catch (e) {
+          this.log("crash_bundle_failed", { slot: c.slot, attempt, message: (e as Error).message });
+          if (attempt >= BUNDLE_TRIES || this.stopped) return;
+          await this.pause(this.cfg.bundleRetryMs);
+          if (this.stopped) return;
+        }
+      }
+    } finally {
+      this.unbundled.delete(c.replayDir);
+    }
+    await this.bundles.flush();
+  }
+
+  private pause(ms: number): Promise<void> {
+    return new Promise((done) => {
+      const resume = (): void => {
+        clearTimeout(timer);
+        this.pauses.delete(resume);
+        done();
+      };
+      const timer = setTimeout(resume, ms);
+      this.pauses.add(resume);
+    });
   }
 
   /** Ends a process; resolves when it is gone (false: it did not go in time). */
@@ -298,6 +329,7 @@ export class Pool {
     this.stopped = true;
     for (const t of this.respawning.values()) clearTimeout(t);
     this.respawning.clear();
+    for (const resume of this.pauses) resume();
     await Promise.all([...this.procs.values()].map((p) => this.end(p, "shutdown")));
     await Promise.all(this.collecting);
   }

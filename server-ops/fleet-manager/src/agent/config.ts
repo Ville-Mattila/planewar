@@ -47,6 +47,7 @@ export interface AgentConfig {
   readyTimeoutMs: number; // a process that never opens its control port is ended
   probeMs: number;
   journalSettleMs: number; // journald reads the stream asynchronously
+  bundleRetryMs: number; // between the tries to write a crash bundle
   lostKillAfterMs: number; // a process of a lost match is ended after this even if it still answers
 }
 
@@ -56,6 +57,14 @@ function need(env: Env, name: string): string {
   const v = env[name] ?? "";
   if (v === "") throw new Error(`${name} is not set`);
   return v;
+}
+
+// The rule of the match process (NET-30): a bearer never crosses a network in the clear.
+function url(name: string, value: string): string {
+  if (!/^(https:\/\/[^/]|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$))/.test(value)) {
+    throw new Error(`${name} must be https (http only on loopback)`);
+  }
+  return value.replace(/\/$/, "");
 }
 
 function int(env: Env, name: string, fallback: number, min: number, max: number): number {
@@ -89,10 +98,11 @@ export function loadAgentConfig(env: Env): AgentConfig {
   for (const name of [ENV_PREVIOUS, "PW_REPLAY_UPLOAD_URL", "PW_REPLAY_UPLOAD_TOKEN"]) {
     if (env[name]) childEnv[name] = env[name];
   }
+  if (env.PW_REPLAY_UPLOAD_URL) url("PW_REPLAY_UPLOAD_URL", env.PW_REPLAY_UPLOAD_URL);
   return {
     host,
     agentSecret,
-    fmUrl: need(env, "FA_FM_URL").replace(/\/$/, ""),
+    fmUrl: url("FA_FM_URL", need(env, "FA_FM_URL")),
     bind: env.FA_BIND || "127.0.0.1",
     port: int(env, "FA_PORT", 32900, 0, 65535),
     serverCmd: command(env),
@@ -116,6 +126,7 @@ export function loadAgentConfig(env: Env): AgentConfig {
     readyTimeoutMs: 60_000,
     probeMs: 2000,
     journalSettleMs: 500,
+    bundleRetryMs: 30_000,
     // Longest hard end (2,400 s) plus the result spool window (600 s).
     lostKillAfterMs: int(env, "FA_LOST_KILL_AFTER_S", 3000, 60, 86400) * 1000,
   };

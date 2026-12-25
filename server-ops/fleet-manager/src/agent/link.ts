@@ -66,6 +66,8 @@ export class Link {
       if (r.status === 200) answer = await r.json();
       else await r.body?.cancel();
     } catch {
+      // Out of contact: what the secret is worth now is unknown, and the spool goes before the next register.
+      this.secretAccepted = false;
       this.log("register_failed");
       return;
     }

@@ -116,7 +116,7 @@ allocation relay, uploads crash bundles and replays the result spool.
 |---|---|---|
 | `FA_HOST` | no | the name in `FM_HOSTS` |
 | `FA_AGENT_SECRET` | yes | the value of FleetManager's `FM_AGENT_SECRET_<NAME>` |
-| `FA_FM_URL` | no | `https://fleet.<domain>` |
+| `FA_FM_URL` | no | `https://fleet.<domain>`; plain http is accepted on loopback only, the same for `PW_REPLAY_UPLOAD_URL` |
 | `FA_BIND`, `FA_PORT` | no | the relay: the private IP and 32900 (default `127.0.0.1:32900`) |
 | `FA_SERVER_CMD` | no | JSON array that starts a match process; the agent appends `--role server --pool-slot N` |
 | `FA_VERSION`, `FA_CONTENT_HASH` | no | of the unpacked release (64 hex); change both on every deploy |
@@ -168,12 +168,14 @@ minute, and at start, it is held to these bounds; they are a safety net, not the
 
 | Directory | Normally emptied by | Bound |
 |---|---|---|
-| `replay/<tag>/` | the process after its upload; the agent once a crash bundle holds the replay | 14 days, 4 GB, oldest first; never that of a live process or of a bundle not yet written |
+| `replay/<tag>/` | the process after its upload; the agent once a crash bundle holds the replay | 14 days, 4 GB, oldest first; never that of a live process or of a bundle being written |
 | `spool/`, `spool/rejected/` | delivery | 14 days, 100 MB, refused results first |
 | `crash/` | upload | 30 days, 50 bundles, 2 GB, oldest first |
 
-A pruned file is logged (`replay_pruned`, `spool_pruned`, `crash_bundle_dropped`). `crash/` is the one place where
-something not yet uploaded can be dropped: with object storage away long enough, the bound wins over the oldest bundle.
+A pruned file is logged (`replay_pruned`, `spool_pruned`, `crash_bundle_dropped`). Each of the three bounds can drop
+something that was never delivered: a result still undelivered after 14 days or over 100 MB, a replay the process could
+not upload, a bundle object storage did not take. A crash bundle that cannot be written is tried 3 times, 30 s apart;
+after that its replay falls under the `replay/` bound like any other.
 
 A spooled result is retried while FleetManager is unreachable. One it will not take (400, 404, 409, 413, or 401 for a
 match it no longer has) moves to `spool/rejected/` with one `spool_replayed` line naming the status. While the agent's

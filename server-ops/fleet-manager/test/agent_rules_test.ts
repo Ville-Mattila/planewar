@@ -2,14 +2,13 @@
 // before the answer, the waits, redaction, failed spawns and the bounds on the state directory.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadAgentConfig, type AgentConfig } from "../src/agent/config.ts";
 import { CrashBundles } from "../src/agent/crash.ts";
-import { AgentRig, FAKE, until } from "./agent_rig.ts";
+import { AgentRig, FAKE, tempDir, until } from "./agent_rig.ts";
 import { F, secret, uuid } from "./rig.ts";
 
 const DAY_MS = 24 * 3600_000;
@@ -66,7 +65,7 @@ function file(path: string, bytes: number, ageMs = 0): string {
 }
 
 test("the spool goes before the register, also a result written while another is being posted", async () => {
-  const state = mkdtempSync(join(tmpdir(), "pw-order-"));
+  const state = tempDir("pw-order-");
   const spool = join(state, "spool");
   file(join(spool, `${uuid(1)}.json`), 2);
   const fm = await recorder((path) => {
@@ -102,6 +101,73 @@ test("a 401 on a spooled result is final only while the agent's secret is accept
     fm.server.close();
     fm.server.closeAllConnections();
   }
+});
+
+test("results spooled during an outage survive a FleetManager that comes back refusing the secret", async () => {
+  let secretOk = true;
+  const answer = () => secretOk ? 200 : 401;
+  const fm = await recorder(answer, () => secretOk ? 204 : 401);
+  const port = (fm.server.address() as AddressInfo).port;
+  const stop = () => {
+    fm.server.close();
+    fm.server.closeAllConnections();
+  };
+  try {
+    await withRig({}, fm.url, async (rig) => {
+      const spool = join(rig.cfg.stateDir, "spool");
+      const names = [1, 2, 3].map((n) => `${uuid(n)}.json`);
+      await until("an accepted register", () => fm.seen.length > 0);
+      stop();
+      await until("the outage to be noticed", () => rig.logs.some((l) => l.event === "register_failed"));
+      for (const name of names) file(join(spool, name), 2);
+      secretOk = false;
+      await new Promise<void>((done) => fm.server.listen(port, "127.0.0.1", done));
+      const before = fm.seen.length;
+      await until("some cycles", () => fm.seen.length >= before + 12);
+      assert.deepEqual(names.map((n) => existsSync(join(spool, n))), [true, true, true]);
+      secretOk = true;
+      await until("delivery", () => !names.some((n) => existsSync(join(spool, n))));
+      assert.ok(!existsSync(join(spool, "rejected")));
+    });
+  } finally {
+    stop();
+  }
+});
+
+// The crash directory is replaced by a file: every write of a bundle fails, as on a full disk.
+async function crashWithoutDisk(rig: AgentRig): Promise<{ replay: string; recover: () => void }> {
+  await rig.warm();
+  assert.equal(await rig.relay(0, "allocate", offer(rig, 0, 1)), 204);
+  const replay = join(rig.pool.procs.get(0)!.replayDir, `${uuid(1)}.pwr.part`);
+  const crash = join(rig.cfg.stateDir, "crash");
+  renameSync(crash, `${crash}.away`);
+  writeFileSync(crash, "");
+  await rig.poke(0, "exit", { code: 1 });
+  await until("a failed bundle", () => rig.logs.some((l) => l.event === "crash_bundle_failed"));
+  return { replay, recover: () => {
+    rmSync(crash);
+    renameSync(`${crash}.away`, crash);
+  } };
+}
+
+const TINY = () => ({ ...shipped().limits, replay: { maxAgeMs: 14 * DAY_MS, maxBytes: 1 } });
+
+test("a bundle that could not be written is tried again, its replay protected meanwhile", async () => {
+  await withRig({ limits: TINY(), houseMs: 50 }, AWAY, async (rig) => {
+    const { replay, recover } = await crashWithoutDisk(rig);
+    await sleep(150);
+    assert.ok(existsSync(replay));
+    recover();
+    await until("the upload", () => rig.storage.objects.has(`/pw-crash/crash/${uuid(1)}/replay.pwr.part`));
+  });
+});
+
+test("after the last try the replay of an unwritten bundle is pruned like any other", async () => {
+  await withRig({ limits: TINY(), houseMs: 50, bundleRetryMs: 100 }, AWAY, async (rig) => {
+    const { replay } = await crashWithoutDisk(rig);
+    await until("the pruning", () => !existsSync(replay));
+    assert.equal(rig.logs.filter((l) => l.event === "crash_bundle_failed").length, 3);
+  });
 });
 
 test("seven allocations at once: the seat is taken before the process answers", async () => {
@@ -222,7 +288,7 @@ test("replays and the spool are bounded while the agent runs; a live process kee
 });
 
 test("bundles are bounded by count, age and size, the oldest first", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "pw-bundles-"));
+  const dir = tempDir("pw-bundles-");
   try {
     const cfg = { ...shipped(), stateDir: dir, journalSettleMs: 0 };
     assert.equal(cfg.limits.crash.maxCount, 50);

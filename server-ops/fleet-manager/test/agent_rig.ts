@@ -2,6 +2,7 @@
 // journald, a fake object storage that checks every signature, and (when asked) the real FleetManager over HTTP.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { createServer as createTcp, type Server as TcpServer } from "node:net";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -18,6 +19,46 @@ import { createService, openDb, type Service } from "../src/service.ts";
 import { F, FakeNakama, config, secret, uuid } from "./rig.ts";
 
 export const FAKE = fileURLToPath(new URL("./fake_match_process.mjs", import.meta.url));
+
+const made = new Set<string>();
+// Also after a test that timed out or threw past its own clean-up.
+process.on("exit", () => {
+  for (const dir of made) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+});
+
+/** A folder of this run in the temp directory, removed when the test process ends at the latest. */
+export function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  made.add(dir);
+  return dir;
+}
+
+function tryListen(port: number): Promise<TcpServer | null> {
+  return new Promise((done) => {
+    const server = createTcp();
+    server.once("error", () => done(null));
+    server.listen(port, "127.0.0.1", () => done(server));
+  });
+}
+
+/** Ten ports of a rig's own: the last one is held as a lock against other rigs (the test files run in parallel), and
+ * the seven control ports below it are checked to be free. */
+export async function claimPorts(): Promise<{ base: number; lock: TcpServer }> {
+  for (let tries = 0; tries < 200; tries++) {
+    const base = 20000 + Math.floor(Math.random() * 1000) * 10;
+    const lock = await tryListen(base + 9);
+    if (!lock) continue;
+    let free = true;
+    for (let slot = 0; slot < 7 && free; slot++) {
+      const probe = await tryListen(base + slot);
+      free = probe !== null;
+      await new Promise((done) => probe ? probe.close(done) : done(null));
+    }
+    if (free) return { base, lock };
+    lock.close();
+  }
+  throw new Error("no free block of ports");
+}
 
 export function fileJournal(dir: string, broken: () => boolean = () => false): Journal {
   return {
@@ -66,7 +107,7 @@ export class FakeStorage {
 }
 
 export class AgentRig {
-  dir = mkdtempSync(join(tmpdir(), "pw-agent-"));
+  dir = tempDir("pw-agent-");
   storage = new FakeStorage();
   logs: any[] = [];
   agent!: Agent;
@@ -77,10 +118,12 @@ export class AgentRig {
   fmCfg = config(["gh1"]);
   clockOffsetMs = 0;
   journalBroken = false;
-  private base = 20000 + Math.floor(Math.random() * 1000) * 10;
+  private lock: TcpServer | null = null;
 
   /** `fmUrl` empty: the real FleetManager is started. */
   async start(over: Partial<AgentConfig> = {}, fmUrl = ""): Promise<this> {
+    const ports = await claimPorts();
+    this.lock = ports.lock;
     this.storage.cfg.endpoint = await listen(this.storage.server);
     if (fmUrl === "") {
       this.svc = createService(this.fmCfg, {
@@ -94,14 +137,14 @@ export class AgentRig {
     const shipped = loadAgentConfig({
       FA_HOST: "gh1", FA_AGENT_SECRET: this.fmCfg.hosts.get("gh1")!.agentSecret, FA_FM_URL: fmUrl,
       FA_SERVER_CMD: JSON.stringify([process.execPath, FAKE]), FA_VERSION: "1.0.0", FA_CONTENT_HASH: "ab".repeat(32),
-      FA_STATE_DIR: join(this.dir, "state"), FA_CONTROL_PORT_BASE: String(this.base),
+      FA_STATE_DIR: join(this.dir, "state"), FA_CONTROL_PORT_BASE: String(ports.base),
       PW_JOIN_KEY_CURRENT: randomBytes(32).toString("hex"), PW_JOIN_KEY_PREVIOUS: randomBytes(32).toString("hex"),
       PW_REPLAY_UPLOAD_URL: "https://upload.example", PW_REPLAY_UPLOAD_TOKEN: secret(),
       FA_S3_ENDPOINT: this.storage.cfg.endpoint, FA_S3_REGION: this.storage.cfg.region,
       FA_S3_BUCKET: this.storage.cfg.bucket, FA_S3_ACCESS_KEY: this.storage.cfg.accessKey,
       FA_S3_SECRET_KEY: this.storage.cfg.secretKey,
     });
-    this.cfg = { ...shipped, port: 0, registerMs: 100, readyTimeoutMs: 20_000, probeMs: 300, journalSettleMs: 50, ...over };
+    this.cfg = { ...shipped, port: 0, registerMs: 100, readyTimeoutMs: 20_000, probeMs: 300, journalSettleMs: 50, bundleRetryMs: 300, ...over };
     this.agent = await startAgent(this.cfg, fileJournal(this.dir, () => this.journalBroken),
       (event, fields) => this.logs.push({ event, ...fields }));
     this.fmCfg.hosts.get("gh1")!.relayUrl = `http://127.0.0.1:${this.agent.port}`;
@@ -109,12 +152,16 @@ export class AgentRig {
   }
 
   async stop(): Promise<void> {
-    await this.agent?.stop();
-    for (const s of [this.fm, this.storage.server]) {
-      s?.close();
-      s?.closeAllConnections();
+    try {
+      await this.agent?.stop();
+    } finally {
+      for (const s of [this.fm, this.storage.server]) {
+        s?.close();
+        s?.closeAllConnections();
+      }
+      this.lock?.close();
+      rmSync(this.dir, { recursive: true, force: true, maxRetries: 5 });
     }
-    rmSync(this.dir, { recursive: true, force: true, maxRetries: 5 });
   }
 
   get pool() {

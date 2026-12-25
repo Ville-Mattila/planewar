@@ -4,16 +4,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadAgentConfig } from "../src/agent/config.ts";
 import { systemdJournal } from "../src/agent/journal.ts";
 import { authorization, objectPath } from "../src/agent/s3.ts";
-import { AgentRig, FAKE, until } from "./agent_rig.ts";
+import { AgentRig, FAKE, tempDir, until } from "./agent_rig.ts";
 import { secret } from "./rig.ts";
 
 // The two header-signed examples of AWS's "Signature Version 4" documentation for S3.
@@ -55,6 +54,18 @@ test("configuration: defaults, and errors that name the variable without its val
   }
 });
 
+test("URLs must be https, or http on loopback, as the match process requires", () => {
+  for (const good of ["https://fleet.example", "http://127.0.0.1:8080", "http://localhost/base"]) {
+    assert.doesNotThrow(() => loadAgentConfig({ ...env(), FA_FM_URL: good, PW_REPLAY_UPLOAD_URL: good }), good);
+  }
+  for (const bad of ["http://fleet.example", "http://10.0.0.2:8080", "fleet.example", "https://",
+    "http://localhost.example", "http://127.0.0.1.example"]) {
+    for (const name of ["FA_FM_URL", "PW_REPLAY_UPLOAD_URL"]) {
+      assert.throws(() => loadAgentConfig({ ...env(), [name]: bad }), new RegExp(`^Error: ${name} must be https`), bad);
+    }
+  }
+});
+
 test("--role agent with a bad environment exits 2", () => {
   const server = fileURLToPath(new URL("../src/server.ts", import.meta.url));
   const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", server, "--role", "agent"],
@@ -67,7 +78,7 @@ test("journald: systemd-cat names each process, journalctl reads its last lines"
   const journal = systemdJournal();
   assert.deepEqual(journal.wrap("pw-x", ["godot", "--role", "server"]),
     { argv: ["systemd-cat", "--identifier=pw-x", "--", "godot", "--role", "server"] });
-  const dir = mkdtempSync(join(tmpdir(), "pw-journal-"));
+  const dir = tempDir("pw-journal-");
   const ctl = join(dir, "ctl.mjs");
   writeFileSync(ctl, "console.log(process.argv.slice(2).join(' '))");
   const out = await systemdJournal(["systemd-cat"], [process.execPath, ctl]).tail("pw-x", 2000);

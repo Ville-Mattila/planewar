@@ -58,24 +58,36 @@ export class CrashBundles {
     for (const s of c.secrets) text = redact(text, s);
     const name = `${String(Date.now()).padStart(14, "0")}-${c.tag}`;
     const tmp = join(this.dir, `.${name}`);
-    mkdirSync(tmp, { recursive: true });
     const prefix = c.matchId ? `crash/${c.matchId}` : `crash/unallocated/${name}`;
-    writeFileSync(join(tmp, "meta.json"), JSON.stringify({ prefix, why: c.why, slot: c.slot }));
-    writeFileSync(join(tmp, "journal.log"), text);
-    if (c.matchId && !this.takeReplay(c.replayDir, c.matchId, tmp)) this.log("crash_no_replay", { match_id: c.matchId });
-    renameSync(tmp, join(this.dir, name)); // complete or absent
+    let replay: string | null = null;
+    try {
+      mkdirSync(tmp, { recursive: true });
+      writeFileSync(join(tmp, "meta.json"), JSON.stringify({ prefix, why: c.why, slot: c.slot }));
+      writeFileSync(join(tmp, "journal.log"), text);
+      if (c.matchId) {
+        replay = this.takeReplay(c.replayDir, c.matchId, tmp);
+        if (!replay) this.log("crash_no_replay", { match_id: c.matchId });
+      }
+      renameSync(tmp, join(this.dir, name)); // complete or absent
+    } catch (e) {
+      // The replay goes back for the next try.
+      if (replay) renameSync(join(tmp, replay), join(c.replayDir, replay.replace("replay", c.matchId!)));
+      rmSync(tmp, { recursive: true, force: true });
+      throw e;
+    }
     rmSync(c.replayDir, { recursive: true, force: true });
     this.prune();
   }
 
-  private takeReplay(from: string, matchId: string, to: string): boolean {
+  /** The name in the bundle of the replay it moved there, or null when the process left none. */
+  private takeReplay(from: string, matchId: string, to: string): string | null {
     for (const name of REPLAY_NAMES) {
       const path = join(from, name.replace("replay", matchId));
       if (!statSync(path, { throwIfNoEntry: false })) continue;
       renameSync(path, join(to, name));
-      return true;
+      return name;
     }
-    return false;
+    return null;
   }
 
   /** Age, size and count bounds: the oldest bundle goes first, uploaded or not (a long outage must not fill the disk). */
