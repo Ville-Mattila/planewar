@@ -9794,6 +9794,27 @@
     "notes": "Clause (4) replaced per Architect ruling C-1 (PR #224 issuecomment-7272158692). ORDER_DONE after the pass's SERVICED events. Nits: _serve_docked 48 lines."
   },
   {
+    "id": "BUG-8",
+    "title": "Built towers get their brain: AiDriver registers a finished structure on BUILD_DONE (today a tower built in a match never aims or fires)",
+    "lane": "sim_ai",
+    "tier": "Opus",
+    "size_days": 1,
+    "depends_on": [
+      "AI-17",
+      "AI-37"
+    ],
+    "milestone": "M3",
+    "acceptance": "Cause: `AiDriver.on_event` registers on SPAWN only, `Build.stamp` emits no SPAWN and `Construction._advance` emits only BUILD_DONE, so TowerBrain never drives a tower placed by a player or a Commander bot; the tower tests register by hand or use DEBUG_SPAWN. A first commit adds a failing test through the real path (BUILD command, assembly, BUILD_DONE, an enemy in range) for each tower def. Then a finished structure with an AI class registers exactly once: not while it is a site, not twice after SPAWN, unregistered on death or sale, and a save from before this fix with standing towers registers them on load or is refused as the save rules say (state which). Tests: a tower built by a player and one built by a Commander bot shoot down or damage a raider; a possessed and released tower goes back to autopilot; save / load with a site that finishes after the load is byte-identical for 300 ticks; an unpowered tower and one without ammunition behave as in 02. A built tower's magazine is checked too: `Build.stamp` never calls the `_load_out` that `CommandApplier.spawn` uses, so the PR shows with what ammunition a finished tower starts and that it matches 02 (if the rule is that supply fills it, the test shows it filling and firing). Every other structure or unit that enters the world without SPAWN is searched for and listed. Every scenario, soak or golden whose expectation changes is named with the reason, and balance values are not tuned here: a figure that leaves its band is reported for GD-34. perf_tick note with a base full of towers; Opus review",
+    "docs": [
+      "docs/05-ai-autonomy-and-control.md s4.3",
+      "docs/reviews/R0-resolution-register.md B.12 A-71",
+      "godot/src/sim_ai/MODULE.md",
+      "godot/src/sim/build/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/348"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "GD-53",
     "title": "sim: test pin for basin vision (ADR-05 horizon rule on cradle slot 0; R0 B.33 A-159)",
     "lane": "sim+core",
