@@ -25,6 +25,8 @@ var sun_period_s: float = 0.0
 var sun_phase_deg: float = 0.0                          ## GD-33: the moving sun's angle at tick 0 (0 = +Z, 90 = +Y); campaign `sun_phase_deg`
 var cold_trap_sunlit_mult: float = -1.0                 ## GD-33: campaign override of economy.json's; negative = use the def
 var ranked: bool = false
+var start_ore: int = -1                                 ## A-200: a mission's start stock per player, read once by `add_player`; -1 = economy.json's
+var start_ice: int = -1                                 ## ... not S4 state (the pools are)
 var arc_open_divisor: int = _ARC_OPEN_DIV               ## match_rules.json (A-51); not S4 state: `adopt_match_def` on deserialize
 var arc_expand_divisor: int = _ARC_EXPAND_DIV
 var tick_hz: int = 0                                    ## rules.json tick_hz; converts the second timers to ticks
