@@ -1,7 +1,7 @@
 # app - MODULE.md
 
 Contract for `godot/src/app/**` (01 s9.3, 06 s8). UX-24 lands the screen state machine; boot flow,
-`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`, the online source (APP-02) in `app/online/MODULE.md`, starting a match (APP-04) in `app/match/MODULE.md`. A change to "Public API" or
+`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`, the online source (APP-02) in `app/online/MODULE.md`, starting a match (APP-04) in `app/match/MODULE.md`, the crash hook (NET-41) in `app/crash/MODULE.md`. A change to "Public API" or
 "Invariants" is a contract change: update the contract tests first, in the same PR; `tools/gen_module_api.py --check`
 must pass; <= 300 lines.
 

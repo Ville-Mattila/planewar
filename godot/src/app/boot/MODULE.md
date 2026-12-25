@@ -25,7 +25,7 @@ var settings: SettingsModel; var settings_path: String   # loaded + bound to `qu
 func first_run() -> bool; func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary; func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray
 class_name BootLauncher extends Node       # the only script on boot.tscn; loads BootRoot at run time (autoloads do not compile under validate_scenes -s); var root: Node
 class_name BootRoot extends Node           # ScreenFlow + BootFlow on a CanvasLayer; logs MENU_MARKER (web) on MAIN_MENU
-signal main_menu_shown(ms_since_start: int);  var flow: ScreenFlow; var boot: BootFlow; var marker_sink: Callable; var auto_run: bool; var match_flow: MatchFlow
+signal main_menu_shown(ms_since_start: int);  var flow: ScreenFlow; var boot: BootFlow; var marker_sink: Callable; var auto_run: bool; var match_flow: MatchFlow; var crash: CrashReporter   # NET-41 (app/crash/MODULE.md)
 class_name BootRoute extends RefCounted    # pure hand-off rules
 static func after_boot(web: bool, user_activated: bool, first_run: bool) -> StringName; static func after_start_gate(first_run: bool) -> StringName
 static func after_age(mission_id: StringName) -> StringName; static func mission_one(dir: String = CAMPAIGN_DIR) -> StringName; static func mission_args(mission_id: StringName) -> Dictionary

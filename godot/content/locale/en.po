@@ -1564,6 +1564,9 @@ msgstr "Chase distance"
 msgid "ui.settings.key.colour_preset"
 msgstr "Colour mode"
 
+msgid "ui.settings.key.crash_reports"
+msgstr "Send anonymous crash reports (includes the last lines of the game log)"
+
 msgid "ui.settings.key.cruise"
 msgstr "Cruise"
 
@@ -1677,6 +1680,12 @@ msgstr "Effects"
 
 msgid "ui.settings.key.vol_voice"
 msgstr "Voice"
+
+msgid "ui.settings.locked_age"
+msgstr "Needs an age of 13 or more"
+
+msgid "ui.settings.locked_age_unknown"
+msgstr "Your age is not set yet"
 
 msgid "ui.settings.locked_ranked"
 msgstr "Locked in ranked matches"

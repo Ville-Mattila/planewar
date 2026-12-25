@@ -1564,6 +1564,9 @@ msgstr ""
 msgid "ui.settings.key.colour_preset"
 msgstr ""
 
+msgid "ui.settings.key.crash_reports"
+msgstr "Lähetä nimettömät kaatumisraportit (sisältävät pelilokin viimeiset rivit)"
+
 msgid "ui.settings.key.cruise"
 msgstr ""
 
@@ -1677,6 +1680,12 @@ msgstr ""
 
 msgid "ui.settings.key.vol_voice"
 msgstr ""
+
+msgid "ui.settings.locked_age"
+msgstr "Vaatii vähintään 13 vuoden iän"
+
+msgid "ui.settings.locked_age_unknown"
+msgstr "Ikääsi ei ole vielä asetettu"
 
 msgid "ui.settings.locked_ranked"
 msgstr ""

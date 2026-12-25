@@ -54,6 +54,10 @@ static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
 		ScreenId.ABOUT:
 			return {"version": str(boot.menu_args().get("version", ""))}
 		ScreenId.SETTINGS:
+			if boot.settings != null:   # NET-41: no crash reports without an age of 13 or more, and the switch says why
+				var band: StringName = boot.prefs.age_band()
+				var why: StringName = &"ui.settings.locked_age_unknown" if band.is_empty() else &"ui.settings.locked_age"
+				boot.settings.set_blocked(CrashReporter.SETTING, &"" if CrashReporter.allowed(true, band) else why)
 			return {"store": boot.settings, "signed_in": boot.settings != null and boot.settings.signed_in,
 				"version": str(boot.menu_args().get("version", ""))}
 	return {}
