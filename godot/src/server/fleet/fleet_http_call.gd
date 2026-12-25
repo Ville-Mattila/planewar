@@ -1,7 +1,8 @@
 class_name FleetHttpCall extends RefCounted
 ## One non-blocking HTTP request over HTTPClient (NET-30): no Nodes, no threads, no await. `poll` until `done`; then
 ## `status` is the response code, 0 when no response came (resolve, connect, TLS, timeout). The response body is read
-## into `body` up to MAX_RESPONSE bytes. The request body is written by HTTPClient in one go.
+## into `body` up to MAX_RESPONSE bytes. HTTPClient sends the request body over further polls; the
+## deadline ends a call whose receiver stops reading.
 
 const MAX_RESPONSE: int = 65536
 

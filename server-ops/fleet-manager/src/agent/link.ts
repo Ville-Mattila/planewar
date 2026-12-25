@@ -11,6 +11,8 @@ const TIMEOUT_MS = 10_000;
 
 type Log = (event: string, fields?: Record<string, unknown>) => void;
 
+const gone = (e: unknown): boolean => (e as NodeJS.ErrnoException).code === "ENOENT";
+
 export class Link {
   private cfg: AgentConfig;
   private pool: Pool;
@@ -98,20 +100,33 @@ export class Link {
   /** false: FleetManager is away, the rest can wait. */
   private async deliver(dir: string, name: string, id: string): Promise<boolean> {
     const path = join(dir, name);
+    let body: string;
+    try {
+      body = readFileSync(path, "utf8");
+    } catch (e) {
+      if (gone(e)) return true; // its process deleted it: delivered (R0 A-215)
+      throw e;
+    }
     let status: number;
     try {
-      const r = await this.post(`/v1/matches/${id}/result`, readFileSync(path, "utf8"));
+      const r = await this.post(`/v1/matches/${id}/result`, body);
       await r.body?.cancel();
       status = r.status;
     } catch {
       return false;
     }
-    if (status === 200) rmSync(path);
+    // The process may have delivered and deleted the file while this one was posting it.
+    if (status === 200) rmSync(path, { force: true });
     // 401: the agent route authenticates through the match row, so a pruned match answers it. With a secret that a
     // register has just been refused with, it is a configuration error instead and the result stays.
     else if ([400, 404, 409, 413].includes(status) || (status === 401 && this.secretAccepted)) {
       mkdirSync(join(dir, "rejected"), { recursive: true });
-      renameSync(path, join(dir, "rejected", name)); // kept for a person to look at
+      try {
+        renameSync(path, join(dir, "rejected", name)); // kept for a person to look at
+      } catch (e) {
+        if (gone(e)) return true;
+        throw e;
+      }
     } else return true;
     this.log("spool_replayed", { match_id: id, status });
     return true;

@@ -155,8 +155,11 @@ only: match processes run as the agent's user, so they can read its state direct
   2.5 s), 400 / 422 refuse the config and the process stays warm; anything else gets the process killed.
 - Replay: written to `<PW_REPLAY_DIR>/<match_id>.pwr.part` while the match runs, renamed to `.pwr` when finished
   (`ReplayWriter`). The process deletes its local replay once the upload is confirmed.
-- Result: the process posts it itself for up to 600 s. Then it writes `<PW_SPOOL_DIR>/<match_id>.json.tmp`, renames it
-  to `.json` (content: the result body) and does not post again; the agent owns the delivery.
+- Result (R0 A-215): in the tick the match ends, before the first POST, the process writes
+  `<PW_SPOOL_DIR>/<match_id>.json.tmp` and renames it to `.json` (content: the result body). It posts for up to 600 s,
+  deletes the file on a 2xx, and exits with the file in place after that window or on 400 / 409 / 413. The agent may
+  deliver the file at any time, also while the process runs: FleetManager keeps the first valid result per match id.
+  The agent never reads a `.json.tmp`.
 - Exit 0 after `REPORTED` or a reported abort. Any other exit is a crash. Flush stdout on every line, or a crash loses
   the last ones (Godot: `application/run/flush_stdout_on_print`, off by default in release builds).
 - An agent stop or a drain sends SIGTERM and SIGKILL 5 s later; no result is expected from a process stopped that way.

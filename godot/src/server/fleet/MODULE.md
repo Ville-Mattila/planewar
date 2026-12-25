@@ -62,7 +62,7 @@ func start(session: ServerSession, content: ContentSet, config: MatchConfig, dir
 func finish(session: ServerSession, result_hash: PackedByteArray, ended_tick: int) -> void
 
 class_name AllocListener extends RefCounted           # server/fleet/alloc_listener.gd
-const BIND: String; const PORT_BASE: int; const PATH: String; const HEALTH_PATH: String; const MAX_BYTES: int; const TIMEOUT_MS: int; const MAX_CONNECTIONS: int
+const BIND: String; const PORT_BASE: int; const PATH: String; const HEALTH_PATH: String; const HEAD_MAX: int; const MAX_BYTES: int; const READ_MAX: int; const TIMEOUT_MS: int; const MAX_CONNECTIONS: int
 var handler: Callable;  var token: String             # (body: Dictionary) -> int; the bearer /allocate must carry
 func listen(port: int) -> Error;  func close() -> void;  func poll() -> void
 
@@ -78,8 +78,8 @@ func pending() -> bool;  func build() -> bool         # after the ACK has left: 
 | Item | Value |
 |---|---|
 | Environment | `PW_FM_URL` (https base, without `/v1`) and `PW_PROCESS_TOKEN` together, or neither; `PW_CONTROL_PORT` (default 32000 + slot); `PW_JOIN_KEY_CURRENT` / `_PREVIOUS`; optional `PW_SPOOL_DIR`, `PW_REPLAY_DIR` (defaults under `/var/lib/planewar/`), `PW_REPLAY_UPLOAD_URL`, `PW_REPLAY_UPLOAD_TOKEN`. `PW_HOST` is not read |
-| Control port | open from pre-warm to exit on 127.0.0.1; `POST /allocate` with `Authorization: Bearer <PW_PROCESS_TOKEN>`, body `{config, blocks}`, `Content-Length` required; the status is the ACK; `GET /health` is 200 without a bearer, anything else 404. The world is built after the ACK (several seconds with no answer and no heartbeat) |
-| Spool | `<PW_SPOOL_DIR>/<match_id>.json`: the result body, written as `.json.tmp` and renamed |
+| Control port | open from pre-warm to exit on 127.0.0.1; `POST /allocate` with `Authorization: Bearer <PW_PROCESS_TOKEN>`, body `{config, blocks}`, `Content-Length` required, at most 8 KB of headers and 64 KB of body; the status is the ACK; `GET /health` is 200 without a bearer, anything else 404. The world is built after the ACK (several seconds with no answer and no heartbeat) |
+| Spool | R0 A-215: `<PW_SPOOL_DIR>/<match_id>.json` (the result body; written as `.json.tmp`, renamed) is there from the tick the match ends, deleted on a 2xx, left in place otherwise. The agent takes it only once the process has exited |
 | Replay | `<PW_REPLAY_DIR>/<match_id>.pwr` once finished; while the match runs `ReplayWriter` writes `<match_id>.pwr.part` |
 | Replay upload | `PUT <PW_REPLAY_UPLOAD_URL>/<replay_object>` (Bearer `PW_REPLAY_UPLOAD_TOKEN` if set), 2xx deletes the local file; after 3 failures the file stays. Without the URL the file stays and the result's `replay_object` is "" |
 | Exit | 0 when the client is finished; 3 (`EXIT_NO_KEYS`) on a bad environment; 2 when the control port is taken or content fails to load; 1 when an acknowledged match cannot be built |
@@ -87,15 +87,18 @@ func pending() -> bool;  func build() -> bool         # after the ACK has left: 
 ## Invariants
 
 1. F1: heartbeats go every 5 s from the allocation until the outcome is delivered, spooled or given up.
-2. F2: a match that reached PLAYING ends with a result POST, any other with an abort POST. Failures retry with doubling
-   backoff (1 s to 60 s); 400 / 409 / 413 are final. After 600 s a result is spooled (and no longer POSTed); an abort is
-   dropped. An unwritable spool keeps the POSTs going.
-3. F3: FleetManager takes a result once per match id, so a lost response plus the replayed spool is one delivery.
+2. F2 (A-215): a match that reached PLAYING writes its result to the spool in the tick it ends, before the first POST;
+   any other ends with an abort POST, never spooled. Failures retry with doubling backoff (1 s to 60 s); 400 / 409 /
+   413 are final. A 2xx deletes the file; a refusal and the end of the 600 s window leave it and the process exits.
+   While the file cannot be written it is retried, and past the window the POSTs go on.
+3. F3: FleetManager takes a result once per match id, so a lost response plus the replayed spool is one stored result.
 4. F4 (A-207): the process stays 2 s after the end, and `spectator_delay_ticks` + 2 s of session ticks while a delayed
-   spectator is connected. The replay upload comes after that (HTTPClient writes the file in one blocking call).
+   spectator is connected. The replay upload comes after that.
 5. F5: a plain `http` FleetManager or upload URL is accepted on loopback only; no token is logged.
 
 ## Test entry points
 
-`godot/test/net/server/test_fleet_agent_client.gd` (outage, spool, abort, linger, replay; on `fake_fleet.gd`),
-`test_fleet_parts.gd` (environment, HTTP, intake), `test_fleet_payloads.gd` (bodies against the fixture).
+`godot/test/net/server/test_fleet_agent_client.gd` (outage, abort, linger, replay; on `fake_fleet.gd`),
+`test_fleet_spool.gd` (A-215),
+`test_fleet_parts.gd` (environment, HTTP, intake and its limits), `test_server_main_intake.gd` (the
+`ServerMain` wiring), `test_fleet_payloads.gd` (bodies against the fixture).

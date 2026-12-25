@@ -1,14 +1,17 @@
 class_name AllocListener extends RefCounted
 ## The match process's loopback control port (04 s9.3; NET-30): the FleetAgent relays `POST /allocate` `{config, blocks}`
 ## with the process token as bearer and takes the status as the ACK. `GET /health` is 200 without a bearer (the agent's
-## liveness probe; anything else is 404), so the port is polled from pre-warm to exit, also during a match. Binds loopback only, reads at
-## most MAX_BYTES per request within TIMEOUT_MS, answers with a status and no body and closes. No threads.
+## liveness probe; anything else is 404), so the port is polled from pre-warm to exit, also during a match. Binds
+## loopback only; a request is at most HEAD_MAX of headers and MAX_BYTES of body, read READ_MAX per tick within
+## TIMEOUT_MS; it is answered with a status and no body and closed. No threads.
 
 const BIND: String = "127.0.0.1"
 const PORT_BASE: int = 32000
 const PATH: String = "/allocate"
 const HEALTH_PATH: String = "/health"
-const MAX_BYTES: int = 65536
+const HEAD_MAX: int = 8 * 1024                ## the header part, without its closing empty line
+const MAX_BYTES: int = 65536                ## the body
+const READ_MAX: int = 16384                 ## per connection and tick
 const TIMEOUT_MS: int = 3000
 const MAX_CONNECTIONS: int = 4
 
@@ -59,12 +62,13 @@ func _serve(i: int) -> bool:
 	var _p: Error = peer.poll()
 	if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return true
-	var n: int = mini(peer.get_available_bytes(), MAX_BYTES + 1 - _data[i].size())
-	if n > 0:
+	var n: int = mini(mini(peer.get_available_bytes(), READ_MAX), HEAD_MAX + 4 + MAX_BYTES - _data[i].size())
+	var status: int = 0
+	if n > 0:                                   # nothing new, nothing to look at
 		var got: Array = peer.get_partial_data(n)
 		var chunk: PackedByteArray = got[1]
 		_data[i].append_array(chunk)
-	var status: int = _answer(_data[i])
+		status = _answer(_data[i])
 	if status == 0:
 		return Time.get_ticks_msec() - _since[i] > TIMEOUT_MS
 	var reply: String = "HTTP/1.1 %d X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" % status
@@ -74,12 +78,11 @@ func _serve(i: int) -> bool:
 
 # The status to send, 0 while the request is incomplete.
 func _answer(data: PackedByteArray) -> int:
-	if data.size() > MAX_BYTES:
-		return 413
-	var head_end: int = _head_end(data)
+	var start: String = data.slice(0, mini(data.size(), HEAD_MAX + 4)).get_string_from_ascii()
+	var head_end: int = start.find("\r\n\r\n")
 	if head_end < 0:
-		return 0
-	var text: String = data.slice(0, head_end).get_string_from_ascii()
+		return 413 if data.size() >= HEAD_MAX + 4 else 0
+	var text: String = start.substr(0, head_end)
 	var lines: PackedStringArray = text.split("\r\n")
 	var request: PackedStringArray = lines[0].split(" ")
 	if request.size() != 3:
@@ -115,11 +118,3 @@ func _answer(data: PackedByteArray) -> int:
 static func _same(a: String, b: String) -> bool:
 	return Crypto.new().constant_time_compare(a.sha256_buffer(), b.sha256_buffer())
 
-
-static func _head_end(data: PackedByteArray) -> int:
-	var at: int = data.find(13)
-	while at >= 0 and at + 3 < data.size():
-		if data[at + 1] == 10 and data[at + 2] == 13 and data[at + 3] == 10:
-			return at
-		at = data.find(13, at + 1)
-	return -1

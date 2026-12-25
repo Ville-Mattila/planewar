@@ -1,9 +1,10 @@
 class_name FleetAgentClient extends RefCounted
 ## The match process's side of FleetManager after the allocation ACK (04 s9.3, s9.4; NET-30): a heartbeat every
 ## HEARTBEAT_MS until the outcome is settled, then the result POST (a match that reached PLAYING) or the abort POST,
-## retried with backoff for SPOOL_WINDOW_MS and then, for a result, written to the host's spool for the FleetAgent to
-## replay. FleetManager takes a result once per match id, so a lost response or a replay never doubles it. `poll` is
-## called once per tick, after `MatchLifecycle.tick()`; `finished` says when the process may exit.
+## retried with backoff for SPOOL_WINDOW_MS. R0 A-215: a result is in the host's spool from the tick the match ends and
+## leaves it on a 2xx; whatever is still there when the process is gone is the FleetAgent's to deliver. FleetManager
+## takes a result once per match id. `poll` is called once per tick, after `MatchLifecycle.tick()`; `finished` says
+## when the process may exit.
 
 enum Outcome { NONE, PENDING, DELIVERED, SPOOLED, DROPPED }
 
@@ -38,6 +39,7 @@ var _post: FleetHttpCall = null
 var _next_try_ms: int = 0
 var _delay_ms: int = RETRY_FIRST_MS
 var _spool_at_ms: int = 0
+var _spooled: bool = false                   ## the result file has been written
 var _upload: FleetHttpCall = null
 var _uploads: int = 0
 var _upload_at_ms: int = 0
@@ -101,6 +103,9 @@ func _end(now: int) -> void:
 		var rows: Array[Dictionary] = stats.player_rows(_life.session, _life.config, _life.result, _life.end_reason)
 		_body = FleetPayloads.result(_life.config, _life.end_reason, _life.result, _life.result_hash, rows,
 				replay.object_key if not _env.upload_url.is_empty() else "")   # never a name nothing will be stored under
+		_spooled = _spool()                     # before the first POST: a stop from here on loses nothing
+		if not _spooled:
+			Log.error(&"server", "result spool is not writable (%s)" % FleetEnv.ENV_SPOOL_DIR)
 	else:
 		_body = FleetPayloads.abort(_life.end_reason)
 
@@ -159,11 +164,17 @@ func _report(now: int) -> void:
 
 func _answered(status: int, now: int) -> void:
 	if status == 200 or status == 204:
+		if _is_result:
+			var _e: Error = DirAccess.remove_absolute(_spool_path())
 		_settle(Outcome.DELIVERED)
-	elif _REJECTED.has(status):
+	elif _REJECTED.has(status):                  # the file stays: the agent sets it aside for a person to look at
+		if _is_result and not _spooled:
+			_spooled = _spool()
 		Log.error(&"server", "FleetManager refused the %s: HTTP %d" % ["result" if _is_result else "abort", status])
 		_settle(Outcome.DROPPED)
 	else:
+		if _is_result and not _spooled:
+			_spooled = _spool()
 		_next_try_ms = now + _delay_ms
 		var deadline: int = _ended_ms + SPOOL_WINDOW_MS
 		if now < deadline:
@@ -171,23 +182,28 @@ func _answered(status: int, now: int) -> void:
 		_delay_ms = mini(_delay_ms * 2, RETRY_MAX_MS)
 
 
-# The window is over. An abort is dropped (FleetManager sweeps a silent match); a result goes to the spool, and if
-# that cannot be written the POSTs go on.
+# The window is over. An abort is dropped (FleetManager sweeps a silent match); a spooled result is left to the agent,
+# and while it cannot be written the POSTs go on.
 func _give_up(now: int) -> void:
 	if not _is_result:
 		_settle(Outcome.DROPPED)
-	elif _spool():
-		Log.warn(&"server", "FleetManager unreachable: result spooled")
+	elif _spooled or _spool():
+		_spooled = true
+		Log.warn(&"server", "FleetManager unreachable: the spooled result is left to the FleetAgent")
 		_settle(Outcome.SPOOLED)
 	else:
 		Log.error(&"server", "result spool is not writable (%s)" % FleetEnv.ENV_SPOOL_DIR)
 		_spool_at_ms = now + RETRY_MAX_MS
 
 
-# `<spool>/<match_id>.json`: the POST body as it is, written as `.json.tmp` and renamed once complete.
+func _spool_path() -> String:
+	return _env.spool_dir.path_join("%s.json" % _life.config.match_id)
+
+
+# The POST body as it is, written as `.json.tmp` and renamed once complete: a half-written file is never read.
 func _spool() -> bool:
 	var _d: Error = DirAccess.make_dir_recursive_absolute(_env.spool_dir)
-	var target: String = _env.spool_dir.path_join("%s.json" % _life.config.match_id)
+	var target: String = _spool_path()
 	var file: FileAccess = FileAccess.open(target + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
@@ -201,7 +217,7 @@ func _settle(how: int) -> void:
 	_life.mark_reported()
 
 
-# After the linger (HTTPClient writes the whole file in one call, so nobody is left to stall).
+# After the linger: MATCH_END and the delayed spectators come first.
 func _send_replay(now: int) -> void:
 	if _uploaded or outcome < Outcome.DELIVERED:
 		return
