@@ -10164,9 +10164,8 @@
       "godot/src/sim/pathing/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/334#issuecomment-7999331398"
     ],
-    "status": "done",
+    "status": "todo",
     "merged": "2026-12-26",
-    "pr": 349,
     "notes": "long routes no longer hold up the queue: instant answers leave the running search alone, unreachable goals proven at once"
   },
   {
