@@ -2,6 +2,7 @@ extends SceneTree
 ## NET-41, not a test suite: the real boot scene with its first frame held back, run as its own process by
 ## `test_crash_boot.gd`. `-- --dir=user://... --delay-ms=N`. The dir holds the crash config (`crash.json`), the boot
 ## prefs and settings (`settings.cfg`) and the pending crash bookkeeping.
+## timing: runaway guards only (R0 B.17 A-97)
 
 const WAIT_MS: int = 20000
 
