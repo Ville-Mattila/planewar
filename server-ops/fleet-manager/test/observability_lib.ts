@@ -11,7 +11,7 @@ export const DOC = file("../../../docs/04-networking-and-backend.md");
 export const EXTERNAL = new Set(["nakama_sessions", "nakama_matchmaker_tickets", "nakama_matchmaker_active_tickets",
   "nakama_latency_sum", "nakama_latency_count"]);
 /** Queried before the task that exports it has merged. */
-export const PENDING: Record<string, string> = { fm_crash_reports_total: "NET-41" };
+export const PENDING: Record<string, string> = {};
 
 export interface Series {
   name: string;
