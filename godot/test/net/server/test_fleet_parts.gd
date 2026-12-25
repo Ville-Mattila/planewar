@@ -220,8 +220,9 @@ func test_the_http_call_gives_up_at_its_deadline() -> void:
 	var _l: Error = server.listen(0, "127.0.0.1")                    # accepts in the backlog, never answers
 	var call: FleetHttpCall = FleetHttpCall.start(HTTPClient.METHOD_POST,
 			"http://127.0.0.1:%d/" % server.get_local_port(), PackedStringArray(), PackedByteArray(), 300)
-	var from: int = Time.get_ticks_msec()
-	while not call.done and Time.get_ticks_msec() - from < 3000:
+	for _i: int in 600:                                             # at least 3 s of rounds for a 300 ms deadline
+		if call.done:
+			break
 		call.poll()
 		OS.delay_msec(5)
 	assert_bool(call.done).is_true()
@@ -242,9 +243,9 @@ static func _connect(host: String, port: int) -> StreamPeerTCP:
 	return peer
 
 
-static func _spin(listener: AllocListener, peers: Array[StreamPeerTCP], ms: int) -> void:
-	var from: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - from < ms:
+# `rounds` polls, 5 ms or more apart: no test here reads the clock (R0 B.17 A-97).
+static func _spin(listener: AllocListener, peers: Array[StreamPeerTCP], rounds: int) -> void:
+	for _r: int in rounds:
 		listener.poll()
 		for peer: StreamPeerTCP in peers:
 			var _p: Error = peer.poll()
@@ -264,9 +265,11 @@ func test_the_listener_is_on_loopback_only() -> void:
 			break
 	assert_str(outside).override_failure_message("this host has no non-loopback IPv4 address").is_not_empty()
 	var peers: Array[StreamPeerTCP] = [_connect(outside, port), _connect("127.0.0.1", port)]
-	_spin(listener, peers, 2500)
-	assert_int(peers[0].get_status()).is_not_equal(StreamPeerTCP.STATUS_CONNECTED)
+	_spin(listener, peers, 40)
+	assert_int(listener._peers.size()).is_equal(1)                    # only the loopback caller was accepted
 	assert_int(peers[1].get_status()).is_equal(StreamPeerTCP.STATUS_CONNECTED)
+	_spin(listener, peers, 500)                                      # long enough for a refusal to arrive
+	assert_int(peers[0].get_status()).is_not_equal(StreamPeerTCP.STATUS_CONNECTED)
 	listener.close()
 
 
@@ -276,8 +279,9 @@ func test_the_listener_holds_at_most_four_connections() -> void:
 	var peers: Array[StreamPeerTCP] = []
 	for i: int in AllocListener.MAX_CONNECTIONS + 1:
 		peers.append(_connect("127.0.0.1", port))
-		_spin(listener, peers, 100)
-	_spin(listener, peers, 300)
+		_spin(listener, peers, 10)
+	_spin(listener, peers, 30)
+	assert_int(listener._peers.size()).is_equal(AllocListener.MAX_CONNECTIONS)
 	for i: int in AllocListener.MAX_CONNECTIONS:
 		assert_int(peers[i].get_status()).is_equal(StreamPeerTCP.STATUS_CONNECTED)
 	assert_int(peers[-1].get_status()).is_not_equal(StreamPeerTCP.STATUS_CONNECTED)
@@ -285,14 +289,17 @@ func test_the_listener_holds_at_most_four_connections() -> void:
 
 
 func test_a_slow_caller_is_cut_off_after_three_seconds() -> void:
+	assert_int(AllocListener.TIMEOUT_MS).is_equal(3000)
 	var listener: AllocListener = AllocListener.new()
 	var port: int = _listening(listener)
 	var peers: Array[StreamPeerTCP] = [_connect("127.0.0.1", port)]
-	_spin(listener, peers, 200)
+	_spin(listener, peers, 20)
 	var _s: Error = peers[0].put_data("POST /alloc".to_ascii_buffer())
-	_spin(listener, peers, 2000)
-	assert_int(peers[0].get_status()).is_equal(StreamPeerTCP.STATUS_CONNECTED)
-	_spin(listener, peers, 1500)
+	_spin(listener, peers, 20)
+	assert_int(listener._peers.size()).is_equal(1)
+	listener._since[0] -= AllocListener.TIMEOUT_MS + 1                # as if it had arrived that long ago
+	_spin(listener, peers, 40)
+	assert_int(listener._peers.size()).is_equal(0)
 	assert_int(peers[0].get_status()).is_not_equal(StreamPeerTCP.STATUS_CONNECTED)
 	listener.close()
 
