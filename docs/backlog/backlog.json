@@ -4867,7 +4867,8 @@
       " 01 ADR-13",
       " 04 NET-40"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-41 (#345): the scrub shared with crash reports also drops `dbPassword=`, `nicknames:`, `session = x` (with spaces), `android_id=` and `api_key=`, and keeps script lines in ui_tokens.gd and token_bucket.gd; CrashReporter._drop_request gets a null check; one CI test on Linux runs crash_probe.gd --mode=fault and scrubs its real output"
   },
   {
     "id": "NET-41",
@@ -4884,7 +4885,10 @@
       "R0 C2-24",
       " 04 NET-41"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 345,
+    "notes": "opt-in crash reports: scrubbed on client and server, sent at the next launch, deleted without consent"
   },
   {
     "id": "NET-42",
@@ -5547,7 +5551,8 @@
       " 01 ADR-13",
       " 06 UX-41"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-41 (#345) and R0 A-214: crash reports are opt-in, off by default, never under 13; the privacy text names what they hold (log lines, build, platform)"
   },
   {
     "id": "DOC-02",
