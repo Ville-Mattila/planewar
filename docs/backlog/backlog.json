@@ -4677,8 +4677,11 @@
       " R0 C1-12",
       " 04 NET-29"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)"
+    "status": "done",
+    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)",
+    "merged": "2026-12-25",
+    "pr": 343,
+    "notes": "FleetAgent: process pool supervisor with 6 slots, spool, crash bundles with the partial replay, bounded state, systemd unit, RUNBOOK"
   },
   {
     "id": "NET-30",
@@ -4697,7 +4700,7 @@
       " 04 NET-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test"
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle"
   },
   {
     "id": "OPS-04",
