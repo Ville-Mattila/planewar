@@ -30,10 +30,10 @@ Tick times are recorded, never gated on a hosted runner (R0 B.17 A-97).
 ## Caps reached
 
 Caps are per player (`units`, `structures`) or per world (`projectiles`, `wrecks`). The run row carries `cap`, the reached
-`peak` and `cap_reached`. The bots' rosters and build rules bound what they make (Normal: at most 28 units), so the
-standard and reduced caps do not bind: those two configs differ mainly in the caps the world is built with and the seed.
-Lite's unit cap (30) is within the Normal roster's reach but was not reached (26 in the review's local run), and Brutal
-bots did not reach it either (25 units, 17 structures per player in 30 minutes), so no config claims to test a full cap.
+`peak` and `cap_reached`. **No config reaches a cap.** Hosted run of 2026-12-25, peak per player: units 25 of 80 (standard),
+25 of 40 (reduced), 21 of 30 (lite), 35 of 80 (`soak_a`, 40 minutes); structures 27 of 60, 33 of 40, 21 of 30, 36 of 60.
+Brutal bots on lite did not reach it either (25 units, 17 structures, local run). So standard and reduced differ mainly in
+the caps the world is built with and in the seed; no config claims to test a full cap.
 
 ## Configs and rows
 
