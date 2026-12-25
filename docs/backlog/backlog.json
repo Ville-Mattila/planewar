@@ -616,7 +616,7 @@
       " 03 TA-42"
     ],
     "status": "todo",
-    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there"
+    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there; from TA-32 (#344): the nightly rows carry `ts` (UTC, ISO 8601) and the shape tools/perf_report.py reads, and perf/history.jsonl is kept from one nightly run to the next (today each job uploads its own artifact), so that `perf_report.py check` really judges; until then it says \"nothing judged\""
   },
   {
     "id": "TA-27",
@@ -1358,7 +1358,7 @@
       " 03 TA-22"
     ],
     "status": "todo",
-    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only)"
+    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only); from TA-32 (#344): perf_tick's history rows carry `ts` (UTC, ISO 8601) like bench_snapshot.gd's"
   },
   {
     "id": "TA-23",
@@ -2053,7 +2053,10 @@
       "03 s12.1",
       " 03 TA-32"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-25",
+    "pr": 344,
+    "notes": "Perf overlay (F3, real frame interval avg / worst), web console line while shown, tools/perf_report.py; Haiku author, Sonnet from round 3; not mounted in a match yet"
   },
   {
     "id": "TA-34",
@@ -4519,7 +4522,8 @@
       " R0 C2-39",
       " 04 NET-21"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-70 (#347): decide by 04 and 06 whether chat to all and pings from a `TEAM_OUT` player reach teams that still play (both are dropped today) and test it"
   },
   {
     "id": "NET-22",
@@ -4676,8 +4680,11 @@
       " R0 C1-12",
       " 04 NET-29"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)"
+    "status": "done",
+    "acceptance_append": "; from NET-28 (#337): the agent serves POST /slots/{slot}/allocate and /slots/{slot}/kill as its RUNBOOK and fixtures/fleet_payloads.json give them; it compares the process token hash before a kill and answers 2xx when that process is already gone; one register at a time (a late one marks live matches CRASHED); it ends a hung process whose match was lost; register answers tell the agent of a drain (they are 204 today, so the FleetManager side is part of this task)",
+    "merged": "2026-12-25",
+    "pr": 343,
+    "notes": "FleetAgent: process pool supervisor with 6 slots, spool, crash bundles with the partial replay, bounded state, systemd unit, RUNBOOK"
   },
   {
     "id": "NET-30",
@@ -4696,7 +4703,7 @@
       " 04 NET-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test"
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle"
   },
   {
     "id": "OPS-04",
@@ -5317,7 +5324,7 @@
       " 02 GD-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning"
+    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning; from GD-64 (#348): a docked Dart with full service that nobody possesses launches by itself about 0.5 s after the start, so the host possesses it before the first step, and after a respawn between place_due and step; slopes are not checked for placed structures, so the mission places them on ground the map really has flat"
   },
   {
     "id": "GD-31",
@@ -5439,7 +5446,7 @@
       " 06 UX-33"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-190 Q3 (PR #292): UX-33 inherits QualityDownshift unchanged (one step, never raises in a match) and adds the 06 s9.3 mobile thermal proxy (p90 > 1.3 x budget for 20 s) as a second trigger feeding the same step-down (whichever fires first steps once); its two numbers go in quality_tiers.json as an optional sub-block of benchmark with defaults; UX-33 does not edit 03's three downshift values; TA-31's QualitySelector.MOBILE_FPS (30) moves to quality_tiers.json with it; the headless boot log of the ART-18 pre-warm is in the PR (the on-device hitch check is in QA-07)"
+    "acceptance_append": "; R0 A-190 Q3 (PR #292): UX-33 inherits QualityDownshift unchanged (one step, never raises in a match) and adds the 06 s9.3 mobile thermal proxy (p90 > 1.3 x budget for 20 s) as a second trigger feeding the same step-down (whichever fires first steps once); its two numbers go in quality_tiers.json as an optional sub-block of benchmark with defaults; UX-33 does not edit 03's three downshift values; TA-31's QualitySelector.MOBILE_FPS (30) moves to quality_tiers.json with it; the headless boot log of the ART-18 pre-warm is in the PR (the on-device hitch check is in QA-07); from QA-01 (#342): settings or the F3 overlay show the resolved quality tier and what chose it (rows M-02 and D-01 wait on it); `permissions/vibrate` is set on both Android presets when haptics are built (grant for godot/export_presets.cfg; row M-07); settle the doc mismatches 03 s13 against 06 s9.3 (when a downshift happens, A-190 Q3; the HIGH fps cap) and R3 s3 Deck 30 fps default against 01 s8.2 (60 / 30), and update the sheets that quote them"
   },
   {
     "id": "UX-34",
@@ -6296,7 +6303,10 @@
       "06 s9",
       " 01 s8.2"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-25",
+    "pr": 342,
+    "notes": "Device and browser test sheets (8 devices, 116 procedures) and README; Haiku author, Sonnet from round 3; rows that wait on a task stay empty"
   },
   {
     "id": "QA-05",
@@ -6319,7 +6329,7 @@
       " 06 s10"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-34: the Deck checklist (06 s9.4) all pass on a real Steam Deck, with the 60 -> 30 fps observation"
+    "acceptance_append": "; from UX-34: the Deck checklist (06 s9.4) all pass on a real Steam Deck, with the 60 -> 30 fps observation; from QA-01 (#342): a row that is empty in docs/qa/device-matrix was not measured and does not count as passed; read the N-A notes of M-05, D-04 and D-06 before closing"
   },
   {
     "id": "QA-04",
@@ -10596,8 +10606,11 @@
       "godot/src/sim/MODULE.md",
       "godot/src/campaign/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; Godot's JSON reads every number as a float, so MissionDef tests start_ore / start_ice for a whole value, not for the type int"
+    "status": "done",
+    "acceptance_append": "; Godot's JSON reads every number as a float, so MissionDef tests start_ore / start_ice for a whole value, not for the type int",
+    "merged": "2026-12-25",
+    "pr": 348,
+    "notes": "Mission entities: SimWorld.spawn_placed, entities in the mission schema, MissionPlaces, MissionSpawner, mission save, start stock; Build.stamp sets possessable"
   },
   {
     "id": "UX-68",
@@ -10847,7 +10860,7 @@
       "godot/src/app/MODULE.md"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize"
+    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md"
   },
   {
     "id": "APP-04",

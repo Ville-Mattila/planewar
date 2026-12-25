@@ -38,9 +38,12 @@ static func resolve(name: StringName) -> int:
 	return table.get(name, -1)
 
 
-func step(events: Array[SimEvent] = [], ticks: int = 1) -> void:
+## `placed`: the events come from before the step (a host's placement), stamped with the tick before (sim S5).
+func step(events: Array[SimEvent] = [], ticks: int = 1, placed: bool = false) -> void:
 	for _i: int in ticks:
 		view.now += 1
+		for e: SimEvent in events:
+			e.tick = view.now - (1 if placed else 0)
 		runtime.on_tick(view, events)
 		events = []
 

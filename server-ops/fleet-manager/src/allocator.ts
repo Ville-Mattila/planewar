@@ -26,7 +26,19 @@ export function register(svc: Service, host: HostConfig, body: any): Reply {
     || new Set(pool.map((p) => p.process_token_hash)).size !== pool.length) return bad(["body.pool: repeated entry"]);
   atomically(svc.db, () => storePool(svc, host, body, pool));
   svc.registered.add(host.name);
-  return { status: 204 };
+  return registerAnswer(svc, host);
+}
+
+// 204, unless the agent has something to do (NET-29): drain its warm processes, or look at a process that is still
+// listed although its match was given up (heartbeat or host lost, or the process's own abort). Never killed from here.
+function registerAnswer(svc: Service, host: HostConfig): Reply {
+  const drain = (svc.db.prepare("SELECT draining FROM hosts WHERE name = ?").get(host.name) as any).draining === 1;
+  const lost = (svc.db.prepare("SELECT s.token_hash AS hash FROM slots s JOIN matches m ON m.host = s.host "
+    + "AND m.token_hash = s.token_hash WHERE s.host = ? AND (m.status = 'CRASHED' "
+    + "OR (m.status = 'ABORTED' AND m.aborted_by = 'process')) ORDER BY s.slot").all(host.name) as any[])
+    .map((r) => r.hash);
+  if (!drain && lost.length === 0) return { status: 204 };
+  return { status: 200, body: { drain_requested: drain, lost } };
 }
 
 function storePool(svc: Service, host: HostConfig, body: any,
@@ -178,7 +190,9 @@ async function offer(svc: Service, body: any, config: any, requestHash: string, 
   svc.db.prepare("INSERT INTO matches (match_id, host, slot, token_hash, status, config, request_hash, created_ms, "
     + "last_beat_ms) VALUES (?, ?, ?, ?, 'ALLOCATING', ?, ?, ?, ?)")
     .run(body.match_id, load.host.name, slot, token_hash, JSON.stringify(config), requestHash, svc.now(), svc.now());
-  const ack = await svc.relay.allocate(load.host, slot, { config, blocks: body.blocks ?? {} });
+  // The hash names the process this is meant for: the slot may hold a newer one that the next register will report.
+  const offered = { config, blocks: body.blocks ?? {}, process_token_hash: token_hash };
+  const ack = await svc.relay.allocate(load.host, slot, offered);
   if (ack === "ack") {
     svc.db.prepare("UPDATE matches SET status = 'ALLOCATED', last_beat_ms = ? WHERE match_id = ? AND status = 'ALLOCATING'")
       .run(svc.now(), body.match_id);

@@ -12,6 +12,12 @@
     { "id": "o4", "kind": "STOCKPILE", "params": { "resource": "ice", "amount": 1500, "before_s": 1200 }, "assist": "economy" },
     { "id": "o5", "kind": "SURVIVE_UNTIL", "params": { "s": 1080 } },
     { "id": "opt1", "kind": "NO_EVENT", "params": { "alert": "TOWER_OFFLINE" }, "optional": true } ],
+  "entities": [
+    {"tag": "dusk_gap", "place": {"feature": "mid_trap_r2", "bearing_deg": 0, "distance_m": 900, "alt_m": 300}},
+    {"tag": "dusk_picket", "def": "sensor_mast", "slot": 6, "place": {"lat": -20.0, "lon": 250.0, "facing_deg": 180}},
+    {"def": "bomber", "slot": 6, "place": {"slot": 6, "alt_m": 400}, "at_s": 780},
+    {"tag": "trainer", "def": "dart", "slot": 2, "place": {"dock": "core"}, "after": "o5", "delay_s": 5, "respawn_s": 5}
+  ],
   "fail": [ { "kind": "CORE_LOST" }, { "kind": "POWER_BELOW", "params": { "ratio": 0.5, "seconds": 90, "after_s": 540 } } ],
   "triggers": [ { "at_s": 540, "do": "DIALOGUE", "key": "campaign_m05.nightfall" } ],
   "medals": { "par_s": 1500 } }
