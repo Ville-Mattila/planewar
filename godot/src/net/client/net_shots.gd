@@ -19,25 +19,36 @@ func step(v: NetSimView) -> void:
 	if tracker.count() == 0 or r <= 0.0:
 		return
 	var dt: float = 1.0 / float(v.defs.tick_hz)
+	var due: bool = false
+	var ended: bool = false
 	for i: int in tracker.count():
 		var born: int = tracker.spawn_tick[i]
-		var slot: int = tracker.weapon_slot[i]
-		var known: bool = slot < v.defs.shot_life.size()
-		tracker.end_at(i, born + (v.defs.shot_life[slot] if known else 0))
-		if r < float(born):
-			continue
-		if tracker.flying[i] == 0 and known:
-			_launch(v, i, (r - float(born)) * dt)
+		if tracker.flying[i] == 0:
+			var slot: int = tracker.weapon_slot[i]
+			var known: bool = slot < v.defs.shot_life.size()
+			tracker.end_at(i, born + (v.defs.shot_life[slot] if known else 0))     # also for one never launched
+			if known and r >= float(born):
+				_launch(v, i, (r - float(born)) * dt)
 		var burst: int = tracker.burst_tick[i]
-		if burst >= 0 and tracker.flying[i] != 0:
-			var at: int = mini(burst, tracker.end_tick[i])           # a HIT before the fuse: the early burst
-			if r >= float(at) and _bursts.size() < MAX_BURSTS:
-				var _a: bool = _bursts.append(tracker.origin[i] + tracker.velocity[i] * (float(at - born) * dt))
-				tracker.end_at(i, at)
-	tracker.take_due_bursts(floori(r), _due)
-	_due.clear()
-	tracker.retire(r)
-	tracker.expire(floori(r), v.defs.shot_max_life)
+		if burst >= 0:
+			due = due or r >= float(burst)
+			if tracker.flying[i] != 0:
+				_burst(i, mini(burst, tracker.end_tick[i]), r, dt)
+		ended = ended or r >= float(tracker.end_tick[i])
+	if due:
+		tracker.take_due_bursts(floori(r), _due)
+		_due.clear()
+	if ended:                                                    # most ticks remove nothing: no second walk
+		tracker.retire(r)
+		tracker.expire(floori(r), v.defs.shot_max_life)
+
+
+## Records the burst of flying flak shell `i` once the render tick reaches `at` (its fuse, or an earlier HIT).
+func _burst(i: int, at: int, r: float, dt: float) -> void:
+	if r >= float(at) and _bursts.size() < MAX_BURSTS:
+		var age: float = float(at - tracker.spawn_tick[i]) * dt
+		var _a: bool = _bursts.append(tracker.origin[i] + tracker.velocity[i] * age)
+		tracker.end_at(i, at)
 
 
 ## `age_s`: how long ago the shot left, so the shooter is taken back along its velocity to where it fired.
