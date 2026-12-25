@@ -1,10 +1,11 @@
 class_name PlayerStatusCodec
 ## PLAYER_STATUS (0x8D, channel 0; 04 s2.3): id u8, slot u8 (0-7), status u8 (`Protocol.PlayerStatus`), grace_ticks
-## u16, flags u8 (PSTATUS_AUTO_ECONOMY, PSTATUS_ADJUTANT_ON). Static, total: a bad message writes nothing.
+## u16, flags u8 (PSTATUS_AUTO_ECONOMY, PSTATUS_ADJUTANT_ON,
+## PSTATUS_TEAM_OUT). Static, total: a bad message writes nothing.
 
 const BYTES: int = 6
 const SLOTS: int = 8
-const FLAGS_MASK: int = 3
+const FLAGS_MASK: int = 7
 
 
 static func encode(slot: int, status: int, grace_ticks: int, flags: int) -> PackedByteArray:
