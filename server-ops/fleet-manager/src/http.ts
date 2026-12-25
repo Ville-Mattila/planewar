@@ -3,6 +3,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { allocate, hostLoads, register } from "./allocator.ts";
+import { CRASH_PATH, crashMetrics, crashRoute, schedulePruning } from "./crash.ts";
 import { abort, heartbeat, report, result } from "./matches.ts";
 import { DRAIN, UUID } from "./requests.ts";
 import { schemaErrors } from "./schema.ts";
@@ -66,6 +67,7 @@ function metrics(svc: Service): string {
     `fm_results_pending ${count("SELECT COUNT(*) AS n FROM outbox WHERE rpc = 'match_result'")}`,
     `fm_dead_letter ${count("SELECT COUNT(*) AS n FROM dead_letter")}`,
     `fm_hosts_up ${up.length}`,
+    ...crashMetrics(svc),
     "",
   ].join("\n");
 }
@@ -154,8 +156,9 @@ function send(res: ServerResponse, status: number, text: string, type: string): 
   res.end(text);
 }
 
-async function handle(svc: Service, req: IncomingMessage): Promise<Reply> {
+async function handle(svc: Service, req: IncomingMessage, res: ServerResponse): Promise<Reply> {
   const path = (req.url ?? "").split("?")[0];
+  if (path === CRASH_PATH) return crashRoute(svc, req, res, readBody);
   for (const [pattern, route] of ROUTES) {
     const match = pattern.exec(path);
     if (!match) continue;
@@ -179,7 +182,7 @@ export function createHttpServer(svc: Service): Server {
       else send(res, 403, "", "");
       return;
     }
-    handle(svc, req).then(
+    handle(svc, req, res).then(
       (r) => send(res, r.status, r.body === undefined ? "" : JSON.stringify(r.body), "application/json"),
       (e: Error) => {
         svc.log("error", { message: e.message });
@@ -189,5 +192,6 @@ export function createHttpServer(svc: Service): Server {
   });
   server.requestTimeout = 10_000;
   server.headersTimeout = 5_000;
+  schedulePruning(svc, server);
   return server;
 }
