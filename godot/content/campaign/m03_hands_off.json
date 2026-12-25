@@ -30,7 +30,7 @@
     {"tag": "wing_2", "def": "dart", "slot": 0, "place": {"slot": 0, "bearing_deg": 270, "distance_m": 400, "alt_m": 300}, "respawn_s": 20},
     {"tag": "convoy", "def": "harvester", "slot": 0, "place": {"feature": "home_field_a_s0", "bearing_deg": 270, "distance_m": 100}},
     {"tag": "convoy_2", "def": "harvester", "slot": 0, "place": {"feature": "home_field_a_s0", "bearing_deg": 225, "distance_m": 130}},
-    {"tag": "flak", "def": "flak_battery", "slot": 0, "place": {"slot": 0, "bearing_deg": 200, "distance_m": 250}, "after": "o_escort", "delay_s": 1},
+    {"tag": "flak", "def": "flak_battery", "slot": 0, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 800}, "after": "o_escort", "delay_s": 1},
     {"tag": "marrow_raid_core", "def": "core", "slot": 2, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 3600}},
     {"tag": "marrow_bomber_core", "def": "core", "slot": 4, "place": {"slot": 4}},
     {"tag": "marrow_bomber_core_2", "def": "core", "slot": 6, "place": {"slot": 6}},
