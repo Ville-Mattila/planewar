@@ -5,10 +5,10 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import perf_report  # noqa: E402
 import soak_report  # noqa: E402
 
 CONFIGS = Path(__file__).resolve().parents[2] / "godot" / "test" / "soak" / "configs"
@@ -91,13 +91,15 @@ class SoakReport(unittest.TestCase):
         code, printed, _ = self.run_report(lines + ["SOAK_ROW " + json.dumps(END_ROW)], minutes=30)
         self.assertEqual(code, 0, printed)
 
-    def test_the_perf_row_has_the_shape_perf_report_reads(self) -> None:
-        # The reader is tools/perf_report.py of #344 (TA-32); until it is on main this copies its parse_row rules.
-        _, _, rows = self.run_report(good_log())
-        row = [json.loads(x) for x in rows if json.loads(x)["type"] == "perf"][0]
-        self.assertEqual((row["scenario"], row["row"], row["runner"], row["sha"]), ("standard", "total", "r1", "abc"))
-        self.assertEqual((row["p50"], row["p95"], row["p99"]), (1.0, 2.0, 3.0))
-        self.assertIsNotNone(datetime.fromisoformat(row["ts"]).tzinfo)
+    def test_perf_report_reads_the_perf_row(self) -> None:
+        # tools/perf_report.py (TA-32) is the reader of 03 s12.1 rows; match and run rows are not its rows.
+        self.run_report(good_log())
+        loaded = perf_report.load_rows(self.dir / "results.jsonl")
+        self.assertEqual(loaded.skipped, 1, loaded.first_skip)
+        self.assertEqual(len(loaded.rows), 1)
+        row = loaded.rows[0]
+        self.assertEqual((row.key, row.runner, row.sha, row.value), (("standard", "total"), "r1", "abc", 2.0))
+        self.assertIsNotNone(row.ts)
 
     def test_the_three_caps_profiles_have_a_thirty_minute_config(self) -> None:
         for profile in ("standard", "reduced", "lite"):
