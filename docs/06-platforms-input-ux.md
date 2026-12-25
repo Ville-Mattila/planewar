@@ -164,6 +164,7 @@ Payload keys are constants in `Intents` (`K_POS := &"pos"` etc.); consumers read
 | `ORDER_CONTEXT`, `ORDER_MENU`, `ORDER` | `pos`, `order: StringName` |
 | `BUILD_ARM`, `BUILD_MOVE`, `BUILD_ROTATE`, `BUILD_CONFIRM`, `BUILD_CANCEL` | `def_id: StringName`, `pos`, `steps: int` |
 | `PRODUCE`, `CANCEL_PRODUCE`, `SET_REPLENISH` | `def_id`, `count: int` |
+| `DRAWER` | `open: bool`, `index: int` (tab 0 BUILD, 1 UNITS; absent = focus only), `steps: int` (-1 / +1 = previous / next tab) |
 | `CAM_PAN_GRAB`, `CAM_PAN_VEL`, `CAM_ZOOM`, `CAM_ROTATE`, `CAM_TILT`, `CAM_TIER_TOGGLE`, `CAM_HOME`, `FREE_LOOK` | `from`, `to`, `vel`, `log_delta: float`, `anchor`, `rad: float`, `vec: Vector2` |
 | `JUMP_ALERT` | `index: int` (-1 = latest) |
 | `POSSESS`, `REQUEST_POSSESS`, `QUICK_FLY`, `RELEASE`, `PEEK`, `HANDOVER_ACCEPT` | `entity: int` or `pos`, `on: bool` |

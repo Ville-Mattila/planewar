@@ -96,6 +96,96 @@ func test_arming_during_a_press_drops_its_release() -> void:
 	assert_array(_take()).is_empty()
 
 
+func test_other_inputs_still_act_while_a_placement_is_armed() -> void:
+	_kit.play([["ctx", &"placement_armed"]])
+	var cases: Array = [   # [steps, kinds]
+		[[["pad", JOY_BUTTON_Y, true], ["pad", JOY_BUTTON_Y, false]], [Intents.POSSESS]],
+		[[["pad", JOY_BUTTON_Y, true], ["wait", 500], ["pad", JOY_BUTTON_Y, false]], [Intents.QUICK_FLY]],
+		[[["pad", JOY_BUTTON_X, true], ["pad", JOY_BUTTON_X, false]], [Intents.ORDER_CONTEXT]],
+		[[["pad", JOY_BUTTON_X, true], ["wait", 400], ["pad", JOY_BUTTON_X, false]], [Intents.ORDER_MENU, Intents.ORDER_MENU]],
+		[[["pad", JOY_BUTTON_DPAD_UP, true], ["pad", JOY_BUTTON_DPAD_UP, false]], [Intents.GROUP_SELECT]],
+		[[["pad", JOY_BUTTON_DPAD_LEFT, true], ["wait", 600], ["pad", JOY_BUTTON_DPAD_LEFT, false]], [Intents.GROUP_ASSIGN]],
+		[[["pad", JOY_BUTTON_RIGHT_STICK, true], ["pad", JOY_BUTTON_RIGHT_STICK, false]], [Intents.PING]],
+		[[["pad", JOY_BUTTON_RIGHT_STICK, true], ["wait", 400], ["pad", JOY_BUTTON_RIGHT_STICK, false]],
+			[Intents.PING_WHEEL, Intents.PING_WHEEL]],
+		[[["key", KEY_1, true], ["key", KEY_1, false]], [Intents.GROUP_SELECT]],
+		[[["key", KEY_1, true], ["key", KEY_1, false]], [Intents.GROUP_JUMP]],
+		[[["key", KEY_2, true], ["wait", 500], ["key", KEY_2, false]], [Intents.GROUP_ASSIGN]],
+	]
+	for i: int in cases.size():
+		if i != 9:
+			_kit.play([["wait", 2000]])
+		_kit.play(cases[i][0])
+		var want: Array[StringName] = []
+		want.assign(cases[i][1])
+		assert_array(_take()).override_failure_message("armed " + str(cases[i][0])).is_equal(want)
+
+
+func test_arming_drops_only_the_ghost_presses() -> void:
+	_kit.play([["pad", JOY_BUTTON_A, true], ["mouse", MOUSE_BUTTON_RIGHT, true, AT], ["key", KEY_1, true],
+		["ctx", &"placement_armed"], ["wait", 900]])
+	assert_array(_take()).is_equal([Intents.GROUP_ASSIGN])
+	_router.rts_actions.placement_armed = false
+	_kit.play([["pad", JOY_BUTTON_A, false], ["mouse", MOUSE_BUTTON_RIGHT, false, AT]])
+	assert_array(_take()).is_empty()
+
+
+func _lose_focus(what: int, steps: Array) -> void:
+	_kit.play([["wait", 2000]] + steps)
+	_kit.got.clear()
+	_router.notification(what)
+
+
+func test_focus_loss_cancels_pending_presses() -> void:
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_lose_focus(what, [["key", KEY_1, true]])
+		_kit.play([["wait", 2000], ["key", KEY_1, false]])
+		assert_array(_take()).override_failure_message("group key").is_empty()
+		_lose_focus(what, [["mouse", MOUSE_BUTTON_RIGHT, true, AT]])
+		_kit.play([["wait", 2000], ["mouse", MOUSE_BUTTON_RIGHT, false, AT]])
+		assert_array(_take()).override_failure_message("order menu").is_empty()
+		_lose_focus(what, [["mouse", MOUSE_BUTTON_LEFT, true, AT], ["motion", AT + Vector2(50.0, 0.0)]])
+		_kit.play([["motion", AT + Vector2(90.0, 0.0)], ["mouse", MOUSE_BUTTON_LEFT, false, AT]])
+		assert_array(_take()).override_failure_message("box drag").is_empty()
+
+
+func test_focus_loss_stops_a_held_pan_key() -> void:
+	_kit.play([["key", KEY_W, true]])
+	_kit.got.clear()
+	_router.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	var p: Dictionary = _kit.got[0][1]
+	assert_vector(p[Intents.K_VEL] as Vector2).is_equal(Vector2.ZERO)
+	assert_array(_take()).is_equal([Intents.CAM_PAN_VEL])
+	_kit.play([["key", KEY_T, true]])   # any later event re-reads the pan: nothing is still held
+	assert_array(_take()).is_empty()
+
+
+func test_a_gamepad_b_press_that_emits_is_consumed() -> void:
+	add_child(_router)
+	_router.set_physics_process(false)
+	var seen: Array[int] = [0]
+	var probe: PadProbe = auto_free(PadProbe.new()) as PadProbe
+	probe.seen = seen
+	add_child(probe)
+	move_child(probe, 0)   # unhandled input reaches it after the router's _input either way
+	var b: InputEvent = RtsInputKit.event(["pad", JOY_BUTTON_B, true])
+	_router.set_mode(InputRouter.Mode.MENU)
+	get_viewport().push_input(b)
+	assert_int(seen[0]).is_equal(1)
+	for mode: InputRouter.Mode in [InputRouter.Mode.RTS, InputRouter.Mode.PEEK]:
+		_router.set_mode(mode)
+		get_viewport().push_input(b)
+		assert_int(seen[0]).is_equal(1)
+
+
+class PadProbe extends Node:
+	var seen: Array[int] = []
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventJoypadButton and event.is_pressed():
+			seen[0] += 1
+
+
 func test_drawer_focus_takes_face_buttons_and_dpad() -> void:
 	_kit.play([["ctx", &"drawer_focused"], ["ctx", &"has_selection"]])
 	for b: int in [JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:

@@ -132,6 +132,7 @@ var viewport_size: Vector2                     # du; zero disables edge pan; Vie
 func feed(event: InputEvent) -> Array[Dictionary]   # wheel, MMB drag, Tab, H, View, L3, CAM_PAN_VEL on change (zero on release)
 func tick(dt: float) -> Array[Dictionary]      # Q/E + RS X rotate, RS Y tilt, RT-LT zoom
 func reset() -> void                           # router calls it on a mode change
+func release_all() -> Array[Dictionary]        # focus loss: reset, forget the cursor, zero CAM_PAN_VEL if panning
 
 class_name RtsActionMapper extends RefCounted  # UX-71; 06 s3.3 except CAM_* and ROSTER; time = now_ms arguments
 const HOLD_MENU_MS: int; const HOLD_PAINT_MS: int; const HOLD_QUICK_FLY_MS: int; const HOLD_WHEEL_MS: int        # 400, 350, 500, 400
@@ -139,11 +140,11 @@ const GROUP_HOLD_KEY_MS: int; const GROUP_HOLD_PAD_MS: int; const DOUBLE_MS: int
 const SLOP_DU: float; const JUMP_REPEAT_MS: int; const PARAMS_PATH: String; const PAD_GROUPS: Array[int]          # 10, 3000, rts.json; D-pad Up Right Down Left
 var out: Callable                              # Callable(kind, payload)
 var placement_armed: bool; var drawer_focused: bool; var has_selection: bool; var viewport_size: Vector2
-func feed(event: InputEvent, now_ms: int) -> bool   # true: an Esc press was acted on (router consumes it)
-func feed_peek(event: InputEvent) -> void      # Tab / View / B -> PEEK {on: false} on release of a press made in PEEK
+func feed(event: InputEvent, now_ms: int) -> bool   # true: Esc / pad B press acted on (router consumes it)
+func feed_peek(event: InputEvent) -> bool      # Tab / View / B -> PEEK {on: false} on release of a press made in PEEK; true: B taken
 func poll(now_ms: int) -> void                 # hold thresholds, paint circle
 func tick_ghost() -> void                      # pad: BUILD_MOVE under the reticle while a stick or trigger moves
-func reset() -> void                           # router calls it on a mode change
+func reset() -> void                           # router calls it on a mode change and on focus loss
 
 class_name Gesture extends RefCounted         # one recognised gesture (06 s2.3)
 enum Kind { TAP, DOUBLE_TAP, LONG_PRESS, DRAG, FLING, PINCH, TWIST, TWO_FINGER_DRAG, FLICK_UP, FIRE_HOLD }
@@ -234,7 +235,7 @@ static func set_for_class(kind: int, joy_set: StringName) -> StringName         
 - I13: the glyph set follows the device in the same `feed` call that changes the class (no frame of stale glyphs); `Glyphs.set_for_class` never yields `kbm` for GAMEPAD.
 - I14: in GROUND every class is sampled by `GroundMapper` only (R0 B.31 A-154): roll 0; no BOOST, FLIP, DOCK, FIRE2; `invert_pitch` not applied; `pitch` is +1 / -1 / 0 from the barrel actions and never from stick Y, mouse Y or RS; the mouse and RS leave as `FREE_LOOK` with `K_VEC`; FLICK_UP queues no FLIP.
 - I15: the assist stack (UX-07, `assists/MODULE.md`) runs in FLIGHT and PEEK, after the mapper; in TURRET only its two button gates run (tower pitch / yaw are slew rates); never in GROUND.
-- I16 (UX-71): RTS intents come from `RtsCameraMapper` and `RtsActionMapper` in RTS mode only (PEEK: the exit only). While `placement_armed`, LMB / T / RMB / Esc and A / RB / B emit BUILD_* and nothing else; while `drawer_focused`, pad LB / RB are tabs, A / X / Y / D-pad and Space are left to the GUI. An Esc or B press emits exactly one of BUILD_CANCEL, BACK (drawer), DESELECT (`has_selection`); with none, B emits BACK and Esc emits nothing and stays unhandled (`ui_cancel` is its one back). An acted-on Esc is consumed. Mouse presses reach RTS only through `_unhandled_input`. A button bit still held from the press that left RTS or PEEK for a flight mode stays off until released.
+- I16 (UX-71): RTS intents come from `RtsCameraMapper` and `RtsActionMapper` in RTS mode only (PEEK: the exit only). While `placement_armed`, LMB / T / RMB / Esc and A / RB / B emit BUILD_* and nothing else, arming drops their pending presses only, and every other binding (X, Y, R3, D-pad, 1-9, R, F, O, G, Space, ...) acts as usual; while `drawer_focused`, pad LB / RB are tabs, A / X / Y / D-pad and Space are left to the GUI. An Esc or B press emits exactly one of BUILD_CANCEL, BACK (drawer), DESELECT (`has_selection`); with none, B emits BACK and Esc emits nothing and stays unhandled (`ui_cancel` is its one back). An acted-on Esc and every gamepad B press that emits something are consumed. Focus loss cancels every pending press with no action and stops a held pan (CAM_PAN_VEL zero). Mouse presses reach RTS only through `_unhandled_input`. A button bit still held from the press that left RTS or PEEK for a flight mode stays off until released.
 - I9: `input` never reads `SimView` and never imports `ui`; world knowledge arrives through a caller-filled context.
 
 ## Intent sources (RTS mode; G = gamepad, reticle = screen centre; touch = `GestureIntents`)

@@ -21,7 +21,15 @@ const _PAD_SOURCE: int = 200
 
 ## Callable(kind: StringName, payload: Dictionary).
 var out: Callable
-var placement_armed: bool = false   ## LMB / T / RMB / Esc and A / RB / B drive the ghost and nothing else
+## LMB / T / RMB / Esc and A / RB / B drive the ghost and nothing else; arming drops their pending presses only.
+var placement_armed: bool = false:
+	set(v):
+		if v and not placement_armed:
+			var dropped: bool = _presses.erase(MOUSE_BUTTON_LEFT)
+			dropped = _presses.erase(MOUSE_BUTTON_RIGHT) or dropped
+			if _presses.erase(_PAD_SOURCE + JOY_BUTTON_A) or dropped:
+				_drops += 1
+		placement_armed = v
 var drawer_focused: bool = false    ## pad LB / RB are tabs, face buttons and D-pad belong to the drawer; Esc / B = BACK
 var has_selection: bool = false     ## Esc / B clear the selection (DESELECT)
 var viewport_size: Vector2 = Vector2.ZERO   ## du; its centre is the gamepad reticle
@@ -45,6 +53,7 @@ class Press extends RefCounted:
 var _presses: Dictionary[int, Press] = {}
 var _mouse_pos: Vector2 = Vector2.ZERO
 var _peek_press: int = -1
+var _drops: int = 0   # bumped when presses are dropped, so `poll` stops walking a changed dictionary
 var _tap_id: int = -1
 var _tap_ms: int = 0
 var _tap_pos: Vector2 = Vector2.ZERO
@@ -65,6 +74,7 @@ func _init() -> void:
 
 ## Pending presses, double-tap memory and axes are forgotten (the router calls this when the mode changes).
 func reset() -> void:
+	_drops += 1
 	_presses.clear()
 	_peek_press = -1
 	_live_axes.clear()
@@ -72,7 +82,7 @@ func reset() -> void:
 	_jump_ms = -JUMP_REPEAT_MS - 1
 
 
-## One device event in RTS mode. True when an Esc press was acted on here and must not reach `ui_cancel` as well.
+## One device event in RTS mode. True when an Esc or gamepad B press was acted on here: the router consumes it.
 func feed(event: InputEvent, now_ms: int) -> bool:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return false
@@ -83,7 +93,7 @@ func feed(event: InputEvent, now_ms: int) -> bool:
 	elif event is InputEventKey:
 		return _key(event as InputEventKey, now_ms)
 	elif event is InputEventJoypadButton:
-		_pad(event as InputEventJoypadButton, now_ms)
+		return _pad(event as InputEventJoypadButton, now_ms)
 	elif event is InputEventJoypadMotion:
 		var jm: InputEventJoypadMotion = event as InputEventJoypadMotion
 		_live_axes[jm.axis] = absf(jm.axis_value) > RtsCameraMapper.PAD_DEADZONE
@@ -91,8 +101,9 @@ func feed(event: InputEvent, now_ms: int) -> bool:
 
 
 ## PEEK mode: View / B / Tab leave the peek (06 s3.3 "Exit peek") on release of a press made in PEEK, so the press that
-## opened the peek does not close it again and no button is still down when flight resumes.
-func feed_peek(event: InputEvent) -> void:
+## opened the peek does not close it again and no button is still down when flight resumes. True for a gamepad B press
+## or release taken here.
+func feed_peek(event: InputEvent) -> bool:
 	var id: int = -1
 	if event is InputEventKey:
 		var k: InputEventKey = event as InputEventKey
@@ -103,26 +114,31 @@ func feed_peek(event: InputEvent) -> void:
 		if b.button_index == JOY_BUTTON_BACK or b.button_index == JOY_BUTTON_B:
 			id = _PAD_SOURCE + b.button_index
 	if id < 0:
-		return
+		return false
+	var is_b: bool = id == _PAD_SOURCE + JOY_BUTTON_B
 	if event.is_pressed():
 		_peek_press = id
-	elif _peek_press == id:
-		_peek_press = -1
-		_send(Intents.PEEK, {Intents.K_ON: false})
+		return is_b
+	if _peek_press != id:
+		return false
+	_peek_press = -1
+	_send(Intents.PEEK, {Intents.K_ON: false})
+	return is_b
 
 
 ## Hold thresholds and the growing paint circle.
 func poll(now_ms: int) -> void:
-	if placement_armed or _presses.is_empty():
-		return
-	for id: int in _presses.keys():   # a copy: a listener may change the mode, which calls reset()
-		var p: Press = _presses.get(id)
-		if p == null or p.dragging or p.hold_ms <= 0 or now_ms - p.t0 < p.hold_ms:
+	var drops: int = _drops
+	for id: int in _presses:
+		var p: Press = _presses[id]
+		if p.dragging or p.hold_ms <= 0 or now_ms - p.t0 < p.hold_ms:
 			continue
 		if not p.fired:
 			_hold_began(id, p, now_ms)
 		elif id == _PAD_SOURCE + JOY_BUTTON_A:
 			_paint(p, now_ms, true)
+		if drops != _drops:
+			return   # a listener changed the mode or armed a placement; the rest waits for the next tick
 
 
 ## Gamepad ghost: the map moves under the reticle, so BUILD_MOVE follows while a stick or trigger is deflected.
@@ -139,7 +155,6 @@ func _mouse(e: InputEventMouseButton, now_ms: int) -> void:
 	if not e.pressed:
 		_release(id, now_ms)
 	elif placement_armed:
-		_presses.clear()
 		if id == MOUSE_BUTTON_LEFT:
 			_send(Intents.BUILD_CONFIRM, {Intents.K_POS: e.position})
 		else:
@@ -208,7 +223,6 @@ func _key(e: InputEventKey, now_ms: int) -> bool:
 ## `ui_cancel` (the screen stack's own single back).
 func _cancel() -> bool:
 	if placement_armed:
-		_presses.clear()
 		_send(Intents.BUILD_CANCEL, {})
 	elif drawer_focused:
 		_send(Intents.BACK, {})
@@ -219,17 +233,18 @@ func _cancel() -> bool:
 	return true
 
 
-func _pad(e: InputEventJoypadButton, now_ms: int) -> void:
+func _pad(e: InputEventJoypadButton, now_ms: int) -> bool:
 	var button: int = e.button_index
 	var id: int = _PAD_SOURCE + button
 	if not e.pressed:
 		_release(id, now_ms)
-		return
+		return false
 	var centre: Vector2 = viewport_size * 0.5
 	match button:
 		JOY_BUTTON_B:   # gamepad B has no ui_cancel route in the screen stack: BACK when nothing else takes it
 			if not _cancel():
 				_send(Intents.BACK, {})
+			return true
 		JOY_BUTTON_A:
 			if placement_armed:
 				_send(Intents.BUILD_CONFIRM, {Intents.K_POS: centre})
@@ -260,6 +275,7 @@ func _pad(e: InputEventJoypadButton, now_ms: int) -> void:
 		_:
 			if PAD_GROUPS.has(button) and not drawer_focused:
 				_presses[id] = Press.new(now_ms, centre, GROUP_HOLD_PAD_MS)
+	return false
 
 
 func _jump(now_ms: int) -> void:
@@ -288,8 +304,6 @@ func _release(id: int, now_ms: int) -> void:
 	if p == null:
 		return   # pressed in another mode or consumed by the ghost / drawer
 	var _e: bool = _presses.erase(id)
-	if placement_armed:
-		return
 	if not p.fired and not p.dragging and p.hold_ms > 0 and now_ms - p.t0 >= p.hold_ms:
 		_hold_began(id, p, now_ms)
 	if id == MOUSE_BUTTON_LEFT:

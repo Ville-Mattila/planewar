@@ -82,7 +82,14 @@ func _route_rts(event: InputEvent, now_ms: int) -> void:
 		_emit_all(rts_mapper.feed(event))
 		_consumed = rts_actions.feed(event, now_ms)
 	elif _mode == Mode.PEEK:
-		rts_actions.feed_peek(event)
+		_consumed = rts_actions.feed_peek(event)
+
+
+## A release that happens while the window has no focus is never delivered: pending presses are cancelled unacted.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_emit_all(rts_mapper.release_all())
+		rts_actions.reset()
 
 
 func _route_device(event: InputEvent, now_ms: int) -> void:

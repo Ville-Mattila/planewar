@@ -32,6 +32,16 @@ func reset() -> void:
 	_last_pan = Vector2.ZERO
 
 
+## Focus was lost, so no release will arrive: forgets held keys, axes and the cursor, and stops a running pan.
+func release_all() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _last_pan != Vector2.ZERO:
+		out.append(_make(Intents.CAM_PAN_VEL, {Intents.K_VEL: Vector2.ZERO}))
+	reset()
+	_mouse_seen = false
+	return out
+
+
 ## Event-driven intents (wheel, MMB drag, Tab, H, View, L3, pan changes). Empty for events it does not bind.
 func feed(event: InputEvent) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
