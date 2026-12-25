@@ -110,6 +110,14 @@ func region_of(cell: int, sl: int) -> int:
 	return -1 if lab == PathSearch.NO_REGION else c * MAX_REG + lab
 
 
+## Region of the orthogonal neighbour `k` (0-3) of `cell`, -1 when it is blocked. A cell without a region of its own
+## leaves only through these (a diagonal step needs both orthogonal cells beside it passable, and they share a region
+## with its end, or touch it).
+func exit_region(cell: int, k: int, sl: int) -> int:
+	var n: int = grid.neighbour_cell(cell, k)
+	return region_of(n, sl) if n >= 0 else -1
+
+
 func region_count(c: int, sl: int) -> int:
 	var _u: int = ensure_links(sl, c)
 	return _nreg[sl * CLUSTERS + c]

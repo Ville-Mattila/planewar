@@ -11,6 +11,8 @@ const _PH_ABSTRACT: int = 1
 const _PH_CORRIDOR: int = 2
 const _PH_FULL: int = 3
 const _PH_SPLICE: int = 4
+const _SPLICE: int = 1                     ## _t_splice: the cache holds a route from the ticket's start cluster to its goal
+const _NO_SPLICE: int = 2                  ## _t_splice: a splice of this ticket missed: search, never read the cache again
 const JOB_COST: int = 8                    ## units charged per job start (region lookups, corridor stamping, finish)
 const _STATE: PackedStringArray = ["expansions_per_tick", "hier_min_cells", "ticks", "requests", "cache_hits", "splice_misses",
 	"fallbacks", "expansions_total", "abstract_units", "_phase", "_join_e", "_join_k"]
@@ -22,7 +24,7 @@ var clusters: PathClusters = PathClusters.new(grid)
 var cache: PathCache = PathCache.new()
 var ticks: int = 0                         ## advance() calls so far
 var requests: int = 0
-var cache_hits: int = 0                    ## requests answered from the cache (direct or spliced)
+var cache_hits: int = 0                    ## tickets the cache served, at the request or when their search was due (direct or spliced)
 var splice_misses: int = 0                 ## spliced hits that had to search afresh
 var fallbacks: int = 0                     ## corridor searches that fell back to the full grid
 var expansions_total: int = 0
@@ -130,12 +132,12 @@ func request(from: Vector3, to: Vector3, mask: int) -> int:
 		cache_hits += 1
 		if cache.start_cell[e] == s:
 			_copy_cached(sl, 0, e, 0)
-			_finish(sl, ST_DONE, cache.length[e])
+			_answer(sl, ST_DONE, cache.length[e])
 			return ticket
-		_t_splice[sl] = 1
+		_t_splice[sl] = _SPLICE
 	if s == g:
 		_t_cells[sl * MAX_CELLS] = s
-		_finish(sl, ST_DONE if grid.passable(g, PathGrid.limit_q_of(mask)) else ST_NO_PATH, 1)
+		_answer(sl, ST_DONE if grid.passable(g, PathGrid.limit_q_of(mask)) else ST_NO_PATH, 1)
 		return ticket
 	_q[(_qh + _qn) % MAX_TICKETS] = sl
 	_qn += 1
@@ -212,27 +214,29 @@ func version(face: int) -> int:
 	return grid.version_of(face)
 
 
-# Picks the job for the head ticket: a cache splice, a flat search (same region, or within hier_min_cells), or the
-# region search (goal -> start) followed by the corridor search. Returns the units spent on lazy labels.
+# Picks the job for the head ticket: the cache (read again: a ticket ahead may have found the route since the request), a
+# flat search (same region, or within hier_min_cells), or the region search (goal -> start) followed by the corridor
+# search. A start cell without a region (too steep, under a wreck) stands for a region it can step into; one that can
+# step nowhere has no path. Returns the units spent on lazy labels.
 func _start_job(sl: int) -> int:
 	var s: int = _t_start[sl]
 	var g: int = _t_goal[sl]
 	var lq: int = PathGrid.limit_q_of(_t_mask[sl])
 	var rs: int = clusters.slot_for(_t_mask[sl])
-	if _t_splice[sl] != 0:
+	if _t_splice[sl] != _NO_SPLICE:
 		_join_e = cache.lookup(PathCache.key_of(s, g, _t_mask[sl]), grid)
 		if _join_e >= 0:
-			_join_k = cache.exit_index(_join_e)
-			var cost: int = clusters.mark_around(s, rs)
-			grid.begin(s, cache.cells[_join_e * PathCache.STRIDE + _join_k], lq, true)
-			_phase = _PH_SPLICE
-			return cost
-		splice_misses += 1
-		_t_splice[sl] = 0
+			return _start_cached(sl, rs)
+		splice_misses += 1 if _t_splice[sl] == _SPLICE else 0
+		_t_splice[sl] = _NO_SPLICE
 	var units: int = clusters.ensure_labels(rs, PathGrid.cluster_of(s)) + clusters.ensure_labels(rs, PathGrid.cluster_of(g))
 	var r_s: int = clusters.region_of(s, rs)
 	var r_g: int = clusters.region_of(g, rs)
-	if r_g < 0:
+	if r_s < 0 and r_g >= 0:
+		for k: int in 4:                             # the last one; _abstract_exhausted tries the others
+			units += _label_exit(s, k, rs)
+			r_s = maxi(r_s, clusters.exit_region(s, k, rs))
+	if r_g < 0 or r_s < 0:
 		_finish(sl, ST_NO_PATH, 0)
 		return units
 	var near: bool = grid.center_dir(s).angle_to(grid.center_dir(g)) <= float(hier_min_cells) * PI * 0.5 / float(PathGrid.N)
@@ -241,13 +245,34 @@ func _start_job(sl: int) -> int:
 		clusters.mark_region(r_s, rs)
 		grid.begin(s, g, lq, true)
 		_phase = _PH_CORRIDOR
-	elif r_s < 0 or near:
+	elif near:
 		grid.begin(s, g, lq, false)
 		_phase = _PH_FULL
 	else:
 		clusters.begin(r_g, r_s, grid.center_dir(s), rs)
 		_phase = _PH_ABSTRACT
 	return units
+
+
+# The head ticket is served by the valid cache entry _join_e: a copy when it starts on the same cell, else a short search
+# to where the cached route leaves the start cluster. Returns the units spent on lazy labels.
+func _start_cached(sl: int, rs: int) -> int:
+	cache_hits += 1 if _t_splice[sl] != _SPLICE else 0   # counted at the request otherwise
+	_t_splice[sl] = _SPLICE
+	if cache.start_cell[_join_e] == _t_start[sl]:
+		_copy_cached(sl, 0, _join_e, 0)
+		_finish(sl, ST_DONE, cache.length[_join_e])
+		return 0
+	_join_k = cache.exit_index(_join_e)
+	var cost: int = clusters.mark_around(_t_start[sl], rs)
+	grid.begin(_t_start[sl], cache.cells[_join_e * PathCache.STRIDE + _join_k], PathGrid.limit_q_of(_t_mask[sl]), true)
+	_phase = _PH_SPLICE
+	return cost
+
+
+func _label_exit(s: int, k: int, rs: int) -> int:
+	var n: int = grid.neighbour_cell(s, k)
+	return clusters.ensure_labels(rs, PathGrid.cluster_of(n)) if n >= 0 else 0
 
 
 func _step_job(sl: int, budget: int) -> int:
@@ -269,8 +294,16 @@ func _step_job(sl: int, budget: int) -> int:
 	return u
 
 
-# No region route proves no cell route (regions are a superset) unless an orphan pair broke the region graph.
+# No region route proves no cell route (regions are a superset) unless an orphan pair broke the region graph. The search
+# ran from the goal through all it can reach: a start cell without a region may step into another of those regions.
 func _abstract_exhausted(sl: int) -> void:
+	var rs: int = clusters.slot
+	if clusters.region_of(_t_start[sl], rs) < 0:
+		for k: int in 4:
+			var r: int = clusters.exit_region(_t_start[sl], k, rs)
+			if r >= 0 and clusters.reached(r):
+				clusters.begin(clusters.start, r, grid.center_dir(_t_start[sl]), rs)
+				return
 	if clusters.orphans == 0:
 		_finish(sl, ST_NO_PATH, 0)
 		return
@@ -285,7 +318,7 @@ func _exhausted(sl: int) -> void:
 		return
 	if _phase == _PH_SPLICE:
 		splice_misses += 1
-		_t_splice[sl] = 0
+		_t_splice[sl] = _NO_SPLICE
 		_phase = _PH_NONE
 		var _u: int = _start_job(sl)
 		return
@@ -324,11 +357,17 @@ func _copy_cached(sl: int, at: int, e: int, from: int) -> void:
 		_t_cells[dst + k] = seg[k]
 
 
+# Ends the job of the head ticket.
 func _finish(sl: int, st: int, n: int) -> void:
+	_answer(sl, st, n)
+	_phase = _PH_NONE
+
+
+# Answers a ticket. `request` answers one without a job, which leaves the search in flight alone (P12).
+func _answer(sl: int, st: int, n: int) -> void:
 	_t_state[sl] = st
 	_t_len[sl] = n
 	_t_done_tick[sl] = ticks
-	_phase = _PH_NONE
 
 
 ## S4 (TA-50): counters, tickets and queue, each ticket's result cells, then the grid (changed weights, labels, the
