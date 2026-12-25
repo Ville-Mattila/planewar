@@ -1060,6 +1060,7 @@ A1 (dependency whitelist) and A3 (separate UI golden set) are resolved (accepted
 | Q-UX-11 | Tap-to-order with an active selection on touch (accidental orders)? | Yes (Rusted Warfare idiom, R1 s2.3); revisit if S-UX-1 mis-orders > 5 %. |
 | Q-UX-12 | Menu screen reader? | v1.x after 4.8.1 (AccessKit). |
 | Q-UX-13 | FLIP flick-up on the stick zone: thresholds (>= 80 du in <= 0.2 s) might clash with fast pitch-up pulls. | Defaults of s3.5; S-UX-1 tunes them (the flick is also bindable to a tap on the stick base in the layout editor). |
+| Q-UX-14 | Crash reports: which consent rule? (NET-41; R0 B.43 A-214) | Opt-in for everyone who may consent: off by default, a switch in Settings that says what a report holds, stored on the device only. Under 13 or with no stored age band: nothing is sent and the switch is disabled with its reason. Nothing is kept for sending without consent. The owner may change this, for example to the analytics bands of Q-UX-8; UX-41 lists crash reports accordingly. |
 
 Resolved and removed: Q-UX-2 (touch auto-throttle: now ON by default on the Full tier, C3-06).
 
