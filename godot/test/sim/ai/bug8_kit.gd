@@ -99,11 +99,24 @@ static func finish(w: SimWorld, site: int, limit_s: int = 90) -> bool:
 	return false
 
 
-## A tanked enemy Dart that hovers `east` m out and `h_rel` m over tower `tw` (see `shoot`).
-static func raider(w: SimWorld, tw: int, east: float, h_rel: float) -> int:
-	var id: int = DartKit.spawn(w, &"dart", FOE, Ai17Kit.rel(w, tw, east, 0.0, h_rel), Vector3.ZERO, Vector3(0, 1, 0))
-	w.store().hp[EntityId.slot(id)] = TANK_HP
-	return id
+## A tanked enemy Dart of player `owner` (team `FOE`) that hovers `east` m out and `h_rel` m over tower `tw` (see `shoot`).
+static func raider(w: SimWorld, tw: int, east: float, h_rel: float, owner: int = 1) -> int:
+	var p: Vector3 = Ai17Kit.rel(w, tw, east, 0.0, h_rel)
+	var cmd: Command = CommandPayload.debug_spawn(owner, def(&"dart"), owner, FOE, p, Vector3.ZERO, Vector3(0, 1, 0))
+	while w.apply_command(cmd).code == CommandResult.Code.REJECTED_RATE:
+		var _w: Array[SimEvent] = step(w)
+	for e: SimEvent in step(w):
+		if e.kind == SimEvent.Kind.SPAWN and e.team == FOE and e.pos.distance_to(p) < 1.0:
+			w.store().hp[EntityId.slot(e.a)] = TANK_HP
+			return e.a
+	return 0
+
+
+## Destroys entity `id` (DEBUG_SET, HP 0): the DEATH event leaves with this step.
+static func destroy(w: SimWorld, id: int) -> void:
+	var code: int = w.apply_command(CommandPayload.debug_set(0, id, CommandPayload.SET_HP, 0.0)).code
+	assert(code == CommandResult.Code.ACCEPTED, "DEBUG_SET: %d" % code)
+	var _e: Array[SimEvent] = step(w)
 
 
 ## A height over the tower inside `id`'s envelope and over its AGL floor.
