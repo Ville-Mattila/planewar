@@ -2861,7 +2861,7 @@
       " 05 AI-30"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.23 A-118 (AI-17 review Q4): ai_tick gains a raid-over-a-base case (about 20 towers, 30 enemy ships inside range) and the TEST-04 A/B a tower scenario; from the numbers AI-30 decides whether the tower brain's first candidate pass needs a cap (for example nearest K by the near_built distance), filing a sim_ai follow-up if yes or recording the measurement and 'no cap' if no; no cap is required before AI-30; from AI-25 (#296) review: CI whole Commander think after the 5:00 hand-over is mean 383-447 us, p95 585-608 us against the 0.7 ms row (about 15 % headroom); about 300 us of that is AI-25's economy plus a per-think BuildPlanner reload, so cache the planner and report the Commander think p95 in ai_tick"
+    "acceptance_append": "; R0 B.23 A-118 (AI-17 review Q4): ai_tick gains a raid-over-a-base case (about 20 towers, 30 enemy ships inside range) and the TEST-04 A/B a tower scenario; from the numbers AI-30 decides whether the tower brain's first candidate pass needs a cap (for example nearest K by the near_built distance), filing a sim_ai follow-up if yes or recording the measurement and 'no cap' if no; no cap is required before AI-30; from AI-25 (#296) review: CI whole Commander think after the 5:00 hand-over is mean 383-447 us, p95 585-608 us against the 0.7 ms row (about 15 % headroom); about 300 us of that is AI-25's economy plus a per-think BuildPlanner reload, so cache the planner and report the Commander think p95 in ai_tick; from the reviews of BUG-8 (#353) and AI-60 (#349): a perf case with 336 towers (8 players), where all tracking at once is estimated at 8.4 / 13 ms p50 / p95 against the 6.0 ms row; P12 in sim/pathing/MODULE.md says that requests answered at once are outside the expansion budget; ai_driver.gd (400 lines) and sim_ai/MODULE.md (300) are full, so split before adding"
   },
   {
     "id": "AI-32",
@@ -4204,7 +4204,8 @@
       "TA-41",
       "GD-58",
       "AI-56",
-      "GD-59"
+      "GD-59",
+      "BUG-9"
     ],
     "milestone": "M3",
     "acceptance": ">= 90 % of BAL bands pass; changes recorded in a 02 revision",
@@ -9837,6 +9838,27 @@
     "status": "todo"
   },
   {
+    "id": "BUG-9",
+    "title": "sim: the power figure every reader gets (HUD, bots, tower brains) ignores the moving sun and the Solar Plateau, so powered towers can stay OFFLINE",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "BUG-8"
+    ],
+    "milestone": "M3",
+    "acceptance": "TeamStats.power_balance (godot/src/sim/world/team_stats.gd:20) computes solar output with a fixed sun and without the Plateau bonus, while Economy (economy.gd:261-263) uses the moving sun and the Plateau. Measured in the BUG-8 review (#353): sim ratio 1.00 against view ratio 0.26, and a fully powered built tower never fires. First commit: failing tests for a moving-sun match and for a Solar Array on the Plateau with the fixed sun. Then one source: the view reads what Economy computed for the team (supply, demand), also right after a load, with no second formula left. Checked readers: TeamStateView and LOW_POWER, SimView.stockpile, CommanderHost, EconomyManager, tower autopilots, and online NetOwnReads.power_balance against the server's figure. Sim hashes unchanged with no bots, no towers and the fixed sun; changes in bot scenarios explained. Opus review",
+    "docs": [
+      "docs/02-game-design.md s8.4",
+      "docs/02-game-design.md s5.2",
+      "godot/src/sim/economy/MODULE.md",
+      "godot/src/sim/world/MODULE.md",
+      "godot/src/sim/view/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/353#issuecomment-8078509138"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "GD-53",
     "title": "sim: test pin for basin vision (ADR-05 horizon rule on cradle slot 0; R0 B.33 A-159)",
     "lane": "sim+core",
@@ -10733,7 +10755,10 @@
       "godot/src/ui/rts/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 357,
+    "notes": "every Tactical / Commander intent of 06 s3.3 from mouse, keyboard and gamepad"
   },
   {
     "id": "UX-72",
@@ -10755,7 +10780,8 @@
       "godot/src/ui/rts/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint"
   },
   {
     "id": "TA-77",
@@ -10948,7 +10974,7 @@
     "title": "app: a playable match with mouse and keyboard and gamepad: possess, release and Quick Fly, selection and orders, production drawer and placement mounted in the match MatchFlow starts",
     "lane": "app+ui+presentation",
     "tier": "Sonnet",
-    "size_days": 3,
+    "size_days": 4,
     "depends_on": [
       "APP-04",
       "UX-71",
@@ -10970,6 +10996,7 @@
       "godot/src/ui/hud/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from UX-71 (#357), read both lists in https://github.com/Ville-Mattila/planewar/pull/357#issuecomment-8078170613 : keep rts_actions.placement_armed / drawer_focused / has_selection current and stay in Mode.RTS while placing (never Mode.PLACEMENT); POSSESS and orders carry a screen `pos`, so resolve entity and cell here; the drawer needs a public tab switch, and its build_armed signal must reach the BUILD_ARM camera dive; a press dropped by a mode change, focus loss or arming sends no end event, so the listener closes its own radial, ping wheel, box or paint circle and watches focus itself (write this into I16 of input/MODULE.md); BACK closes the drawer or overlay before it reaches ScreenFlow; with the Roster or the chooser open the router is in MENU mode; only MOUSE_FILTER_STOP blocks world clicks; focused buttons also take Space and Enter. GAMEPAD MENUS do not work on main, against 06 s3.4: ui_accept has no joypad button (grant: the [input] section of project.godot, joypad button 0 beside its three keys), ScreenFlow ignores joypad B and nothing calls flow.on_intent; test: main menu -> skirmish -> pause -> resume -> quit by gamepad events only"
   }
 ]
