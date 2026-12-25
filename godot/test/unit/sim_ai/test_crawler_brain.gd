@@ -101,6 +101,36 @@ func test_an_empty_crawler_holds_on_an_attack_order() -> void:
 	assert_int(_b.stats_spots).is_equal(0)
 
 
+class PathSink extends CommandSinkBase:
+	var pa: Pathing
+	func pathing() -> Pathing:
+		return pa
+
+
+# AI-60: a ticket still queued or searched is no strike and is never asked again; MOVE and SIEGE stay.
+func test_an_unanswered_ticket_is_never_a_strike_nor_asked_again() -> void:
+	for kind: OrderSpec.Kind in [OrderSpec.Kind.MOVE, OrderSpec.Kind.ATTACK]:
+		var c: int = _world(2000.0)
+		DartKit.order(_w, c, OrderSpec.make(kind, _t if kind == OrderSpec.Kind.ATTACK else 0, Ai16Kit.dir_at(2600.0) * Ai16Kit.R))
+		Ai16Kit.step(_w, HZ)                                                          # the mast sees the target
+		var inner: PathSink = PathSink.new()
+		inner.pa = Pathing.new(120)                                                # never advanced: every ticket stays pending
+		var sink: CommandSink = CommandSink.new()
+		sink.bind(inner)
+		var st: AiState = AiState.new()
+		var s: int = EntityId.slot(c)
+		_b.think_one(c, _w.view(), st, sink, 1000)
+		var ticket: int = st.path_ticket[s]
+		assert_bool(ticket >= 0).is_true()
+		var strikes: int = _b.stats_strikes
+		for k: int in range(1, 1000):
+			_b.think_one(c, _w.view(), st, sink, 1000 + 10 * k)                       # 333 s of thinks
+		assert_int(st.path_ticket[s]).is_equal(ticket)
+		assert_int(_b.stats_strikes).is_equal(strikes)
+		assert_int(inner.pa.requests).is_equal(1)
+		assert_int(st.mode[s]).is_equal(AiTag.Tag.SIEGE if kind == OrderSpec.Kind.ATTACK else AiTag.Tag.MOVE)
+
+
 func test_a_restored_world_continues_byte_for_byte_mid_siege() -> void:
 	var c: int = _world(1900.0)
 	_attack(c)

@@ -110,8 +110,7 @@ func set_overlay_params(cls: int, p: OverlayParams) -> void:
 
 ## The terrain the overlays probe: the session passes `SimWorld.terrain()` after `load_map` (read-only, public map
 ## data, not a vision cheat). Default: the flat datum.
-func set_terrain(t: Terrain) -> void:
-	_terrain = t
+func set_terrain(t: Terrain) -> void: _terrain = t
 
 
 ## AI-22: the per-team intel (05 s6 sampler; s7.4 map) the driver refreshes at 1 Hz per tracked team, before the
@@ -149,11 +148,12 @@ func register(id: int, cls: int) -> bool:
 
 
 ## Drops entity `id` and resets its AI state; false if it was not registered under that id.
-func unregister(id: int) -> bool:
+func unregister(id: int) -> bool:   # its path ticket is released at the end of on_tick
 	var s: int = EntityId.slot(id)
 	if s <= 0 or s >= state.capacity or state.cls[s] == AiState.NO_CLASS or state.eid[s] != id:
 		return false
 	var _ok: bool = _batches[state.cls[s]].remove(id)
+	if state.path_ticket[s] >= 0: var _d: bool = state.ground.dropped.push_back(state.path_ticket[s])
 	state.clear_slot(s)
 	return true
 
@@ -172,8 +172,7 @@ func wake(id: int, tick: int) -> bool:
 
 
 ## The def -> class table `on_event` registers by (`AiClassTable.from_content`), set after `load_map`; empty: rigs `register`.
-func set_class_table(table: PackedByteArray) -> void:
-	_class_table = table
+func set_class_table(table: PackedByteArray) -> void: _class_table = table
 
 
 ## Feeds one drained sim event: SPAWN / BUILD_DONE registers an AI-driven def (A-71, BUG-8); HIT wakes it; DEATH unregisters
@@ -265,6 +264,7 @@ func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void:
 				_sink.end_overlay(_ov_ids[i])
 				var _w: bool = wake(_ov_ids[i], tick)
 		_stats_overlay_ticks += nov
+	state.ground.release_dropped(_sink)
 	_bots(tick, view)
 	if _adj != null:
 		_adj.step(tick, view, _sink)
