@@ -19,7 +19,7 @@ var _sent: bool = false
 
 
 ## Starts `method` on `url` (http or https). A bad URL is a finished call with status 0.
-static func open(method: int, url: String, headers: PackedStringArray, payload: PackedByteArray,
+static func start(method: int, url: String, headers: PackedStringArray, payload: PackedByteArray,
 		timeout_ms: int) -> FleetHttpCall:
 	var c: FleetHttpCall = FleetHttpCall.new()
 	c._method = method

@@ -41,7 +41,7 @@ static func url_ok(u: String) -> bool                 # https, or http on loopba
 class_name FleetHttpCall extends RefCounted           # server/fleet/fleet_http_call.gd: one polled HTTPClient request
 const MAX_RESPONSE: int
 var done: bool; var status: int; var body: PackedByteArray      # status 0 = no response
-static func open(method: int, url: String, headers: PackedStringArray, payload: PackedByteArray, timeout_ms: int) -> FleetHttpCall
+static func start(method: int, url: String, headers: PackedStringArray, payload: PackedByteArray, timeout_ms: int) -> FleetHttpCall
 func poll() -> void
 
 class_name FleetPayloads extends RefCounted           # server/fleet/fleet_payloads.gd: request bodies, static

@@ -102,7 +102,9 @@ func _answer(data: PackedByteArray) -> int:
 		return 0
 	if not token.is_empty() and not _same(bearer, token):
 		return 401                              # after the body: closing on unread bytes would reset the reply away
-	var body: Variant = JSON.parse_string(data.slice(from, from + length).get_string_from_utf8())
+	var json: JSON = JSON.new()                # parse() reports by return value, parse_string() logs an engine error
+	var parsed: Error = json.parse(data.slice(from, from + length).get_string_from_utf8())
+	var body: Variant = json.data if parsed == OK else null
 	if not body is Dictionary or not handler.is_valid():
 		return 400
 	var status: int = handler.call(body)

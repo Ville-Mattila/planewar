@@ -20,7 +20,7 @@ const _REJECTED: PackedInt32Array = [400, 409, 413]   ## FleetManager will never
 
 var outcome: int = Outcome.NONE
 var drain_requested: bool = false           ## the host is draining (the process finishes its match as usual)
-var opener: Callable = FleetHttpCall.open   ## (method, url, headers, body, timeout_ms) -> FleetHttpCall
+var opener: Callable = FleetHttpCall.start   ## (method, url, headers, body, timeout_ms) -> FleetHttpCall
 var replay: FleetReplay = FleetReplay.new()
 var stats: MatchStats = MatchStats.new()
 

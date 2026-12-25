@@ -58,7 +58,7 @@ func test_the_http_call_posts_and_reads_status_and_body() -> void:
 	for row: Array in [["200 OK", "Content-Length: 2\r\n", "{}", 200], ["204 No Content", "", "", 204]]:
 		var server: TCPServer = TCPServer.new()
 		assert_int(server.listen(0, "127.0.0.1")).is_equal(OK)
-		var call: FleetHttpCall = FleetHttpCall.open(HTTPClient.METHOD_POST,
+		var call: FleetHttpCall = FleetHttpCall.start(HTTPClient.METHOD_POST,
 				"http://127.0.0.1:%d/v1/x" % server.get_local_port(), PackedStringArray(["X-Test: 1"]),
 				"hello".to_utf8_buffer(), 5000)
 		var reply: String = "HTTP/1.1 %s\r\n%sConnection: close\r\n\r\n%s" % [row[0], row[1], row[2]]
@@ -74,7 +74,7 @@ func test_a_refused_connection_is_status_zero() -> void:
 	var _l: Error = probe.listen(0, "127.0.0.1")
 	var port: int = probe.get_local_port()
 	probe.stop()
-	var call: FleetHttpCall = FleetHttpCall.open(HTTPClient.METHOD_POST, "http://127.0.0.1:%d/" % port,
+	var call: FleetHttpCall = FleetHttpCall.start(HTTPClient.METHOD_POST, "http://127.0.0.1:%d/" % port,
 			PackedStringArray(), PackedByteArray(), 3000)
 	while not call.done:
 		call.poll()
@@ -207,3 +207,25 @@ static func _ask(listener: AllocListener, port: int, head: String, body: String)
 			break
 		OS.delay_msec(2)
 	return reply.get_string_from_utf8()
+
+
+func test_mutated_requests_get_a_status_or_wait_and_never_reach_the_handler_without_the_bearer() -> void:
+	var listener: AllocListener = AllocListener.new()
+	listener.token = "s3cret"
+	var reached: Array[int] = [0]
+	listener.handler = func(_body: Dictionary) -> int:
+		reached[0] += 1
+		return 200
+	var good: PackedByteArray = "POST /allocate HTTP/1.1\r\nContent-Length: 7\r\n\r\n{\"a\":1}".to_ascii_buffer()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 30
+	var log_: FuzzLog = FuzzLog.install()
+	for i: int in 5000:
+		var b: PackedByteArray = good.duplicate()
+		for _k: int in rng.randi_range(1, 6):
+			b[rng.randi_range(0, b.size() - 1)] = rng.randi_range(1, 127)
+		var status: int = listener._answer(b.slice(0, rng.randi_range(0, b.size())))
+		assert_bool(status in [0, 200, 400, 401, 404, 411, 413]).is_true()
+	log_.uninstall()
+	assert_int(log_.errors).override_failure_message(log_.first).is_equal(0)
+	assert_int(reached[0]).is_equal(0)
