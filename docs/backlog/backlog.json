@@ -4205,7 +4205,8 @@
       "GD-58",
       "AI-56",
       "GD-59",
-      "BUG-9"
+      "BUG-9",
+      "BUG-10"
     ],
     "milestone": "M3",
     "acceptance": ">= 90 % of BAL bands pass; changes recorded in a 02 revision",
@@ -4230,7 +4231,8 @@
       "TA-41",
       "HUM-07",
       "APP-05",
-      "UX-72"
+      "UX-72",
+      "BUG-10"
     ],
     "milestone": "M3",
     "acceptance": "Report with the 02 s18.4 metrics, top 10 issues filed as tasks; slice judged 'fun to fly, understandable to command' by the owner",
@@ -9855,6 +9857,27 @@
       "godot/src/sim/world/MODULE.md",
       "godot/src/sim/view/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/353#issuecomment-8078509138"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-10",
+    "title": "sim: hitting the ground and diving too fast do no damage: C_TERRAIN contacts and over_dive_excess have no reader; barrel_elevation errors on wrecks",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "BUG-8",
+      "AI-59"
+    ],
+    "milestone": "M3",
+    "acceptance": "Found by GD-24 (#359) and confirmed in the code: Collision emits C_TERRAIN with class T_SCRAPE / T_DAMAGE / T_DESTROY, but Combat.step reads only HIT, GROUND and RAM and Touchdown only PAD; Kinematics writes over_dive_excess and nothing applies flight_common.overspeed_dps. Failing tests first. 02 s2.2: a terrain impact between terrain_damage_speed and terrain_kill_speed deals hp_max * excess / (kill - damage), above it the ship dies, a scrape costs nothing; one classified contact per episode (R0 A-30); no shield absorbs it; the death carries a terrain cause that BAL-13, the kill feed and the death camera can read, for possessed ships and autopilots alike. 03 s6: 10 HP/s flat while above v_dive_max (flight_common.overspeed_dps), with an own cause. Landings and crashes on a pad stay with Touchdown and are not charged twice. Second part: BarrelSlew.elevation_of (barrel_slew.gd:85) indexes `bound` (ENTITY_SLOTS) with a wreck slot, because a wreck keeps its unit's def: return the rest value for a slot outside the array, so that a server session with a wreck of a barrelled ground unit logs no SCRIPT ERROR (nightly shard soak_b-1, 1486 lines). Report in the PR: ship deaths by cause over 3 bot matches of 20 min before and after (BAL-13 expects terrain, ram and overspeed at 2-10 %), and any autopilot that flies into the ground now, as a finding for sim_ai. Tutorial missions 1-3 still win. Sim hashes change only from the first such contact on. Opus review",
+    "docs": [
+      "docs/02-game-design.md s2.2",
+      "docs/03-technical-architecture.md s6.1",
+      "docs/reviews/R0-resolution-register.md A-30",
+      "godot/src/sim/combat/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/359"
     ],
     "status": "todo"
   },
