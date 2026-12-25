@@ -1,8 +1,9 @@
 class_name NetShots extends RefCounted
 ## NET-67 (04 s3.6, R0 C2-35): the client's PROJECTILE_BATCH shots behind NetSimView. ShotTracker keeps them (dedupe,
 ## HIT, flak fuse); `step` (from NetSimView.sample) launches each once the render tick reaches its spawn tick, from the
-## shooter's interpolated pose: the shooter's muzzle (def radius along the decoded direction) with the shooter's velocity
-## plus the projectile's speed, as the sim spawns it. A straight shot is then `origin + velocity * age`
+## shooter's replicated state at that tick (the frame the server quantised the direction against; the interpolated pose
+## taken back along its velocity when the frame is not held): the muzzle (def radius along the decoded direction) with
+## the shooter's velocity plus the projectile's speed, as the sim spawns it. A straight shot is then `origin + velocity * age`
 ## (Kinematics.step_projectile without gravity and transport). It ends at its projectile's lifetime, a HIT or its fuse.
 ## Nothing is allocated per shot per step or read. Shots have no EntityId (R0 A-112): presentation only.
 
@@ -51,19 +52,30 @@ func _burst(i: int, at: int, r: float, dt: float) -> void:
 		tracker.end_at(i, at)
 
 
-## `age_s`: how long ago the shot left, so the shooter is taken back along its velocity to where it fired.
+## The shooter's frame of the spawn tick; else its sampled pose, the position taken back `age_s` (how long ago the shot
+## left) along its velocity.
 func _launch(v: NetSimView, i: int, age_s: float) -> void:
 	var s: int = tracker.shooter[i]
-	if s >= Roster.CAPACITY or not v.live(s) or not v.pose.has_ori(s):
+	if s >= Roster.CAPACITY or not v.roster.has(s):
+		return
+	var p: Vector3
+	var own: Vector3
+	var q: Vector4
+	if v.pose.evaluate_at(s, tracker.spawn_tick[i]):
+		p = v.pose.at_pos
+		own = v.pose.at_vel
+		q = v.pose.at_rot
+	elif v.live(s) and v.pose.has_ori(s):
+		own = v.pose.vel_of(s)
+		p = v.pose.pos_of(s) - own * age_s
+		q = v.pose.rot_of(s)
+	else:
 		return                                                   # not replicated (yet): tried again until its end
-	var q: Vector4 = v.pose.rot_of(s)
 	var b: Basis = Basis(Quaternion(q.x, q.y, q.z, q.w))
 	var dir: Vector3 = ProjectileBatch.dequantize_dir(Basis(b.x, b.y, -b.z), tracker.yaw_q[i], tracker.pitch_q[i])
-	var own: Vector3 = v.pose.vel_of(s)
 	var d: int = v.roster.def_of(s)
 	var muzzle: float = v.defs.radius[d] if v.defs.valid(d) else 0.0
-	var at: Vector3 = v.pose.pos_of(s) - own * age_s + dir * muzzle
-	tracker.launch(i, at, own + dir * v.defs.shot_speed[tracker.weapon_slot[i]])
+	tracker.launch(i, p + dir * muzzle, own + dir * v.defs.shot_speed[tracker.weapon_slot[i]], v.roster.team_of(s))
 
 
 ## The shots in flight at the render tick: positions, velocities and one NetSimView.SHOT_STRIDE info row each. The
@@ -85,7 +97,7 @@ func read(v: NetSimView, out_pos: PackedVector3Array, out_vel: PackedVector3Arra
 		out_info[row] = tracker.shooter[i]
 		out_info[row + 1] = tracker.seed_byte[i]
 		out_info[row + 2] = tracker.spawn_tick[i]
-		out_info[row + NetSimView.SHOT_TEAM] = v.roster.team_of(tracker.shooter[i])
+		out_info[row + NetSimView.SHOT_TEAM] = tracker.team[i]
 		n += 1
 	var _d: int = out_pos.resize(n)
 	var _e: int = out_vel.resize(n)

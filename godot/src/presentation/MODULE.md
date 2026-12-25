@@ -172,6 +172,7 @@ const FACES: int = 6
 const TRACER_S: float = 0.02
 const MIN_LENGTH_M: float = 0.6
 const WIDTH_M: float = 0.3
+const REMOTE_RANGE_M: float = 3000.0   # NET-67: batch shots beyond this from the camera are not drawn
 const NEUTRAL: Color = Color(1.0, 0.91, 0.66)
 var faces: Array[MultiMeshPool] = []
 var weapon_driver: WeaponVfxDriver = null   # ART-42: optional; sync() ends with weapon_driver.observe(view, ids)

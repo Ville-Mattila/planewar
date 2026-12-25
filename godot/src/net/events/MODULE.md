@@ -58,8 +58,8 @@ class_name ShotTracker extends RefCounted                      # client: dedupe 
 const KEY_KEEP_TICKS: int; const MAX_LIVE: int; const HIT_KEEP_TICKS: int; const HIT_MEMORY: int
 var shooter: PackedInt32Array; var weapon_slot: PackedInt32Array; var seed_byte: PackedInt32Array; var yaw_q: PackedInt32Array
 var pitch_q: PackedInt32Array; var spawn_tick: PackedInt32Array; var burst_tick: PackedInt32Array; var duplicates: int; var rejected: int
-var end_tick: PackedInt32Array; var flying: PackedByteArray; var origin: PackedVector3Array; var velocity: PackedVector3Array   # NET-67 flight, set by the view
-func launch(i: int, at: Vector3, v: Vector3) -> void;  func end_at(i: int, at_tick: int) -> void;  func retire(render_tick: float) -> void
+var end_tick: PackedInt32Array; var flying: PackedByteArray; var origin: PackedVector3Array; var velocity: PackedVector3Array; var team: PackedInt32Array   # NET-67 flight, set by the view
+func launch(i: int, at: Vector3, v: Vector3, shooter_team: int) -> void;  func end_at(i: int, at_tick: int) -> void;  func retire(render_tick: float) -> void
 var late: int                                                 # batches dropped as older than the key memory (E7)
 func count() -> int;  func accept(bytes: PackedByteArray, _now_tick: int) -> int;  func take_due_bursts(now_tick: int, out: PackedInt32Array) -> void
 func remove_hit(attacker_ref: int, seed_value: int, at_tick: int = -1) -> bool;  func expire(now_tick: int, max_age_ticks: int) -> void
@@ -150,5 +150,4 @@ re-send over a LocalTransport BAD preset). Helper: `godot/test/unit/net/event_ri
 - Closed (R0 B.11 A-54, NET-50): `Roster.CAPACITY` is 1,536, so wreck slots 1,280-1,535 have roster indices and WRECK_SPAWNED / WRECK_SALVAGED and wreck refs reach filtered clients (`godot/test/unit/net/test_roster_wrecks.gd`).
 - `needs sim:` confirm the `SimEvent` field convention above as combat, economy and docking emit their kinds (HIT, SERVICED, LANDING, STRUCTURE_LOST).
 - `needs server:` call `EventRouter.route` / `route_shots` after `drain_events()`, send `outbox` on CH_EVENTS reliable and `shot_out` on CH_SNAPSHOT unreliable, then `clear_out()`; fill `EventAudience.cells` from Interest (NET-08).
-- Client-side shots: `net/client` `NetShots` (NET-67). `needs sim:` HIT events must carry `extra` = [part, projectile
-  slot & 0xFF] (the batch's seed); `DamageSink` emits no `extra` today.
+- Client-side shots: `net/client` `NetShots` (NET-67). A HIT names a shot only when its part is nonzero (from a projectile).

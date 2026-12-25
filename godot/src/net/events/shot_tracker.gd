@@ -24,6 +24,7 @@ var end_tick: PackedInt32Array = PackedInt32Array()        # render tick the sho
 var flying: PackedByteArray = PackedByteArray()            # 1 once `launch` placed it
 var origin: PackedVector3Array = PackedVector3Array()      # world position at spawn_tick
 var velocity: PackedVector3Array = PackedVector3Array()    # world m/s, straight
+var team: PackedInt32Array = PackedInt32Array()            # the shooter's team at launch (it may leave the roster)
 var duplicates: int = 0
 var rejected: int = 0
 var late: int = 0                                           # batches dropped as older than the key memory
@@ -75,6 +76,7 @@ func _register(i: int) -> void:
 	var _a8: bool = flying.append(0)
 	var _a9: bool = origin.append(Vector3.ZERO)
 	var _b0: bool = velocity.append(Vector3.ZERO)
+	var _b1: bool = team.append(-1)
 
 
 ## The tick of a remembered HIT that names a shot of (attacker, seed) spawned at `spawn`, else -1.
@@ -89,10 +91,11 @@ static func _names(hit: int, spawn: int) -> bool:
 	return hit >= spawn and hit - spawn <= HIT_KEEP_TICKS
 
 
-## Places live shot `i`: its world position at spawn_tick and its constant velocity.
-func launch(i: int, at: Vector3, v: Vector3) -> void:
+## Places live shot `i`: its world position at spawn_tick, its constant velocity and the shooter's team.
+func launch(i: int, at: Vector3, v: Vector3, shooter_team: int) -> void:
 	origin[i] = at
 	velocity[i] = v
+	team[i] = shooter_team
 	flying[i] = 1
 
 
@@ -163,6 +166,7 @@ func _remove_at(i: int) -> void:
 	flying.remove_at(i)
 	origin.remove_at(i)
 	velocity.remove_at(i)
+	team.remove_at(i)
 
 
 func _prune_keys() -> void:

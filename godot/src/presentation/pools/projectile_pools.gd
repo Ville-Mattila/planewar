@@ -9,13 +9,15 @@ const FACES: int = 6
 const TRACER_S: float = 0.02
 const MIN_LENGTH_M: float = 0.6        ## 03 s7.10 "0.6 m elongated quad"
 const WIDTH_M: float = 0.3
+## Batch shots farther than this from the camera are not drawn (the range `MatchView` queries `projectiles_near` with).
+const REMOTE_RANGE_M: float = 3000.0
 ## Used when the view has no team for a projectile id (SimView.team covers entities only).
 const NEUTRAL: Color = Color(1.0, 0.91, 0.66)
 
 var faces: Array[MultiMeshPool] = []
 var weapon_driver: WeaponVfxDriver = null   ## optional (ART-42): fed the drawn ids so shots get muzzle / flame / beam
 var dropped: int = 0   ## projectiles skipped in the last sync because a face pool was full
-var remote_shots: int = 0   ## NET-67: batch shots of a NetSimView in the last sync
+var remote_shots: int = 0   ## NET-67: batch shots of a NetSimView drawn in the last sync
 var bursts: int = 0         ## flak bursts of batch shots handed to the vfx since setup
 var _shot_pos: PackedVector3Array = PackedVector3Array()
 var _shot_vel: PackedVector3Array = PackedVector3Array()
@@ -76,13 +78,19 @@ func sync(view: SimView, ids: PackedInt32Array) -> void:
 
 
 func _push_remote(net: NetSimView) -> void:
-	remote_shots = net.read_shots(_shot_pos, _shot_vel, _shot_info)
-	for k: int in remote_shots:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var range2: float = REMOTE_RANGE_M * REMOTE_RANGE_M
+	for k: int in net.read_shots(_shot_pos, _shot_vel, _shot_info):
+		if cam != null and cam.global_position.distance_squared_to(_shot_pos[k]) > range2:
+			continue
+		remote_shots += 1
 		_push(_shot_pos[k], _shot_vel[k], _shot_info[k * NetSimView.SHOT_STRIDE + NetSimView.SHOT_TEAM])
 	var n: int = net.read_bursts(_burst_pos)
 	if weapon_driver == null or weapon_driver.vfx == null:
 		return
 	for k: int in n:
+		if cam != null and cam.global_position.distance_squared_to(_burst_pos[k]) > range2:
+			continue
 		bursts += 1 if weapon_driver.vfx.flak_burst(_burst_pos[k]) else 0
 
 

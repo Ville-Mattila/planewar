@@ -167,8 +167,8 @@ func _on_events(s: ClientSession, b: PackedByteArray) -> void:
 			s._view.on_tow(e.v[0], e.v[1], false, e.tick)
 		elif e.kind == Protocol.EventKind.WRECK_SALVAGED or e.kind == Protocol.EventKind.DEATH:
 			s._view.on_tow(e.v[0], NetTow.NONE, false, e.tick)            # delivery / expiry ends a tow without UNTETHERED
-		elif e.kind == Protocol.EventKind.HIT:
-			var _h: bool = s._view.shots.tracker.remove_hit(e.v[1], e.v[2], e.tick)   # NET-67: attacker, seed
+		elif e.kind == Protocol.EventKind.HIT and e.v[4] != 0:           # NET-67: part 0 = from no projectile
+			var _h: bool = s._view.shots.tracker.remove_hit(e.v[1], e.v[2], e.tick)   # attacker, seed
 		if e.kind == Protocol.EventKind.DEATH or e.kind == Protocol.EventKind.LAUNCHED or e.kind == Protocol.EventKind.TETHERED:
 			s.prediction.on_event(e)                                      # NET-18: dead hold, docked hold, the A-165 latch
 

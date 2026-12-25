@@ -169,10 +169,14 @@ func test_projectile_pools_draw_each_batch_shot_once_and_burst_once() -> void:
 		_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 5))
 	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 6, 6))
 	_render_past(at + 1)
-	pools.sync(_cs.view(), PackedInt32Array())
+	var view: NetSimView = _cs.view()
+	var ids: PackedInt32Array = view.projectiles_near(view.pos(_ship), 3000.0, 0xFF)    # the app's own call: no batch shot
+	assert_bool(pools.weapon_driver.local_fire(view.pos(_ship), -view.basis(_ship).z)).is_true()   # the FIRE1 press
+	var flashes: int = fx.active_count()
+	pools.sync(view, ids)
 	assert_int(pools.remote_shots).is_equal(2)
 	assert_int(pools.instance_total()).is_equal(2)
-	assert_int(pools.weapon_driver.spawned).is_equal(0)                   # no second muzzle flash for the own shot
+	assert_int(fx.active_count()).is_equal(flashes)                       # the press's flash only: none for the own shots
 	_render_past(at + 6)
 	pools.sync(_cs.view(), PackedInt32Array())
 	pools.sync(_cs.view(), PackedInt32Array())
@@ -212,3 +216,90 @@ func test_a_reconnect_reset_forgets_the_shots() -> void:
 	_cs.receive(Protocol.CH_SNAPSHOT, _batch(_w.tick(), &"gun_dart", 1))
 	_cs.view().reset_state()
 	assert_int(_cs.view().shots.tracker.count()).is_equal(0)
+
+
+## The Dart's nose pinned per tick: before the shot it turns at `deg_s` about its right axis (a pull-up) and keeps
+## turning after it. The batch arrives 6 ticks late, as behind a lossy link. Returns [spawn tick, position, velocity] of
+## the sim's shot fired straight ahead at that tick.
+func _late_shot(deg_s: float, dropped_snapshot: bool) -> Array:
+	var st: EntityStore = _w.store()
+	var s: int = EntityId.slot(_ship)
+	var rate: float = deg_to_rad(deg_s) / HZ
+	var turn: Callable = func() -> void:
+		var right: Vector3 = st.fwd[s].cross(st.up[s]).normalized()
+		st.fwd[s] = st.fwd[s].rotated(right, rate)
+		st.up[s] = st.up[s].rotated(right, rate)
+	for _i: int in 12:
+		turn.call()
+		_tick()
+	var at: int = _w.tick() + 1
+	turn.call()
+	_w.step()
+	if not dropped_snapshot:
+		_rig.send_tick(at)
+	var view: SimView = _w.view()
+	var fwd: Vector3 = -view.basis(_ship).z
+	var from: Vector3 = view.pos(_ship) + fwd * view.radius(_ship)
+	var vel: Vector3 = view.vel(_ship) + fwd * 700.0
+	_rig.pump()
+	for _i: int in 6:
+		turn.call()
+		_tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 9))
+	_tick()
+	return [at, from, vel]
+
+
+## Distance from the drawn shot to the sim's straight shot at the render tick, and the direction error in degrees.
+func _error(truth: Array) -> Vector2:
+	var got: Array = _read()
+	assert_int(got[0]).is_equal(1)
+	var at: int = truth[0]
+	var from: Vector3 = truth[1]
+	var vel: Vector3 = truth[2]
+	var p: Vector3 = from + vel * ((_cs.view().render_tick - float(at)) / HZ)
+	return Vector2((got[1] as PackedVector3Array)[0].distance_to(p), rad_to_deg((got[2] as PackedVector3Array)[0].angle_to(vel)))
+
+
+func test_a_turning_shooters_shot_leaves_with_the_heading_of_its_spawn_tick() -> void:
+	var e: Vector2 = _error(_late_shot(120.0, false))
+	assert_float(e.y).is_less(1.0)                                        # the sampled pose is 24 degrees on by now
+	assert_float(e.x).is_less(4.0)
+
+
+func test_without_the_spawn_frame_the_shot_is_taken_back_to_where_it_left() -> void:
+	var truth: Array = _late_shot(0.0, true)
+	assert_object(_cs.decoder.store.frame_at(int(truth[0]))).is_null()
+	var e: Vector2 = _error(truth)
+	assert_float(e.x).is_less(5.0)                                        # without `- own * age_s`: > 10 m ahead
+
+
+func test_a_shot_keeps_its_team_after_its_shooter_left_the_roster() -> void:
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 4))
+	_render_past(at)
+	_rig.send_remove(0, _ref())
+	_rig.pump()
+	assert_bool(_cs.roster_sync.roster.has(_ref())).is_false()
+	var got: Array = _read()
+	assert_int(got[0]).is_equal(1)
+	assert_int((got[3] as PackedInt32Array)[NetSimView.SHOT_TEAM]).is_equal(0)
+
+
+func test_shots_beyond_the_draw_range_of_the_camera_are_not_drawn() -> void:
+	var pools: ProjectilePools = auto_free(ProjectilePools.new())
+	add_child(pools)
+	pools.setup(32)
+	var cam: Camera3D = auto_free(Camera3D.new())
+	add_child(cam)
+	cam.make_current()
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 4))
+	_render_past(at)
+	var p: Vector3 = (_read()[1] as PackedVector3Array)[0]
+	cam.global_position = p + p.normalized() * (ProjectilePools.REMOTE_RANGE_M - 10.0)
+	pools.sync(_cs.view(), PackedInt32Array())
+	assert_int(pools.instance_total()).is_equal(1)
+	cam.global_position = p + p.normalized() * (ProjectilePools.REMOTE_RANGE_M + 10.0)
+	pools.sync(_cs.view(), PackedInt32Array())
+	assert_int(pools.instance_total()).is_equal(0)

@@ -72,7 +72,7 @@ func test_target_link_shows_every_shot_once_and_removes_hit_ones() -> void:
 		rig.auds[0].clear_out()
 		if t >= 30 and t < SHOOT_TICKS and t % 10 == 0:                   # a HIT on ship 1's shot of 5 ticks ago
 			var fired: int = tick - 5
-			var hit: Array[SimEvent] = [EventRig.ev(SimEvent.Kind.HIT, ships[1], ships[0], 8.0, 0, PackedByteArray([0, fired & 0xFF]))]
+			var hit: Array[SimEvent] = [EventRig.ev(SimEvent.Kind.HIT, ships[1], ships[0], 8.0, 0, PackedByteArray([1, fired & 0xFF]))]
 			rig.send_events(hit)
 			var _h: bool = hit_keys.push_back(_key(EntityId.slot(ships[0]), fired & 0xFF, fired))
 		rig.pump()

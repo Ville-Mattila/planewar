@@ -152,6 +152,7 @@ var generation: int; var computed: int; var converted: int; var store: BaselineS
 func _init(baseline: BaselineStore, roster_ref: Roster) -> void;  func sample(r: float) -> void;  func frame() -> BaselineFrame;  func present(i: int) -> bool
 func pose_into(i: int, out_pos: PackedVector3Array, out_rot: PackedVector4Array, k: int) -> void
 func pos_of(i: int) -> Vector3;  func vel_of(i: int) -> Vector3;  func rot_of(i: int) -> Vector4;  func has_ori(i: int) -> bool;  func is_blip(i: int) -> bool
+var at_pos: Vector3; var at_vel: Vector3; var at_rot: Vector4;  func evaluate_at(i: int, t: int) -> bool   # NET-67: the state the frame of tick t holds
 static func fine_to_world(fine: int, cell: int) -> Vector3;  static func canonical(q: Quaternion) -> Quaternion
 
 class_name NetDefs extends RefCounted                 # net/client/net_defs.gd: per-def tables from a ContentSet (base defs)
@@ -283,8 +284,8 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
 - A-115: every 03 budget row is p95; `test_client_session_perf.gd` gates p95 through PerfGate (report-only off the pinned
   runner). Dev box: ClientSession.tick p50 0.49-0.60 ms, p95 1.09-1.30 ms (hosted CI 0.92 / 1.97 ms; tier-C ticks);
   no row re-priced. NET-18 adds prediction to the same row.
-- `projectiles_near` returns the replicated entities only (A-112); batch shots are `read_shots` (NET-67). `needs sim:` HIT
-  carries no `extra[1]` seed yet, so a HIT names only the seed-0 shot and other hit shots fly on to their lifetime.
+- `projectiles_near` returns the replicated entities only (A-112); batch shots are `read_shots` (NET-67), ended by a HIT
+  only when its part is nonzero (part 0 = from no projectile: ramming, touchdown).
 - `read_poses` over the canonical 940 entities costs 3.4 ms dev box / 5.1 ms CI, over the 03 s10.2 "entity sync 2.4 ms"
   row it is charged to; owner TA-52 (EntityViewPool.sync switch and re-measure, R0 B.11 A-56) with net support.
 - NET-66 closed GD-41 / GD-38, `PROTOCOL_VERSION` 5. `shield01` = charge / cap of a dome def: the NET-61 def-gated tier-A byte

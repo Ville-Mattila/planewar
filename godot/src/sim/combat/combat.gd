@@ -118,6 +118,7 @@ func _detonate(i: int, at: Vector3, target: int, tick: int, dice: Rng) -> void:
 		var w: WeaponDef = res.weapons[wi]
 		var team: int = _proj.team[i]
 		var by: int = _proj.shooter[i]
+		_sink.projectile_seed = i & 0xFF
 		match _proj.kind[i]:
 			ProjectileStore.BOMB:
 				_blast.bomb(at, team, by, w, pd, dice, tick)
@@ -128,6 +129,7 @@ func _detonate(i: int, at: Vector3, target: int, tick: int, dice: Rng) -> void:
 			_:
 				if target != 0:
 					_direct(target, w, by, _proj.kind[i] == ProjectileStore.ROCKET, tick, dice)
+		_sink.projectile_seed = -1
 	var _f: bool = _proj.free_slot(i, tick)
 
 

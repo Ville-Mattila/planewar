@@ -66,8 +66,9 @@ func test_a_bomb_blast_names_its_bomb() -> void:
 func test_a_ram_hit_names_no_projectile_even_after_a_slug_hit_in_the_same_step() -> void:
 	var w: SimWorld = CombatTestKit.world()
 	var _t: int = CombatTestKit.spawn(w, &"lancer", 0, 0, _at(900.0))
-	var building: int = CombatTestKit.spawn(w, &"refinery", 0, 0, _at(0.0))
-	var _rammer: int = CombatTestKit.spawn(w, &"dart", 1, 1, _at(4.0))
+	var building: int = CombatTestKit.spawn(w, &"refinery", 0, 0, _at(500.0, 2000.0))
+	var rammer: int = CombatTestKit.spawn(w, &"lancer", 0, 0, _at(500.0, 2300.0))
+	CombatTestKit.move(w, rammer, _at(500.0, 2003.0))
 	_fill(w, 2)
 	var _shot: int = CombatTestKit.shot(w, &"slug_light", &"gun_dart", _at(900.0), 1, 1, 77)
 	var rams: int = 0
