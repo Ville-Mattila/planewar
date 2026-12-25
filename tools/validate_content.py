@@ -30,6 +30,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import mission_entities  # noqa: E402
 from content_hash import HashError, content_hash  # noqa: E402
 from schemalite import SchemaStore, Validator, check_schema  # noqa: E402
 
@@ -372,16 +373,6 @@ def check_ping_names(rep: Report, root: Path) -> None:
                 rep.add(f"godot/content/defs/build_orders.json:/build_orders/{n}/steps/{i}/ping", f"unknown ping '{st.get('ping')}'")
 
 
-def declared_tags(node: Any) -> set[str]:
-    """Every `tag` value under a mission's `rules.start_kit`: the entities the mission places and names."""
-    if isinstance(node, dict):
-        own = {node["tag"]} if isinstance(node.get("tag"), str) else set()
-        return own.union(*(declared_tags(v) for v in node.values())) if node else own
-    if isinstance(node, list):
-        return set().union(*(declared_tags(v) for v in node))
-    return set()
-
-
 def check_mission_scripts(rep: Report, root: Path, rel: str, mission: Any) -> None:
     """05 s7.10 (AI-34): every `bots[].script` of a mission is a campaign script, and each tag it names is placed."""
     if not isinstance(mission, dict):
@@ -390,8 +381,7 @@ def check_mission_scripts(rep: Report, root: Path, rel: str, mission: Any) -> No
     if not isinstance(books, dict):
         return   # a tree without build_orders.json (partial test roots) has nothing to resolve against
     scripts = {b.get("id"): b for b in books.get("build_orders", []) if isinstance(b, dict) and "mode" in b}
-    rules = mission.get("rules")
-    tags = declared_tags(rules.get("start_kit")) if isinstance(rules, dict) else set()
+    tags = mission_entities.declared_tags(mission)
     for n, bot in enumerate(mission.get("bots") or []):
         sid = bot.get("script") if isinstance(bot, dict) else None
         if sid is None:
@@ -401,7 +391,7 @@ def check_mission_scripts(rep: Report, root: Path, rel: str, mission: Any) -> No
             rep.add(where, f"unknown script '{sid}' (no build_orders.json entry with mode)")
             continue
         for tag in sorted(script_tags(scripts[sid].get("steps", [])) - tags):
-            rep.add(where, f"script '{sid}' names tag '{tag}', which the mission's start_kit does not place")
+            rep.add(where, f"script '{sid}' names tag '{tag}', which no entry of the mission's entities declares")
 
 
 def check_profiles(rep: Report, hz: float, defs: dict[str, Any]) -> None:
@@ -680,6 +670,7 @@ def run_examples(val: Validator, rep: Report, root: Path, stems: set[str]) -> No
             validate(val, rep, rel, data, stem, spec.get("pointer", ""))
         if stem == "mission":
             check_mission_scripts(rep, root, rel, data)
+            mission_entities.check(rep, root, rel, data)
         if stem == "map_recipe" and not spec.get("pointer"):
             check_recipe_ids(rep, rel, data)
         if stem == "ships" and isinstance(data, dict):
@@ -879,6 +870,7 @@ def check_campaign(val: Validator, rep: Report, root: Path, stems: set[str]) -> 
         if data is not None and "mission" in stems:
             validate(val, rep, rel, data, "mission")
             check_mission_scripts(rep, root, rel, data)
+            mission_entities.check(rep, root, rel, data)
 
 
 def run(root: Path) -> Report:

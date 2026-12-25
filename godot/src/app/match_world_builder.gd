@@ -27,23 +27,28 @@ static func rules_for(setup: MatchSetup, content: ContentSet) -> MatchRules:
 
 ## A world with every slot's player and start kit, no AI hook yet; null (reason in `last_error`) on any failure.
 ## `debug_commands` turns on DEBUG_SPAWN / DEBUG_SET for the world (tests and dev builds only, rules.json default false).
-static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false) -> SimWorld:
+## `mission` (GD-64): its rule fields replace the setup's and only the slots of `rules.start_kit` get the kit; `MissionSpawner` places the rest.
+static func build_world(setup: MatchSetup, content: ContentSet, debug_commands: bool = false, mission: MissionDef = null) -> SimWorld:
 	last_error = ""
 	if setup.slots.is_empty():
 		return _fail("setup has no slots")
-	var feat: Dictionary = _features(map_dir(setup))
+	var feat: Dictionary = map_features(setup)
 	if feat.is_empty():
 		return _fail("map %s has no readable features.json" % setup.map_id)
 	var w: SimWorld = SimWorld.new(content)
 	var map: MapDef = _map_def(setup, content)
 	var rules: MatchRules = rules_for(setup, content)
 	rules.debug_commands = rules.debug_commands or debug_commands
+	if mission != null:
+		MissionSpawner.copy_rules(mission, rules)
 	var res: Result = w.load_map(map, setup.seed_value, rules)
 	if not res.ok:
 		return _fail(res.message)
 	for s: MatchSlot in setup.slots:
 		w.add_player(s.slot, s.team, s.doctrine, s.kind)
 	for s: MatchSlot in setup.slots:
+		if mission != null and not mission.kit_slots().has(s.slot):
+			continue
 		var start: Dictionary = _start_slot(feat, s.slot)
 		if start.is_empty():
 			return _fail("map %s has no start slot %d" % [setup.map_id, s.slot])
@@ -80,6 +85,11 @@ static func _map_def(setup: MatchSetup, content: ContentSet) -> MapDef:
 	var d: MapDef = MapDef.new()
 	d.id = setup.map_id
 	return d
+
+
+## The baked `features.json` of `setup`'s map as parsed; empty when unreadable.
+static func map_features(setup: MatchSetup) -> Dictionary:
+	return _features(map_dir(setup))
 
 
 static func _features(dir: String) -> Dictionary:

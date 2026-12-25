@@ -97,8 +97,10 @@ static func _built(st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> bool
 	return e.team == ctx.team and e.b == ctx.def_id_of(st.params.get("def", "")) and ctx.near(st.params, e.pos)
 
 
+## Made in this tick's step. A unit the mission host places (`SimWorld.spawn_placed`, R0 A-196) or a start kit's enters between two
+## steps, so its SPAWN carries the tick before: it was not produced.
 static func _produced(st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> bool:
-	return e.team == ctx.team and e.b == ctx.def_id_of(st.params.get("def", ""))
+	return e.tick == ctx.view.tick() and e.team == ctx.team and e.b == ctx.def_id_of(st.params.get("def", ""))
 
 
 static func _captured(st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> bool:
