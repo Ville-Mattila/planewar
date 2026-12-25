@@ -22,6 +22,8 @@ const BUILD_CANCEL: StringName = &"build_cancel"
 const PRODUCE: StringName = &"produce"
 const CANCEL_PRODUCE: StringName = &"cancel_produce"
 const SET_REPLENISH: StringName = &"set_replenish"
+## UX-71: production drawer focus and tabs: {open, index?} (tab 0 BUILD, 1 UNITS) or {open, steps} (previous / next tab).
+const DRAWER: StringName = &"drawer"
 # Camera
 const CAM_PAN_GRAB: StringName = &"cam_pan_grab"
 const CAM_PAN_VEL: StringName = &"cam_pan_vel"
@@ -83,7 +85,7 @@ const K_PING: StringName = &"ping"
 const K_LANE: StringName = &"lane"
 
 
-## Every kind in 06 s2.5 order (for catalogue tests and remap UIs).
+## Every kind, 06 s2.5 order then appends (for catalogue tests and remap UIs).
 static func all_kinds() -> Array[StringName]:
 	return [
 		SELECT, SELECT_BOX, SELECT_PAINT, SELECT_SAME, DESELECT, ORDER_CONTEXT, ORDER_MENU, ORDER,
@@ -91,5 +93,5 @@ static func all_kinds() -> Array[StringName]:
 		SET_REPLENISH, CAM_PAN_GRAB, CAM_PAN_VEL, CAM_ZOOM, CAM_ROTATE, CAM_TILT, CAM_TIER_TOGGLE,
 		CAM_HOME, FREE_LOOK, JUMP_ALERT, POSSESS, REQUEST_POSSESS, QUICK_FLY, RELEASE, PEEK,
 		HANDOVER_ACCEPT, GROUP_SELECT, GROUP_ASSIGN, GROUP_JUMP, PING_WHEEL, PING, WING_RADIAL,
-		FEED_FILTER, SPECTATE_NEXT, SPECTATE_PREV, CHAT_OPEN, MENU, BACK, ROSTER,
+		FEED_FILTER, SPECTATE_NEXT, SPECTATE_PREV, CHAT_OPEN, MENU, BACK, ROSTER, DRAWER,
 	]

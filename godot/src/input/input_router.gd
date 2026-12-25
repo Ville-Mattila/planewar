@@ -23,6 +23,9 @@ var ground_mapper: GroundMapper = GroundMapper.new()
 var gestures: GestureRecognizer = GestureRecognizer.new()
 ## RTS-mode mouse, keyboard and gamepad camera intents (UX-45). The HUD sets `rts_mapper.viewport_size`.
 var rts_mapper: RtsCameraMapper = RtsCameraMapper.new()
+## RTS-mode selection, order, build, group, possess, alert and ping intents (UX-71). The app keeps its context flags
+## (`placement_armed`, `drawer_focused`, `has_selection`) current; `viewport_size` is taken from `rts_mapper`.
+var rts_actions: RtsActionMapper = RtsActionMapper.new()
 ## FIRE long-press opens the wing radial only while no hostile is within 800 m (06 s3.1); `app` keeps this current.
 var wing_radial_allowed: bool = false
 ## Assist stack inputs (UX-07): `app` sets the profile on a tier or settings change and refreshes the context each tick.
@@ -35,27 +38,60 @@ var _match_class: int = -1
 var _wing_open: bool = false
 var _profile: AssistProfile = null
 var _context: AssistContext = null
+var _consumed: bool = false
+var _swallow_start: bool = false
+var _swallow: int = 0   # buttons held over from the press that switched RTS / PEEK to flight
 
 
 func _init() -> void:
 	process_physics_priority = -10
 	_monitor = DeviceMonitor.new(InputClass.boot_class())
+	rts_actions.out = intent.emit
 
 
+## Mouse presses reach the RTS mappers only through `_unhandled_input`, so a click the GUI takes never selects,
+## orders or zooms the world behind it. Releases and everything else come through here.
 func _input(event: InputEvent) -> void:
-	route_event(event, Time.get_ticks_msec())
+	var now_ms: int = Time.get_ticks_msec()
+	_route_device(event, now_ms)
+	if not _is_mouse_press(event):
+		_route_rts(event, now_ms)
+		if _consumed:
+			get_viewport().set_input_as_handled()
 
 
-## Feeds an event to the monitor and emits class and glyph changes. Public for tests and replays.
+func _unhandled_input(event: InputEvent) -> void:
+	if _is_mouse_press(event):
+		_route_rts(event, Time.get_ticks_msec())
+
+
+## Feeds an event to the monitor and the mappers. Public for tests and replays.
 func route_event(event: InputEvent, now_ms: int) -> void:
+	_route_device(event, now_ms)
+	_route_rts(event, now_ms)
+
+
+static func _is_mouse_press(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and (event as InputEventMouseButton).pressed
+
+
+func _route_rts(event: InputEvent, now_ms: int) -> void:
+	_consumed = false
+	rts_actions.viewport_size = rts_mapper.viewport_size
+	if _mode == Mode.RTS:
+		_emit_all(rts_mapper.feed(event))
+		_consumed = rts_actions.feed(event, now_ms)
+	elif _mode == Mode.PEEK:
+		rts_actions.feed_peek(event)
+
+
+func _route_device(event: InputEvent, now_ms: int) -> void:
 	if event is InputEventMouseMotion and is_flight_mode(_mode):
 		var rel: Vector2 = (event as InputEventMouseMotion).relative
 		if _mode == Mode.GROUND:
 			ground_mapper.add_mouse_motion(rel)
 		else:
 			kbm_mapper.add_mouse_motion(rel)
-	if _mode == Mode.RTS:
-		_emit_all(rts_mapper.feed(event))
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		_handle_gestures(gestures.feed(event, now_ms))
 	var before_class: int = _monitor.active_class
@@ -68,8 +104,10 @@ func route_event(event: InputEvent, now_ms: int) -> void:
 		glyph_set_changed.emit(_monitor.glyph_set)
 
 
-## Advances gesture timers (long press, FIRE hold). Public for tests and replays.
+## Advances gesture and RTS hold timers (long press, FIRE hold, hold RMB / A / X / Y / group). Public for tests.
 func poll_gestures(now_ms: int) -> void:
+	if _mode == Mode.RTS:
+		rts_actions.poll(now_ms)
 	_handle_gestures(gestures.poll(now_ms))
 
 
@@ -105,6 +143,7 @@ func _flight_gesture(g: Gesture) -> void:
 func emit_rts_tick(dt: float) -> void:
 	if _mode == Mode.RTS:
 		_emit_all(rts_mapper.tick(dt))
+		rts_actions.tick_ghost()
 
 
 func _emit_all(list: Array[Dictionary]) -> void:
@@ -132,6 +171,7 @@ func emit_tick() -> bool:
 			sample = raw
 	if sample == null:
 		sample = _mapper_sample()
+		_mask_held_over(sample)
 	if _mode == Mode.PEEK:
 		sample.pitch = 0.0
 		sample.yaw = 0.0
@@ -144,6 +184,16 @@ func emit_tick() -> bool:
 			sample = _assisted(sample)
 	pilot_input.emit(sample)
 	return true
+
+
+## A key or button that switched the mode (R possess, F Quick Fly, Y, B exit peek) is still down on the first flight
+## sample: its bit stays off until it is released, so it never doubles as RELEASE, DOCK, FLIP or FIRE2.
+func _mask_held_over(sample: PilotInput) -> void:
+	if _mode == Mode.PEEK:
+		return
+	_swallow = sample.buttons if _swallow_start else _swallow & sample.buttons
+	_swallow_start = false
+	sample.buttons &= ~_swallow
 
 
 func set_assist_profile(profile: AssistProfile) -> void:
@@ -210,7 +260,10 @@ func set_match_input_class(kind: int) -> void:
 func set_mode(new_mode: Mode) -> void:
 	if new_mode != _mode:
 		rts_mapper.reset()
+		rts_actions.reset()
 		ground_mapper.reset()
+		_swallow_start = is_flight_mode(new_mode) and (_mode == Mode.RTS or _mode == Mode.PEEK)
+		_swallow = 0
 	_mode = new_mode
 
 

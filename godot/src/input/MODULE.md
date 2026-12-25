@@ -2,9 +2,6 @@
 
 Contract for `godot/src/input/**` (06 s2-s3; UX-03). A change to "Public API" or "Invariants" is a contract change:
 update the contract tests first, in the same PR (ADR-11); `tools/gen_module_api.py --check` must pass; <= 300 lines.
-UX-03 lands the router, class detection, glyph selection and the intent catalogue; UX-05 the gamepad and KBM
-DIRECT flight mappers; UX-04 the gesture recognizer and touch flight mapper; UX-48 the ground mapper and the per-mode-set
-remap conflicts; UX-07 the assist stack.
 
 | Field | Value |
 |---|---|
@@ -13,11 +10,11 @@ remap conflicts; UX-07 the assist stack.
 | May depend on | `core`; the sim public type `PilotInput` only (`tools/deps.json`) |
 | Must never touch | `sim` beyond `PilotInput`, `net`, `ui`, `camera`, `presentation`, `content` loaders, `app` |
 | Autoloads used | none |
-| Status | UX-03 (router, class, monitor, intents) and UX-05 (gamepad and KBM DIRECT mappers) and UX-04 (gestures, touch mapper) and UX-48 (ground mapper, I12 mode sets) and UX-07 (assist stack) implemented |
+| Status | implemented: UX-03 (router, class, intents), UX-05 (DIRECT mappers), UX-04 (touch), UX-48 (ground), UX-07 (assists), UX-45 / UX-71 (RTS) |
 
 ## Public API
 
-Anything not listed is private (prefix `_`). Source: 06 s2.1-s2.5.
+Anything not listed is private. Source: 06 s2.1-s2.5.
 
 ```gdscript
 class_name InputClass extends RefCounted       # classes, boot default, assist-tier defaults (s2.4)
@@ -53,11 +50,12 @@ var touch_mapper: TouchFlightMapper                    # sampled while TOUCH
 var ground_mapper: GroundMapper                        # sampled in GROUND by every class (UX-48); orbit leaves as FREE_LOOK {K_VEC}
 var gestures: GestureRecognizer                        # fed every ScreenTouch/ScreenDrag; HUD sets its zones
 var rts_mapper: RtsCameraMapper                        # RTS-mode mouse/keyboard/gamepad CAM_* intents (UX-45); HUD sets viewport_size
+var rts_actions: RtsActionMapper                       # UX-71: the other 06 s3.3 intents; app keeps its context flags
 var wing_radial_allowed: bool                          # app: true while no hostile within 800 m (06 s3.1)
 var assist_state: AssistState                          # UX-07: per-pilot assist memory; reset by set_assist_profile
 func set_assist_profile(profile: AssistProfile) -> void   # null = raw samples; also sets invert_pitch on the mappers
 func set_assist_context(ctx: AssistContext) -> void       # app refreshes each tick; the stack runs in FLIGHT/PEEK, TURRET button gates only, never GROUND
-func poll_gestures(now_ms: int) -> void                # gesture timers; called every physics tick
+func poll_gestures(now_ms: int) -> void                # gesture and RTS hold timers; called every physics tick
 func route_event(event: InputEvent, now_ms: int) -> void
 func emit_rts_tick(dt: float) -> void                  # held-input CAM_ROTATE/TILT/ZOOM (Q/E, RS, RT/LT); RTS only
 func emit_tick() -> bool                               # emits pilot_input once in a flight mode; returns whether it did
@@ -70,25 +68,14 @@ func current_mode() -> Mode
 func current_glyph_set() -> StringName
 
 class_name Intents extends RefCounted          # s2.5 kinds (StringName consts) and payload keys
-const SELECT: StringName; const SELECT_BOX: StringName; const SELECT_PAINT: StringName; const SELECT_SAME: StringName; const DESELECT: StringName
-const ORDER_CONTEXT: StringName; const ORDER_MENU: StringName; const ORDER: StringName
-const BUILD_ARM: StringName; const BUILD_MOVE: StringName; const BUILD_ROTATE: StringName; const BUILD_CONFIRM: StringName; const BUILD_CANCEL: StringName
-const PRODUCE: StringName; const CANCEL_PRODUCE: StringName; const SET_REPLENISH: StringName
-const CAM_PAN_GRAB: StringName; const CAM_PAN_VEL: StringName; const CAM_ZOOM: StringName; const CAM_ROTATE: StringName
-const CAM_TILT: StringName; const CAM_TIER_TOGGLE: StringName; const CAM_HOME: StringName; const FREE_LOOK: StringName
-const JUMP_ALERT: StringName; const POSSESS: StringName; const REQUEST_POSSESS: StringName; const QUICK_FLY: StringName
-const RELEASE: StringName; const PEEK: StringName; const HANDOVER_ACCEPT: StringName
-const GROUP_SELECT: StringName; const GROUP_ASSIGN: StringName; const GROUP_JUMP: StringName
-const PING_WHEEL: StringName; const PING: StringName; const WING_RADIAL: StringName
+const SELECT: StringName; const SELECT_BOX: StringName; const SELECT_PAINT: StringName; const SELECT_SAME: StringName; const DESELECT: StringName; const ORDER_CONTEXT: StringName; const ORDER_MENU: StringName; const ORDER: StringName
+const BUILD_ARM: StringName; const BUILD_MOVE: StringName; const BUILD_ROTATE: StringName; const BUILD_CONFIRM: StringName; const BUILD_CANCEL: StringName; const PRODUCE: StringName; const CANCEL_PRODUCE: StringName; const SET_REPLENISH: StringName; const DRAWER: StringName                       # UX-71 append: {open, index? | steps?}
+const CAM_PAN_GRAB: StringName; const CAM_PAN_VEL: StringName; const CAM_ZOOM: StringName; const CAM_ROTATE: StringName; const CAM_TILT: StringName; const CAM_TIER_TOGGLE: StringName; const CAM_HOME: StringName; const FREE_LOOK: StringName
+const JUMP_ALERT: StringName; const POSSESS: StringName; const REQUEST_POSSESS: StringName; const QUICK_FLY: StringName; const RELEASE: StringName; const PEEK: StringName; const HANDOVER_ACCEPT: StringName
+const GROUP_SELECT: StringName; const GROUP_ASSIGN: StringName; const GROUP_JUMP: StringName; const PING_WHEEL: StringName; const PING: StringName; const WING_RADIAL: StringName
 const FEED_FILTER: StringName; const SPECTATE_NEXT: StringName; const SPECTATE_PREV: StringName
 const CHAT_OPEN: StringName; const MENU: StringName; const BACK: StringName; const ROSTER: StringName
-const K_POS: StringName; const K_RECT: StringName; const K_CENTER: StringName; const K_RADIUS: StringName; const K_ADD: StringName
-const K_ORDER: StringName; const K_DEF_ID: StringName; const K_STEPS: StringName; const K_COUNT: StringName
-const K_FROM: StringName; const K_TO: StringName; const K_VEL: StringName; const K_LOG_DELTA: StringName
-const K_ANCHOR: StringName; const K_RAD: StringName; const K_VEC: StringName; const K_INDEX: StringName
-const K_ENTITY: StringName; const K_ON: StringName; const K_SLOT: StringName; const K_OPEN: StringName
-const K_PING: StringName; const K_LANE: StringName
-static func all_kinds() -> Array[StringName]
+const K_POS: StringName; const K_RECT: StringName; const K_CENTER: StringName; const K_RADIUS: StringName; const K_ADD: StringName; const K_ORDER: StringName; const K_DEF_ID: StringName; const K_STEPS: StringName; const K_COUNT: StringName; const K_FROM: StringName; const K_TO: StringName; const K_VEL: StringName; const K_LOG_DELTA: StringName; const K_ANCHOR: StringName; const K_RAD: StringName; const K_VEC: StringName; const K_INDEX: StringName; const K_ENTITY: StringName; const K_ON: StringName; const K_SLOT: StringName; const K_OPEN: StringName; const K_PING: StringName; const K_LANE: StringName; static func all_kinds() -> Array[StringName]
 
 class_name FlightMath extends RefCounted       # pure 06 s3.5 math and feel constants
 const PAD_DEAD_ZONE: float; const PAD_GAMMA: float; const TRIGGER_DEAD_ZONE: float; const BRAKE_TRIGGER: float   # 0.15, 1.8, 0.05, 0.5
@@ -144,6 +131,18 @@ const PAD_ROT_RAD_PER_S: float; const PAD_TILT_DU_PER_S: float; const PAD_ZOOM_L
 var viewport_size: Vector2                     # du; zero disables edge pan; View press toggles at its centre (reticle)
 func feed(event: InputEvent) -> Array[Dictionary]   # wheel, MMB drag, Tab, H, View, L3, CAM_PAN_VEL on change (zero on release)
 func tick(dt: float) -> Array[Dictionary]      # Q/E + RS X rotate, RS Y tilt, RT-LT zoom
+func reset() -> void                           # router calls it on a mode change
+
+class_name RtsActionMapper extends RefCounted  # UX-71; 06 s3.3 except CAM_* and ROSTER; time = now_ms arguments
+const HOLD_MENU_MS: int; const HOLD_PAINT_MS: int; const HOLD_QUICK_FLY_MS: int; const HOLD_WHEEL_MS: int        # 400, 350, 500, 400
+const GROUP_HOLD_KEY_MS: int; const GROUP_HOLD_PAD_MS: int; const DOUBLE_MS: int; const DOUBLE_DU: float          # 500, 600, 300, 32
+const SLOP_DU: float; const JUMP_REPEAT_MS: int; const PARAMS_PATH: String; const PAD_GROUPS: Array[int]          # 10, 3000, rts.json; D-pad Up Right Down Left
+var out: Callable                              # Callable(kind, payload)
+var placement_armed: bool; var drawer_focused: bool; var has_selection: bool; var viewport_size: Vector2
+func feed(event: InputEvent, now_ms: int) -> bool   # true: an Esc press was acted on (router consumes it)
+func feed_peek(event: InputEvent) -> void      # Tab / View / B -> PEEK {on: false} on release of a press made in PEEK
+func poll(now_ms: int) -> void                 # hold thresholds, paint circle
+func tick_ghost() -> void                      # pad: BUILD_MOVE under the reticle while a stick or trigger moves
 func reset() -> void                           # router calls it on a mode change
 
 class_name Gesture extends RefCounted         # one recognised gesture (06 s2.3)
@@ -235,45 +234,51 @@ static func set_for_class(kind: int, joy_set: StringName) -> StringName         
 - I13: the glyph set follows the device in the same `feed` call that changes the class (no frame of stale glyphs); `Glyphs.set_for_class` never yields `kbm` for GAMEPAD.
 - I14: in GROUND every class is sampled by `GroundMapper` only (R0 B.31 A-154): roll 0; no BOOST, FLIP, DOCK, FIRE2; `invert_pitch` not applied; `pitch` is +1 / -1 / 0 from the barrel actions and never from stick Y, mouse Y or RS; the mouse and RS leave as `FREE_LOOK` with `K_VEC`; FLICK_UP queues no FLIP.
 - I15: the assist stack (UX-07, `assists/MODULE.md`) runs in FLIGHT and PEEK, after the mapper; in TURRET only its two button gates run (tower pitch / yaw are slew rates); never in GROUND.
+- I16 (UX-71): RTS intents come from `RtsCameraMapper` and `RtsActionMapper` in RTS mode only (PEEK: the exit only). While `placement_armed`, LMB / T / RMB / Esc and A / RB / B emit BUILD_* and nothing else; while `drawer_focused`, pad LB / RB are tabs, A / X / Y / D-pad and Space are left to the GUI. An Esc or B press emits exactly one of BUILD_CANCEL, BACK (drawer), DESELECT (`has_selection`); with none, B emits BACK and Esc emits nothing and stays unhandled (`ui_cancel` is its one back). An acted-on Esc is consumed. Mouse presses reach RTS only through `_unhandled_input`. A button bit still held from the press that left RTS or PEEK for a flight mode stays off until released.
 - I9: `input` never reads `SimView` and never imports `ui`; world knowledge arrives through a caller-filled context.
+
+## Intent sources (RTS mode; G = gamepad, reticle = screen centre; touch = `GestureIntents`)
+
+| Kind {payload} | KBM | Gamepad | Touch |
+|---|---|---|---|
+| CAM_PAN_GRAB {from,to,on} / CAM_PAN_VEL {vel} | WASD, arrows, 8 du edge | LS | drag / fling |
+| CAM_ZOOM, CAM_ROTATE, CAM_TILT | wheel; Q/E, MMB X; MMB Y | RT/LT; RS X; RS Y | pinch, twist, two fingers |
+| CAM_TIER_TOGGLE {pos} / CAM_HOME | Tab / H | View / L3 | double tap / compass (ui) |
+| SELECT {pos,add} | LMB; Shift adds | A | tap; long press adds |
+| SELECT_BOX {rect,add,on} / SELECT_PAINT {center,radius,add,on} | LMB drag / - | - / hold A | long press + drag / - |
+| SELECT_SAME {pos} / DESELECT {} | double-click / Esc | double A / B | ui |
+| ORDER_CONTEXT {pos,add} (add = queue) | RMB; Shift queues | X | tap (app) |
+| ORDER_MENU {pos,open} / ORDER {order} | hold RMB, O / V = `follow` | hold X / radial | ui |
+| POSSESS {pos} / QUICK_FLY {} | R / F | Y / hold Y | ui |
+| JUMP_ALERT {index} (-1 latest, then 1, 2, ...) | Space | RB | feed |
+| GROUP_SELECT, GROUP_JUMP, GROUP_ASSIGN {slot 0-based} | 1-9, twice, hold or Ctrl | D-pad, twice, hold | group bar (ui) |
+| DRAWER {open,index} or {open,steps} | B / N (index 0 / 1) | LB focus, LB/RB steps | ui |
+| BUILD_MOVE {pos}, BUILD_ROTATE {steps}, BUILD_CONFIRM {pos}, BUILD_CANCEL {} | cursor, T, LMB, RMB / Esc | reticle, RB, A, B | ui |
+| PING {pos} / PING_WHEEL {open,pos} | G / - | R3 / hold R3 | ui |
+| PEEK {on:false} (PEEK mode, on release) | Tab | View, B | MAP (ui) |
+| ROSTER {} / MENU {} | P / - | - / Start (then Players) | ui |
+| BACK {} (drawer, or B with nothing to take) | Esc (drawer) | B | Android (app) |
+
+Emitted by `ui`, not `input`: BUILD_ARM, PRODUCE, CANCEL_PRODUCE, SET_REPLENISH (drawer Commands). Flight: WING_RADIAL (FIRE hold), FREE_LOOK (GROUND). Unused so far: REQUEST_POSSESS, RELEASE (flight uses the `PilotInput` bit), HANDOVER_ACCEPT, FEED_FILTER, SPECTATE_*, CHAT_OPEN.
 
 ## Data owned
 
 The `DeviceMonitor` state (active class, glyph set, pending layout class). `user://settings/input_map.cfg` (BindingStore; defaults `content/ui/remap.json`) and
 `content/ui/glyphs.json` (Glyphs).
 
-## Events emitted / consumed
+## Events and performance
 
-Signals (allowed in `input` Nodes): `pilot_input`, `intent`, `input_class_changed`, `glyph_set_changed`.
-Consumes `_input` events and, when the mappers land, InputMap actions.
-
-## Performance budget
-
-Per physics tick (30 Hz): one `PilotInput` allocation plus one signal emit; per event: a type-test chain, O(1)
-except the key-bound InputMap scan on key presses (only on press). Not on a sim hot path: client side, one call per tick.
+Signals (allowed in `input` Nodes): `pilot_input`, `intent`, `input_class_changed`, `glyph_set_changed`; consumes `_input` / `_unhandled_input`.
+Per physics tick (30 Hz): one `PilotInput` and one signal emit; per event a type-test chain, O(1) except the bound-key InputMap scan on presses. An RTS event that binds nothing allocates nothing new. Not a sim hot path.
 
 ## Test entry points
 
-- `godot/test/unit/input/test_input_class.gd` (boot defaults, tiers, ranked min)
-- `godot/test/unit/input/test_device_monitor.gd` (s2.4 table, emulation, glyphs, layout persistence)
-- `godot/test/unit/input/test_input_router.gd` (once per tick, mode gating, PEEK, signals)
-- `godot/test/unit/input/test_intents.gd` (catalogue complete and unique)
-- `godot/test/unit/input/test_flight_math.gd` (dead zone, curve, trigger, ramp)
-- `godot/test/unit/input/test_gamepad_flight_mapper.gd` (axes, yaw ramp, RT, LT brake, edge buttons)
-- `godot/test/unit/input/test_kbm_flight_mapper.gd` (power-key 4/s, lever, mouse stick, buttons)
-- `godot/test/unit/input/test_input_router_mappers.gd` (router samples the mapper of the active class)
-- `godot/test/unit/input/test_gesture_recognizer.gd` (tap, double tap, long press, drag, fling, pinch, twist, two-finger drag, flick, FIRE hold, no false pinch)
-- `godot/test/unit/input/test_gesture_intents.gd` (gesture -> intent table)
-- `godot/test/unit/input/test_touch_flight_mapper.gd` (stick, handle, buttons, queued flip)
-- `godot/test/unit/input/test_rts_camera_mapper.gd` (binding table, dead zone, edge zone, pan change/zero, reset)
-- `godot/test/unit/app/test_camera_intent_driver.gd` (UX-45: real mouse/key/pad events through InputRouter move the OrbitController; RTS only)
-- `godot/test/unit/input/remap/test_binding_store.gd` (defaults, conflicts, persistence, feeding KbmState / PadState / mapper; the six A-154 mode-set contract cases)
-- `godot/test/unit/input/remap/test_binding_sets.gd` (set queries, ground remap persistence)
-- `godot/test/unit/input/test_ground_mapper.gd` (per class: drive, steer sign, BRAKE, FIRE1, barrel holds, orbit, no pitch from stick or mouse, no illegal bits, RELEASE edge)
-- `godot/test/unit/input/test_input_router_ground.gd` (GROUND samples the ground mapper, FLIGHT / TURRET / PEEK unchanged, FREE_LOOK orbit, menu flow)
-- `godot/test/unit/input/remap/test_glyphs.gd` (joy-name table, labels per set, same-call glyph swap)
-- `godot/test/unit/input/assists/` (UX-07; see the nested assists MODULE.md; `test_router_assists.gd` covers the router hook)
-- `godot/test/unit/input/test_input_router_touch.gd` (TOUCH sampling, flick -> FLIP, FIRE hold -> WING_RADIAL, RTS intents)
+- Core: `godot/test/unit/input/test_input_class.gd`, `godot/test/unit/input/test_device_monitor.gd`, `godot/test/unit/input/test_input_router.gd`, `godot/test/unit/input/test_intents.gd`
+- Router sampling: `godot/test/unit/input/test_input_router_mappers.gd`, `godot/test/unit/input/test_input_router_ground.gd`, `godot/test/unit/input/test_input_router_touch.gd`
+- Flight: `godot/test/unit/input/test_flight_math.gd`, `godot/test/unit/input/test_gamepad_flight_mapper.gd`, `godot/test/unit/input/test_kbm_flight_mapper.gd`, `godot/test/unit/input/test_touch_flight_mapper.gd`, `godot/test/unit/input/test_ground_mapper.gd`, `godot/test/unit/input/assists/`
+- Touch: `godot/test/unit/input/test_gesture_recognizer.gd`, `godot/test/unit/input/test_gesture_intents.gd`
+- RTS (`rts_bindings`: every 06 s3.3 row per class): `godot/test/unit/input/test_rts_camera_mapper.gd`, `godot/test/unit/input/test_rts_bindings.gd`, `godot/test/unit/input/test_rts_action_rules.gd`, `godot/test/unit/app/test_camera_intent_driver.gd`
+- Remap: `godot/test/unit/input/remap/test_binding_store.gd`, `godot/test/unit/input/remap/test_binding_sets.gd`, `godot/test/unit/input/remap/test_glyphs.gd`
 
 ## How to add X (recipes for the cheapest tier)
 
@@ -283,13 +288,7 @@ except the key-bound InputMap scan on key presses (only on press). Not on a sim 
 ## Open items
 
 - Contract question for the Architect: 06 A11Y-06 asks for full remapping (KBM, gamepad, UI navigation). UX-09 covers keys and pad buttons of the flight actions only; mouse buttons (Fire 1 / Fire 2), axes and UI navigation are fixed. Owner of the remaining coverage: UX-38 or a remap-coverage follow-up.
-
-- Assist-stack open items live in `assists/MODULE.md`.
-- Mapper feel constants are consts in `FlightMath` (06 names no input def; they are client-only and not hashed).
-- `intent` emitters: RTS mouse, keyboard and gamepad camera intents (`RtsCameraMapper`, UX-45; feel constants client-only,
-  not hashed); touch gestures in RTS mode (`GestureIntents`: TAP -> SELECT, DOUBLE_TAP -> CAM_TIER_TOGGLE, long-press
-  release -> SELECT add, long-press then drag -> SELECT_BOX, drag -> CAM_PAN_GRAB, fling -> CAM_PAN_VEL, pinch -> CAM_ZOOM,
-  twist -> CAM_ROTATE, two-finger drag -> CAM_TILT) and FIRE hold -> WING_RADIAL in flight. Unit-vs-ground picking (SELECT_SAME,
-  a double tap on a unit) is the picking layer's job (UX-20). Drag, box and wing intents carry `on`/`open` for begin/end.
+- Assist-stack open items live in `assists/MODULE.md`. Mapper feel constants (`FlightMath`, `RtsCameraMapper`, `RtsActionMapper`) are client-only, not hashed; RTS keys and pad buttons are fixed (`BindingStore` covers the flight and ground sets).
+- Gesture intents carry `on` / `open` for begin and end; unit-vs-ground picking (SELECT_SAME on a double tap) is the picking layer's job (UX-20).
 - The `ui` touch controls (UX-06) must set `gestures.stick_zone` / `fire_zone` and drive the `ux_*` actions; the actions are
   not yet in `project.godot` (needs the owner of that file, UX-06); unregistered actions read as released.
