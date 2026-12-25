@@ -1,5 +1,5 @@
 # PLANEWAR nightly + weekly checks (TA-03, S-CI-1; docs/03 s1.4).
-# Nightly: 30-minute soak, golden screenshots under Xvfb + llvmpipe, perf history on the pinned runner (TA-42).
+# Nightly: 30-minute soaks (the S-CI-1 stub, TA-34 bot matches per caps profile, the soak gdUnit suites), golden screenshots under Xvfb + llvmpipe, perf history on the pinned runner (TA-42).
 # Weekly (Monday): v1.1 export checks (linux_x64, macos, ios_xcode) and the Xcode >= 26 runner-image check (ADR-12).
 name: nightly
 
@@ -42,6 +42,74 @@ jobs:
           path: |
             soak.log
             soak.log.md
+
+  soak-match:
+    name: soak bot matches, 30 sim-minutes per caps profile (TA-34)
+    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [standard, reduced, lite]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: ./.github/actions/setup-godot
+      - run: godot --headless --path godot --import
+      - name: Soak (no NaN, no stall; tick times recorded, not gated)
+        run: godot --headless --path godot --fixed-fps 30 res://test/soak/soak_match.tscn -- --config=${{ matrix.profile }} 2>&1 | tee soak-${{ matrix.profile }}.log
+      - name: Check the log and collect the result rows
+        if: always()
+        run: python tools/soak_report.py soak-${{ matrix.profile }}.log --out results-${{ matrix.profile }}.jsonl --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-match-${{ matrix.profile }}
+          path: |
+            soak-${{ matrix.profile }}.log
+            results-${{ matrix.profile }}.jsonl
+
+  soak-results:
+    name: soak results.jsonl (all caps profiles, for GD-24)
+    if: always() && (github.event_name != 'schedule' || github.event.schedule == '17 2 * * *')
+    needs: soak-match
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: soak-match-*
+          merge-multiple: true
+      - name: Join the rows
+        run: cat results-*.jsonl > results.jsonl && wc -l results.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soak-results
+          path: results.jsonl
+          retention-days: 90
+
+  soak-gdunit:
+    name: soak gdUnit suites (R0 A-186.6, nightly only)
+    if: github.event_name != 'schedule' || github.event.schedule == '17 2 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: ./.github/actions/setup-godot
+      - name: Install gdUnit4 (allowed addon, 6.2.x)
+        run: .github/scripts/install_gdunit4.sh
+      - run: godot --headless --path godot --import
+      - name: godot/test/soak (wall time report-only, A-97)
+        run: .github/scripts/gdunit_shard.sh soak all soak
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-gdunit-reports
+          path: godot/reports
 
   golden-screenshots:
     name: golden screenshots (Xvfb + llvmpipe)
