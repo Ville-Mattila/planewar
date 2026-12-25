@@ -52,7 +52,7 @@ Row id prefixes: `P0` = 06 s9.0 platform set; `W` = 06 s9.1 Web; `PT` = 06 s9.2 
 
 ## Measuring tools
 
-None of these needs a change to the build. A PC with `adb` is needed for the Android rows.
+Apart from the F3 overlay, none of these needs a change to the build. A PC with `adb` is needed for the Android rows.
 
 - **PresentMon** (Windows frame times): `PresentMon --process_name planewar.exe --output_file run.csv`; take p95 of the between-presents column.
 - **MangoHud log** (Steam Deck): Steam launch options `MANGOHUD_CONFIG=log_interval=0,autostart_log=1,output_folder=/home/deck mangohud %command%`; the CSV has one frame time per frame. If no file appears, record the row as N-A with that reason.
