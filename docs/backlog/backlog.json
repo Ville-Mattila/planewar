@@ -616,7 +616,7 @@
       " 03 TA-42"
     ],
     "status": "todo",
-    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there"
+    "acceptance_append": "; nightly perf_tick.gd --full and bench_snapshot canonical rows appended to perf/history.jsonl with the runner id (R0 B.11 A-62); every job on the pinned runner exports PLANEWAR_PINNED_RUNNER=1 (R0 B.17 A-97) so PerfGate asserts there and nowhere else; the first pinned run records the test_escort_perf.gd / test_dart_perf.gd reference-kernel figure in perf/history.jsonl and a follow-up sim_ai task re-anchors REF_ANCHOR_US to it; the planewar-perf runner has bash on PATH (workflows default to shell: bash since TA-66); from AI-30: the nightly pinned job runs test/perf/ai_tick Standard and Lite and appends both rows to perf/history.jsonl; PerfGate asserts 6 ms / 3.5 ms p95 there; from TA-32 (#344): the nightly rows carry `ts` (UTC, ISO 8601) and the shape tools/perf_report.py reads, and perf/history.jsonl is kept from one nightly run to the next (today each job uploads its own artifact), so that `perf_report.py check` really judges; until then it says \"nothing judged\""
   },
   {
     "id": "TA-27",
@@ -1358,7 +1358,7 @@
       " 03 TA-22"
     ],
     "status": "todo",
-    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only)"
+    "acceptance_append": "; the REPORT records the replay file size of the canonical run in MB per 30 min with the NET-52 option off (and on, if built), as the input to the A-77 decision; from NET-26 (#340): the REPORT includes a tick run with 8 players and 4 delayed spectators on the pinned runner; the base p95 was already over 25 ms on a busy dev machine without spectator links, so record both runs side by side; from TA-34: the S-SIM-1 scenario JSON is added as a config of the nightly soak scene and its p95 row runs in the pinned job with the runner id; perf_tick appends its own rows to perf/history.jsonl (TA-32 builds the reporter only); from TA-32 (#344): perf_tick's history rows carry `ts` (UTC, ISO 8601) like bench_snapshot.gd's"
   },
   {
     "id": "TA-23",
@@ -2053,7 +2053,10 @@
       "03 s12.1",
       " 03 TA-32"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-25",
+    "pr": 344,
+    "notes": "Perf overlay (F3, real frame interval avg / worst), web console line while shown, tools/perf_report.py; Haiku author, Sonnet from round 3; not mounted in a match yet"
   },
   {
     "id": "TA-34",
