@@ -17,6 +17,7 @@ var score: ScoreKeeper                   ## GD-27: score events and the match re
 var harvest: Harvest                     ## GD-12: Ore Fields, mining and Refinery docks (02 s8.2)
 var ice: IceExtract                      ## GD-14: Cold Traps, Extractor buffers, the pipe and Hauler transfer (02 s8.3)
 var relay: RelayCapture                  ## GD-23: Relay Station capture and hold (02 s5.3)
+var placer: EntityPlacer                 ## GD-64: `SimWorld.spawn_placed` (R0 A-196)
 var start_refineries: StartRefineries = StartRefineries.new()   ## ART-29: the Refinery points the map baked (R0 A-79 (2))
 
 var _store: EntityStore
@@ -56,6 +57,7 @@ func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, rules: Mat
 	harvest = Harvest.new(store, defs, rules, economy)
 	ice = IceExtract.new(store, defs, economy, score)
 	relay = RelayCapture.new(store, defs, score, events)
+	placer = EntityPlacer.new(store, players, defs, terrain, events, applier, build, economy, docking)
 	validator.build = build
 	validator.production = production
 
@@ -66,6 +68,17 @@ func unlink() -> void:
 	_validator.build = null
 	_validator.production = null
 	production.replenish.unlink()
+
+
+## `SimWorld.load_map`: the baked map's Ore Fields (GD-12), Cold Traps (GD-14, NODE | COLD_TRAP on their build cells, GD-61; a
+## restore reads the flags from S4), Start Refineries (ART-29) and Solar Plateaus (GD-23), from `map_dir`.
+func load_map_dir(map_dir: String, restoring: bool) -> void:
+	var _fields: int = harvest.fields.load_map_dir(map_dir)
+	var _traps: int = ice.nodes.load_map_dir(map_dir)
+	var _refs: int = start_refineries.load_map_dir(map_dir)
+	if not restoring:
+		ice.nodes.mark_cells(build.grid)
+	economy.set_plateaus(SunPath.load_plateaus(map_dir))
 
 
 ## True for the command kinds step 1 routes here instead of `CommandApplier`.

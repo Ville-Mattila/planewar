@@ -4,7 +4,8 @@
   "map": "tiny_test",
   "player_slot": 0,
   "teams": [[0], [1]],
-  "rules": {"start_kit": [{"def": "relay_pylon", "tag": "relay_east"}]},
+  "rules": {"start_kit": null},
+  "entities": [{"tag": "relay_east", "place": {"slot": 0}}],
   "bots": [{"slot": 1, "difficulty": "normal", "doctrine": "vanguard", "script": "sc50_wave"}],
   "objectives": [{"id": "o1", "kind": "SURVIVE_UNTIL", "params": {"s": 120}}],
   "fail": [{"kind": "CORE_LOST"}]

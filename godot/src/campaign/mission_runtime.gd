@@ -126,6 +126,17 @@ func take_dialogue() -> PackedStringArray:
 	return out
 
 
+## The whole mission state between two ticks (`MissionStateIo`), for the save next to the world's bytes.
+func serialize() -> PackedByteArray:
+	return MissionStateIo.write(self)
+
+
+## Takes back what `serialize` gave, on a runtime made for the same mission; false and no change for anything else. The host still
+## calls `set_features` (computed again), never `set_assists`: the options are in the bytes and the Adjutant command was sent.
+func deserialize(bytes: PackedByteArray) -> bool:
+	return MissionStateIo.read(self, bytes)
+
+
 func _state_of(src: Variant, is_fail: bool) -> ObjectiveState:
 	var d: Dictionary = src
 	var st: ObjectiveState = ObjectiveState.new()
