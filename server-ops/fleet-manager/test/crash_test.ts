@@ -4,8 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { KEEP_DAYS, TAIL_MAX_BYTES, clientKey, crashDir, pruneCrashes, scrubTail } from "../src/crash.ts";
-import { Rig, config, secret } from "./rig.ts";
+import {
+  KEEP_DAYS, MAX_STORED, MAX_TRACKED_IPS, TAIL_MAX_BYTES, clientKey, crashDir, forgetIps, pruneCrashes, take, trackedIps,
+} from "../src/crash.ts";
+import { sweep } from "../src/matches.ts";
+import { MAX_LINES, MAX_LINE_CHARS, scrubTail } from "../src/scrub.ts";
+import { matchRow } from "../src/service.ts";
+import { F, Rig, config } from "./rig.ts";
 
 const REPORT = {
   build_id: "0.1.0+0/0a1b2c3d", platform: "windows", signal: "unclean_exit",
@@ -116,24 +121,104 @@ test("a starting server prunes what expired while it was down", async () => {
   }
 });
 
-test("the stored tail is scrubbed again on the server", () => {
-  const key = secret();
-  const dirty = [
-    "C:\\Users\\Jane Doe\\AppData\\x.gd", "/home/jane/.local", "mail jane@example.com", `token=${key}`,
-    "id 0a1b2c3d-0000-4000-8000-000000000000", "peer 203.0.113.9:30001", "peer [2001:db8:1:2::9]", `raw ${key}`,
-  ].join("\n");
-  const clean = scrubTail(dirty);
-  for (const secretPart of ["Jane Doe", "jane", key, "0a1b2c3d-0000", "203.0.113.9", "2001:db8"]) {
-    assert.ok(!clean.includes(secretPart), secretPart);
-  }
-  const plain = "ERROR: x\n at: MatchView._process (res://src/app/match_view.gd:12) after 00:12:33, 4.7.2";
-  assert.equal(scrubTail(plain), plain);
+const FIXTURES = JSON.parse(readFileSync(
+  new URL("../../../godot/test/fixtures/crash_scrub.json", import.meta.url), "utf8")).cases;
+
+test("the shared scrub fixtures", () => {
+  assert.ok(FIXTURES.length > 30);
+  for (const c of FIXTURES) assert.equal(scrubTail(c.in, c.names ?? []), c.out, JSON.stringify(c.in));
 });
 
-test("the rate limit key is the address, IPv6 by /64, and a public peer's X-Forwarded-For is ignored", () => {
+crashScenario("a dirty tail is scrubbed on its way into the stored file", async (rig, files) => {
+  const log_tail = "ERROR: boom\njoin_token=abc\nat: C:\\Users\\O'Brien\\AppData\\x\nmail a@b.fi\npeer 203.0.113.9";
+  assert.equal((await send(rig, { ...REPORT, log_tail })).status, 204);
+  const stored = readFileSync(join(crashDir(rig.svc), files()[0]), "utf8");
+  assert.ok(stored.includes("ERROR: boom"));
+  for (const part of ["abc", "Brien", "a@b.fi", "203.0.113.9"]) assert.ok(!stored.includes(part), part);
+});
+
+// Each 16 KB piece that made the old patterns backtrack, as one line and as the most lines the caps let through.
+const HOSTILE = ["a-", "a", "a.", "eyJ", "eyJeyJ", "+", "@", ":", "1.", "users/", "/home/", "\n", "\\", "a1", "::a",
+  "x@y."];
+const hostile = HOSTILE.flatMap((piece) => [
+  piece.repeat(Math.floor(TAIL_MAX_BYTES / piece.length)),
+  `${piece.repeat(Math.floor(MAX_LINE_CHARS / piece.length))}\n`.repeat(32),
+]);
+
+test("hostile tails are scrubbed in bounded time", () => {
+  for (const text of hostile) {
+    const started = performance.now();
+    scrubTail(text);
+    assert.ok(performance.now() - started < 100, `${Math.round(performance.now() - started)} ms: ${text.slice(0, 20)}`);
+  }
+  assert.equal(scrubTail("x\n".repeat(9000)).split("\n").length, MAX_LINES);
+});
+
+crashScenario("a match stays alive while hostile reports pour in", async (rig) => {
+  // Real time runs ten times as fast for the service: a 1.5 s stall of the event loop loses the heartbeat.
+  const origin = performance.now();
+  const start = rig.clock.ms;
+  rig.svc.now = () => start + (performance.now() - origin) * 10;
+  await rig.register("gh1");
+  await rig.allocate();
+  let slowest = 0;
+  const beat = async (): Promise<void> => {
+    const sent = performance.now();
+    assert.equal((await rig.post("heartbeat", F.heartbeat)).status, 204);
+    slowest = Math.max(slowest, performance.now() - sent);
+  };
+  await beat();
+  let done = false;
+  const reports = Array.from({ length: 80 }, (_, i) =>
+    send(rig, { ...REPORT, log_tail: hostile[i % hostile.length] }, `2001:db8:${i % 8}:100::1`));
+  const flood = Promise.all(reports).then((all) => {
+    done = true;
+    return all;
+  });
+  while (!done) {
+    await beat();
+    sweep(rig.svc);
+    await new Promise((next) => setTimeout(next, 20));
+  }
+  assert.ok((await flood).every((r) => r.status === 204));
+  await beat();
+  sweep(rig.svc);
+  assert.equal(matchRow(rig.svc, F.match_id)!.status, "ALLOCATED");
+  assert.ok(slowest < 1000, `slowest heartbeat ${Math.round(slowest)} ms`);
+});
+
+test("a full store drops the oldest report", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "pw-crash-"));
+  mkdirSync(join(dir, "client"));
+  const name = (i: number): string => `${1_800_000_000_000 - MAX_STORED + i}-${"b".repeat(16)}.json`;
+  for (let i = 0; i < MAX_STORED; i++) writeFileSync(join(dir, "client", name(i)), "{}");
+  const rig = await new Rig(["gh1"], undefined, { ...config(["gh1"]), crashDir: dir }).start();
+  try {
+    assert.equal((await send(rig, REPORT)).status, 204);
+    const left = readdirSync(join(dir, "client"));
+    assert.equal(left.length, MAX_STORED);
+    assert.ok(!left.includes(name(0)));
+    assert.ok(left.includes(name(1)));
+  } finally {
+    rig.stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+crashScenario("the address table is capped and forgets after an hour", async (rig) => {
+  for (let i = 0; i < MAX_TRACKED_IPS; i++) assert.ok(take(rig.svc, `ip${i}`));
+  assert.equal(take(rig.svc, "one-more"), false);
+  assert.ok(take(rig.svc, "ip0"), "a tracked address still counts");
+  assert.equal(trackedIps(rig.svc), MAX_TRACKED_IPS);
+  rig.advance(3600);
+  forgetIps(rig.svc);
+  assert.equal(trackedIps(rig.svc), 0);
+});
+
+test("the rate limit key is the address, IPv6 by /56, and a public peer's X-Forwarded-For is ignored", () => {
   assert.equal(clientKey("::ffff:127.0.0.1", "203.0.113.9"), "203.0.113.9");
   assert.equal(clientKey("172.18.0.2", "1.2.3.4, 203.0.113.9"), "203.0.113.9");
   assert.equal(clientKey("198.51.100.7", "203.0.113.9"), "198.51.100.7");
-  assert.equal(clientKey("::1", "2001:db8:1:2:3:4:5:6"), clientKey("::1", "2001:0db8:0001:0002::1"));
-  assert.notEqual(clientKey("::1", "2001:db8:1:3::1"), clientKey("::1", "2001:db8:1:2::1"));
+  assert.equal(clientKey("::1", "2001:db8:1:2:3:4:5:6"), clientKey("::1", "2001:0db8:0001:00ff::1"));
+  assert.notEqual(clientKey("::1", "2001:db8:1:100::1"), clientKey("::1", "2001:db8:1:2::1"));
 });

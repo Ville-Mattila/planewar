@@ -79,11 +79,13 @@ Not yet built: the account-deletion purge (`/v1/accounts/{user_id}/purge`, 04 s1
 ### Client crash reports (NET-41)
 
 `POST /v1/crash` takes anonymous reports from game clients: no token, 10 requests per IP per hour (429 after that; IPv6
-counts by /64; the count is in memory and restarts with the service). Fields: `build_id`, `platform`, `signal`,
-`log_tail` (<= 16 KB), `session_kind`; anything else is refused. The tail is scrubbed again before it is stored.
+counts by /56; the count is in memory, restarts with the service, and an address is forgotten an hour after its last
+request). Fields: `build_id`, `platform`, `signal`,
+`log_tail` (<= 16 KB), `session_kind`; anything else is refused. The tail is scrubbed again before it is stored
+(`src/scrub.ts`: sensitive lines are dropped whole; rules and fixtures shared with the client).
 
 - Stored as `$FM_CRASH_DIR/client/<unix ms>-<random>.json` (default `crash/` beside `FM_DB_PATH`, on the same persistent
-  volume), deleted after 30 days, at most 5,000 files (about 100 MB); then 503 until old ones expire. 04 s9.3 and s12
+  volume), deleted after 30 days, at most 5,000 files (about 170 MB at worst); past that the oldest is removed. 04 s9.3 and s12
   put these in object storage: move them with the upload job when object storage exists (NET-29 / NET-44).
 - Caddy must set `X-Forwarded-For` (its default, which discards a client's own value); without it every client shares
   one rate limit. The header is read only from a loopback or private peer.
@@ -94,4 +96,4 @@ counts by /64; the count is in memory and restarts with the service). Fields: `b
 
 ### Cost
 
-No new line: it runs on the control host of the 04 s12.4 estimate. Crash files add at most about 100 MB of its disk.
+No new line: it runs on the control host of the 04 s12.4 estimate. Crash files add at most about 170 MB of its disk.

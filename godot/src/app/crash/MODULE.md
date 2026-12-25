@@ -21,27 +21,32 @@ const HTTP_NO_CONTENT: int; const HTTP_BAD_REQUEST: int; const HTTP_TOO_LARGE: i
 var url: String; var timeout_s: float; var tail_max_bytes: int; var line_max_chars: int; var suspend_in_background: bool; var store: CrashStore; var tail: CrashTail
 static func allowed(opted_in: bool, age_band: StringName) -> bool; static func url_ok(address: String) -> bool
 func start_default() -> void; func start(dir: String, build_id: String, platform: String, require_error: bool) -> void
-func set_kind(kind: StringName) -> void; func set_content_hash(hex: String) -> void; func send_pending(consent: bool) -> void
-class_name CrashStore extends RefCounted   # user://crash: session.json (running), tail.log, pending.json (the report)
-const SESSION: String; const TAIL: String; const PENDING: String; const SIGNAL_UNCLEAN: String; const SIGNAL_HANDLER: String; const HANDLER_MARKS: PackedStringArray; const ERROR_MARK: String
-var dir: String; var tail_max_bytes: int
-func begin(build_id: String, platform: String, require_error: bool) -> void; func tail_path() -> String
-func note(key: String, value: String) -> void; func resume() -> void; func suspend() -> void; func pending() -> Dictionary; func discard() -> void
+func set_kind(kind: StringName) -> void; func set_content_hash(hex: String) -> void
+func send_early() -> void; func send_pending(consent: bool) -> void; func remember_consent(on: bool) -> void
+class_name CrashStore extends RefCounted   # user://crash: session-<id>.json, tail-<id>.log, pending.json, consent.json
+const SESSION_PREFIX: String; const TAIL_PREFIX: String; const PENDING: String; const CONSENT: String; const SIGNAL_UNCLEAN: String; const SIGNAL_HANDLER: String; const HANDLER_MARKS: PackedStringArray; const ERROR_MARK: String
+var dir: String; var tail_max_bytes: int; var id: String; var alive: Callable   # id = process id; alive(marker) -> that copy still runs
+func begin(build_id: String, platform: String, require_error: bool, lock_port: int = 0) -> void; func session_path() -> String; func tail_path() -> String
+func note(key: String, value: String) -> void; func resume() -> void; func suspend() -> void; func finish() -> void
+func pending() -> Dictionary; func discard() -> void; func remember_consent(on: bool) -> void; func last_consent() -> bool
 class_name CrashTail extends Logger        # the last tail_max_bytes of engine log, written to a file
-const WRITES_PER_SECOND: int; const MSEC_PER_SECOND: int
-var path: String; var max_bytes: int; var line_max_chars: int; var dirty: bool
-func add_line(text: String, urgent: bool = false) -> void; func flush() -> void
+const WRITE_INTERVAL_MS: int; const DYING_MARKS: PackedStringArray
+var path: String; var max_bytes: int; var line_max_chars: int; var dirty: bool; var writes: int; var clock: Callable
+func add_line(text: String) -> void; func flush_due() -> void; func flush() -> void
 class_name CrashScrub extends RefCounted
-const PATTERNS: PackedStringArray; const REPLACEMENTS: PackedStringArray; const MIN_NAME_CHARS: int
+const MAX_LINES: int; const MAX_LINE_CHARS: int; const LINE_GONE: String; const PATH_GONE: String; const NAME_GONE: String
+const MIN_NAME_CHARS: int; const LONG_RUN: int; const SENSITIVE: PackedStringArray; const HOME_MARKS: PackedStringArray; const KEPT_FROM: PackedStringArray
+const DIGITS: String; const LETTERS: String; const HEX: String
 static func os_user_names() -> PackedStringArray; static func scrub(text: String, names: PackedStringArray = PackedStringArray()) -> String; static func tail(text: String, max_bytes: int) -> String
 ```
 
 ## Invariants
 
-- C1: nothing is sent without consent: the `crash_reports` setting (Settings, Account tab; default off, device-local) and a stored age band that is not `under_13` or empty. Without consent the pending report is deleted at the next boot, so switching the setting on never sends an earlier crash.
-- C2: a report has exactly `build_id`, `platform`, `signal`, `log_tail` (scrubbed, <= 16 KB), `session_kind`; no account, device id or name.
-- C3: a crash is a session that left `session.json` behind. Mobile and web remove it in the background (the OS may end the app); web also needs an `ERROR` line in the tail (a closed tab cannot be told apart).
-- C4: one send per launch, after the settings load. 204 deletes the report, 400 / 413 drop it, anything else keeps it for the next launch; a newer crash replaces it. `https://` only, or loopback for tests.
+- C1: nothing is sent without consent: the `crash_reports` setting (Settings, Account tab; default off, device-local) and a stored age band that is not `under_13` or empty (the switch is then disabled with a reason). Without consent the pending report is deleted, so switching the setting on never sends an earlier crash. These defaults are the owner's to change.
+- C2: a report has exactly `build_id`, `platform`, `signal`, `log_tail` (scrubbed, <= 16 KB), `session_kind`; no account, device id or name. Scrubbing: the OS user name is replaced; a path loses the part from the home folder to `res://` or the project folder; a line with a sensitive word, `@`, an IP address, a 32+ character id-like word or over 500 characters is dropped whole. The server applies the same rules (`server-ops/fleet-manager/src/scrub.ts`), both held to `godot/test/fixtures/crash_scrub.json`.
+- C3: a crash is a copy that left its `session-<id>.json` behind. Each running copy owns its marker and tail and holds a loopback port; a marker whose port is free is a dead copy's. A clean exit removes both files. Mobile and web remove the marker in the background (the OS may end the app); web also needs an `ERROR` line (a closed tab cannot be told apart) and has no port, so a second open tab can report the first.
+- C4: `send_early` posts before the settings load when the last recorded consent was yes (a crash loop during boot is still reported, best effort); `send_pending` runs once the settings load. 204 deletes the report, 400 / 413 drop it, anything else keeps it; a newer crash replaces it. `https://` only, or loopback for tests.
+- C5: the tail file is written at most once per second whatever the log rate (so up to the last second of log can be missing); the engine crash handler's end marks write at once.
 
 ## Test entry points
 

@@ -1,8 +1,8 @@
 class_name CrashReporter extends Node
 ## The app's crash hook (NET-41, R0 C2-24, 04 s9.3). `start` records the session and the log tail on this machine;
 ## `send_pending` posts the last session's report to FleetManager, only with consent (`allowed`) and a configured url.
-## Without consent the pending report is deleted. One attempt per launch; a refused report is dropped, a failed one is
-## kept for the next launch.
+## Without consent the pending report is deleted. `send_early` does the same before the settings load, on the last
+## known consent, so a crash during boot is still reported. A refused report is dropped, a failed one is kept.
 
 signal send_finished(sent: bool)
 
@@ -21,6 +21,9 @@ var line_max_chars: int = 1000
 var suspend_in_background: bool = false
 var store: CrashStore = null
 var tail: CrashTail = null
+
+var _lock: TCPServer = null   ## held while this copy runs: a taken port tells other copies its marker is live
+var _http: HTTPRequest = null
 
 
 func _init() -> void:
@@ -52,8 +55,13 @@ func start_default() -> void:
 
 
 func start(dir: String, build_id: String, platform: String, require_error: bool) -> void:
+	var port: int = 0
+	if not OS.has_feature("web"):
+		_lock = TCPServer.new()
+		port = _lock.get_local_port() if _lock.listen(0, "127.0.0.1") == OK else 0
 	store = CrashStore.new(dir, tail_max_bytes)
-	store.begin(build_id, platform, require_error)
+	store.alive = _copy_alive
+	store.begin(build_id, platform, require_error, port)
 	tail = CrashTail.new(store.tail_path(), tail_max_bytes, line_max_chars)
 	OS.add_logger(tail)
 
@@ -71,36 +79,65 @@ func set_content_hash(hex: String) -> void:
 		store.note("build_id", "%s/%s" % [version, hex.left(8)])
 
 
-func send_pending(consent: bool) -> void:
+## The send before the settings load: only when the last answer on record was yes.
+func send_early() -> void:
+	if store != null and store.last_consent():
+		send_pending(true)
+
+
+## Records the answer; a no deletes the pending report and stops a send in flight.
+func remember_consent(on: bool) -> void:
 	if store == null:
 		return
-	if not consent:
+	store.remember_consent(on)
+	if not on:
 		store.discard()
+		if _http != null:
+			_http.cancel_request()
+			_http.queue_free()
+			_http = null
+
+
+func send_pending(consent: bool) -> void:
+	remember_consent(consent)
+	if store == null or not consent or _http != null:
 		return
 	var report: Dictionary = store.pending()
 	if report.is_empty() or not url_ok(url):
 		return
-	var http: HTTPRequest = HTTPRequest.new()
-	http.timeout = timeout_s
-	http.max_redirects = 0
-	add_child(http)
-	var _c: int = http.request_completed.connect(_on_completed.bind(http))
-	if http.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(report)) != OK:
-		http.queue_free()
+	_http = HTTPRequest.new()
+	_http.timeout = timeout_s
+	_http.max_redirects = 0
+	add_child(_http)
+	var _c: int = _http.request_completed.connect(_on_completed)
+	if _http.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify(report)) != OK:
+		_http.queue_free()
+		_http = null
 		send_finished.emit(false)
 
 
-func _on_completed(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray, http: HTTPRequest) -> void:
-	http.queue_free()
+func _on_completed(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	_http.queue_free()
+	_http = null
 	var sent: bool = result == HTTPRequest.RESULT_SUCCESS and code == HTTP_NO_CONTENT
 	if sent or (result == HTTPRequest.RESULT_SUCCESS and (code == HTTP_BAD_REQUEST or code == HTTP_TOO_LARGE)):
 		store.discard()
 	send_finished.emit(sent)
 
 
+func _copy_alive(marker: Dictionary) -> bool:
+	var port: int = str(marker.get("lock", "0")).to_int()
+	if port <= 0 or OS.has_feature("web"):
+		return false
+	var probe: TCPServer = TCPServer.new()
+	var taken: bool = probe.listen(port, "127.0.0.1") != OK
+	probe.stop()
+	return taken
+
+
 func _process(_delta: float) -> void:
 	if tail != null:
-		tail.flush()
+		tail.flush_due()
 
 
 func _notification(what: int) -> void:
@@ -119,5 +156,8 @@ func _exit_tree() -> void:
 		OS.remove_logger(tail)
 		tail = null
 	if store != null:
-		store.suspend()
+		store.finish()
 		store = null
+	if _lock != null:
+		_lock.stop()
+		_lock = null

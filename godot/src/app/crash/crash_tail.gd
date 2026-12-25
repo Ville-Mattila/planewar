@@ -1,20 +1,22 @@
 class_name CrashTail extends Logger
 ## Keeps the last lines of the engine log in a file, so they are still there after the process died (NET-41). Registered
 ## with `OS.add_logger`: it sees prints, warnings and errors. A line from another thread is handed to the main thread
-## (ADR-14: no locks). Writes are limited per second; `flush` writes what was held back.
+## (ADR-14: no locks). The file is rewritten at most once per WRITE_INTERVAL_MS, however fast the log grows; the one
+## exception is the engine crash handler's end marks, after which no later chance to write exists.
 
-const WRITES_PER_SECOND: int = 20
-const MSEC_PER_SECOND: int = 1000
+const WRITE_INTERVAL_MS: int = 1000
+const DYING_MARKS: PackedStringArray = ["-- END OF C++ BACKTRACE --", "-- END OF GDSCRIPT BACKTRACE --"]
 
 var path: String = ""
 var max_bytes: int = 16384
 var line_max_chars: int = 1000
 var dirty: bool = false
+var writes: int = 0
+var clock: Callable = Callable()   ## test seam: Callable() -> int, milliseconds
 
 var _lines: PackedStringArray = PackedStringArray()
 var _bytes: int = 0
-var _window_ms: int = 0
-var _writes: int = 0
+var _written_ms: int = -WRITE_INTERVAL_MS
 
 
 func _init(p_path: String, p_max_bytes: int, p_line_max_chars: int) -> void:
@@ -24,7 +26,7 @@ func _init(p_path: String, p_max_bytes: int, p_line_max_chars: int) -> void:
 
 
 func _log_message(message: String, error: bool) -> void:
-	_route(("ERROR: " if error else "") + message.strip_edges(false, true), error)
+	_route(("ERROR: " if error else "") + message.strip_edges(false, true))
 
 
 func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
@@ -34,18 +36,17 @@ func _log_error(function: String, file: String, line: int, code: String, rationa
 	for trace: ScriptBacktrace in script_backtraces:
 		if not trace.is_empty():
 			text += "\n" + trace.format()
-	_route(text, true)
+	_route(text)
 
 
-func _route(text: String, urgent: bool) -> void:
+func _route(text: String) -> void:
 	if OS.get_thread_caller_id() == OS.get_main_thread_id():
-		add_line(text, urgent)
+		add_line(text)
 	else:
-		add_line.call_deferred(text, urgent)
+		add_line.call_deferred(text)
 
 
-## Appends one entry and writes the file; `urgent` entries (errors) get twice the per-second write allowance.
-func add_line(text: String, urgent: bool = false) -> void:
+func add_line(text: String) -> void:
 	var entry: String = text.left(line_max_chars)
 	var _a: bool = _lines.append(entry)
 	_bytes += entry.to_utf8_buffer().size() + 1
@@ -53,17 +54,31 @@ func add_line(text: String, urgent: bool = false) -> void:
 		_bytes -= _lines[0].to_utf8_buffer().size() + 1
 		_lines.remove_at(0)
 	dirty = true
-	var now: int = Time.get_ticks_msec()
-	if now - _window_ms >= MSEC_PER_SECOND:
-		_window_ms = now
-		_writes = 0
-	if _writes < WRITES_PER_SECOND or (urgent and _writes < 2 * WRITES_PER_SECOND):
+	for mark: String in DYING_MARKS:
+		if entry.contains(mark):
+			flush()
+			return
+	flush_due()
+
+
+## Writes what is held back, if the last write is old enough. The owner calls this every frame.
+func flush_due() -> void:
+	if dirty and _now() - _written_ms >= WRITE_INTERVAL_MS:
 		flush()
 
 
+## Writes now, whatever the interval (going to the background, the engine dying).
 func flush() -> void:
 	if not dirty:
 		return
-	_writes += 1
+	writes += 1
+	_written_ms = _now()
 	dirty = false
 	var _r: Result = Saves.try_write_text(path, "\n".join(_lines) + "\n")   # a failure is not logged: it would recurse
+
+
+func _now() -> int:
+	if clock.is_valid():
+		var ms: int = clock.call()
+		return ms
+	return Time.get_ticks_msec()

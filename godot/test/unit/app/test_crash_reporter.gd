@@ -12,17 +12,27 @@ func after_test() -> void:
 	if _server != null:
 		_server.stop()
 		_server = null
-	for f: String in [CrashStore.SESSION, CrashStore.TAIL, CrashStore.PENDING]:
-		var _r: Result = Saves.try_remove(DIR.path_join(f))
+	for file: String in DirAccess.get_files_at(DIR):
+		var _r: Result = Saves.try_remove(DIR.path_join(file))
+
+
+func _reporter() -> CrashReporter:
+	var reporter: CrashReporter = auto_free(CrashReporter.new()) as CrashReporter
+	add_child(reporter)
+	return reporter
+
+
+## Leaves what a session that died leaves.
+func _die() -> void:
+	var old: CrashStore = CrashStore.new(DIR, 16384, "dead")
+	old.begin("0.1.0+0", "windows", false)
+	var _w: Result = Saves.try_write_text(old.tail_path(), "ERROR: boom\n")
 
 
 ## A reporter whose last session crashed.
 func _crashed() -> CrashReporter:
-	var old: CrashStore = CrashStore.new(DIR, 16384)
-	old.begin("0.1.0+0", "windows", false)
-	var _w: Result = Saves.try_write_text(old.tail_path(), "ERROR: boom\n")
-	var reporter: CrashReporter = auto_free(CrashReporter.new()) as CrashReporter
-	add_child(reporter)
+	_die()
+	var reporter: CrashReporter = _reporter()
 	reporter.start(DIR, "0.1.0+0", "windows", false)
 	return reporter
 
@@ -128,7 +138,9 @@ func test_a_rejected_report_is_dropped() -> void:
 
 func test_leaving_the_tree_is_a_clean_exit_and_background_suspends() -> void:
 	var reporter: CrashReporter = _crashed()
-	var session: String = DIR.path_join(CrashStore.SESSION)
+	var session: String = reporter.store.session_path()
+	var log_file: String = reporter.store.tail_path()
+	reporter.tail.add_line("x")
 	reporter.suspend_in_background = true
 	reporter.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	assert_bool(Saves.try_exists(session)).is_false()
@@ -136,10 +148,11 @@ func test_leaving_the_tree_is_a_clean_exit_and_background_suspends() -> void:
 	assert_bool(Saves.try_exists(session)).is_true()
 	remove_child(reporter)
 	assert_bool(Saves.try_exists(session)).is_false()
+	assert_bool(Saves.try_exists(log_file)).is_false()
 
 
 func test_the_tail_holds_the_newest_lines_and_errors_with_their_place() -> void:
-	var path: String = DIR.path_join(CrashStore.TAIL)
+	var path: String = DIR.path_join("tail-unit.log")
 	var _d: Result = Saves.try_make_dir(DIR)
 	var tail: CrashTail = CrashTail.new(path, 200, 80)
 	for i: int in 40:
@@ -176,8 +189,91 @@ func test_boot_applies_consent_once_the_settings_are_loaded() -> void:
 	assert_dict(reporter.store.pending()).is_not_empty()
 	await root.boot.run(root)
 	assert_dict(reporter.store.pending()).is_empty()   # the setting is off by default: deleted, not sent
-	var session: Variant = JSON.parse_string(str(Saves.try_read_text(DIR.path_join(CrashStore.SESSION)).value))
+	var session: Variant = JSON.parse_string(str(Saves.try_read_text(reporter.store.session_path()).value))
 	var marker: Dictionary = session
 	assert_str(str(marker["build_id"])).contains("/" + ContentDB.content_hash_hex().left(8))
 	var _p: Result = Saves.try_remove(prefs_path)
 	var _s: Result = Saves.try_remove(settings_path)
+
+
+func test_only_an_allowed_url_is_ever_contacted() -> void:
+	var reporter: CrashReporter = _crashed()
+	_server = TCPServer.new()
+	assert_int(_server.listen(0, "127.0.0.2")).is_equal(OK)   # loopback, but not one url_ok takes over plain http
+	reporter.url = "http://127.0.0.2:%d/v1/crash" % _server.get_local_port()
+	reporter.send_pending(true)
+	for i: int in 30:
+		await get_tree().process_frame
+	assert_bool(_server.is_connection_available()).is_false()
+	assert_dict(reporter.store.pending()).is_not_empty()
+
+
+func test_the_early_send_needs_a_recorded_yes() -> void:
+	var reporter: CrashReporter = _crashed()
+	reporter.url = _listen()
+	reporter.send_early()   # nothing on record
+	for i: int in 10:
+		await get_tree().process_frame
+	assert_bool(_server.is_connection_available()).is_false()
+	reporter.store.remember_consent(true)
+	var done: Array = []
+	var _c: int = reporter.send_finished.connect(func(sent: bool) -> void: done.append(sent))
+	reporter.send_early()
+	reporter.send_pending(true)   # the settings load while it is in flight: still one request
+	var request: String = await _serve("204 No Content")
+	assert_str(request).starts_with("POST /v1/crash")
+	var deadline: int = Time.get_ticks_msec() + WAIT_MS
+	while done.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_array(done).is_equal([true])
+	assert_bool(_server.is_connection_available()).is_false()
+
+
+func test_switching_the_setting_off_is_recorded_and_drops_the_report() -> void:
+	var reporter: CrashReporter = _crashed()
+	reporter.remember_consent(true)
+	assert_bool(reporter.store.last_consent()).is_true()
+	reporter.remember_consent(false)
+	assert_bool(reporter.store.last_consent()).is_false()
+	assert_dict(reporter.store.pending()).is_empty()
+
+
+func test_a_second_copy_sees_that_the_first_one_runs() -> void:
+	var first: CrashReporter = _reporter()
+	first.start(DIR, "0.1.0+0", "windows", false)
+	var marker: Variant = JSON.parse_string(str(Saves.try_read_text(first.store.session_path()).value))
+	var as_dict: Dictionary = marker
+	assert_bool(first._copy_alive(as_dict)).is_true()
+	remove_child(first)
+	assert_bool(first._copy_alive(as_dict)).is_false()
+
+
+func test_one_file_write_per_second_however_fast_the_log_grows() -> void:
+	var _d: Result = Saves.try_make_dir(DIR)
+	var tail: CrashTail = CrashTail.new(DIR.path_join("tail-rate.log"), 16384, 1000)
+	var now: Array[int] = [5000]
+	tail.clock = func() -> int: return now[0]
+	for frame: int in 300:   # 5 s at 60 fps, several lines and an error each frame
+		for i: int in 5:
+			tail.add_line("ERROR: again %d" % i)
+		tail.flush_due()
+		now[0] += 16
+	assert_int(tail.writes).is_equal(5)
+	tail.add_line("-- END OF C++ BACKTRACE --")   # the engine is dying: no later chance
+	assert_int(tail.writes).is_equal(6)
+
+
+func test_under_13_the_switch_is_disabled_with_a_reason() -> void:
+	var prefs_path: String = DIR.path_join("prefs.cfg")
+	var boot: BootFlow = auto_free(BootFlow.new()) as BootFlow
+	boot.settings = SettingsModel.new(DIR.path_join("settings.cfg"))
+	boot.probe = QualityProbe.detect()
+	for band: StringName in [&"under_13", &"18_plus"]:
+		var _i: Error = BootPrefs.new(prefs_path).complete_intro(band)
+		boot.prefs = BootPrefs.new(prefs_path)
+		var _l: bool = boot.prefs.load_file()
+		var _a: Dictionary = ScreenRoutes.args_for(ScreenId.SETTINGS, boot)
+		var young: bool = band == &"under_13"
+		assert_bool(boot.settings.is_locked(CrashReporter.SETTING)).is_equal(young)
+		assert_str(boot.settings.lock_reason(CrashReporter.SETTING)).is_equal("ui.settings.locked_age" if young else "")
+		assert_bool(boot.settings.set_value(CrashReporter.SETTING, true)).is_equal(not young)

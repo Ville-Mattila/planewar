@@ -1,25 +1,23 @@
 class_name CrashScrub extends RefCounted
 ## Removes what could name a person or a device from a log tail before it leaves the machine (NET-41, 04 s9.3 "no
-## PII"): user folder names, the OS user name, mail and IP addresses, ids, tokens and credential values. FleetManager
-## scrubs again (server-ops/fleet-manager/src/crash.ts).
+## PII"). A line with a sensitive word, an @ or an IP address is dropped whole, never edited; a path loses everything
+## from the home folder up to its project part. Plain scans, linear in the input. The twin is
+## server-ops/fleet-manager/src/scrub.ts; both are held to godot/test/fixtures/crash_scrub.json.
 
-## PATTERNS[i] is replaced by REPLACEMENTS[i], in order. Two flat arrays: a typed const array of PackedStringArray
-## pairs reads back as garbage in Godot 4.7.2.
-const PATTERNS: PackedStringArray = [
-	"(?i)((?:users|home)[\\\\/]+)[^\\\\/\\r\\n\"':]+",
-	"[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+",
-	"eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+",
-	"(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b",
-	"(?i)\\b(token|secret|password|authorization|device_id|user_id|session_id|display_name)([\"']?\\s*[:=]\\s*[\"']?(?:bearer )?)[^\\s\"',}]+",
-	"\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b",
-	"(?i)(?<![\\w:])(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{0,4}(?![\\w:])",
-	"(?i)(?<![\\w:])[0-9a-f]{1,4}::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\\w:])",
-	"\\b(?=[\\w+-]*\\d)[A-Za-z0-9_+-]{32,}={0,2}",
-]
-const REPLACEMENTS: PackedStringArray = [
-	"$1<user>", "<email>", "<token>", "<id>", "$1$2<redacted>", "<ip>", "<ip>", "<ip>", "<token>",
-]
+const MAX_LINES: int = 400
+const MAX_LINE_CHARS: int = 500
+const LINE_GONE: String = "<line removed>"
+const PATH_GONE: String = "<path>"
+const NAME_GONE: String = "<os>"
 const MIN_NAME_CHARS: int = 3
+const LONG_RUN: int = 32   ## a word of this many characters with a digit in it is taken for a key, hash or id
+const SENSITIVE: PackedStringArray = ["user", "name", "token", "secret", "auth", "passw", "mail", "chat", "eyj", "@"]
+const HOME_MARKS: PackedStringArray = ["/users/", "/home/"]
+const KEPT_FROM: PackedStringArray = ["res://", "user://", "/godot/src/", "/godot/scenes/", "/godot/addons/",
+	"/godot/test/", "/app_userdata/planewar/"]
+const DIGITS: String = "0123456789"
+const LETTERS: String = "abcdefghijklmnopqrstuvwxyz"
+const HEX: String = "0123456789abcdefABCDEF"
 
 
 ## The names the OS knows the player by (environment only; never a device id).
@@ -32,13 +30,127 @@ static func os_user_names() -> PackedStringArray:
 	return out
 
 
+## The last MAX_LINES lines of `text`, each cleaned or dropped. `names` are replaced before anything else looks.
 static func scrub(text: String, names: PackedStringArray = PackedStringArray()) -> String:
-	var out: String = text
-	for i: int in PATTERNS.size():
-		out = RegEx.create_from_string(PATTERNS[i]).sub(out, REPLACEMENTS[i], true)
+	var lines: PackedStringArray = text.split("\n")
+	if lines.size() > MAX_LINES:
+		lines = lines.slice(lines.size() - MAX_LINES)
+	for i: int in lines.size():
+		lines[i] = _line(lines[i].trim_suffix("\r"), names)
+	return "\n".join(lines)
+
+
+static func _line(raw: String, names: PackedStringArray) -> String:
+	if raw.length() > MAX_LINE_CHARS:
+		return LINE_GONE
+	var line: String = _plain(raw)
 	for name: String in names:
-		out = out.replacen(name, "<user>")
+		line = line.replacen(name, NAME_GONE)
+	line = _paths(line)
+	return LINE_GONE if _sensitive(line) else line
+
+
+## Control characters (tab apart) become spaces, so a stored report cannot grow sixfold as JSON.
+static func _plain(line: String) -> String:
+	var out: String = line
+	for i: int in line.length():
+		var c: int = line.unicode_at(i)
+		if (c < 32 and c != 9) or c == 127:
+			out[i] = " "
 	return out
+
+
+static func _paths(line: String) -> String:
+	var norm: String = line.to_lower().replace("\\", "/")
+	var out: String = ""
+	var from: int = 0
+	while true:
+		var at: int = -1
+		var mark_size: int = 0
+		for mark: String in HOME_MARKS:
+			var found: int = norm.find(mark, from)
+			if found >= 0 and (at < 0 or found < at):
+				at = found
+				mark_size = mark.length()
+		if at < 0:
+			break
+		var start: int = at
+		if at - 2 >= from and norm[at - 1] == ":" and LETTERS.contains(norm[at - 2]):
+			start = at - 2
+		var kept: int = -1
+		for anchor: String in KEPT_FROM:
+			var found: int = norm.find(anchor, at + mark_size - 1)
+			if found >= 0 and (kept < 0 or found < kept):
+				kept = found
+		out += line.substr(from, start - from) + PATH_GONE
+		from = line.length() if kept < 0 else kept
+	return out + line.substr(from)
+
+
+static func _sensitive(line: String) -> bool:
+	var low: String = line.to_lower().replace("user://", "").replace("app_userdata", "").replace("_", "").replace("-", "")
+	for word: String in SENSITIVE:
+		if low.contains(word):
+			return true
+	return _has_long_run(line) or _has_address(line)
+
+
+static func _is_digit(c: String) -> bool:
+	return DIGITS.contains(c)
+
+
+static func _is_word(c: String) -> bool:
+	return _is_digit(c) or c == "_" or LETTERS.contains(c.to_lower())
+
+
+static func _has_long_run(line: String) -> bool:
+	var run: int = 0
+	var digit: bool = false
+	for i: int in line.length():
+		var c: String = line[i]
+		if _is_word(c) or c == "+" or c == "=" or c == "-":
+			run += 1
+			digit = digit or _is_digit(c)
+			if run >= LONG_RUN and digit:
+				return true
+		else:
+			run = 0
+			digit = false
+	return false
+
+
+## IPv4 (four number groups) or IPv6 (`::`, or three colons, in a run of hex that is not part of a longer word).
+static func _has_address(line: String) -> bool:
+	var i: int = 0
+	var n: int = line.length()
+	while i < n:
+		if not (HEX.contains(line[i]) or line[i] == ":" or line[i] == "."):
+			i += 1
+			continue
+		var start: int = i
+		while i < n and (HEX.contains(line[i]) or line[i] == ":" or line[i] == "."):
+			i += 1
+		var run: String = line.substr(start, i - start)
+		if _has_ipv4(run):
+			return true
+		if (start > 0 and _is_word(line[start - 1])) or (i < n and _is_word(line[i])):
+			continue
+		if run.count(":") >= 3 or (run.contains("::") and run.replace(":", "").replace(".", "") != ""):
+			return true
+	return false
+
+
+static func _has_ipv4(run: String) -> bool:
+	for part: String in run.split(":"):
+		var groups: int = 0
+		for g: String in part.split("."):
+			var number: bool = g.length() >= 1 and g.length() <= 3
+			for i: int in g.length():
+				number = number and _is_digit(g[i])
+			groups = groups + 1 if number else 0
+			if groups == 4:
+				return true
+	return false
 
 
 ## The last whole lines of `text` that fit in `max_bytes` of UTF-8.

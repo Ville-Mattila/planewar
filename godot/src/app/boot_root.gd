@@ -23,6 +23,7 @@ func _ready() -> void:
 		crash = CrashReporter.new()
 		App.add_child(crash)   # outlives scene changes; leaving the tree is the clean exit
 		crash.start_default()
+		crash.send_early()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
 	_host = Control.new()
@@ -47,10 +48,17 @@ func _on_progress(state: StringName, fraction: float) -> void:
 	Log.info(&"boot", "%s %.1f at %d ms" % [state, fraction, Time.get_ticks_msec()])
 	if state == BootFlow.PREWARM and fraction == 0.0 and crash != null:   # settings are loaded: the earliest send
 		crash.set_content_hash(ContentDB.content_hash_hex())
-		crash.send_pending(CrashReporter.allowed(boot.settings.get_bool(CrashReporter.SETTING), boot.prefs.age_band()))
+		crash.send_pending(_crash_consent())
+		ScreenKit.on(boot.settings.changed, func(key: StringName) -> void:
+			if key == CrashReporter.SETTING:
+				crash.remember_consent(_crash_consent()))
 	var screen: BootScreen = flow.current as BootScreen
 	if screen != null:
 		screen.show_state(state, fraction)
+
+
+func _crash_consent() -> bool:
+	return CrashReporter.allowed(boot.settings.get_bool(CrashReporter.SETTING), boot.prefs.age_band())
 
 
 func _on_finished(next: StringName, args: Dictionary) -> void:

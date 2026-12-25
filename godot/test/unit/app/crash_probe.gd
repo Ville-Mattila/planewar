@@ -11,6 +11,7 @@ func _initialize() -> void:
 	var args: Dictionary = {}
 	for a: String in OS.get_cmdline_user_args():
 		args[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
+	print("probe: dir=", ProjectSettings.globalize_path(str(args.get("--dir", "user://crash_probe"))))
 	_reporter = CrashReporter.new()
 	root.add_child(_reporter)
 	_reporter.url = str(args.get("--url", ""))

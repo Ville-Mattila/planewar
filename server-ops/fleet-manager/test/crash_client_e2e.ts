@@ -28,6 +28,7 @@ test("a killed client leaves one stored report; the 11th from one address is ref
   const rig = await new Rig(["gh1"], undefined, { ...config(["gh1"]), crashDir: stored }).start();
   const url = `${rig.base}/v1/crash`;
   const dir = `user://e2e_crash_${process.pid}`;
+  let userDir = "";
   const files = (): string[] => {
     try {
       return readdirSync(crashDir(rig.svc));
@@ -36,7 +37,7 @@ test("a killed client leaves one stored report; the 11th from one address is ref
     }
   };
   try {
-    await probe("quit", url, dir);
+    userDir = /probe: dir=(.+)/.exec((await probe("quit", url, dir)).out)![1].trim();
     assert.match((await probe("send", url, dir)).out, /nothing pending/); // a clean exit is not a crash
     await probe("crash", url, dir);
     assert.equal(files().length, 0);
@@ -50,6 +51,7 @@ test("a killed client leaves one stored report; the 11th from one address is ref
       ["build_id", "log_tail", "platform", "received_at", "session_kind", "signal"]);
     assert.match(report.log_tail, /probe: forced crash/);
     assert.doesNotMatch(text, /probe-person|probe@example/);
+    assert.match(report.log_tail, /<line removed>/);
     console.log(text);
     for (let i = 2; i <= 10; i++) assert.equal((await rig.call("POST", "/v1/crash", "", reportBody(report))).status, 204);
     await probe("crash", url, dir);
@@ -58,6 +60,7 @@ test("a killed client leaves one stored report; the 11th from one address is ref
   } finally {
     rig.stop();
     rmSync(stored, { recursive: true, force: true });
+    if (userDir.endsWith(dir.slice("user://".length))) rmSync(userDir, { recursive: true, force: true });
   }
 });
 
