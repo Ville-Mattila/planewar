@@ -1,11 +1,11 @@
 extends GdUnitTestSuite
 ## AI-26 soak layer (not a CI gdUnit shard: the sim-ai-b shard has a 15 min limit): the slow book of
 ## test/sim/ai/test_ai26_pole.gd. A solo Normal bot on vanguard_standard waits for a fuelled unit (`pole_fuel01`) and places
-## the pole Outpost (the `relay_station` node) by 18:00 (measured 17:42), not before `pole_after_s` (540 s), within 1,500 m
+## the pole Outpost (the `relay_station` node) by 18:00 (measured 15:09; 17:42 before BUG-8 moved the think phases), not before `pole_after_s` (540 s), within 1,500 m
 ## of the pole. timing: runaway guards only (R0 B.17 A-97)
 
 const HZ: int = 30
-const RUN_S: int = 1080                                                         # 18:00 (lands at 17:42)
+const RUN_S: int = 1080                                                         # 18:00 (lands at 15:09)
 const TIER: int = 1
 
 
