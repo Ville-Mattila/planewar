@@ -224,6 +224,25 @@ static func apply(elapsed_s: float, exposure_s: float) -> void
 static func reset() -> void
 ```
 
+TA-32 perf overlay (03 s12.1): F3 toggles it; `scenes/presentation/perf/perf_overlay.tscn` is the mountable scene (the mounting screen is app's). Presentation reads Performance monitors only.
+
+```gdscript
+class_name PerfOverlay extends CanvasLayer
+const TOGGLE_KEY: Key = KEY_F3
+const SAMPLE_PERIOD_S: float = 1.0
+var console_on_web: bool = true
+var last_line: String = ""
+static func is_toggle_event(event: InputEvent) -> bool
+func toggle() -> void
+func sample_now() -> String
+
+class_name PerfOverlayMetrics extends RefCounted
+const LINE_PREFIX: String = "PERF_OVERLAY "
+static func read() -> Dictionary
+static func format_line(m: Dictionary) -> String
+static func console_line(m: Dictionary) -> String
+```
+
 ## Invariants
 
 - V1: `setup` pre-instantiates exactly `view_cap` `EntityView` nodes and never creates or frees view nodes afterwards; at most `view_cap` are bound (`bound_count()`), nearest first.
@@ -236,6 +255,7 @@ static func reset() -> void
 - V8: `VfxRouter.route` is a pure table over `SimEvent.Kind`; kinds without an effect route to the empty id. HIT adds smoke when hp01 is below `smoke_hp01` (0.75 / 0.5 / 0.25).
 - V9: Pools never allocate Nodes per frame; `VfxPool` recycles oldest-first when full.
 - V10: Decals lie in the surface tangent plane (spec 7.10 says camera-facing; a flat scorch reads better on slopes).
+- V11 (TA-32): the perf overlay is hidden at start, samples at most once per `SAMPLE_PERIOD_S` (1 s) and never reads the sim; on web the sample line goes to `print` (browser console.log), not through JavaScriptBridge (D9).
 
 ## Data owned
 
@@ -257,7 +277,7 @@ Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); po
 
 ## Test entry points
 
-`godot/test/unit/presentation/test_earth_clock.gd` (FEAT-32 ramp; goldens `feat32_earth_clock_*` in `test/golden/world/goldens.json`), `godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
+`godot/test/unit/presentation/test_earth_clock.gd` (FEAT-32 ramp; goldens `feat32_earth_clock_*` in `test/golden/world/goldens.json`), `godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25), `godot/test/unit/presentation/test_perf_overlay.gd` (TA-32 F3 overlay). Perf history reporter: `tools/perf_report.py` (`tools/tests/test_perf_report.py`). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
 
 ## How to add X
 
