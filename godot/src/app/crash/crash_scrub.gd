@@ -11,7 +11,16 @@ const PATH_GONE: String = "<path>"
 const NAME_GONE: String = "<os>"
 const MIN_NAME_CHARS: int = 3
 const LONG_RUN: int = 32   ## a word of this many characters with a digit in it is taken for a key, hash or id
-const SENSITIVE: PackedStringArray = ["user", "name", "token", "secret", "auth", "passw", "mail", "chat", "eyj", "@"]
+## A word (letters only, lower case) that starts or ends with one of KEYS is sensitive unless it is HARMLESS. Lines
+## are read twice: as written, and with `_` and `-` removed (`pass_word`, `e-mail`).
+const KEYS: PackedStringArray = ["user", "name", "token", "secret", "auth", "passw", "pwd", "mail", "chat", "ticket", "bearer"]
+const HARMLESS: PackedStringArray = ["stringname", "nodename", "filename", "pathname", "typename", "classname", "namespace", "rename"]
+## Found anywhere in the line with `_` and `-` removed. `session` counts only as a key with a value.
+const MARKS: PackedStringArray = ["eyj", "@", "deviceid", "device id", "sessionid", "session id", "session=", "session: ",
+	"session\":", "session':"]
+const ENGINE_VERSION: String = "Engine version: Godot Engine "   ## its commit hash is not an id of anyone
+const MANGLED: String = "_Z"   ## a C++ symbol in a Linux backtrace
+const ADDRESS_MARKS: PackedStringArray = ["(+0x", "() [0x", " [0x", "(_z"]
 const HOME_MARKS: PackedStringArray = ["/users/", "/home/"]
 const KEPT_FROM: PackedStringArray = ["res://", "user://", "/godot/src/", "/godot/scenes/", "/godot/addons/",
 	"/godot/test/", "/app_userdata/planewar/"]
@@ -82,17 +91,54 @@ static func _paths(line: String) -> String:
 			var found: int = norm.find(anchor, at + mark_size - 1)
 			if found >= 0 and (kept < 0 or found < kept):
 				kept = found
+		if kept < 0:
+			kept = _binary_at(norm, at + mark_size)
 		out += line.substr(from, start - from) + PATH_GONE
 		from = line.length() if kept < 0 else kept
 	return out + line.substr(from)
 
 
+## In a backtrace frame (`<folders>/planewar.x86_64() [0x4a8b2c]`) the file name and address stay: the `/` before
+## the file name, or -1 when the line carries no address or nothing lies below the user's folder.
+static func _binary_at(norm: String, user_at: int) -> int:
+	var mark_at: int = -1
+	for mark: String in ADDRESS_MARKS:
+		var found: int = norm.find(mark, user_at)
+		if found >= 0 and (mark_at < 0 or found < mark_at):
+			mark_at = found
+	if mark_at < 0:
+		return -1
+	var slash: int = norm.rfind("/", mark_at)
+	return slash if slash > user_at else -1
+
+
 static func _sensitive(line: String) -> bool:
-	var low: String = line.to_lower().replace("user://", "").replace("app_userdata", "").replace("_", "").replace("-", "")
-	for word: String in SENSITIVE:
-		if low.contains(word):
+	var low: String = line.to_lower().replace("user://", "").replace("app_userdata", "")
+	var joined: String = low.replace("_", "").replace("-", "")
+	for mark: String in MARKS:
+		if joined.contains(mark):
 			return true
-	return _has_long_run(line) or _has_address(line)
+	if _has_key_word(low) or _has_key_word(joined) or _has_address(line):
+		return true
+	return not line.trim_prefix("ERROR: ").begins_with(ENGINE_VERSION) and _has_long_run(line)
+
+
+static func _has_key_word(low: String) -> bool:
+	var start: int = -1
+	for i: int in low.length() + 1:
+		if i < low.length() and LETTERS.contains(low[i]):
+			if start < 0:
+				start = i
+			continue
+		if start >= 0:
+			var word: String = low.substr(start, i - start)
+			start = -1
+			if HARMLESS.has(word):
+				continue
+			for key: String in KEYS:
+				if word.begins_with(key) or word.ends_with(key):
+					return true
+	return false
 
 
 static func _is_digit(c: String) -> bool:
@@ -104,18 +150,17 @@ static func _is_word(c: String) -> bool:
 
 
 static func _has_long_run(line: String) -> bool:
-	var run: int = 0
+	var start: int = 0
 	var digit: bool = false
-	for i: int in line.length():
-		var c: String = line[i]
+	for i: int in line.length() + 1:
+		var c: String = line[i] if i < line.length() else " "
 		if _is_word(c) or c == "+" or c == "=" or c == "-":
-			run += 1
 			digit = digit or _is_digit(c)
-			if run >= LONG_RUN and digit:
-				return true
-		else:
-			run = 0
-			digit = false
+			continue
+		if digit and i - start >= LONG_RUN and line.substr(start, MANGLED.length()) != MANGLED:
+			return true
+		start = i + 1
+		digit = false
 	return false
 
 

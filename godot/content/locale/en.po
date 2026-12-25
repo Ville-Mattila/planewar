@@ -1654,6 +1654,9 @@ msgstr "Voice"
 msgid "ui.settings.locked_age"
 msgstr "Needs an age of 13 or more"
 
+msgid "ui.settings.locked_age_unknown"
+msgstr "Your age is not set yet"
+
 msgid "ui.settings.locked_ranked"
 msgstr "Locked in ranked matches"
 

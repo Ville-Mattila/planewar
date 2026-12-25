@@ -143,3 +143,13 @@ func test_blocked_storage_is_quietly_nothing() -> void:
 	var store: CrashStore = _store()
 	store.begin("x", "web", true)
 	assert_dict(store.pending()).is_empty()
+
+
+func test_the_os_user_name_is_removed_from_the_report() -> void:
+	var was: String = OS.get_environment("USERNAME")
+	OS.set_environment("USERNAME", "Zed_Player")
+	_session(_store(), "ERROR: cannot open D:/dev/zed_player/x\n")
+	var next: CrashStore = _store("2")
+	next.begin("x", "windows", false)
+	OS.set_environment("USERNAME", was)
+	assert_str(str(next.pending()["log_tail"])).contains("D:/dev/<os>/x")

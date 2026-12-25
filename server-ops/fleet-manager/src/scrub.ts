@@ -9,13 +9,32 @@ const LINE_GONE = "<line removed>";
 const PATH_GONE = "<path>";
 const NAME_GONE = "<os>";
 const LONG_RUN = 32;
-const SENSITIVE = ["user", "name", "token", "secret", "auth", "passw", "mail", "chat", "eyj", "@"];
+// A word (letters only, lower case) that starts or ends with one of KEYS is sensitive unless it is HARMLESS. Lines are
+// read twice: as written, and with `_` and `-` removed (`pass_word`, `e-mail`).
+const KEYS = ["user", "name", "token", "secret", "auth", "passw", "pwd", "mail", "chat", "ticket", "bearer"];
+const HARMLESS = new Set(["stringname", "nodename", "filename", "pathname", "typename", "classname", "namespace",
+  "rename"]);
+// Found anywhere in the line with `_` and `-` removed. `session` counts only as a key with a value.
+const MARKS = ["eyj", "@", "deviceid", "device id", "sessionid", "session id", "session=", "session: ", 'session":',
+  "session':"];
+const ENGINE_VERSION = "Engine version: Godot Engine "; // its commit hash is not an id of anyone
+const MANGLED = "_Z"; // a C++ symbol in a Linux backtrace
+const ADDRESS_MARKS = ["(+0x", "() [0x", " [0x", "(_z"];
 const HOME_MARKS = ["/users/", "/home/"];
 const KEPT_FROM = ["res://", "user://", "/godot/src/", "/godot/scenes/", "/godot/addons/", "/godot/test/",
   "/app_userdata/planewar/"];
 
 const lower = (s: string): string => s.replace(/[A-Z]/g, (c) => c.toLowerCase()); // never changes the length
 const isWord = (c: string): boolean => /^\w$/.test(c);
+
+// In a backtrace frame (`<folders>/planewar.x86_64() [0x4a8b2c]`) the file name and address stay: the `/` before the
+// file name, or -1 when the line carries no address or nothing lies below the user's folder.
+function binaryAt(norm: string, userAt: number): number {
+  const found = ADDRESS_MARKS.map((m) => norm.indexOf(m, userAt)).filter((i) => i >= 0);
+  if (found.length === 0) return -1;
+  const slash = norm.lastIndexOf("/", Math.min(...found));
+  return slash > userAt ? slash : -1;
+}
 
 function paths(line: string): string {
   const norm = lower(line).replaceAll("\\", "/");
@@ -35,6 +54,7 @@ function paths(line: string): string {
       const found = norm.indexOf(anchor, at + size - 1);
       if (found >= 0 && (kept < 0 || found < kept)) kept = found;
     }
+    if (kept < 0) kept = binaryAt(norm, at + size);
     out += line.slice(from, drive ? at - 2 : at) + PATH_GONE;
     from = kept < 0 ? line.length : kept;
   }
@@ -42,17 +62,8 @@ function paths(line: string): string {
 }
 
 function hasLongRun(line: string): boolean {
-  let run = 0;
-  let digit = false;
-  for (const c of line) {
-    if (isWord(c) || c === "+" || c === "=" || c === "-") {
-      run += 1;
-      digit ||= c >= "0" && c <= "9";
-      if (run >= LONG_RUN && digit) return true;
-    } else {
-      run = 0;
-      digit = false;
-    }
+  for (const m of line.matchAll(/[\w+=-]+/g)) {
+    if (m[0].length >= LONG_RUN && /\d/.test(m[0]) && !m[0].startsWith(MANGLED)) return true;
   }
   return false;
 }
@@ -75,10 +86,18 @@ function hasAddress(line: string): boolean {
   return false;
 }
 
+function hasKeyWord(low: string): boolean {
+  for (const m of low.matchAll(/[a-z]+/g)) {
+    if (!HARMLESS.has(m[0]) && KEYS.some((k) => m[0].startsWith(k) || m[0].endsWith(k))) return true;
+  }
+  return false;
+}
+
 function sensitive(line: string): boolean {
-  const low = lower(line).replaceAll("user://", "").replaceAll("app_userdata", "").replaceAll("_", "")
-    .replaceAll("-", "");
-  return SENSITIVE.some((w) => low.includes(w)) || hasLongRun(line) || hasAddress(line);
+  const low = lower(line).replaceAll("user://", "").replaceAll("app_userdata", "");
+  const joined = low.replaceAll("_", "").replaceAll("-", "");
+  if (MARKS.some((m) => joined.includes(m)) || hasKeyWord(low) || hasKeyWord(joined) || hasAddress(line)) return true;
+  return !line.replace(/^ERROR: /, "").startsWith(ENGINE_VERSION) && hasLongRun(line);
 }
 
 function cleanLine(raw: string, names: string[]): string {

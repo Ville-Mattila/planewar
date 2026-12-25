@@ -150,6 +150,102 @@
   {
    "in": "one\r\npeer 10.0.0.1\r\nthree\n",
    "out": "one\n<line removed>\nthree\n"
+  },
+  {
+   "in": "ERROR: [3] /home/deck/.local/share/Steam/steamapps/common/PLANEWAR/planewar.x86_64() [0x4a8b2c]",
+   "out": "ERROR: [3] <path>/planewar.x86_64() [0x4a8b2c]"
+  },
+  {
+   "in": "[4] /home/deck/.local/share/Steam/steamapps/common/PLANEWAR/planewar.x86_64(+0x1f2a3c) [0x55d1c0a1f2a3]",
+   "out": "[4] <path>/planewar.x86_64(+0x1f2a3c) [0x55d1c0a1f2a3]"
+  },
+  {
+   "in": "[5] /home/deck/.local/share/Steam/steamapps/common/PLANEWAR/planewar.x86_64(_ZN9SceneTree13process_timerEdbbbbbbbb+0x1a) [0x4a8b2c]",
+   "out": "[5] <path>/planewar.x86_64(_ZN9SceneTree13process_timerEdbbbbbbbb+0x1a) [0x4a8b2c]"
+  },
+  {
+   "in": "[1] /lib/x86_64-linux-gnu/libc.so.6(+0x45330) [0x7f2a1c045330]",
+   "out": "[1] /lib/x86_64-linux-gnu/libc.so.6(+0x45330) [0x7f2a1c045330]"
+  },
+  {
+   "in": "[2] /home/jane [0x1]",
+   "out": "[2] <path>"
+  },
+  {
+   "in": "ERROR: Engine version: Godot Engine v4.7.2.stable.official (ed1daf0bf001b61586d9930840f2f1394092c079)",
+   "out": "ERROR: Engine version: Godot Engine v4.7.2.stable.official (ed1daf0bf001b61586d9930840f2f1394092c079)"
+  },
+  {
+   "in": "ERROR: Cannot convert argument 1 from StringName to int.",
+   "out": "ERROR: Cannot convert argument 1 from StringName to int."
+  },
+  {
+   "in": "   at: add_child (scene/main/node.cpp:12) ERROR: filename is empty",
+   "out": "   at: add_child (scene/main/node.cpp:12) ERROR: filename is empty"
+  },
+  {
+   "in": "   at: ServerSession::tick (res://src/server/server_session.gd:40)",
+   "out": "   at: ServerSession::tick (res://src/server/server_session.gd:40)"
+  },
+  {
+   "in": "session=ab12",
+   "out": "<line removed>"
+  },
+  {
+   "in": "Session: ab12",
+   "out": "<line removed>"
+  },
+  {
+   "in": "{\"session\": 7}",
+   "out": "<line removed>"
+  },
+  {
+   "in": "sessionId 4",
+   "out": "<line removed>"
+  },
+  {
+   "in": "ticket=9f",
+   "out": "<line removed>"
+  },
+  {
+   "in": "pwd=abc",
+   "out": "<line removed>"
+  },
+  {
+   "in": "Bearer abc123",
+   "out": "<line removed>"
+  },
+  {
+   "in": "sent bearer x",
+   "out": "<line removed>"
+  },
+  {
+   "in": "device id: 0123456789abcdef",
+   "out": "<line removed>"
+  },
+  {
+   "in": "device_id=0123456789abcdef",
+   "out": "<line removed>"
+  },
+  {
+   "in": "userName jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "displayname jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "my_name_is jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "accessToken x",
+   "out": "<line removed>"
+  },
+  {
+   "in": "nickname jane",
+   "out": "<line removed>"
   }
  ]
 }

@@ -192,6 +192,9 @@ func test_boot_applies_consent_once_the_settings_are_loaded() -> void:
 	var session: Variant = JSON.parse_string(str(Saves.try_read_text(reporter.store.session_path()).value))
 	var marker: Dictionary = session
 	assert_str(str(marker["build_id"])).contains("/" + ContentDB.content_hash_hex().left(8))
+	for on: bool in [true, false]:   # BootRoot records every later change of the setting
+		assert_bool(root.boot.settings.set_value(CrashReporter.SETTING, on)).is_true()
+		assert_bool(reporter.store.last_consent()).is_equal(on)
 	var _p: Result = Saves.try_remove(prefs_path)
 	var _s: Result = Saves.try_remove(settings_path)
 
@@ -268,12 +271,27 @@ func test_under_13_the_switch_is_disabled_with_a_reason() -> void:
 	var boot: BootFlow = auto_free(BootFlow.new()) as BootFlow
 	boot.settings = SettingsModel.new(DIR.path_join("settings.cfg"))
 	boot.probe = QualityProbe.detect()
-	for band: StringName in [&"under_13", &"18_plus"]:
+	for band: StringName in [&"under_13", &"", &"18_plus"]:
 		var _i: Error = BootPrefs.new(prefs_path).complete_intro(band)
 		boot.prefs = BootPrefs.new(prefs_path)
 		var _l: bool = boot.prefs.load_file()
 		var _a: Dictionary = ScreenRoutes.args_for(ScreenId.SETTINGS, boot)
-		var young: bool = band == &"under_13"
-		assert_bool(boot.settings.is_locked(CrashReporter.SETTING)).is_equal(young)
-		assert_str(boot.settings.lock_reason(CrashReporter.SETTING)).is_equal("ui.settings.locked_age" if young else "")
-		assert_bool(boot.settings.set_value(CrashReporter.SETTING, true)).is_equal(not young)
+		var why: String = "ui.settings.locked_age" if band == &"under_13" else ("ui.settings.locked_age_unknown" if band == &"" else "")
+		assert_bool(boot.settings.is_locked(CrashReporter.SETTING)).is_equal(not why.is_empty())
+		assert_str(boot.settings.lock_reason(CrashReporter.SETTING)).is_equal(why)
+		assert_bool(boot.settings.set_value(CrashReporter.SETTING, true)).is_equal(why.is_empty())
+
+
+func test_a_silent_server_times_out_and_a_send_asked_meanwhile_runs_again() -> void:
+	var reporter: CrashReporter = _crashed()
+	reporter.url = _listen()   # accepts, never answers
+	reporter.timeout_s = 0.3
+	var done: Array = []
+	var _c: int = reporter.send_finished.connect(func(sent: bool) -> void: done.append(sent))
+	reporter.send_pending(true)
+	reporter.send_pending(true)   # while the first is open
+	var deadline: int = Time.get_ticks_msec() + WAIT_MS
+	while done.size() < 2 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	assert_array(done).is_equal([false, false])
+	assert_dict(reporter.store.pending()).is_not_empty()
