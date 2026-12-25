@@ -50,8 +50,7 @@ func _on_screen_changed(id: StringName, args: Dictionary) -> void:
 		ScreenId.MATCH:
 			_enter_match()
 		ScreenId.PAUSE:
-			if host != null:
-				host.controller.set_paused(true)
+			_pause_sim()
 		ScreenId.RECONNECTING:
 			_wire_reconnecting()
 
@@ -221,11 +220,24 @@ func _enter_match() -> void:
 	host.controller.process_mode = Node.PROCESS_MODE_INHERIT
 	host.set_hud_shown(true)
 	host.controller.set_paused(false)
+	if boot.match_online:
+		(host.controller as OnlineMatchController).set_overlay(false)
+	if boot.settings != null:
+		host.controller.apply_settings(boot.settings.snapshot())   # changes made in the pause menu's Settings
 	boot.pause_host = host.ui_host
 	var screen: MatchScreen = flow.current as MatchScreen
 	ScreenKit.on(screen.pause_requested, _pause)
 	if not host.controller.ticked.is_connected(_on_ticked):
 		var _a: int = host.controller.ticked.connect(_on_ticked)
+
+
+## PAUSE: an offline sim stops; an online match runs on with neutral input.
+func _pause_sim() -> void:
+	if host == null:
+		return
+	host.controller.set_paused(true)
+	if boot.match_online:
+		(host.controller as OnlineMatchController).set_overlay(true)
 
 
 func _pause() -> void:

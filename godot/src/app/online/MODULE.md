@@ -30,6 +30,7 @@ func session() -> ServerSession;  func world() -> SimWorld;  func view() -> SimV
 func tick() -> int;  func removed_is_death(id: int) -> bool;  func render_pose(a: float) -> Transform3D
 func possess(id: int) -> CommandResult;  func submit(cmd: Command) -> CommandResult      # ACCEPTED = sent
 func is_paused() -> bool;  func set_paused(_on: bool) -> void
+func set_overlay(on: bool) -> void                        # a menu over the match: neutral input, the match runs on
 func save_bytes() -> PackedByteArray;  func save_file(_path: String) -> Error
 func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  func load_file(_path: String, content: ContentSet) -> Result
 class_name OnlineSetup extends RefCounted

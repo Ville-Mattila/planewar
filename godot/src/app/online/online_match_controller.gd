@@ -216,6 +216,17 @@ func submit(cmd: Command) -> CommandResult:
 	return r
 
 
+## A menu over an online match (06 s8 Pause): the match runs on, the possessed unit gets neutral input.
+func set_overlay(on: bool) -> void:
+	if client == null or outcome != &"" or not _ready_to_play:
+		return
+	if on:
+		router.set_mode(InputRouter.Mode.MENU)
+		client.set_pilot_input(PilotInput.new())
+	else:
+		_apply_mode()
+
+
 func is_paused() -> bool:
 	return false
 
