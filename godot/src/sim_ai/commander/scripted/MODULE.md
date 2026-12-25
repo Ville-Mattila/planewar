@@ -84,8 +84,7 @@ func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -
   original spawn; a load spawns nothing) and the undrained pings. Scripts and assignments are session configuration:
   `set_bot_script` before `SimWorld.deserialize` (no `set_tag` needed); bytes naming other assignments are refused.
 - SD7: tags are a content error in `validate_content.py`: every `bots[].script` names a script, and each `tag:` it uses is
-  a `tag` under the mission's `rules.start_kit` (interim: a real mission field for placed entities is an Architect
-  question). `m05_marrow_dusk` is the only script id 02 names; the M2 and M3 scripts belong to GD-30, the M4a, M4b, M6 and
+  a `tag` of the mission's `entities` (GD-64, R0 A-195). `m05_marrow_dusk` is the only script id 02 names; the M2 and M3 scripts belong to GD-30, the M4a, M4b, M6 and
   M8 scripts to GD-31 (script orders have no HARVEST_HERE, which the M6 convoy may need).
 
 ## Session use

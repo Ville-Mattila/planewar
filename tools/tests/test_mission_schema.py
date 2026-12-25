@@ -35,6 +35,27 @@ class MissionSchema(Tree):
         code, out = run(self.root)
         self.assertEqual(code, 0, out)
 
+    def test_entities_shapes(self) -> None:
+        for path, value, needle in (
+                ([1, "slot"], 1.5, "/entities/1"), ([1, "place"], {"lat": 1}, "/entities/1"),
+                ([1, "place"], {"lat": 1, "lon": 2, "slot": 0}, "/entities/1"), ([0, "at_s"], 5, "/entities/0"),
+                ([3, "place", "dock"], "refinery", "/entities/3"), ([2, "respawn"], 5, "/entities/2"), ([0, "tag"], "Dusk", "/entities/0")):
+            shutil.copy(MISSIONS / "pass_long_night.json", self.root / REL)
+            self.fails("set", ["entities", *path], value, needle)
+        shutil.copy(MISSIONS / "pass_long_night.json", self.root / REL)
+        self.patch(REL, "del", ["entities"])
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)   # optional
+
+    def test_start_kit_and_start_stock(self) -> None:
+        for key, value in (("start_kit", {"core": 1}), ("start_kit", [0, 0]), ("start_kit", [0.5]), ("start_ore", 200.5), ("start_ice", -1)):
+            shutil.copy(MISSIONS / "pass_long_night.json", self.root / REL)
+            self.fails("set", ["rules", key], value, f"/rules/{key}")
+
+    def test_cross_file_rules_run_on_campaign_files(self) -> None:
+        self.fails("set", ["entities", 1, "def"], "no_such_mast", "no_such_mast")
+        self.fails("set", ["rules", "start_kit"], [0, 1], "slot 2 has 0 Cores")
+
     def test_sun_axis_y_fails(self) -> None:
         self.fails("set", ["rules", "sun_axis"], "y", "/rules/sun_axis")
 
