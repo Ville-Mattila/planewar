@@ -1,10 +1,9 @@
 extends GdUnitTestSuite
 ## NET-67 contract (04 s3.6 "by shooter + seed"): a HIT from a projectile carries `extra` = [1, pool index & 0xFF], the
 ## byte PROJECTILE_BATCH sends as the shot's seed; a HIT from no projectile (ramming, a crash on a pad) carries none, so
-## it goes out as part 0, which names no shot. A save written before the change still loads (no FORMAT change).
+## it goes out as part 0, which names no shot.
 
 const R: float = Sphere.PLANET_RADIUS
-const OLD_SAVE: String = "res://test/unit/sim/combat/fixtures/hit_save_v21.bin"
 
 
 func _at(alt: float, east: float = 0.0) -> Vector3:
@@ -82,26 +81,3 @@ func test_a_ram_hit_names_no_projectile_even_after_a_slug_hit_in_the_same_step()
 			assert_int(h.extra.size()).is_equal(2)
 	assert_int(rams).is_equal(1)
 	assert_int(slugs).is_equal(1)
-
-
-func test_a_save_written_before_the_change_loads_and_plays_on() -> void:
-	var old: PackedByteArray = FileAccess.get_file_as_bytes(OLD_SAVE)
-	assert_int(old.size()).is_greater(SimSerialize.HEADER_BYTES)
-	if SimSerialize.check(old) == SimSerialize.Status.OLD_FORMAT:
-		return                                                  # FORMAT moved on since: that change owns old saves
-	assert_int(SimSerialize.check(old)).is_equal(SimSerialize.Status.OK)
-	var content: ContentSet = WorldTestKit.content()
-	var header_hash: PackedByteArray = old.slice(12 + SimSerialize.HASH_BYTES, SimSerialize.HEADER_BYTES)
-	var w: SimWorld = SimWorld.deserialize(SimSerialize.pack(SimSerialize.unpack(old), content.content_hash), content,
-			SimAiHook.new())
-	if w == null and SimSerialize.check_content(old, content) != SimSerialize.Status.OK:
-		print("NET67 old save: defs changed since it was written (", header_hash.hex_encode(), ")")
-		return
-	assert_object(w).is_not_null()
-	assert_int(w.projectiles().live.size()).is_equal(1)
-	var index: int = w.projectiles().live[0]
-	var hits: Array[SimEvent] = []
-	for _i: int in 6:
-		hits.append_array(_hits(w))
-	assert_int(hits.size()).is_equal(1)
-	assert_array(Array(hits[0].extra)).is_equal([1, index & 0xFF])

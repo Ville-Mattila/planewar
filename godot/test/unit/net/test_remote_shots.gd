@@ -8,11 +8,16 @@ var _w: SimWorld
 var _rig: NetViewRig
 var _cs: ClientSession
 var _ship: int = 0
+var _core: int = 0
+
+
+func after() -> void:
+	SlopedMapKit.remove_all()
 
 
 func before_test() -> void:
 	_w = WorldTestKit.world()
-	var _c: int = WorldTestKit.spawn(_w, &"core", 0, 0, WorldTestKit.at(0.0, 0.0))
+	_core = WorldTestKit.spawn(_w, &"core", 0, 0, WorldTestKit.at(0.0, 0.0))
 	_ship = WorldTestKit.spawn(_w, &"dart", 0, 0, WorldTestKit.at(400.0, 0.0), Vector3(0.0, 60.0, 0.0))
 	for _i: int in 3:
 		_w.step()
@@ -75,7 +80,9 @@ func test_a_shot_is_launched_from_the_shooters_muzzle_and_flies_straight() -> vo
 	var p: PackedVector3Array = got[1]
 	var v: PackedVector3Array = got[2]
 	var info: PackedInt32Array = got[3]
-	assert_array(Array(info)).is_equal([_ref(), 7, at, 0])
+	var slug: int = info[NetSimView.SHOT_PROJECTILE]
+	assert_array(Array(info)).is_equal([_ref(), 7, at, 0, slug])
+	assert_str(String(WorldTestKit.content().projectiles[slug - DefRanges.PROJECTILE_BASE].id)).is_equal("slug_light")
 	var view: NetSimView = _cs.view()
 	var speed: float = view.defs.shot_speed[_weapon(&"gun_dart")]
 	assert_float(speed).is_equal(700.0)
@@ -303,3 +310,64 @@ func test_shots_beyond_the_draw_range_of_the_camera_are_not_drawn() -> void:
 	cam.global_position = p + p.normalized() * (ProjectilePools.REMOTE_RANGE_M + 10.0)
 	pools.sync(_cs.view(), PackedInt32Array())
 	assert_int(pools.instance_total()).is_equal(0)
+
+
+func test_a_hit_that_names_no_projectile_ends_no_shot() -> void:
+	var at: int = _w.tick()
+	_cs.receive(Protocol.CH_SNAPSHOT, _batch(at, &"gun_dart", 0))
+	var ram: Array[SimEvent] = [EventRig.ev(SimEvent.Kind.HIT, _core, _ship, 8.0, 0)]     # part 0, seed field 0
+	_rig.send_events(ram)
+	_rig.pump()
+	_render_past(at + 4)
+	assert_int(_read()[0]).is_equal(1)
+	var slug: Array[SimEvent] = [EventRig.ev(SimEvent.Kind.HIT, _core, _ship, 8.0, 0, PackedByteArray([1, 0]))]
+	_rig.send_events(slug)
+	_rig.pump()
+	_render_past(_w.tick())
+	assert_int(_read()[0]).is_equal(0)
+
+
+## Shots fired level and east (uphill) from over the pad at +X, on a ramp rising 15 degrees to the east (the client's
+## terrain only). Stepped one render tick at a time; returns per shot the render tick it was gone at (born = 0).
+func _over_the_ramp(weapon: StringName, alts: PackedFloat32Array, fuse: int = -1) -> PackedInt32Array:
+	var view: NetSimView = _cs.view()
+	var terrain: Terrain = Terrain.new()
+	SlopedMapKit.load_into(terrain, 15.0)
+	view.terrain = terrain
+	var born: int = _w.tick()
+	var slot: int = _weapon(weapon)
+	var t: ShotTracker = view.shots.tracker
+	for k: int in alts.size():
+		var _n: int = t.accept(_batch(born, weapon, k + 1, fuse), born)
+		t.end_at(k, born + view.defs.shot_life[slot])
+		t.launch(k, WorldTestKit.at(alts[k]), Vector3(0.0, view.defs.shot_speed[slot], 0.0), 0)
+	var gone: PackedInt32Array = PackedInt32Array()
+	var _r: int = gone.resize(alts.size())
+	for age: int in range(1, view.defs.shot_life[slot] + 1):
+		view.render_tick = float(born + age)
+		view.shots.step(view)
+		for k: int in alts.size():
+			if gone[k] == 0 and not t.seed_byte.has(k + 1):
+				gone[k] = age
+	return gone
+
+
+func test_a_shot_into_a_hill_ends_at_the_tick_it_reaches_the_ground() -> void:
+	# 50 m up, level: the ramp (0.27 m per metre) meets it about 203 m out, 700 m/s = 23.3 m per tick
+	var gone: PackedInt32Array = _over_the_ramp(&"gun_dart", PackedFloat32Array([50.0]))
+	assert_int(gone[0]).is_equal(9)
+
+
+func test_a_shot_that_clears_the_ridge_flies_on_beside_one_that_does_not() -> void:
+	# 250 m up the ramp stays under the shot for its whole 805 m; 50 m up it does not
+	var gone: PackedInt32Array = _over_the_ramp(&"gun_dart", PackedFloat32Array([50.0, 250.0]))
+	assert_int(gone[0]).is_equal(9)
+	assert_int(gone[1]).is_equal(_cs.view().defs.shot_life[_weapon(&"gun_dart")])
+
+
+func test_a_flak_shell_that_flies_into_a_hill_bursts_there() -> void:
+	var gone: PackedInt32Array = _over_the_ramp(&"flak_gun", PackedFloat32Array([50.0]), 100)
+	assert_int(gone[0]).is_equal(20)     # 300 m/s: at 200 m the shell is 0.15 m up, inside its 0.5 m radius
+	var bursts: PackedVector3Array = PackedVector3Array()
+	assert_int(_cs.view().read_bursts(bursts)).is_equal(1)
+	assert_float(bursts[0].y).is_equal_approx(200.0, 1.0)

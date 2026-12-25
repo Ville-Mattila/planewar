@@ -76,7 +76,7 @@ func _init(roster_ref: Roster, decoder_ref: SnapshotDecoder) -> void;  func bind
 func sample(at_render_tick: float) -> void            # R0 C2-12 signature
 func reset_state() -> void                            # NET-20: a new connection; defs, terrain, field capacities stay
 var shots: NetShots                                   # NET-67: the PROJECTILE_BATCH shots (no EntityId, not in SimView)
-func read_shots(out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int;  func read_bursts(out_pos: PackedVector3Array) -> int   # info rows: shooter roster index, seed, spawn tick, team
+func read_shots(out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int;  func read_bursts(out_pos: PackedVector3Array) -> int   # info rows (SHOT_STRIDE): shooter roster index, seed, spawn tick, team, projectile def (SHOT_PROJECTILE)
 func on_team_message(b: PackedByteArray, at_tick: int) -> bool   # TEAM_STATE / TEAM_DETAIL / PLAYER_STATUS
 func set_possessor(index: int, player: int) -> void;  func set_team_state(w: TeamStateWire) -> void
 func on_roster_remove(index: int) -> void             # NET-63: ROSTER_REMOVE ends the removed wreck's pair / voids a removed ship's count
@@ -98,7 +98,7 @@ func production_queue(factory: int) -> PackedInt32Array;  func production_progre
 func field_remaining(node: int) -> int;  func player_score(slot: int) -> Vector2i;  func team_state(t: int) -> TeamStateView;  func player_state(slot: int) -> PlayerStateView
 # inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, path_grid_version,
 #   landing_grade_last, team_owed (GD-57, A-169), match_arc, match_phase
-class_name NetShots extends RefCounted                # net/client/net_shots.gd (NET-67): launches ShotTracker's shots at the render tick
+class_name NetShots extends RefCounted                # net/client/net_shots.gd (NET-67): launches shots at the render tick, ends them on the ground
 var tracker: ShotTracker;  const MAX_BURSTS: int;  func step(v: NetSimView) -> void;  func read(v: NetSimView, out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int;  func read_bursts(out_pos: PackedVector3Array) -> int
 class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int, dome_up: bool = false) -> int   # net/client/class_flags.gd (NET-63): flags bit 6 per def class; NET-66: a dome def = shield up
 
@@ -158,7 +158,7 @@ static func fine_to_world(fine: int, cell: int) -> Vector3;  static func canonic
 class_name NetDefs extends RefCounted                 # net/client/net_defs.gd: per-def tables from a ContentSet (base defs)
 var tick_hz: int; var gravity: float; var hp: PackedFloat32Array; var fuel_s: PackedFloat32Array; var radius: PackedFloat32Array; var possessable: PackedByteArray; var pad: PackedByteArray; var gravity_def: PackedByteArray; var kind: PackedInt32Array
 var barrel_def: PackedByteArray; var barrel_lo: PackedFloat64Array; var barrel_hi: PackedFloat64Array   # NET-61: BarrelSlew's def rule, radians
-var shot_speed: PackedFloat32Array; var shot_life: PackedInt32Array; var shot_max_life: int   # NET-67: per weapon local index, ticks
+var shot_speed: PackedFloat32Array; var shot_life: PackedInt32Array; var shot_max_life: int; var shot_def: PackedInt32Array   # NET-67: per weapon local index, ticks
 var hauler: PackedByteArray                           # NET-63: 1 = ship def with cargo_ice or tow_slots (ClassFlags)
 var factory: PackedByteArray; var tower: PackedByteArray; var extractor: PackedByteArray; var unit_defs: PackedInt32Array; var doctrine_ids: PackedStringArray   # NET-39
 var dome: PackedByteArray                             # NET-66: 1 = structure def with a `shield` / `integrated_shield` block (ClassFlags)
@@ -242,7 +242,7 @@ bits 4-7 zero), member_count u8 (0-8), members[] x (slot u8 0-7 unique, unit_cou
   older one after a newer one is ignored, a duplicate changes nothing. A duplicate SNAPSHOT is STALE before its records are
   read, so it is never held and causes no ROSTER_GAP request (`test/net/test_channel2_rules.gd`).
 - CS10 (NET-26): with WELCOME.slot 255 a SNAPSHOT is also accepted on CH_EVENTS (the delayed, reliable stream).
-- CS11 (NET-67): a batch shot shows once, from its spawn tick to its lifetime, a HIT's tick or its fuse (`test_remote_shots*.gd`).
+- CS11 (NET-67): a batch shot shows once, from its spawn tick to its lifetime, a HIT, its fuse or the ground (`test_remote_shots*.gd`).
 - CS7: no Nodes, `await`, `Thread` or `WorkerThreadPool`; `tick()` is the only per-frame entry (web single-threaded).
 
 ## Performance budget

@@ -31,6 +31,7 @@ var barrel_hi: PackedFloat64Array = PackedFloat64Array()
 var shot_speed: PackedFloat32Array = PackedFloat32Array() ## by weapon local index: its projectile's speed_mps (NET-67)
 var shot_life: PackedInt32Array = PackedInt32Array()      ## by weapon local index: its projectile's life in ticks, 0 = none
 var shot_max_life: int = 0
+var shot_def: PackedInt32Array = PackedInt32Array()       ## by weapon local index: its projectile's def index, -1 = none
 var _requires: Array[PackedInt32Array] = []
 
 
@@ -85,12 +86,14 @@ func _init(content: ContentSet = null) -> void:
 
 
 func _shots(content: ContentSet) -> void:
-	var e: int = shot_speed.resize(content.weapons.size()) | shot_life.resize(content.weapons.size())
+	var e: int = shot_speed.resize(content.weapons.size()) | shot_life.resize(content.weapons.size()) | shot_def.resize(content.weapons.size())
 	assert(e == OK)
 	for k: int in content.weapons.size():
 		var d: int = content.projectile_index.get(content.weapons[k].projectile, -1)
 		if d < 0:
+			shot_def[k] = -1
 			continue
+		shot_def[k] = d
 		var pd: ProjectileDef = content.projectiles[d - DefRanges.PROJECTILE_BASE]
 		shot_speed[k] = pd.speed_mps
 		shot_life[k] = ceili(pd.lifetime_s * float(tick_hz))

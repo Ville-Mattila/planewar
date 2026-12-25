@@ -19,8 +19,8 @@ const BYTE_MAX: float = 255.0               ## u8 fractions (hp, flip_cooldown01
 const FUEL_DS: float = 0.1                  ## pilot block fuel unit (04 s3.3)
 const NONE: int = 255
 const TEAMS: int = 8
-const SHOT_STRIDE: int = 4                  ## read_shots info row: shooter roster index, seed, spawn tick, team (NET-67)
-const SHOT_TEAM: int = 3
+const SHOT_STRIDE: int = 5                  ## read_shots info row: shooter roster index, seed, spawn tick, team, projectile def
+const SHOT_TEAM: int = 3; const SHOT_PROJECTILE: int = 4
 
 var team_id: int = 0                        ## the client's team (WELCOME)
 var slot_id: int = -1                       ## the client's player slot (WELCOME)
