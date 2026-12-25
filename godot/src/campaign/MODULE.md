@@ -11,7 +11,7 @@ runtime; GD-30 / GD-31 add the mission JSON files, UX-36 the tutorial beats, AI-
 | May depend on | `core`, `content`, `ui`; sim types `Command`, `CommandResult`, `SimEvent`, `SimView`, `CommandSinkBase` (`tools/deps.json`) |
 | Must never touch | `sim` internals, `sim_ai`, `net`; no Nodes, no signals, no `await` |
 | Autoloads used | `ContentDB` (def name -> id, `rules.tick_hz`; both overridable for tests) |
-| Status | GD-29 implemented: 22 objective kinds, 6 fail kinds, DIALOGUE triggers, Commander-assist (Adjutant) command, Pilot-assist credit rule |
+| Status | GD-29 implemented: 22 objective kinds, 6 fail kinds, DIALOGUE triggers, Commander-assist (Adjutant) command, Pilot-assist credit rule. GD-64: `serialize` / `deserialize`, `MissionPlaces` |
 
 ## Public API
 
@@ -33,6 +33,16 @@ func lost_by() -> StringName                                                 # f
 func assist_used() -> bool                                                   # an offered assist option is on: medal caps at silver (C3-10)
 func elapsed_s() -> float
 func take_dialogue() -> PackedStringArray                                    # keys of DIALOGUE triggers fired since the last call
+func serialize() -> PackedByteArray;  func deserialize(bytes: PackedByteArray) -> bool   # GD-64 (C11): the state between two ticks; false and no change for other bytes; features and resolver are the host's to set again
+class_name MissionStateIo extends RefCounted                                   # GD-64: the bytes behind them (FORMAT u8, SHA-256, body)
+const FORMAT: int
+static func write(rt: MissionRuntime) -> PackedByteArray;  static func read(rt: MissionRuntime, bytes: PackedByteArray) -> bool
+class_name MissionPlaces extends RefCounted                                  # GD-64 (R0 A-195 (2)): `entities[].place` -> directions; the map's parsed features.json and EconomyDef.start_adjacent_dist_m in
+var errors: PackedStringArray                                                # unresolved features / start slots
+func _init(mission: MissionDef, map_features: Dictionary, kit_adjacent_m: float) -> void
+func size() -> int;  func tag(i: int) -> StringName;  func dir(i: int) -> Vector3;  func facing(i: int) -> Vector3;  func alt_m(i: int) -> float   # per entry; dir ZERO = unresolved
+func positions(height_at: Callable) -> Dictionary                            # for set_features: map features and tags, StringName -> world position
+static func offset(from: Vector3, bearing_deg: float, metres: float) -> Vector3;  static func tangent(at: Vector3, bearing_deg: float) -> Vector3
 class_name ObjectiveState extends RefCounted                                 # what the "Mission objectives" widget reads
 enum Status { PENDING, DONE, FAILED }
 var id: StringName; var kind: StringName; var optional: bool; var assist: StringName; var constraint: bool
@@ -106,6 +116,11 @@ from the pre-launch seeker while the shooter holds its trigger, so script the tr
 - C8: INCOME_RATE is a lower bound (positive stock increments per window; same-tick spending nets against income).
 - C9: ENEMY_DELIVERS needs `def` and never counts a structure (an Ice Extractor emptying its buffer is not a delivery).
 
+- C10 (R0 A-196 (2)): PRODUCE counts a SPAWN of the tick's own step only. A placed, respawned or kit unit enters between two
+  steps, so its SPAWN carries the tick before (sim S5).
+- C11: `deserialize` on a runtime of the same mission, then the same views and events, gives the same states and the same bytes
+  as the uninterrupted run. The host saves after `on_tick` and before it places anything.
+
 ## Data owned
 
 Objective and fail states, the fired-trigger set, the dialogue queue, the snapshot. Mission files: `godot/content/campaign/` (GD-30).
@@ -124,6 +139,7 @@ Not on a hot path: one call per tick on the host; O(live entities) for the snaps
 `godot/test/unit/campaign/test_mission_def.gd`, `godot/test/unit/campaign/test_objective_events.gd`,
 `godot/test/unit/campaign/test_objective_states.gd`, `godot/test/unit/campaign/test_mission_fails.gd`
 `godot/test/unit/campaign/test_onboarding_bridge.gd`
+`godot/test/unit/campaign/test_mission_entities.gd`, `godot/test/unit/campaign/test_mission_places.gd`, `godot/test/unit/campaign/test_mission_state_io.gd` (GD-64; C10, C11)
 `tools/tests/test_mission_schema.py` (the mission schema under tools/schemas, checked by validate_content on the campaign content dir)
 (helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
 

@@ -317,5 +317,11 @@
  },
  "abort": {
   "reason": 3
+ },
+ "register_answer": {
+  "drain_requested": true,
+  "lost": [
+   "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+  ]
  }
 }

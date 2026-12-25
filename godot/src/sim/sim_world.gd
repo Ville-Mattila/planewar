@@ -79,12 +79,7 @@ func load_map(map: MapDef, _seed: int, rules: MatchRules) -> Result:
 		err = MapPathing.prepare(_pathing, _defs.content.ground_units, _MAPS_ROOT + String(_map_id), _restoring)   # A-55
 		if err != OK:
 			return Result.failure(err, "SimWorld: path grid of %s failed to load" % _map_id)
-		var _fields: int = _econ.harvest.fields.load_map_dir(_MAPS_ROOT + String(_map_id))   # GD-12: the recipe's Ore Fields
-		var _traps: int = _econ.ice.nodes.load_map_dir(_MAPS_ROOT + String(_map_id))         # GD-14: its Cold Traps
-		var _refs: int = _econ.start_refineries.load_map_dir(_MAPS_ROOT + String(_map_id))   # ART-29: its baked Start Refineries
-		if not _restoring:
-			_econ.ice.nodes.mark_cells(_econ.build.grid)   # GD-61: NODE | COLD_TRAP on their build cells (a restore reads the flags from S4)
-		_econ.economy.set_plateaus(SunPath.load_plateaus(_MAPS_ROOT + String(_map_id)))   # GD-23: the Solar Plateau centres
+		_econ.load_map_dir(_MAPS_ROOT + String(_map_id), _restoring)   # Ore Fields, Cold Traps, Start Refineries, Solar Plateaus
 		var _relays: int = 0 if _restoring else MapRelays.spawn(_features_dir(), _defs, _terrain, _store, _applier, _state.tick)   # GD-51: its Relay Stations
 	collision.configure(_defs.projectile_radius, _defs.pad_radius_by_def, _defs.common, rules.tick_hz)
 	collision.height = _defs.height_by_def   # GD-42: the structure body puck (R0 B.21 A-110)
@@ -103,9 +98,9 @@ func _features_dir() -> String:
 func add_player(slot: int, team: int, doctrine: StringName, kind: int) -> void:
 	if slot < 0 or slot >= PlayerTable.SLOTS or team < 0 or team >= PlayerTable.TEAMS or _players == null:
 		return
-	if _defs.economy != null and _players.active[slot] == 0:   # C2-14: start_ore / start_ice are per player, summed into the team pool
-		_players.team_ore[team] += _defs.economy.start_ore
-		_players.team_ice[team] += _defs.economy.start_ice
+	if _defs.economy != null and _players.active[slot] == 0:   # C2-14: per player, summed into the team pool; a mission's own (A-200) or the def's
+		_players.team_ore[team] += _rules.start_ore if _rules.start_ore >= 0 else _defs.economy.start_ore
+		_players.team_ice[team] += _rules.start_ice if _rules.start_ice >= 0 else _defs.economy.start_ice
 	_players.active[slot] = 1
 	_players.team[slot] = team
 	_players.kind[slot] = kind
@@ -133,6 +128,12 @@ func admin_release(slot: int) -> void:
 ## Call after `add_player`, before the first `step()`; false when a structure does not fit.
 func spawn_start_kit(slot: int, centre: Vector3, toward: Vector3) -> bool:
 	return _econ.spawn_start_kit(slot, centre, toward, _state.tick) if _econ != null else false
+
+
+## A-196 (GD-64): the mission host's one placement call, free of cost and caps; the EntityId or NULL_ID (`EntityPlacer.place`).
+## Call after `add_player` and between steps, never inside one, and `step` before `serialize` (its SPAWN is not yet drained).
+func spawn_placed(slot: int, def_id: int, at: Vector3, facing: Vector3, alt_m: float, dock_at: int) -> int:
+	return _econ.placer.place(slot, def_id, at, facing, alt_m, dock_at, _state.tick) if _econ != null else EntityId.NULL_ID
 
 
 func set_ai_hook(hook: SimAiHook) -> void:

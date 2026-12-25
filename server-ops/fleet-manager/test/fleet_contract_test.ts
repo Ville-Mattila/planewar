@@ -9,6 +9,7 @@ import { sweep } from "../src/matches.ts";
 import { resultHash } from "../src/requests.ts";
 import { schemaErrors } from "../src/schema.ts";
 import { F, SCHEMA_PATH, clone, scenario, uuid } from "./rig.ts";
+import { sha256Hex } from "../src/http.ts";
 
 test("the MatchConfig schema check agrees with the GDScript parser's case table", () => {
   const schema = JSON.parse(readFileSync(SCHEMA_PATH, "utf8"));
@@ -29,7 +30,8 @@ scenario("allocate sends the process a MatchConfig and returns verifiable JoinTo
   await rig.register("gh1");
   const r = await rig.allocate();
   assert.equal(r.status, 200, r.text);
-  assert.deepEqual(rig.relay.sent[0].body, { config: F.relay_config, blocks: F.allocate_request.blocks });
+  assert.deepEqual(rig.relay.sent[0].body,
+    { config: F.relay_config, blocks: F.allocate_request.blocks, process_token_hash: sha256Hex(rig.processToken()) });
   assert.equal(r.body.host, "gh1.eu.example");
   assert.deepEqual(r.body.enet, { ip: "192.0.2.1", port: 30000 });
   assert.equal(r.body.ws_url, "wss://gh1.eu.example/m/0");
@@ -296,4 +298,30 @@ scenario("report is queued once, with msg ids as strings", ["gh1"], async (rig) 
   assert.equal(rig.nakama.calls[0].id, "report_submit");
   assert.match(report_id, /^[0-9a-f]{32}$/);
   assert.deepEqual(sent, { match_id: F.match_id, ...F.report, chat_msg_ids: ["13835058055282163713", "42"] });
+});
+
+scenario("register answers 204, or tells the agent of a drain and of processes whose match was given up", ["gh1"],
+  async (rig) => {
+    await rig.register("gh1");
+    await rig.allocate();
+    await rig.allocate(rig.request(1));
+    assert.equal((await rig.register("gh1", [1, 1, 0])).status, 204);
+    rig.advance(16);
+    sweep(rig.svc); // both crash: no heartbeats
+    const hash = (slot: number) => sha256Hex(rig.token("gh1", slot));
+    const lost = await rig.register("gh1", [1, 1, 0]);
+    assert.deepEqual([lost.status, lost.body], [200, { drain_requested: false, lost: [hash(0), hash(1)] }]);
+    await rig.call("POST", "/v1/hosts/gh1/drain", rig.cfg.adminToken, {});
+    const both = await rig.register("gh1", [0, 1]); // slot 0 holds the same token: still listed
+    assert.deepEqual(Object.keys(both.body), Object.keys(F.register_answer));
+    assert.equal(both.body.drain_requested, true);
+    rig.tokens.clear(); // new processes: nothing lost any more
+    assert.deepEqual((await rig.register("gh1", [0, 0])).body, { drain_requested: true, lost: [] });
+  });
+
+scenario("a process that aborted its own match is listed as lost until it exits", ["gh1"], async (rig) => {
+  await rig.register("gh1");
+  await rig.allocate();
+  await rig.post("abort", { reason: 3 });
+  assert.deepEqual((await rig.register("gh1", [1])).body.lost, [sha256Hex(rig.token("gh1", 0))]);
 });

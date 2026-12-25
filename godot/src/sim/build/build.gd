@@ -129,6 +129,8 @@ func stamp(player: int, def_id: int, cell: int, rotation: int, finished: bool) -
 	_store.hp[s] = _defs.hp_max(player, def_id) * (1.0 if finished else _site_hp)
 	if not finished:
 		_store.flags[s] |= EntityStore.F_BUILDING
+	if _defs.possessable(def_id):
+		_store.flags[s] |= EntityStore.F_POSSESSABLE
 	_store.anchor_cell[s] = cell
 	rot[s] = rotation
 	grid.occupy(cells)
