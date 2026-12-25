@@ -38,7 +38,7 @@ One FleetManager signs for one region's keys (v1: `eu-central`).
 
 - Caddy publishes `fleet.<domain>` -> 8080. It must require the deploy script's client certificate on `/v1/hosts/*`
   (04 s9.3) and set `X-Forwarded-For` (its default): `/metrics` answers only a loopback caller without that header.
-- The FleetAgent relay (`relay_url`, NET-29) listens on the private network only; it is plain HTTP with the host secret.
+- The FleetAgent relay (`relay_url`, see below) listens on the private network only; it is plain HTTP with the host secret.
 
 ### Operations
 
@@ -57,6 +57,10 @@ must dedupe `match_result` and `match_aborted` on `match_id` and `report_submit`
 allocated after 30 s and loses its matches after 60 s. A restart keeps state, gives live matches and hosts a new window
 before the sweep acts, allocates to a host only after it registers again, and kills the
 process of an allocation whose ACK was lost. Every state change commits with its outbox row or not at all.
+
+`register` answers 204, or `200 {drain_requested, lost: [process_token_hash]}` when the host is draining or a listed
+process's match was given up (`CRASHED`, or aborted by the process itself). The relayed allocation carries
+`process_token_hash`, so it cannot land on a newer process of the slot.
 
 A slot whose process is neither free nor running is not allocated to, and its kill is retried through the relay (1 s
 doubling to 60 s) until the agent answers 2xx or a register no longer lists the process: a failed ACK, an operator's
@@ -78,3 +82,103 @@ Not yet built: the account-deletion purge (`/v1/accounts/{user_id}/purge`, 04 s1
 ### Cost
 
 No new line: it runs on the control host of the 04 s12.4 estimate.
+
+## FleetAgent (`fleet-manager/`, `--role agent`, NET-29)
+
+A systemd service on each game host (`fleet-agent/planewar-fleet-agent.service`). It keeps `FA_MAX_ACTIVE` + 1 match
+processes (one per slot, at most 7), registers them with FleetManager every 5 s and after every change, serves the
+allocation relay, uploads crash bundles and replays the result spool.
+
+- A process that exits is replaced after 100 ms. A slot is refilled only after its process is gone, so there are never
+  more than 7 processes; the agent refuses a seventh match itself. Processes that die before opening their port
+  back off (1 s doubling to 30 s) after the second time; one that never opens it is ended after 60 s.
+- Drain (`POST /v1/hosts/<host>/drain` on FleetManager) reaches the agent in the next register answer: warm processes
+  get SIGTERM and are not replaced, processes with a match keep playing and are not replaced when they end. `/undrain`
+  refills. A restarted agent registers before it starts processes, so a drained host stays empty.
+- A process of a given-up match is ended (SIGKILL, crash bundle) when it stops answering HTTP on its port (two checks),
+  or `FA_LOST_KILL_AFTER_S` (default 3000) after the loss in any case. One that still answers may yet deliver its result.
+- Restarting or stopping the agent ends every match on the host. Drain first and wait for `playing` 0.
+
+### Install
+
+1. Node 22 (>= 22.13) as `/usr/local/bin/node`. Debian bookworm's own package is Node 18.
+2. User `planewar` (no login). Copy `fleet-manager/src` to `/opt/planewar/agent/src`, the server release to
+   `/opt/planewar/<version>/`.
+3. `/etc/planewar/agent.env` from `fleet-agent/agent.env.example`, owner root, mode 0600.
+4. Copy the unit to `/etc/systemd/system/`, then `systemctl enable --now planewar-fleet-agent`.
+5. Firewall: `FA_PORT` (32900) from the control host and local Caddy only; 04 s12.2 for the game ports.
+6. Caddy: `/health` -> `FA_BIND:FA_PORT`.
+
+### Environment
+
+| Variable | Secret | Content |
+|---|---|---|
+| `FA_HOST` | no | the name in `FM_HOSTS` |
+| `FA_AGENT_SECRET` | yes | the value of FleetManager's `FM_AGENT_SECRET_<NAME>` |
+| `FA_FM_URL` | no | `https://fleet.<domain>` |
+| `FA_BIND`, `FA_PORT` | no | the relay: the private IP and 32900 (default `127.0.0.1:32900`) |
+| `FA_SERVER_CMD` | no | JSON array that starts a match process; the agent appends `--role server --pool-slot N` |
+| `FA_VERSION`, `FA_CONTENT_HASH` | no | of the unpacked release (64 hex); change both on every deploy |
+| `FA_MAX_ACTIVE` | no | default 6; 4 on shared vCPU, matching `max_active` in `FM_HOSTS` |
+| `FA_STATE_DIR` | no | default `/var/lib/planewar`: `spool/`, `crash/`, `replay/` |
+| `FA_CONTROL_PORT_BASE` | no | default 32000: match process N listens on 127.0.0.1:32000+N |
+| `FA_LOST_KILL_AFTER_S` | no | default 3000 |
+| `PW_JOIN_KEY_CURRENT`, `PW_JOIN_KEY_PREVIOUS` | yes | as on FleetManager; handed to the match processes |
+| `FA_S3_ENDPOINT`, `FA_S3_REGION`, `FA_S3_BUCKET` | no | object storage, path-style (`<endpoint>/<bucket>/<key>`) |
+| `FA_S3_ACCESS_KEY`, `FA_S3_SECRET_KEY` | yes | a key that may only write under `crash/` |
+
+Key rotation: the agent reads the keys at start, so per host: drain, wait, edit `agent.env`, restart, undrain; then
+FleetManager.
+
+### Match process contract (the other side is NET-30)
+
+A process gets no secret of the agent's, only:
+
+| Variable | Content |
+|---|---|
+| `PW_PROCESS_TOKEN` | bearer for its FleetManager calls; also what the agent sends it |
+| `PW_FM_URL`, `PW_HOST` | FleetManager base URL, host name |
+| `PW_CONTROL_PORT` | listen here on 127.0.0.1 |
+| `PW_SPOOL_DIR` | undeliverable results |
+| `PW_REPLAY_DIR` | its own directory |
+| `PW_JOIN_KEY_CURRENT`, `PW_JOIN_KEY_PREVIOUS` | JoinToken keys |
+
+- Open `PW_CONTROL_PORT` when pre-warmed (that is what makes the process allocatable), keep it open until exit and
+  answer any request there, including during a match (404 is fine): silence is how a hung process is recognised.
+- `POST /allocate`, `Authorization: Bearer <PW_PROCESS_TOKEN>`, body `{config, blocks}`: 2xx takes the match (within
+  2.5 s), 400 / 422 refuse the config and the process stays warm; anything else gets the process killed.
+- Write the replay in progress to `<PW_REPLAY_DIR>/<match_id>.pwr`.
+- Spool: write `<PW_SPOOL_DIR>/<match_id>.json.tmp`, then rename to `.json`; the content is the result body. The agent
+  posts it before its next register; a refused one moves to `spool/rejected/`.
+- Exit 0 after `REPORTED` or a reported abort. Any other exit is a crash. Flush stdout on every line, or a crash loses
+  the last ones (Godot: `application/run/flush_stdout_on_print`, off by default in release builds).
+
+### Operations
+
+| Task | Command |
+|---|---|
+| State | `curl http://<FA_BIND>:32900/health` -> `{ok, warm, active, draining}` |
+| Agent log | `journalctl -u planewar-fleet-agent` (includes every process) |
+| One process | `journalctl -t <tag>` (tag `pw-match-<host>-<slot>-<hex>`, in the `process_spawned` line) |
+| Bundles not yet uploaded | `ls /var/lib/planewar/crash` (retried every 5 s; the newest 50 are kept) |
+| Refused results | `ls /var/lib/planewar/spool/rejected` |
+
+Crash bundles: `crash/<match_id>/journal.log` (last 2,000 lines, tokens and keys redacted) and `replay.pwr`; a process
+without a match goes under `crash/unallocated/<time>-<tag>/`, at most one per slot per 10 minutes. Set a bucket
+lifecycle rule: delete `crash/` after 30 days (04 s12.1).
+
+### Check on a real host (not covered by CI)
+
+- [ ] `systemd-cat` / `journalctl -t <tag>` work as user `planewar`: kill a process, the bundle in the bucket holds its
+      own lines (group `systemd-journal`).
+- [ ] No "Suppressed N messages" in the journal under load (`LogRateLimitIntervalSec=0` took effect).
+- [ ] The last lines before a real Godot crash are in the bundle (stdout flush).
+- [ ] The object storage accepts the signed PUT; the lifecycle rule exists.
+- [ ] A killed process is warm again within seconds (the agent spawns within 1 s; pre-warm time is the engine's).
+- [ ] `systemctl stop` ends every match process; a reboot brings the pool back.
+- [ ] FleetManager reaches the relay over the private network; the public interface does not.
+- [ ] 6 matches plus the spare fit in RAM (~180 MB warm, 512 MB playing, 04 s9.2).
+
+### Cost
+
+No new line: the agent runs on the game host, and crash bundles are inside the object storage row of 04 s12.4.

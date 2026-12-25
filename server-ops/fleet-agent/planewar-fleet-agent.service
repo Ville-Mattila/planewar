@@ -1,0 +1,31 @@
+# FleetAgent on a game host (NET-29). Install steps: server-ops/RUNBOOK.md.
+[Unit]
+Description=PLANEWAR FleetAgent (match process pool)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=planewar
+Group=planewar
+# journalctl reads the match processes' lines for crash bundles.
+SupplementaryGroups=systemd-journal
+EnvironmentFile=/etc/planewar/agent.env
+Environment=HOME=/var/lib/planewar
+StateDirectory=planewar
+WorkingDirectory=/var/lib/planewar
+ExecStart=/usr/local/bin/node --experimental-strip-types --no-warnings /opt/planewar/agent/src/server.ts --role agent
+Restart=always
+RestartSec=2
+# SIGTERM reaches the agent only; it ends its processes. Whatever is left is killed with the unit.
+KillMode=mixed
+TimeoutStopSec=20
+# Six match processes log through this unit: journald must not drop lines.
+LogRateLimitIntervalSec=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
