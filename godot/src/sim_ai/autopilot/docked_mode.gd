@@ -49,3 +49,11 @@ static func leaves_launch_pad(id: int, s: int, view: SimView, st: AiState, needs
 	if not needs_order and d >= 0 and d < launch_by_def.size() and launch_by_def[d] != 0:
 		return true
 	return leaves(id, s, view, st, needs_order, auto_launch01)
+
+
+## AI-59 (R0 A-199): the head of a docked ship is an ATTACK whose target died meanwhile: it completes on the pad and nothing
+## launches for it (the next think decides on the next head).
+static func attack_over(id: int, view: SimView, st: AiState, sink: CommandSink) -> bool:
+	var head: OrderSpec = view.order_head(id)
+	return head != null and head.kind == OrderSpec.Kind.ATTACK and head.target != 0 and not view.alive(head.target) \
+		and AiBrain.end_head(id, st, sink)

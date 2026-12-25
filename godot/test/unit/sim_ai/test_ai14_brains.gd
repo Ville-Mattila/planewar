@@ -99,8 +99,8 @@ func test_bomber_never_dogfights() -> void:
 	assert_bool(modes.has(AiTag.Tag.PATROL)).is_true()
 
 
-# 05 s6.4: only ATTACK / MOVE / RETURN / HOLD suit a Bomber; an ATTACK on a ship is done at once and RETURN follows.
-func test_bomber_attack_on_a_ship_is_done_and_returns() -> void:
+# 05 s6.4: only ATTACK / MOVE / RETURN / HOLD suit a Bomber; an ATTACK on a ship fails at once (AI-59) and RETURN follows.
+func test_bomber_attack_on_a_ship_fails_and_returns() -> void:
 	var w: SimWorld = Ai14Kit.world(53)
 	var d: AiDriver = Ai14Kit.driver(w, true, 3, [false, true, true, true])
 	var c0: Vector3 = Vector3(1, 0, 0)

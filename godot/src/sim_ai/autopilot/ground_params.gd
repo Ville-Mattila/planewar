@@ -18,6 +18,21 @@ var stuck_window_ticks: int = 0    ## the window (10 s)
 var deviate_m: float = 0.0         ## farther than this from the route: repath (a possession, a push)
 var aim_every_ticks: int = 1       ## the aim point is rescanned this often per unit (staggered by slot), cached between (4)
 var brake_ticks: int = 0           ## BRAKE is held at most this many ticks in a row: one tick short of the sim's reverse hold
+const ORDER_KEYS: PackedStringArray = ["arrival_radius_ground_m", "ghost_timeout_s", "attack_gun_duration_s"]
+
+
+## AI-59: `order_rules.json` carries the order-completion numbers of the ground and tower brains (all > 0).
+static func has_orders(c: ContentSet) -> bool:
+	if c.order_rules == null:
+		return false
+	for k: String in ORDER_KEYS:
+		if order_num(c, k) <= 0.0:
+			return false
+	return true
+
+
+static func order_num(c: ContentSet, key: String) -> float:
+	return TargetParams.num(c.order_rules.raw, key, 0.0)
 
 
 ## `follow` = the autopilot's `follow` dictionary; null on a missing key or a non-positive value.

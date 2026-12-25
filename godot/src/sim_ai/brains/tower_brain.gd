@@ -101,6 +101,11 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	st.aux_id[s] = view.def_id(id) - DefRanges.STRUCTURE_BASE
 	st.sub[s] = team
 	var head: OrderSpec = view.order_head(id)
+	if head != null and head.issue_tick != st.order_tick[s]:
+		st.order_tick[s] = head.issue_tick
+		st.seen_tick[s] = tick                       # the ghost clock of an ATTACK starts with the order
+	if _head_over(id, s, head, team, view, st, sink, tick):
+		head = view.order_head(id)                   # the next head leads in the same think
 	var m: int = _idle_mode(id, head, view, tick, team)
 	var pick: int = 0
 	if m == AiTag.Tag.NONE:
@@ -114,6 +119,24 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	if st.mode[s] != m:
 		sink.set_ai_tag(id, m)
 	st.set_mode(id, m, tick)
+
+
+# AI-59 (05 s3.2, R0 A-199 (4)): ends a head that is over. ATTACK: complete when the target died; INVALID_TARGET when the
+# team has not seen it for `ghost_timeout_s`, it is the own team's now, or the order names a ground point (a tower takes a
+# "manual target"). GUARD: INVALID_TARGET when the guarded structure died. An empty pool refills by itself: no NO_AMMO.
+func _head_over(id: int, s: int, head: OrderSpec, team: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> bool:
+	if head == null or (head.kind != OrderSpec.Kind.ATTACK and head.kind != OrderSpec.Kind.GUARD):
+		return false
+	var t: int = head.target
+	var v: int = ControlMachine.OrderFail.INVALID_TARGET
+	if head.kind == OrderSpec.Kind.GUARD:
+		return t != 0 and not view.alive(t) and AiBrain.end_head(id, st, sink, v)
+	if t != 0:
+		var seen: bool = view.alive(t) and view.visible_to(team, t)
+		if seen:
+			st.seen_tick[s] = tick
+		v = AttackHead.verdict(t, team, seen, st.seen_tick[s], prm.ghost_ticks, view, tick)
+	return v != AttackHead.OPEN and AiBrain.end_head(id, st, sink, v)
 
 
 # The tag a tower holds without a choice point, or NONE when it works: under construction, offline for power, HOLD.

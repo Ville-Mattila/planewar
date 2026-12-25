@@ -157,10 +157,10 @@ func test_sc20_release_mid_bomb_run_reroute() -> void:
 	assert_float(res[2]).override_failure_message(what).is_less(hp0)
 
 
-# SC-21 release_after_all_bombs: the possessing pilot drops all bombs; release. Pass: the ATTACK is complete (AttackRun
-# DONE at the first think after the SAFETY overlay; 05 s2.5 "bombs = 0 -> order complete -> RETURN"); a system RETURN
+# SC-21 release_after_all_bombs: the possessing pilot drops all bombs; release. Pass: the ATTACK is over at the first
+# think after the SAFETY overlay (AI-59, R0 A-199 (4): the Refinery stands and no bombs are left: NO_AMMO); a system RETURN
 # (issuer -1) heads the queue; the Bomber lands tail-down on the Core pad within the R0 B.5 limits and docks (DOCKED
-# tag). Order completion itself (popping the ATTACK, C4) is the sim's path of AI-15 / A-61.
+# tag) and stays there: the ended ATTACK does not send it out again.
 func test_sc21_release_after_all_bombs() -> void:
 	var r: Array = _setup(21)
 	var w: SimWorld = r[0]
@@ -168,7 +168,6 @@ func test_sc21_release_after_all_bombs() -> void:
 	var bomber: int = r[2]
 	var refinery: int = r[3]
 	var core: int = r[4]
-	var s: int = EntityId.slot(bomber)
 	assert_bool(_until_run_in(w, d, bomber, refinery, 2400.0)).is_true()
 	OverlayKit.ok(w, Command.possess(ME, bomber))
 	var _e: Array[SimEvent] = Ai14Kit.step(w)
@@ -192,10 +191,11 @@ func test_sc21_release_after_all_bombs() -> void:
 		for e: SimEvent in evs:
 			if e.a == bomber and e.kind == SimEvent.Kind.LANDING and landing == null:
 				landing = e
+			if e.a == bomber and e.kind == SimEvent.Kind.ORDER_FAILED and done_tick < 0:
+				assert_int(e.extra[0]).is_equal(ControlMachine.OrderFail.NO_AMMO)
+				done_tick = w.tick()
 			if e.a == bomber and e.kind == SimEvent.Kind.DOCKED and docked_tick < 0:
 				docked_tick = w.tick()
-		if done_tick < 0 and AttackRun.step_of(d.state, s) == AttackRun.Step.DONE:
-			done_tick = w.tick()
 		if return_tick < 0 and v.order_head(bomber) != null and v.order_head(bomber).kind == OrderSpec.Kind.RETURN:
 			return_tick = w.tick()
 		if docked_tick >= 0 and w.tick() > docked_tick + 2 * d.think_period():

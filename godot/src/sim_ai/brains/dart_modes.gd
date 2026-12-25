@@ -1,8 +1,7 @@
 class_name DartModes extends RefCounted
 ## The Dart's per-order thinks (05 s6.2, s3.2; AI-13), called by `DartBrain` once per think: RETURN (LandingPilot; no
 ## pad: LOITER, the hold orbit over home at `no_pad_loiter_altitude_m` (AI-56), pad selection retried every
-## `no_pad_retry_s`, AI-14), ESCORT (EscortPilot; its engagements fly DartCombat), ATTACK (a ship: DartCombat on it;
-## a structure / ground unit / point: AttackRun), MOVE (band: Deck with FLAG_LOW at `deck_speed_mps`, else the point's
+## `no_pad_retry_s`, AI-14), ESCORT (EscortPilot; its engagements fly DartCombat), ATTACK (`AttackHead`), MOVE (band: Deck with FLAG_LOW at `deck_speed_mps`, else the point's
 ## AGL or `default_move_agl_m`; orbits the point once arrived),
 ## PATROL legs, HOLD / GUARD orbits (`order_rules.json` radii) and the AUTO patrol (6 points on `patrol_radius_m`
 ## around home at `cruise_alt_agl_m`). The target choice point (TargetChooser.choose_ship over the TeamPicture's visible
@@ -13,7 +12,6 @@ class_name DartModes extends RefCounted
 ## structures (its Perception contacts of the last refresh, `intel`) to the candidates, and a ground pick flies an
 ## AttackRun (mode BOMB) instead of DartCombat.
 
-const B_RUN_DONE: int = 2
 const MOVE_ENTRY: int = 1        ## AI-53 MOVE `sub`: arrived, on the entry line (past the point, it on the left)
 const MOVE_ORBIT: int = 2        ## AI-53 MOVE `sub`: orbiting the point
 
@@ -22,10 +20,11 @@ var terrain: Terrain
 var landing: LandingPilot
 var escort: EscortPilot
 var run: AttackRun
+var attack: AttackHead            ## AI-59: the ATTACK head on `combat` and `run`; it ends the order
 var combat: DartCombat
 var targets: TargetParams
 var stats_choices: int = 0
-var sink: CommandSink = null     ## the think's sink (set by `DartBrain._think`): the PATROL leg index is written to the head (R0 A-186.3)
+var sink: CommandSink = null     ## the think's sink (set by `DartBrain._think`): the PATROL leg index is written to the head (R0 A-186.3), heads end through it
 var picture: TeamPicture = TeamPicture.new()   ## per-tick visible enemy ships per team (the choice points' candidates)
 var intel: TeamIntel = null      ## AI-14: the driver's per-team intel (AiBrain.bind_intel); null: none
 var engages: bool = true         ## AI-14: the choice point runs (false: Bomber, Scout)
@@ -47,6 +46,7 @@ func _init(params: DartParams, t: Terrain, lp: LandingPilot, ep: EscortPilot, ar
 	run = ar
 	combat = dc
 	targets = tp
+	attack = AttackHead.new(params, ar, dc)
 	var _p: int = _pick.resize(tp.max_candidates)
 	picture.period = params.vision_period
 	for k: int in PlayerTable.TEAMS:
@@ -84,6 +84,7 @@ func think_return(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: A
 func think_escort(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiState, tick: int) -> int:
 	var threat: int = 0
 	var utility: float = 0.0
+	var formed: bool = st.aux_id[s] == head.target and st.form_order[s] == head.issue_tick   # it has flown with the escortee
 	if choice_due(s, tick) and view.alive(head.target):
 		var lp: Vector3 = view.pos(head.target)
 		threat = _choose(id, s, view, st, lp, escort.prm.engage_radius_m, tick, false)
@@ -96,35 +97,24 @@ func think_escort(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: A
 		var cm: int = combat.think(id, m if is_combat(m) else AiTag.Tag.INTERCEPT, view, st, tick)
 		return cm if cm != AiTag.Tag.NONE else AiTag.Tag.ESCORT
 	if out == EscortPilot.Outcome.LOST:
+		# AI-59 (05 s3.2): dead: the order fails; docked: the escort is over, unless it has not begun (it waits for the launch)
+		if not view.alive(head.target):
+			var _f: bool = AiBrain.end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET)
+		elif formed:
+			var _c: bool = AiBrain.end_head(id, st, sink)
 		return think_patrol(id, s, m, null, -1, view, st, tick)
 	return AiTag.Tag.ESCORT
 
 
 func think_attack(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiState, tick: int) -> int:
-	var t: int = head.target
-	if t != 0 and view.def_kind(t) == EntityStore.K_SHIP:
-		var cm: int = combat.think(id, m if is_combat(m) else AiTag.Tag.INTERCEPT, view, st, tick)
-		if cm != AiTag.Tag.NONE:
-			return cm
-		st.bflags[s] |= B_RUN_DONE
-		return think_patrol(id, s, m, null, -1, view, st, tick)
-	if m != AiTag.Tag.BOMB:
-		if run.rounds(id, view) <= 0:
-			st.bflags[s] |= B_RUN_DONE
-			return think_patrol(id, s, m, null, -1, view, st, tick)
-		var seen: bool = t != 0 and view.alive(t) and view.visible_to(view.team(id), t)
-		if t != 0 and not seen:
-			return think_patrol(id, s, m, null, -1, view, st, tick)   # never seen: no aim point to fly at (vision only)
-		run.begin(id, view, st, view.pos(t) if seen else head.point, tick)
-	if run.think(id, t, view, st, tick) != AttackRun.Step.DONE:
-		return AiTag.Tag.BOMB
-	st.bflags[s] |= B_RUN_DONE
-	return think_patrol(id, s, AiTag.Tag.BOMB, null, -1, view, st, tick)
+	var am: int = attack.think(id, s, m, head, view, st, sink, tick)
+	return am if am != AiTag.Tag.NONE else think_patrol(id, s, m, null, -1, view, st, tick)
 
 
 ## MOVE (05 s3.2): fly to the point in its band, then orbit it. AI-53: the approach passes the point at half the arrival
 ## radius with it on the left (the orbit's sense, so the orbit starts tangent), and within two hold radii it slows to
-## `hold_speed`; the orbit starts past the closest approach with a fresh integrator.
+## `hold_speed`; the orbit starts past the closest approach with a fresh integrator. AI-59: once arrived (`sub` keeps it; the
+## orbit is wider than the arrival radius) every think reports it: the sim completes the MOVE when an order is queued behind it (C4).
 func think_move(id: int, s: int, head: OrderSpec, view: SimView, st: AiState) -> int:
 	var to: Vector3 = head.point
 	var agl_pt: float = to.length() - Sphere.PLANET_RADIUS - terrain.height_at(to)
@@ -137,7 +127,9 @@ func think_move(id: int, s: int, head: OrderSpec, view: SimView, st: AiState) ->
 	var gd: float = Guidance.ground_dist(p, to)
 	var dir: Vector3 = Guidance.toward(p, to, up)
 	if st.sub[s] == 0 and gd <= prm.arrival:
-		st.sub[s] = MOVE_ENTRY                         # arrived (completion is the sim's, C4)
+		st.sub[s] = MOVE_ENTRY                         # arrived
+	if st.sub[s] != 0:
+		var _done: bool = AiBrain.end_head(id, st, sink)   # false: a lone MOVE stands
 	if st.sub[s] == MOVE_ENTRY and view.vel(id).dot(dir) <= 0.0:
 		st.sub[s] = MOVE_ORBIT
 		st.orbit_i[s] = 0.0
@@ -159,6 +151,9 @@ func think_patrol(id: int, s: int, m: int, head: OrderSpec, kind: int, view: Sim
 	var p: Vector3 = view.pos(id)
 	var origin: Vector3 = st.home[s]
 	var radius: float = prm.intercept_radius
+	if kind == OrderSpec.Kind.GUARD and head.target != 0 and not view.alive(head.target) \
+			and AiBrain.end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET):
+		kind = -1   # 05 s3.2 GUARD: the guarded thing is dead; AUTO until the next think
 	var guard: bool = kind == OrderSpec.Kind.GUARD or (auto_guard and kind != OrderSpec.Kind.PATROL
 		and kind != OrderSpec.Kind.HOLD)
 	if kind == OrderSpec.Kind.PATROL:

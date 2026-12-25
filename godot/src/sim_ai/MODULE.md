@@ -53,6 +53,7 @@ class_name AiBrain extends RefCounted              # per-class brain; base is a 
 func think_batch(ids: PackedInt32Array, n: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void
 func act_batch(ids: PackedInt32Array, view: SimView, st: AiState, sink: CommandSink) -> void
 func think_bot(slot: int, tier: int, tick: int, view: SimView, sink: CommandSink) -> void;  func set_bot_script(_slot: int, _script_id: StringName) -> bool   # AI-34
+const HEAD_ENDED: int;  static func end_head(id: int, st: AiState, sink: CommandSink, reason: int = -1) -> bool   # AI-59: complete_head (-1) or fail_head(OrderFail); true: popped and the next head is new to the brain (brains/ OE)
 func bind_rng(rng: Rng) -> void                    # AI-13: AiDriver binds its Rng.fork(&"ai") stream on set_brain and after deserialize
 func counts_targets() -> bool                      # AI-17: true for the tower brain: AiState.tower_target_count counts its class (the 05 s6.8 crowd term)
 func bind_intel(_intel: TeamIntel) -> void          # AI-14: AiDriver binds its TeamIntel on set_brain and set_intel (null: none); brains only read it
@@ -147,7 +148,7 @@ static func for_ground(ap: Dictionary, rules: RulesDef, tick_hz: int) -> Overlay
 class_name DockedMode extends RefCounted           # AI-45: DOCKED mode against the real Docking (R0 B.24 A-119), static
 static func note_alert(st: AiState, ev: SimEvent, brains: Array[AiBrain]) -> void   # ALERT WAITING_FOR_ICE / ORE (a = kind, b = ship of a class whose brain `hears_service_pause`) -> OV_SVC_PAUSED, kept across Overlays.enter / clear; AiDriver.on_event feeds it
 static func leaves(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float) -> bool   # service_progress full, or paused and fuel01 >= auto_launch01; the Bomber: an order head exists; a RETURN head only once the service is full (A-167)
-static func clear(st: AiState, s: int) -> void             # ends the pause memory (the ship flew)
+static func clear(st: AiState, s: int) -> void;  static func attack_over(id: int, view: SimView, st: AiState, sink: CommandSink) -> bool   # clear: ends the pause memory (the ship flew); attack_over (AI-59): completes the docked ship's ATTACK on a dead target
 static func leaves_launch_pad(id: int, s: int, view: SimView, st: AiState, needs_order: bool, auto_launch01: float, launch_by_def: PackedByteArray) -> bool   # R0 A-189 (appended; `leaves` unchanged): true at once when the ship is docked on a `launch_pad` structure (Shipyard, `PadTables.launch`) unless needs_order (Bomber: `leaves`), else `leaves`
 class_name PadTables extends RefCounted             # AI-32: per-def pad tables of the Dart family, static, built once at fill
 static func radius(c: ContentSet) -> PackedFloat32Array;  static func launch(c: ContentSet) -> PackedByteArray   # StructureDef.pad_radius_m (pads > 0) / `launch_pad` (R0 A-189), by def id
@@ -203,7 +204,7 @@ class_name GroundParams extends RefCounted         # AI-16: the `follow` block o
 const KEYS: PackedStringArray                      # lookahead_m 40, kp_yaw 2.0, thrust_turn 0.4, turn_slow_deg 45, pivot_m, arrive_m, path_wait_ticks 30, stuck_progress_m 5, stuck_window_s 10, deviate_m, aim_every_ticks
 var lookahead_m: float; var kp_yaw: float; var thrust_turn: float; var turn_slow_rad: float; var pivot_m: float; var arrive_m: float; var path_wait_ticks: int
 var stuck_progress_m: float; var stuck_window_ticks: int; var deviate_m: float; var aim_every_ticks: int; var brake_ticks: int   # brake_ticks = ceil(ground_reverse_hold_s x hz - 0.5) - 1: BRAKE is never held up to the sim's reverse hold
-static func from_dict(follow: Dictionary, common: GroundCommonDef, tick_hz: int) -> GroundParams   # null on a missing / non-positive key
+static func from_dict(follow: Dictionary, common: GroundCommonDef, tick_hz: int) -> GroundParams;  const ORDER_KEYS: PackedStringArray;  static func has_orders(c: ContentSet) -> bool;  static func order_num(c: ContentSet, key: String) -> float   # from_dict null on a missing / non-positive key; AI-59: the order_rules numbers the ground and tower brains read
 class_name GroundFollower extends RefCounted       # AI-16: 05 s5.7 ground following, static; state in AiState (path, path_ticket, goal, guidance_point, ground)
 enum Poll { IDLE, PENDING, READY, NO_PATH };  enum Drive { FOLLOWING, ARRIVED }
 static func flat(p: Vector3, q: Vector3) -> float  # tangent-plane distance at p (ignores the radial offset: hills, bounding radius)

@@ -3,7 +3,7 @@ class_name HarvesterBrain extends AiBrain
 ## nothing the sim decides: it takes the unit to a mining spot inside a field (the sim claims a miner slot when the unit
 ## stands still there), to the dock stop beside a Refinery (the sim unloads), and picks the next field. AiTag modes:
 ## PICK_FIELD -> TO_FIELD -> MINE -> TO_REFINERY -> QUEUE / UNLOAD -> PICK_FIELD (sticky to the same field), FLEE, and for
-## orders HOLD / MOVE (HARVEST_HERE = the cycle on the field nearest the order's point, AUTO when it runs dry).
+## orders HOLD / MOVE (HARVEST_HERE = the cycle on the field nearest the order's point until it runs dry).
 ## Think (every `think_period_ticks`, staggered): the order, the threat (a hull loss within `hit_window_s`, or an armed enemy
 ## ship the team sees within `flee_radius_m`), then the mode's transitions and the route health (ticket timeout = a stuck
 ## strike, `NO_PATH`, a path-grid face of the route changed, off the route, no progress for 10 s: repath, then another
@@ -17,8 +17,9 @@ class_name HarvesterBrain extends AiBrain
 const B_ARRIVED: int = 1   ## bflags: the act reached the goal (cleared by the think that takes the next step)
 const B_MINED: int = 2     ## bflags: the unit has been MINING on this arrival
 const B_NOPATH: int = 4    ## bflags: the sim proved the last request has no route
-const B_DRY: int = 8       ## bflags: the HARVEST_HERE field ran dry: the order is AUTO from then on (cleared by a new order)
+const B_DRY: int = 8       ## bflags: the HARVEST_HERE field ran dry: the next pick (last load delivered) ends the order
 const B_FACED: int = 16    ## bflags: held, the unit faces its next stop (`face_tol_rad`): no more turning this hold (BUG-4)
+const B_REACHED: int = 32  ## bflags: AI-59: a MOVE came within `arrival_m` of its point (kept until the order ends)
 const HP_EPS: float = 0.0001
 
 var prm: HarvesterParams
@@ -145,11 +146,11 @@ func _mode(id: int, s: int, m: int, st: AiState, sink: CommandSink, tick: int) -
 		st.set_mode(id, m, tick)
 
 
-# A new head order restarts the cycle; HOLD stops, MOVE drives to its point (stays there). True when the order took the think.
+# A new head order restarts the cycle; HOLD stops, MOVE drives to its point (and stands there while nothing is queued behind
+# it, C4). True when the order took the think.
 func _order(id: int, s: int, head: OrderSpec, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> bool:
 	var kind: int = head.kind if head != null else -1
 	var issued: int = head.issue_tick if head != null else -1
-	var point: Vector3 = head.point if head != null else Vector3.ZERO
 	if issued != st.order_tick[s]:
 		st.order_tick[s] = issued
 		_reset(s, st, sink)
@@ -160,9 +161,13 @@ func _order(id: int, s: int, head: OrderSpec, p: Vector3, view: SimView, st: AiS
 		return true
 	if kind != OrderSpec.Kind.MOVE:
 		return false
+	if GroundFollower.flat(p, head.point) <= prm.arrival_m:
+		st.bflags[s] |= B_REACHED
+	if (st.bflags[s] & B_REACHED) != 0 and end_head(id, st, sink):
+		return true   # an order is queued behind it; false: a lone MOVE drives on to its point and stands
 	if st.mode[s] != AiTag.Tag.MOVE:
 		_mode(id, s, AiTag.Tag.MOVE, st, sink, tick)
-		_start(s, p, point, st, sink, tick)
+		_start(s, p, head.point, st, sink, tick)
 	elif (st.bflags[s] & B_ARRIVED) == 0:
 		_route_health(id, s, p, view, st, sink, tick)
 	return true
@@ -171,7 +176,7 @@ func _order(id: int, s: int, head: OrderSpec, p: Vector3, view: SimView, st: AiS
 func _reset(s: int, st: AiState, sink: CommandSink) -> void:
 	GroundFollower.clear(s, st, sink)
 	st.ground.strikes[s] = 0
-	st.bflags[s] &= B_DRY
+	st.bflags[s] &= B_DRY | B_REACHED
 	st.aux_id[s] = 0
 	st.set_target(s, 0)
 
@@ -186,8 +191,7 @@ func _start(s: int, p: Vector3, goal: Vector3, st: AiState, sink: CommandSink, t
 
 func _threat(id: int, s: int, p: Vector3, view: SimView, st: AiState, tick: int) -> bool:
 	var hp: float = view.hp01(id)
-	var hit: bool = false
-	hit = hp < st.hp_mark[s] - HP_EPS   # compare first: a loss in the think that re-bases the window still counts
+	var hit: bool = hp < st.hp_mark[s] - HP_EPS   # compare first: a loss in the think that re-bases the window still counts
 	if tick - st.mark_tick[s] >= prm.hit_ticks:
 		st.mark_tick[s] = tick
 		st.hp_mark[s] = hp
@@ -256,8 +260,9 @@ func _pick(id: int, s: int, p: Vector3, avoid: int, view: SimView, st: AiState, 
 	if head != null and head.kind == OrderSpec.Kind.HARVEST_HERE and (st.bflags[s] & B_DRY) == 0:
 		var o: int = sites.nearest_field(head.point)
 		f = o if o >= 0 and view.field_remaining(o) > 0 else -1
-		if f < 0:
-			st.bflags[s] |= B_DRY   # the ordered field is dry: the order falls back to AUTO (05 s3.2), for good
+		st.bflags[s] |= B_DRY if f < 0 else 0
+	if head != null and head.kind == OrderSpec.Kind.HARVEST_HERE and f < 0 and end_head(id, st, sink):
+		return   # AI-59: the ordered field is dry, its last load delivered: HARVEST_HERE is over (05 s3.2)
 	var m: int = _claimed(id, view)
 	if m >= 0 and m != avoid and (f < 0 or f == m):
 		_adopt(id, s, m, p, view, st, sink, tick)   # the sim has it mining already (start kit; stopped in a field)
@@ -332,7 +337,7 @@ func _travel(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink: Comm
 func _mine(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
 	var dry: bool = view.field_remaining(st.aux_id[s] - 1) <= 0   # empty (regen's trickle never refills a unit's load)
 	if dry:
-		st.bflags[s] |= B_DRY   # a HARVEST_HERE field that ran dry: the order is AUTO from now on
+		st.bflags[s] |= B_DRY   # a HARVEST_HERE field that ran dry
 	elif Harvest.state_of(view.link(id)) == Harvest.State.MINING:
 		st.bflags[s] |= B_MINED
 		return

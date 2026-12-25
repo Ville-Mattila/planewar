@@ -27,6 +27,7 @@ var deliver_m: float = 0.0         ## economy.salvage_deliver_m
 var vision_period: int = 1         ## ticks between two Vision passes (TeamPicture epoch)
 var cargo_ore: float = 0.0         ## the Harvester def's base capacity
 var face_tol_rad: float = 0.0      ## BUG-4: a held unit has faced its next stop within one tick of full-rate turn (ground_turn_rate_dps / tick_hz)
+var arrival_m: float = 0.0         ## AI-59: order_rules arrival_radius_ground_m (a MOVE has arrived this close to its point)
 var dock: PackedByteArray = PackedByteArray()          ## by structure index: 1 = a Refinery (docks > 0)
 var tower_min: PackedFloat32Array = PackedFloat32Array()   ## by structure index: envelope h_rel_min (towers)
 var tower_max: PackedFloat32Array = PackedFloat32Array()   ## ... h_rel_max; NAN = not a tower
@@ -44,9 +45,10 @@ static func from_content(c: ContentSet, ap: Dictionary, def: GroundUnitDef) -> H
 		if not hv.has(k):
 			return null
 	var g: GroundParams = GroundParams.from_dict(TargetParams.dict_of(ap, "follow"), c.ground_common, c.rules.tick_hz)
-	if g == null or c.economy == null:
+	if g == null or c.economy == null or not GroundParams.has_orders(c):
 		return null
 	var p: HarvesterParams = HarvesterParams.new()
+	p.arrival_m = GroundParams.order_num(c, "arrival_radius_ground_m")
 	p.ground = g
 	p.tick_hz = c.rules.tick_hz
 	p.mask = Pathing.mask_for(def.max_slope_deg)

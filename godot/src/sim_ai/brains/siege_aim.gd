@@ -53,6 +53,12 @@ static func tangent_to(p: Vector3, q: Vector3) -> Vector3:
 	return t.normalized() if not t.is_zero_approx() else Vector3.ZERO
 
 
+## `tangent_to`, or any fixed tangent at `p` when there is none.
+static func bearing_to(p: Vector3, q: Vector3) -> Vector3:
+	var t: Vector3 = tangent_to(p, q)
+	return t if t != Vector3.ZERO else Sphere.tangent_frame(p.normalized()).y
+
+
 ## Great-circle distance on the datum sphere from radial `n` to the direction of `q`.
 static func arc(n: Vector3, q: Vector3) -> float:
 	return n.angle_to(q) * Sphere.PLANET_RADIUS

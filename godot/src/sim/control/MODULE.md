@@ -7,7 +7,7 @@ A change to "Public API" or "Invariants" is a contract change: contract tests fi
 
 | Field | Value |
 |---|---|
-| Responsibility | Every control transition of 05 s2.3 (C1-C18): POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER, ORDER intake into the standing or pending queue, head completion and failure, the resume rule of a release, the silent-pilot rule (C13 / C14), ceiling release, invalidation, admin release, disconnect, death and match end; their guards (`CommandResult` codes of C6r and 04 V-REQ) and events. Sets overlays; does not execute them (`sim_ai` runs SAFETY / RECOVER_CEILING, `Assist.link_bridge` runs LINK_BRIDGE). Does not judge order completion (`Docking` calls `complete_head` for RETURN, R0 B.34 A-167; brains / AI-15 the rest), does not own the queues' storage (`sim/orders/`) or the transport timeout (net, via `SimWorld.remove_player`). |
+| Responsibility | Every control transition of 05 s2.3 (C1-C18): POSSESS / RELEASE / REQUEST_POSSESS / HANDOVER, ORDER intake into the standing or pending queue, head completion and failure, the resume rule of a release, the silent-pilot rule (C13 / C14), ceiling release, invalidation, admin release, disconnect, death and match end; their guards (`CommandResult` codes of C6r and 04 V-REQ) and events. Sets overlays; does not execute them (`sim_ai` runs SAFETY / RECOVER_CEILING, `Assist.link_bridge` runs LINK_BRIDGE). Does not judge order completion (`Docking` calls `complete_head` for RETURN, R0 B.34 A-167; the brains the rest, R0 B.41 A-199), does not own the queues' storage (`sim/orders/`) or the transport timeout (net, via `SimWorld.remove_player`). |
 | Lane owner tier | Opus (05 lane writes it, Opus reviews) |
 | May depend on | `core`, `content`, `sim` (incl. `sim/orders/`, `sim/world/` `PlayerTable`, `InputSlots`, `SimEvents`, `StateIO`) |
 | Must never touch | Nodes, `net`, `presentation`, `ui`, `sim_ai`; no `await`, signals, `Thread`, autoloads (D2, D3) |
@@ -50,7 +50,7 @@ func _init(store: EntityStore, q: OrderQueue, players: PlayerTable, events: SimE
 var echo_window_s: int                                                       # (TA-49) rules.override_echo_s, set by ControlMachine.configure
 func room(s: int, flags: int) -> bool                                        # C3 guard (REJECTED_CAP when false)
 func order(spec: OrderSpec, ids: PackedInt32Array) -> void                   # C1 / C2 (+ OVERRIDDEN echo) / C3 / C7
-func complete_head(s: int) -> bool;  func fail_head(s: int, reason: int) -> bool   # C4 ORDER_DONE; C5 ORDER_FAILED
+func complete_head(s: int) -> bool;  func fail_head(s: int, reason: int) -> bool   # C4 ORDER_DONE (false on a MOVE with no standing order behind it, CM10); C5 ORDER_FAILED
 func resume(s: int) -> void;  func valid(s: int, spec: OrderSpec) -> bool    # C9: pending wins if any valid; INVALID_ON_RESUME drops
 ```
 
@@ -65,6 +65,7 @@ func resume(s: int) -> void;  func valid(s: int, spec: OrderSpec) -> bool    # C
 - CM7: Hand-over (C10) never replays the old pilot's input: both player slots and the entity slot start neutral, LINK_BRIDGE holds until the new pilot's first input, and no LINK_WEAK follows.
 - CM8: No mutation outside `SimWorld.step()`: `admin_release` and `note_input` only set flags consumed in the next step (S1). Per-tick work loops over the 8 player slots only; nothing allocates per tick.
 - CM9: `write_state` / `read_state` carry requests, silence counters, fresh-input and admin flags and lost teams, so `deserialize(serialize())` continues byte-identically (S4).
+- CM10 (C4, R0 B.41 A-199): `complete_head` pops any standing head with ORDER_DONE except a MOVE with no standing order behind it: that returns false, emits nothing and changes nothing, so a unit stays where it was sent; a pending order (C7) is not "behind" it. The rule lives here only: every brain calls it on arrival and treats false as "stand". `fail_head` (C5) is not held back.
 
 ## Data owned
 
@@ -102,7 +103,7 @@ measure 15.5 µs per tick with 8 possessed ships (20,000-tick loop, owner's mach
   and `REQUEST_TTL_S` / `ECHO_WINDOW_S` / `UPLINK_MARGIN_M` are the documented defaults (no symbol removed). Contract ratified as built (A-61).
 - RETURN caller (R0 B.34 A-167, BUG-7): `Docking` (sim/docking D15) calls `complete_head` in step 10 for a standing RETURN head at
   the stay's SERVICED and at a LAUNCHED that leaves first; `SimWorld` hands it `orders` after `EconomyHub`. No `CommandSinkBase` path.
-- Callers still to land (named in their acceptance by A-61): AI-15 / brains call `ControlOrders.complete_head` / `fail_head` (C4, C5) for every kind but RETURN;
+- C4 / C5 callers (A-61, A-199): since AI-59 every brain reports through `CommandSinkBase.complete_head` / `fail_head` (`AiBrain.end_head`), every kind but RETURN. Callers still to land:
   Economy / GD-20 calls `release_team` when a team loses its last Core (C16); NET-19 maps `RELEASED` / `HANDOVER` to 04 messages and is
   the one owner of the C13 decay (server `InputBuffer` or sim C13, never both; both use 10 ticks); AI-08 executes the overlays.
 - The PilotInput RELEASE bit (04 s5.4 "INPUT with RELEASE bit") is not acted on by the sim; the client turns it into `Command.release`.

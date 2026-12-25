@@ -26,7 +26,7 @@ func _hold(st: AiState, id: int, sid: int, g: Vector3, sub: int = HaulerJobs.S_F
 
 
 func test_the_lock_bit_is_free_of_the_haulers_other_bits() -> void:
-	var used: int = HaulerJobs.B_DROP | HaulerJobs.B_DELIVERED | DartBrain.B_RTB_SENT | DartBrain.B_RUN_DONE | DartBrain.B_RESUMED \
+	var used: int = HaulerJobs.B_DROP | HaulerJobs.B_DELIVERED | DartBrain.B_RTB_SENT | DartBrain.B_RESUMED \
 			| AttackRun.F_BOOST | AttackRun.F_FLIP   # the two the Dart family's act reads
 	assert_int(HaulerLane.B_LOCK & used).is_equal(0)
 	assert_int(HaulerLane.B_LOCK).is_less(256)
