@@ -1036,6 +1036,12 @@ msgstr ""
 msgid "ui.pause.item.surrender"
 msgstr ""
 
+msgid "ui.pause.notice.match_over"
+msgstr ""
+
+msgid "ui.pause.notice.save_failed"
+msgstr ""
+
 msgid "ui.pause.reason.no_save"
 msgstr ""
 

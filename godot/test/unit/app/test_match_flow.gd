@@ -215,3 +215,47 @@ func test_the_export_smoke_runs_a_skirmish_and_quits_zero() -> void:
 	smoke.begin(_root.match_flow)
 	assert_bool(await _until(func() -> bool: return not codes.is_empty())).is_true()
 	assert_array(codes).is_equal([0])
+
+
+func test_a_save_that_did_not_happen_keeps_the_pause_menu_and_says_so() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	var _d: Error = DirAccess.make_dir_recursive_absolute(MatchSaves.QUICK)   # the write fails: a directory is in the way
+	var _p: bool = _root.flow.back()
+	var pause: PauseScreen = _screen() as PauseScreen
+	pause.item_chosen.emit(&"save")
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+	assert_str(pause.notice.text).is_equal(tr(&"ui.pause.notice.save_failed"))
+
+
+func test_an_ended_match_is_not_saved() -> void:
+	_to_menu()
+	_root.match_flow.end_delay_s = 100.0
+	assert_bool(await _start_tiny()).is_true()
+	_win()
+	assert_bool(await _until(func() -> bool: return _root.match_flow._ending_s >= 0.0)).is_true()
+	var _p: bool = _root.flow.back()
+	var pause: PauseScreen = _screen() as PauseScreen
+	pause.item_chosen.emit(&"save")
+	assert_bool(MatchSaves.has()).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+	assert_str(pause.notice.text).is_equal(tr(&"ui.pause.notice.match_over"))
+
+
+func test_back_and_pad_b_close_the_roster_before_they_pause() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	var ui: MatchUiHost = _root.match_flow.host.ui_host
+	ui.open_roster()
+	assert_bool(_root.flow.back()).is_true()
+	assert_bool(ui.roster_panel.is_open).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	ui.open_roster()
+	var pad: InputEventJoypadButton = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_B
+	pad.pressed = true
+	_root.match_flow._unhandled_input(pad)
+	assert_bool(ui.roster_panel.is_open).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	assert_bool(_root.flow.back()).is_true()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))

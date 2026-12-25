@@ -143,6 +143,7 @@ class_name PauseScreen extends ScreenBase    # scenes/ui/screens/pause.tscn
 signal item_chosen(id: StringName)
 var items: Array[PauseItem]
 func configure(p_items: Array[PauseItem]) -> void
+var notice: Label; func show_notice(key: StringName) -> void   # APP-04: a line for an action that did not happen
 func button_of(id: StringName) -> Button
 class_name RemapModel extends RefCounted     # UX-09 remapping state; persists on every change
 var store: BindingStore; var device: StringName; var autosave: bool; var last_conflict: StringName

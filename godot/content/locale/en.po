@@ -1036,6 +1036,12 @@ msgstr "Settings"
 msgid "ui.pause.item.surrender"
 msgstr "Surrender"
 
+msgid "ui.pause.notice.match_over"
+msgstr "The match is over, so it was not saved."
+
+msgid "ui.pause.notice.save_failed"
+msgstr "Could not save the game."
+
 msgid "ui.pause.reason.no_save"
 msgstr "not in this mode"
 

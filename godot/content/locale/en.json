@@ -583,6 +583,8 @@
   "ui.setup.difficulty.brutal": "Brutal",
   "ui.match.pause": "Pause",
   "ui.pause.reason.no_save_yet": "no saved game",
+  "ui.pause.notice.save_failed": "Could not save the game.",
+  "ui.pause.notice.match_over": "The match is over, so it was not saved.",
   "ui.match.name.you": "You",
   "ui.match.name.bot": "Bot {n}",
   "ui.match.name.player": "Player {n}",

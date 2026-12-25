@@ -82,3 +82,10 @@ func test_shipped_files_load_no_excluded_path_and_carry_the_offered_maps() -> vo
 			var face: String = "content/maps/%s/face0.height.u16" % map
 			assert_bool(_excluded(face, included.split(",", false)) and not _excluded(face, out)) \
 					.override_failure_message("%s does not ship %s" % [preset, face]).is_true()
+		# Test maps stay out of players' builds; the server keeps tiny_test (04 s2.3, debug builds only).
+		var test_maps: PackedStringArray = PackedStringArray(["s_world1_r6000"])
+		if preset != "linux_server":
+			var _t: bool = test_maps.push_back("tiny_test")
+		for map: String in test_maps:
+			assert_bool(_excluded("content/maps/%s/face0.height.u16" % map, out)) \
+					.override_failure_message("%s ships %s" % [preset, map]).is_true()

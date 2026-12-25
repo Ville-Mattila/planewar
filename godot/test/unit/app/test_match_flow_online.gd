@@ -138,6 +138,72 @@ func test_a_refusal_carries_the_servers_code_and_leaving_from_pause_frees_the_ma
 	assert_int(mc.client.state).is_equal(ClientSession.State.ENDED)
 
 
+## An authoritative MATCH_END as the server writes it: team 1 won.
+func _send_match_end() -> void:
+	var r: MatchResult = MatchResult.new()
+	r.tick = _rig.world.view().tick()
+	r.winner_team = 1
+	r.structure_value = PackedInt32Array([10, 20])
+	var p: PlayerResult = PlayerResult.new()
+	p.slot = 1
+	p.kills = 4
+	r.players = [p]
+	var bytes: PackedByteArray = MatchEndMsg.encode(r, Protocol.MatchEndReason.SURRENDER, 2, PackedByteArray())
+	_rig.server.send(_rig.session.peers()[0].link.conn, Protocol.CH_CONTROL, bytes, true)
+
+
+func test_a_match_end_reaches_results_from_the_match_and_from_pause(from_pause: bool, _test_parameters := [[false], [true]]) -> void:
+	assert_bool(await _join()).is_true()
+	var mc: OnlineMatchController = _rig.mc
+	var seen: Array[int] = []
+	var _a: int = mc.match_ended.connect(func(_o: StringName, _r: int) -> void:
+		seen.append(mc.winner_team())
+		seen.append(mc.events()[0].team))
+	if from_pause:
+		assert_bool(_root.flow.back()).is_true()
+	_send_match_end()
+	assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.RESULTS)).is_true()
+	assert_array(seen).is_equal([1, 1])
+	var results: ResultsScreen = (_root.flow.current as ScreenHost).inner as ResultsScreen
+	assert_int(results.data.winner_team).is_equal(1)
+	assert_int(results.data.value_of(1)).is_equal(20)
+	assert_int(results.data.rows[0].kills).is_equal(4)
+	assert_object(_root.match_flow.host).is_null()
+
+
+func test_another_commands_refusal_is_not_taken_for_the_possess() -> void:
+	assert_bool(await _join()).is_true()
+	var mc: OnlineMatchController = _rig.mc
+	var codes: Array[int] = []
+	var _a: int = mc.possess_rejected.connect(func(_id: int, r: CommandResult) -> void: codes.append(r.code))
+	var core: int = MatchQueries.own_structure(mc.view(), 0, _rig.content.entity_index[&"core"])
+	var _p: CommandResult = mc.possess(core)
+	_rig.clock.advance_tick()
+	_rig.session.tick()   # the server answers the POSSESS; another command's refusal arrives right behind it
+	var other: int = Protocol.ResultCode.REJECTED_PHASE
+	_rig.server.send(_rig.session.peers()[0].link.conn, Protocol.CH_CONTROL,
+			PossessCodec.encode_result(mc._asked_seq + 100, other, 0), true)
+	mc.tick_once()
+	assert_bool(await _until(func() -> bool: return not codes.is_empty())).is_true()
+	assert_int(codes[0]).is_not_equal(other)
+	assert_int(codes.size()).is_equal(1)
+
+
+func test_a_possess_in_flight_when_the_link_drops_is_not_reported() -> void:
+	assert_bool(await _join()).is_true()
+	var mc: OnlineMatchController = _rig.mc
+	var codes: Array[int] = []
+	var _a: int = mc.possess_rejected.connect(func(_id: int, r: CommandResult) -> void: codes.append(r.code))
+	var core: int = MatchQueries.own_structure(mc.view(), 0, _rig.content.entity_index[&"core"])
+	var _p: CommandResult = mc.possess(core)
+	_drop()   # before the server ever answers
+	assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.RECONNECTING)).is_true()
+	assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.MATCH)).is_true()
+	for _i: int in Prediction.REQUEST_TIMEOUT_TICKS + 10:   # past the prediction's own give-up
+		await _step()
+	assert_array(codes).is_empty()
+
+
 func test_the_results_rows_come_from_the_decoded_match_end() -> void:
 	var info: MatchEndInfo = MatchEndInfo.new()
 	info.winner_team = 1

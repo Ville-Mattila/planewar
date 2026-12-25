@@ -34,6 +34,7 @@ func make_controller() -> MatchController;  func open(controller: MatchControlle
 class_name MatchFlow extends Node                 # BootRoot.match_flow
 enum Stage { IDLE, SHOWN, VERIFY, OPEN, WAIT, WARM, PLAY }
 const KEEP: Array[StringName]; const NOTICE_FAILED: StringName; const NOTICE_LOST: StringName; const NOTICE_REFUSED: StringName
+const NOTICE_SAVE_FAILED: StringName; const NOTICE_MATCH_OVER: StringName   # shown on the pause menu, which stays open
 var flow: ScreenFlow; var boot: BootFlow; var host: MatchHost; var stage: Stage; var request: MatchRequest; var warm_frames: int
 var end_delay_s: float                            # test seam: >= 0 replaces screens.json match_end_delay_s
 static func launch(p_flow: ScreenFlow, p_request: MatchRequest) -> bool   # -> LOADING; false without that edge
@@ -49,7 +50,7 @@ func open(request: MatchRequest, p_content: ContentSet) -> Result;  func build_v
 func set_hud_shown(on: bool) -> void;  func planet_settled() -> bool;  func core_dir() -> Vector3;  static func tangent(dir: Vector3) -> Vector3
 class_name MatchScreen extends FlowScreen         # the MATCH screen: pause button; back / Esc / Android back = pause
 signal pause_requested
-var button: Button
+var button: Button; var back_first: Callable       # () -> bool: an overlay (the Roster) closed instead of pausing
 func handle_back() -> bool
 class_name MatchResults extends RefCounted        # the Results screen's `result` dictionary
 static func offline(r: MatchResult, reason: int, setup: MatchSetup) -> Dictionary;  static func online(info: MatchEndInfo, setup: MatchSetup) -> Dictionary
@@ -73,7 +74,7 @@ func begin(p_match_flow: MatchFlow) -> void
   ticked exactly once (or stands at the saved tick + 1) when MATCH shows; online ticks throughout.
 - F2: the match lives only while the screen is in `KEEP`; entering any other screen frees it (nodes, HUD, controller;
   an online one leaves first). PAUSE stops an offline sim; SETTINGS over it keeps it stopped.
-- F3: an offline MATCH_END shows Results after `match_end_delay_s`; an online end routes by `OnlineScreens` (lost link =
+- F3: an offline MATCH_END shows Results after `match_end_delay_s` (Save is refused from that tick on); an online end routes by `OnlineScreens` (lost link =
   RECONNECTING, given up or refused = main menu with a notice).
 - F4: every failure (unreadable save or map, refused join, load timeout, a LOADING entry without a request) returns to
   the main menu with a notice; LOADING never stays.

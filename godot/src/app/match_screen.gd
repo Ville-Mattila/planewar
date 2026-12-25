@@ -5,6 +5,7 @@ class_name MatchScreen extends FlowScreen
 signal pause_requested
 
 var button: Button = null
+var back_first: Callable = Callable()   ## () -> bool: closed an overlay, so no pause
 
 
 func _init() -> void:
@@ -22,5 +23,7 @@ func _ready() -> void:
 
 
 func handle_back() -> bool:
+	if back_first.is_valid() and back_first.call():
+		return true
 	pause_requested.emit()
 	return true

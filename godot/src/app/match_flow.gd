@@ -12,6 +12,8 @@ const KEEP: Array[StringName] = [ScreenId.LOADING, ScreenId.MATCH, ScreenId.PAUS
 const NOTICE_FAILED: StringName = &"ui.menu.notice.load_failed"
 const NOTICE_LOST: StringName = &"ui.menu.notice.lost"
 const NOTICE_REFUSED: StringName = &"ui.menu.notice.refused"
+const NOTICE_SAVE_FAILED: StringName = &"ui.pause.notice.save_failed"
+const NOTICE_MATCH_OVER: StringName = &"ui.pause.notice.match_over"
 
 var flow: ScreenFlow = null
 var boot: BootFlow = null
@@ -131,14 +133,14 @@ func _process(delta: float) -> void:
 
 
 func _verify() -> void:
-	var map: StringName = request.map_id()
-	if map == &"":
-		if request.source == MatchRequest.Source.ONLINE:
-			stage = Stage.OPEN
-		else:
-			leave(NOTICE_FAILED)
-		return
 	if _job == null:
+		var map: StringName = request.map_id()   # once: a save is read and unpacked for it
+		if map == &"":
+			if request.source == MatchRequest.Source.ONLINE:
+				stage = Stage.OPEN
+			else:
+				leave(NOTICE_FAILED)
+			return
 		_job = LoadingJob.new()
 		var _b: Error = _job.begin(MatchWorldBuilder.MAPS_ROOT + String(map))
 	var done: bool = _job.step()
@@ -228,6 +230,7 @@ func _enter_match() -> void:
 		host.controller.apply_settings(boot.settings.snapshot())   # changes made in the pause menu's Settings
 	boot.pause_host = host.ui_host
 	var screen: MatchScreen = flow.current as MatchScreen
+	screen.back_first = _close_overlay
 	ScreenKit.on(screen.pause_requested, _pause)
 	if not host.controller.ticked.is_connected(_on_ticked):
 		var _a: int = host.controller.ticked.connect(_on_ticked)
@@ -240,6 +243,15 @@ func _pause_sim() -> void:
 	host.controller.set_paused(true)
 	if boot.match_online:
 		(host.controller as OnlineMatchController).set_overlay(true)
+
+
+## Back / Esc / pad B with the Roster open closes it instead of opening Pause (06 s7.7).
+func _close_overlay() -> bool:
+	var panel: RosterPanel = host.ui_host.roster_panel if host != null and host.ui_host != null else null
+	if panel == null or not panel.is_open:
+		return false
+	panel.close()
+	return true
 
 
 func _pause() -> void:
@@ -256,7 +268,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif flow.current_id == ScreenId.PAUSE and (pad.button_index == JOY_BUTTON_START or pad.button_index == JOY_BUTTON_B):
 		var screen: ScreenHost = flow.current as ScreenHost
 		var _b: bool = screen.pop_via(flow)
-	else:
+	elif not (flow.current_id == ScreenId.MATCH and pad.button_index == JOY_BUTTON_B and _close_overlay()):
 		return
 	get_viewport().set_input_as_handled()
 
@@ -265,13 +277,25 @@ func _on_pause_item(id: StringName) -> void:
 	if host == null or boot.match_online:
 		return
 	if id == &"save":
-		var err: Error = MatchSaves.write(host.controller)
-		Log.info(&"match", "quick save: %d" % err)
-		var screen: ScreenHost = flow.current as ScreenHost
-		if screen != null:
-			var _b: bool = screen.pop_via(flow)
+		_save()
 	elif id == &"load" and MatchSaves.has():
 		var _l: bool = launch(flow, MatchRequest.saved(MatchSaves.QUICK))
+
+
+## The pause menu's Save: closes the menu only when the game was written. An ended match is not saved (loading it
+## would never reach Results).
+func _save() -> void:
+	var over: bool = _ending_s >= 0.0
+	var err: Error = ERR_UNAVAILABLE if over else MatchSaves.write(host.controller)
+	Log.info(&"match", "quick save: %d" % err)
+	var screen: ScreenHost = flow.current as ScreenHost
+	if screen == null:
+		return
+	var pause: PauseScreen = screen.inner as PauseScreen
+	if err == OK:
+		var _b: bool = screen.pop_via(flow)
+	elif pause != null:
+		pause.show_notice(NOTICE_MATCH_OVER if over else NOTICE_SAVE_FAILED)
 
 
 func _on_ticked(_tick: int) -> void:
