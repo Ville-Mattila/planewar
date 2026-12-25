@@ -1,0 +1,16 @@
+{
+	"_doc": "TA-34 nightly soak (01 ADR-11 bot-vs-bot soak row, 03 TA-34): 8 Commander bots 4v4 on cradle, caps standard (match_rules.json, R0 B.7).",
+	"name": "standard",
+	"map": "cradle",
+	"mode": "skirmish",
+	"caps_profile": "standard",
+	"seed": 3401,
+	"minutes": 30,
+	"difficulty": "normal",
+	"doctrines": ["vanguard", "bulwark", "foundry"],
+	"slots": [0, 1, 2, 3, 4, 5, 6, 7],
+	"teams": [0, 1, 0, 1, 0, 1, 0, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "minutes"
+}

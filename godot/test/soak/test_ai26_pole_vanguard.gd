@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## AI-26 soak layer (not a CI gdUnit shard: the sim-ai-b shard has a 15 min limit): the slow book of
-## test/sim/ai/test_ai26_pole.gd. A solo Normal bot on vanguard_standard waits for a fuelled unit (`pole_fuel01`) and places
+## AI-26 soak layer (not a CI gdUnit shard: the sim-ai-b shard has a 15 min limit; nightly job `soak-gdunit`): the slow books of
+## test/sim/ai/test_ai26_pole.gd. A solo Normal bot on vanguard_standard (and, TA-34, bulwark_standard) waits for a fuelled unit (`pole_fuel01`) and places
 ## the pole Outpost (the `relay_station` node) by 18:00 (measured 17:42), not before `pole_after_s` (540 s), within 1,500 m
 ## of the pole. timing: runaway guards only (R0 B.17 A-97)
 
@@ -10,9 +10,19 @@ const TIER: int = 1
 
 
 func test_vanguard_standard_places_the_pole_outpost_by_eighteen_minutes() -> void:
+	_places_the_pole_outpost(&"vanguard_standard")
+
+
+func test_bulwark_standard_places_the_pole_outpost_by_eighteen_minutes() -> void:
+	_places_the_pole_outpost(&"bulwark_standard")
+
+
+func _places_the_pole_outpost(book_id: StringName) -> void:
+	var found: bool = false
 	for book: OpeningBook in Ai23Kit.shipped_books():
-		if not String(book.id).ends_with("_standard") or book.id != &"vanguard_standard":
+		if book.id != book_id:
 			continue
+		found = true
 		var w: SimWorld = Ai27Kit.world(26, PackedInt32Array([0]), [book.doctrine])
 		var d: AiDriver = Ai27Kit.driver(w, PackedInt32Array([0]), 1, TIER)
 		var cb: CommanderBrain = Ai27Kit.commander(d)
@@ -31,6 +41,7 @@ func test_vanguard_standard_places_the_pole_outpost_by_eighteen_minutes() -> voi
 		assert_int(at).override_failure_message("%s: no pole Outpost by %d s" % [book.id, RUN_S]).is_greater(0)
 		assert_int(at).override_failure_message("%s: before pole_after_s" % book.id).is_greater_equal(roundi(e.prm.pole_after_ticks / HZ))
 		assert_float(near).override_failure_message("%s: the pole Outpost stands %.0f m from the pole" % [book.id, near]).is_less(1500.0)
+	assert_bool(found).override_failure_message("no shipped book %s" % book_id).is_true()
 
 
 # The distance (m) from `pole` to the nearest own Outpost (INF without one).
