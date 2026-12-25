@@ -90,8 +90,9 @@ processes (one per slot, at most 7), registers them with FleetManager every 5 s 
 allocation relay, uploads crash bundles and replays the result spool.
 
 - A process that exits is replaced after 100 ms. A slot is refilled only after its process is gone, so there are never
-  more than 7 processes; the agent refuses a seventh match itself. Processes that die before opening their port
-  back off (1 s doubling to 30 s) after the second time; one that never opens it is ended after 60 s.
+  more than 7 processes; the agent refuses a seventh match itself. Processes that end before opening their port (any
+  exit code) back off (1 s doubling to 30 s) after the second time; one that never opens it is ended after 60 s. A spawn
+  that fails (full disk, missing binary) is logged as `spawn_failed` and retried the same way; running matches go on.
 - Drain (`POST /v1/hosts/<host>/drain` on FleetManager) reaches the agent in the next register answer: warm processes
   get SIGTERM and are not replaced, processes with a match keep playing and are not replaced when they end. `/undrain`
   refills. A restarted agent registers before it starts processes, so a drained host stays empty.
@@ -123,6 +124,7 @@ allocation relay, uploads crash bundles and replays the result spool.
 | `FA_STATE_DIR` | no | default `/var/lib/planewar`: `spool/`, `crash/`, `replay/` |
 | `FA_CONTROL_PORT_BASE` | no | default 32000: match process N listens on 127.0.0.1:32000+N |
 | `FA_LOST_KILL_AFTER_S` | no | default 3000 |
+| `PW_REPLAY_UPLOAD_URL`, `PW_REPLAY_UPLOAD_TOKEN` | token yes | optional; handed to the match processes, which upload their finished replay. Without the URL the files stay until the bounds below |
 | `PW_JOIN_KEY_CURRENT`, `PW_JOIN_KEY_PREVIOUS` | yes | as on FleetManager; handed to the match processes |
 | `FA_S3_ENDPOINT`, `FA_S3_REGION`, `FA_S3_BUCKET` | no | object storage, path-style (`<endpoint>/<bucket>/<key>`) |
 | `FA_S3_ACCESS_KEY`, `FA_S3_SECRET_KEY` | yes | a key that may only write under `crash/` |
@@ -132,7 +134,8 @@ FleetManager.
 
 ### Match process contract (the other side is NET-30)
 
-A process gets no secret of the agent's, only:
+A process's environment holds nothing of the agent's secrets, only what is below. That is a matter of the environment
+only: match processes run as the agent's user, so they can read its state directory and `/proc/<agent pid>/environ`.
 
 | Variable | Content |
 |---|---|
@@ -142,16 +145,39 @@ A process gets no secret of the agent's, only:
 | `PW_SPOOL_DIR` | undeliverable results |
 | `PW_REPLAY_DIR` | its own directory |
 | `PW_JOIN_KEY_CURRENT`, `PW_JOIN_KEY_PREVIOUS` | JoinToken keys |
+| `PW_REPLAY_UPLOAD_URL`, `PW_REPLAY_UPLOAD_TOKEN` | if set on the agent |
 
-- Open `PW_CONTROL_PORT` when pre-warmed (that is what makes the process allocatable), keep it open until exit and
-  answer any request there, including during a match (404 is fine): silence is how a hung process is recognised.
+- Readiness is a plain TCP connect to `PW_CONTROL_PORT` (nothing is sent): open it when pre-warmed, which makes the
+  process allocatable, and keep it open until exit.
+- Liveness is `GET /health` without a bearer, asked of a process whose match was given up. Answer it (any status), also
+  during a match: silence is how a hung process is recognised.
 - `POST /allocate`, `Authorization: Bearer <PW_PROCESS_TOKEN>`, body `{config, blocks}`: 2xx takes the match (within
   2.5 s), 400 / 422 refuse the config and the process stays warm; anything else gets the process killed.
-- Write the replay in progress to `<PW_REPLAY_DIR>/<match_id>.pwr`.
-- Spool: write `<PW_SPOOL_DIR>/<match_id>.json.tmp`, then rename to `.json`; the content is the result body. The agent
-  posts it before its next register; a refused one moves to `spool/rejected/`.
+- Replay: written to `<PW_REPLAY_DIR>/<match_id>.pwr.part` while the match runs, renamed to `.pwr` when finished
+  (`ReplayWriter`). The process deletes its local replay once the upload is confirmed.
+- Result: the process posts it itself for up to 600 s. Then it writes `<PW_SPOOL_DIR>/<match_id>.json.tmp`, renames it
+  to `.json` (content: the result body) and does not post again; the agent owns the delivery.
 - Exit 0 after `REPORTED` or a reported abort. Any other exit is a crash. Flush stdout on every line, or a crash loses
   the last ones (Godot: `application/run/flush_stdout_on_print`, off by default in release builds).
+- An agent stop or a drain sends SIGTERM and SIGKILL 5 s later; no result is expected from a process stopped that way.
+
+### State directory
+
+The agent creates it for its own user only (`StateDirectoryMode=0700`; spool and replays hold user ids and chat). Every
+minute, and at start, it is held to these bounds; they are a safety net, not the normal way files go away.
+
+| Directory | Normally emptied by | Bound |
+|---|---|---|
+| `replay/<tag>/` | the process after its upload; the agent once a crash bundle holds the replay | 14 days, 4 GB, oldest first; never that of a live process or of a bundle not yet written |
+| `spool/`, `spool/rejected/` | delivery | 14 days, 100 MB, refused results first |
+| `crash/` | upload | 30 days, 50 bundles, 2 GB, oldest first |
+
+A pruned file is logged (`replay_pruned`, `spool_pruned`, `crash_bundle_dropped`). `crash/` is the one place where
+something not yet uploaded can be dropped: with object storage away long enough, the bound wins over the oldest bundle.
+
+A spooled result is retried while FleetManager is unreachable. One it will not take (400, 404, 409, 413, or 401 for a
+match it no longer has) moves to `spool/rejected/` with one `spool_replayed` line naming the status. While the agent's
+own registers are refused, a 401 is a secret problem and the result stays.
 
 ### Operations
 
@@ -160,10 +186,11 @@ A process gets no secret of the agent's, only:
 | State | `curl http://<FA_BIND>:32900/health` -> `{ok, warm, active, draining}` |
 | Agent log | `journalctl -u planewar-fleet-agent` (includes every process) |
 | One process | `journalctl -t <tag>` (tag `pw-match-<host>-<slot>-<hex>`, in the `process_spawned` line) |
-| Bundles not yet uploaded | `ls /var/lib/planewar/crash` (retried every 5 s; the newest 50 are kept) |
+| Bundles not yet uploaded | `ls /var/lib/planewar/crash` (retried every 5 s) |
 | Refused results | `ls /var/lib/planewar/spool/rejected` |
 
-Crash bundles: `crash/<match_id>/journal.log` (last 2,000 lines, tokens and keys redacted) and `replay.pwr`; a process
+Crash bundles: `crash/<match_id>/journal.log` (last 2,000 lines, tokens and keys redacted) and the replay as it was,
+`replay.pwr.part` (unfinished gzip stream) or `replay.pwr`; a process
 without a match goes under `crash/unallocated/<time>-<tag>/`, at most one per slot per 10 minutes. Set a bucket
 lifecycle rule: delete `crash/` after 30 days (04 s12.1).
 

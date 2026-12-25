@@ -1,12 +1,14 @@
 // Crash bundles (04 s9.2): the last 2,000 journal lines and the partial replay under `crash/<match_id>/`. A bundle is
 // written to disk first and removed only after storage took it, so an outage delays it and loses nothing.
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { CRASH_LINES, type AgentConfig } from "./config.ts";
+import { list, prune } from "./house.ts";
 import type { Journal } from "./journal.ts";
 import { putObject } from "./s3.ts";
 
-export const MAX_PENDING = 50; // the oldest bundle is dropped beyond this: a crash loop must not fill the disk
+const REPLAY_NAMES = ["replay.pwr", "replay.pwr.part"]; // ReplayWriter streams to `.part` and renames in finish()
+const STALE_TMP_MS = 3600_000;
 
 export interface Crash {
   tag: string;
@@ -18,6 +20,11 @@ export interface Crash {
 }
 
 type Log = (event: string, fields?: Record<string, unknown>) => void;
+
+// Any case: the join keys are hex and may be printed either way.
+function redact(text: string, secret: string): string {
+  return text.replace(new RegExp(secret.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[redacted]");
+}
 
 export class CrashBundles {
   private cfg: AgentConfig;
@@ -38,7 +45,8 @@ export class CrashBundles {
     return readdirSync(this.dir).filter((d) => !d.startsWith(".")).sort();
   }
 
-  /** Writes the bundle to disk (after journald had time to read the dead process's last lines). */
+  /** Writes the bundle to disk (after journald had time to read the dead process's last lines) and removes the
+   * process's replay directory; the replay is moved, not copied, so a nearly full disk still takes it. */
   async collect(c: Crash): Promise<void> {
     await new Promise((done) => setTimeout(done, this.cfg.journalSettleMs));
     let text: string;
@@ -47,28 +55,44 @@ export class CrashBundles {
     } catch (e) {
       text = `the journal could not be read: ${(e as Error).message}\n`;
     }
-    for (const s of c.secrets) text = text.replaceAll(s, "[redacted]");
+    for (const s of c.secrets) text = redact(text, s);
     const name = `${String(Date.now()).padStart(14, "0")}-${c.tag}`;
     const tmp = join(this.dir, `.${name}`);
     mkdirSync(tmp, { recursive: true });
     const prefix = c.matchId ? `crash/${c.matchId}` : `crash/unallocated/${name}`;
     writeFileSync(join(tmp, "meta.json"), JSON.stringify({ prefix, why: c.why, slot: c.slot }));
     writeFileSync(join(tmp, "journal.log"), text);
-    const replay = c.matchId ? join(c.replayDir, `${c.matchId}.pwr`) : null;
-    if (replay) {
-      try {
-        copyFileSync(replay, join(tmp, "replay.pwr"));
-      } catch {
-        this.log("crash_no_replay", { match_id: c.matchId });
-      }
-    }
+    if (c.matchId && !this.takeReplay(c.replayDir, c.matchId, tmp)) this.log("crash_no_replay", { match_id: c.matchId });
     renameSync(tmp, join(this.dir, name)); // complete or absent
-    for (const old of this.pending().slice(0, -MAX_PENDING)) rmSync(join(this.dir, old), { recursive: true, force: true });
+    rmSync(c.replayDir, { recursive: true, force: true });
+    this.prune();
+  }
+
+  private takeReplay(from: string, matchId: string, to: string): boolean {
+    for (const name of REPLAY_NAMES) {
+      const path = join(from, name.replace("replay", matchId));
+      if (!statSync(path, { throwIfNoEntry: false })) continue;
+      renameSync(path, join(to, name));
+      return true;
+    }
+    return false;
+  }
+
+  /** Age, size and count bounds: the oldest bundle goes first, uploaded or not (a long outage must not fill the disk). */
+  prune(): void {
+    const all = list(this.dir);
+    const dropped = (path: string): void => this.log("crash_bundle_dropped", { path });
+    const tmp = (path: string): boolean => basename(path).startsWith(".");
+    prune(all.filter((i) => tmp(i.path)), { maxAgeMs: STALE_TMP_MS, maxBytes: Infinity }, () => false, dropped);
+    prune(all.filter((i) => !tmp(i.path)).sort((a, b) => a.path.localeCompare(b.path)), this.cfg.limits.crash,
+      () => false, dropped);
   }
 
   /** Uploads what is pending, oldest first; a bundle that fails stays for the next call. One run at a time. */
   flush(): Promise<void> {
-    this.flushing ??= this.upload().finally(() => this.flushing = null);
+    this.flushing ??= this.upload()
+      .catch((e: Error) => this.log("crash_flush_failed", { message: e.message }))
+      .finally(() => this.flushing = null);
     return this.flushing;
   }
 
@@ -77,7 +101,7 @@ export class CrashBundles {
       const dir = join(this.dir, name);
       try {
         const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
-        for (const file of ["journal.log", "replay.pwr"]) {
+        for (const file of ["journal.log", ...REPLAY_NAMES]) {
           if (!statSync(join(dir, file), { throwIfNoEntry: false })) continue;
           await putObject(this.cfg.s3, `${meta.prefix}/${file}`, readFileSync(join(dir, file)));
         }

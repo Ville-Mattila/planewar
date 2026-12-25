@@ -29,6 +29,16 @@ export async function startAgent(cfg: AgentConfig, journal: Journal,
   // The first register carries an empty pool: a restarted agent's old processes are gone, and a draining host must not
   // start warm ones. Without an answer the pool is filled anyway.
   await link.cycle();
+  const house = (): void => {
+    for (const step of [() => pool.pruneReplays(), () => link.pruneSpool(), () => bundles.prune()]) {
+      try {
+        step();
+      } catch (e) {
+        log("prune_failed", { message: (e as Error).message });
+      }
+    }
+  };
+  house();
   pool.onChange = () => void link.cycle();
   pool.fill();
   void bundles.flush(); // left over from before a restart
@@ -36,6 +46,7 @@ export async function startAgent(cfg: AgentConfig, journal: Journal,
     void link.cycle();
     void bundles.flush();
   }, cfg.registerMs);
+  const houseTimer = setInterval(house, cfg.houseMs);
   const port = (server.address() as AddressInfo).port;
   log("agent_started", { host: cfg.host, port, pool: pool.size });
   return {
@@ -45,6 +56,7 @@ export async function startAgent(cfg: AgentConfig, journal: Journal,
     port,
     async stop() {
       clearInterval(timer);
+      clearInterval(houseTimer);
       pool.onChange = () => {};
       server.close();
       server.closeAllConnections();

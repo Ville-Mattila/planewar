@@ -31,12 +31,10 @@ async function relay(pool: Pool, slot: number, what: string, req: IncomingMessag
   }
   const hash = body?.process_token_hash;
   if (hash !== undefined && !(typeof hash === "string" && new RegExp(SHA256_HEX).test(hash))) return 400;
-  if (what === "kill") {
-    if (hash === undefined) return 400;
-    return await pool.kill(slot, hash) ? 204 : 500;
-  }
+  if (hash === undefined) return 400; // without it the call could hit a newer process of the slot
+  if (what === "kill") return await pool.kill(slot, hash) ? 204 : 500;
   if (typeof body?.config?.match_id !== "string" || !new RegExp(UUID).test(body.config.match_id)) return 400;
-  return pool.allocate(slot, body.config, body.blocks ?? {}, hash ?? null);
+  return pool.allocate(slot, body.config, body.blocks ?? {}, hash);
 }
 
 export function createAgentServer(cfg: AgentConfig, pool: Pool): Server {

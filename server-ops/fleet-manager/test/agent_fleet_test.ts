@@ -37,20 +37,23 @@ scenario("a killed process is replaced within 1 s by a new one with a new token"
 scenario("never more than 6 active matches, and never more than 7 processes", async (rig) => {
   let most = 0;
   const watch = setInterval(() => most = Math.max(most, rig.pool.procs.size), 5);
-  const statuses = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((n) => rig.allocate(n)));
-  assert.deepEqual(statuses.sort(), [200, 200, 200, 200, 200, 200, 503, 503]);
-  assert.equal(rig.pool.active(), 6);
-  // The agent holds the cap by itself: the spare refuses a seventh match relayed to it directly.
-  const spare = [...rig.pool.procs.values()].find((p) => p.matchId === null)!;
-  const seventh = { config: { ...F.relay_config, match_id: uuid(9) }, blocks: {}, process_token_hash: spare.hash };
-  assert.equal(await rig.relay(spare.slot, "allocate", seventh), 409);
-  assert.equal(rig.pool.active(), 6);
-  // One match ends: its process exits 0, a fresh one takes the slot, and there is room for one more.
-  const [done] = [...rig.pool.procs.values()].filter((p) => p.matchId !== null);
-  await rig.poke(done.slot, "exit", { code: 0 });
-  await rig.warm(2);
-  clearInterval(watch);
-  assert.equal(most, 7);
+  try {
+    const statuses = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((n) => rig.allocate(n)));
+    assert.deepEqual(statuses.sort(), [200, 200, 200, 200, 200, 200, 503, 503]);
+    assert.equal(rig.pool.active(), 6);
+    // The agent holds the cap by itself: the spare refuses a seventh match relayed to it directly.
+    const spare = [...rig.pool.procs.values()].find((p) => p.matchId === null)!;
+    const seventh = { config: { ...F.relay_config, match_id: uuid(9) }, blocks: {}, process_token_hash: spare.hash };
+    assert.equal(await rig.relay(spare.slot, "allocate", seventh), 409);
+    assert.equal(rig.pool.active(), 6);
+    // One match ends: its process exits 0, a fresh one takes the slot, and there is room for one more.
+    const [done] = [...rig.pool.procs.values()].filter((p) => p.matchId !== null);
+    await rig.poke(done.slot, "exit", { code: 0 });
+    await rig.warm(2);
+    assert.equal(most, 7);
+  } finally {
+    clearInterval(watch); // or a failure above would hang the run instead of ending it
+  }
 });
 
 scenario("drain stops the warm processes, keeps the playing ones; undrain refills", async (rig) => {
@@ -86,7 +89,9 @@ scenario("a crashed match's journal and partial replay reach storage under crash
   assert.match(log, new RegExp(`allocated ${uuid(1)} keys=blocks,config\n`));
   assert.match(log, /last words/);
   assert.ok(!log.includes(p.token) && log.includes("token=[redacted]"), "the process token is redacted");
-  assert.equal(rig.storage.objects.get(`/pw-crash/crash/${uuid(1)}/replay.pwr`), `replay of ${uuid(1)}`);
+  // The match never finished its replay: it is the `.part` file, and it left the replay directory with the bundle.
+  assert.equal(rig.storage.objects.get(`/pw-crash/crash/${uuid(1)}/replay.pwr.part`), `replay of ${uuid(1)}`);
+  assert.ok(!existsSync(p.replayDir));
 });
 
 scenario("a hung process of a lost match is ended and bundled; one that still answers is left", async (rig) => {
@@ -126,7 +131,9 @@ scenario("an admin abort ends the process through the relay", async (rig) => {
 });
 
 scenario("a refused config leaves the process warm", async (rig) => {
-  const offer = { config: { ...F.relay_config, map_id: "anvil" }, blocks: {} };
+  const offer = { config: { ...F.relay_config, map_id: "anvil" }, blocks: {}, process_token_hash: rig.pool.procs.get(3)!.hash };
+  const { process_token_hash, ...unnamed } = offer;
+  assert.equal(await rig.relay(3, "allocate", unnamed), 400, "an offer must name its process");
   assert.equal(await rig.relay(3, "allocate", offer), 422);
   assert.deepEqual([rig.pool.active(), rig.pool.warm()], [0, 7]);
 });
@@ -164,7 +171,8 @@ scenario("match processes get their own token and ports, and none of the agent's
   const p = rig.pool.procs.get(1)!;
   assert.deepEqual([env.PW_PROCESS_TOKEN, env.PW_CONTROL_PORT, env.PW_HOST, env.PW_FM_URL],
     [p.token, String(rig.cfg.controlPortBase + 1), "gh1", rig.cfg.fmUrl]);
-  assert.equal(env.PW_JOIN_KEY_CURRENT, rig.cfg.joinEnv.PW_JOIN_KEY_CURRENT);
+  assert.equal(env.PW_JOIN_KEY_CURRENT, rig.cfg.childEnv.PW_JOIN_KEY_CURRENT);
   const text = JSON.stringify(env);
   for (const s of ["must-not-be-inherited", rig.cfg.agentSecret, rig.storage.cfg.secretKey]) assert.ok(!text.includes(s));
+  assert.equal(env.PW_REPLAY_UPLOAD_TOKEN, rig.cfg.childEnv.PW_REPLAY_UPLOAD_TOKEN);
 });

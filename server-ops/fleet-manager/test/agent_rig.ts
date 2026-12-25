@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startAgent, type Agent } from "../src/agent/agent.ts";
-import type { AgentConfig } from "../src/agent/config.ts";
+import { loadAgentConfig, type AgentConfig } from "../src/agent/config.ts";
 import type { Journal } from "../src/agent/journal.ts";
 import { authorization } from "../src/agent/s3.ts";
 import { createHttpServer } from "../src/http.ts";
@@ -19,9 +19,12 @@ import { F, FakeNakama, config, secret, uuid } from "./rig.ts";
 
 export const FAKE = fileURLToPath(new URL("./fake_match_process.mjs", import.meta.url));
 
-export function fileJournal(dir: string): Journal {
+export function fileJournal(dir: string, broken: () => boolean = () => false): Journal {
   return {
-    wrap: (tag, argv) => ({ argv, outFd: openSync(join(dir, `${tag}.log`), "a") }),
+    wrap: (tag, argv) => {
+      if (broken()) throw new Error("ENOSPC: no space left on device");
+      return { argv, outFd: openSync(join(dir, `${tag}.log`), "a") };
+    },
     tail: async (tag, lines) => readFileSync(join(dir, `${tag}.log`), "utf8").split("\n").slice(-lines - 1).join("\n"),
   };
 }
@@ -73,6 +76,7 @@ export class AgentRig {
   fm: Server | null = null;
   fmCfg = config(["gh1"]);
   clockOffsetMs = 0;
+  journalBroken = false;
   private base = 20000 + Math.floor(Math.random() * 1000) * 10;
 
   /** `fmUrl` empty: the real FleetManager is started. */
@@ -86,15 +90,20 @@ export class AgentRig {
       this.fm = createHttpServer(this.svc);
       fmUrl = await listen(this.fm);
     }
-    this.cfg = {
-      host: "gh1", agentSecret: this.fmCfg.hosts.get("gh1")!.agentSecret, fmUrl, bind: "127.0.0.1", port: 0,
-      serverCmd: [process.execPath, FAKE], version: "1.0.0", contentHash: "ab".repeat(32), maxActive: 6,
-      stateDir: join(this.dir, "state"), controlPortBase: this.base,
-      joinEnv: { PW_JOIN_KEY_CURRENT: randomBytes(32).toString("hex") }, s3: this.storage.cfg,
-      registerMs: 100, respawnMs: 100, readyTimeoutMs: 20_000, probeMs: 300, journalSettleMs: 50,
-      lostKillAfterMs: 600_000, ...over,
-    };
-    this.agent = await startAgent(this.cfg, fileJournal(this.dir), (event, fields) => this.logs.push({ event, ...fields }));
+    // The shipped values (so that the 1 s respawn is the production one), with the test's addresses and short waits.
+    const shipped = loadAgentConfig({
+      FA_HOST: "gh1", FA_AGENT_SECRET: this.fmCfg.hosts.get("gh1")!.agentSecret, FA_FM_URL: fmUrl,
+      FA_SERVER_CMD: JSON.stringify([process.execPath, FAKE]), FA_VERSION: "1.0.0", FA_CONTENT_HASH: "ab".repeat(32),
+      FA_STATE_DIR: join(this.dir, "state"), FA_CONTROL_PORT_BASE: String(this.base),
+      PW_JOIN_KEY_CURRENT: randomBytes(32).toString("hex"), PW_JOIN_KEY_PREVIOUS: randomBytes(32).toString("hex"),
+      PW_REPLAY_UPLOAD_URL: "https://upload.example", PW_REPLAY_UPLOAD_TOKEN: secret(),
+      FA_S3_ENDPOINT: this.storage.cfg.endpoint, FA_S3_REGION: this.storage.cfg.region,
+      FA_S3_BUCKET: this.storage.cfg.bucket, FA_S3_ACCESS_KEY: this.storage.cfg.accessKey,
+      FA_S3_SECRET_KEY: this.storage.cfg.secretKey,
+    });
+    this.cfg = { ...shipped, port: 0, registerMs: 100, readyTimeoutMs: 20_000, probeMs: 300, journalSettleMs: 50, ...over };
+    this.agent = await startAgent(this.cfg, fileJournal(this.dir, () => this.journalBroken),
+      (event, fields) => this.logs.push({ event, ...fields }));
     this.fmCfg.hosts.get("gh1")!.relayUrl = `http://127.0.0.1:${this.agent.port}`;
     return this;
   }

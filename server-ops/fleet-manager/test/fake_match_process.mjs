@@ -7,9 +7,10 @@ import { join } from "node:path";
 const env = process.env;
 console.log(`boot ${process.argv.slice(2).join(" ")} token=${env.PW_PROCESS_TOKEN}`);
 if (process.argv.includes("--boot-fail")) process.exit(3);
+if (process.argv.includes("--boot-exit0")) process.exit(0);
 setTimeout(() => process.exit(9), 60_000);
 
-createServer((req, res) => {
+const server = createServer((req, res) => {
   const chunks = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", () => {
@@ -17,9 +18,17 @@ createServer((req, res) => {
     const reply = (status, json) => res.writeHead(status).end(json === undefined ? "" : JSON.stringify(json));
     if (req.url === "/allocate") {
       if (req.headers.authorization !== `Bearer ${env.PW_PROCESS_TOKEN}`) return reply(401);
-      if (body.config.map_id === "anvil") return reply(422);
-      console.log(`allocated ${body.config.match_id} keys=${Object.keys(body).sort()}`);
-      writeFileSync(join(env.PW_REPLAY_DIR, `${body.config.match_id}.pwr`), `replay of ${body.config.match_id}`);
+      // Answers late, as a busy process does: allocations arriving together overlap.
+      return void setTimeout(() => {
+        if (body.config.map_id === "anvil") return reply(422);
+        console.log(`allocated ${body.config.match_id} keys=${Object.keys(body).sort()}`);
+        // As ReplayWriter does: `.pwr.part` while the match runs, renamed only when it is finished.
+        writeFileSync(join(env.PW_REPLAY_DIR, `${body.config.match_id}.pwr.part`), `replay of ${body.config.match_id}`);
+        reply(204);
+      }, 200);
+    }
+    if (req.url === "/test/print") {
+      console.log(body.text);
       return reply(204);
     }
     if (req.url === "/test/env") return reply(200, env);
@@ -37,4 +46,5 @@ createServer((req, res) => {
     }
     reply(404);
   });
-}).listen(Number(env.PW_CONTROL_PORT), "127.0.0.1");
+});
+if (!process.argv.includes("--never-listen")) server.listen(Number(env.PW_CONTROL_PORT), "127.0.0.1");

@@ -44,7 +44,7 @@ test("configuration: defaults, and errors that name the variable without its val
   const cfg = loadAgentConfig(env());
   assert.deepEqual([cfg.maxActive, cfg.port, cfg.controlPortBase, cfg.registerMs, cfg.fmUrl, cfg.lostKillAfterMs],
     [6, 32900, 32000, 5000, "https://fleet.example", 3_000_000]);
-  assert.deepEqual(Object.keys(cfg.joinEnv), ["PW_JOIN_KEY_CURRENT"]);
+  assert.deepEqual(Object.keys(cfg.childEnv), ["PW_JOIN_KEY_CURRENT"]);
   for (const name of Object.keys(env())) {
     assert.throws(() => loadAgentConfig({ ...env(), [name]: "" }), new RegExp(name), name);
   }

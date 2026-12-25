@@ -13,6 +13,9 @@ SupplementaryGroups=systemd-journal
 EnvironmentFile=/etc/planewar/agent.env
 Environment=HOME=/var/lib/planewar
 StateDirectory=planewar
+# Spooled results and replays hold user ids and chat.
+StateDirectoryMode=0700
+UMask=0077
 WorkingDirectory=/var/lib/planewar
 ExecStart=/usr/local/bin/node --experimental-strip-types --no-warnings /opt/planewar/agent/src/server.ts --role agent
 Restart=always

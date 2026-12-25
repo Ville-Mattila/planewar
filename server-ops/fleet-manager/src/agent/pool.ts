@@ -3,12 +3,13 @@
 // Each process gets its own token and environment; it hosts one match in its life.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { closeSync, mkdirSync, readdirSync, rmSync, rmdirSync, statSync } from "node:fs";
+import { closeSync, mkdirSync, rmdirSync } from "node:fs";
 import { request } from "node:http";
 import { connect } from "node:net";
 import { join } from "node:path";
 import type { AgentConfig } from "./config.ts";
 import type { CrashBundles } from "./crash.ts";
+import { list, oldestFirst, prune } from "./house.ts";
 import type { Journal } from "./journal.ts";
 
 const FORWARD_MS = 2500; // inside FleetManager's 3 s ACK timeout (04 s9.2)
@@ -17,7 +18,6 @@ const EXIT_WAIT_MS = 2000;
 const QUICK_FAILURES = 2; // boot failures that respawn at once; later ones back off
 const BACKOFF_MAX_MS = 30_000;
 const UNALLOCATED_BUNDLE_EVERY_MS = 10 * 60_000; // a boot crash loop uploads one bundle per slot in this time
-const REPLAY_KEEP_MS = 14 * 24 * 3600_000; // 04 s9.4
 const PHASE_POOLED = 0; // Protocol.SessionPhase
 const PHASE_ALLOCATED = 1;
 const INHERITED = ["PATH", "HOME", "LANG", "TMPDIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "SystemRoot"];
@@ -57,6 +57,7 @@ export class Pool {
   private bootFailures = new Map<number, number>();
   private bundledMs = new Map<number, number>();
   private collecting = new Set<Promise<void>>();
+  private unbundled = new Set<string>(); // replay directories whose crash bundle is not on disk (yet)
   private stopped = false;
 
   constructor(cfg: AgentConfig, journal: Journal, bundles: CrashBundles, log: Log) {
@@ -65,7 +66,6 @@ export class Pool {
     this.bundles = bundles;
     this.log = log;
     this.size = cfg.maxActive + 1;
-    this.pruneReplays();
   }
 
   active(): number {
@@ -86,7 +86,14 @@ export class Pool {
   fill(): void {
     for (let slot = 0; slot < this.size; slot++) {
       if (this.stopped || this.draining) return;
-      if (!this.procs.has(slot) && !this.respawning.has(slot)) this.spawnSlot(slot);
+      if (this.procs.has(slot) || this.respawning.has(slot)) continue;
+      try {
+        this.spawnSlot(slot);
+      } catch (e) {
+        // A full disk or a missing directory must not end the agent, nor the matches it is running.
+        this.log("spawn_failed", { slot, message: (e as Error).message });
+        this.refill(slot, this.backoff(slot));
+      }
     }
   }
 
@@ -98,7 +105,7 @@ export class Pool {
     mkdirSync(join(this.cfg.stateDir, "spool"), { recursive: true });
     const env: Record<string, string> = {
       ...Object.fromEntries(INHERITED.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]!])),
-      ...this.cfg.joinEnv,
+      ...this.cfg.childEnv,
       PW_PROCESS_TOKEN: token,
       PW_FM_URL: this.cfg.fmUrl,
       PW_HOST: this.cfg.host,
@@ -106,10 +113,23 @@ export class Pool {
       PW_SPOOL_DIR: join(this.cfg.stateDir, "spool"),
       PW_REPLAY_DIR: replayDir,
     };
-    const wrapped = this.journal.wrap(tag, [...this.cfg.serverCmd, "--role", "server", "--pool-slot", String(slot)]);
+    let wrapped: ReturnType<Journal["wrap"]>;
+    try {
+      wrapped = this.journal.wrap(tag, [...this.cfg.serverCmd, "--role", "server", "--pool-slot", String(slot)]);
+    } catch (e) {
+      removeIfEmpty(replayDir);
+      throw e;
+    }
     const out = wrapped.outFd ?? "inherit";
-    const child = spawn(wrapped.argv[0], wrapped.argv.slice(1), { env, stdio: ["ignore", out, out] });
-    if (wrapped.outFd !== undefined) closeSync(wrapped.outFd);
+    let child: ChildProcess;
+    try {
+      child = spawn(wrapped.argv[0], wrapped.argv.slice(1), { env, stdio: ["ignore", out, out] });
+    } catch (e) {
+      removeIfEmpty(replayDir);
+      throw e;
+    } finally {
+      if (wrapped.outFd !== undefined) closeSync(wrapped.outFd);
+    }
     let done: () => void = () => {};
     const p: Proc = {
       slot, tag, token, hash: sha256Hex(token), child, replayDir, spawnedMs: Date.now(), ready: false, matchId: null,
@@ -149,21 +169,28 @@ export class Pool {
   private ended(p: Proc, code: number | null, signal: string | null): void {
     const crashed = p.intent === "hung" || (p.intent === null && code !== 0);
     this.log("process_exit", { slot: p.slot, code, signal, intent: p.intent, match_id: p.matchId });
-    let delay = this.cfg.respawnMs;
-    if (crashed && !p.ready) {
-      const n = (this.bootFailures.get(p.slot) ?? 0) + 1;
-      this.bootFailures.set(p.slot, n);
-      if (n > QUICK_FAILURES) delay = Math.min(1000 * 2 ** (n - QUICK_FAILURES - 1), BACKOFF_MAX_MS);
-    }
+    // Any end before the port opened is a failed boot, also with exit code 0.
+    const boot = !p.ready && (p.intent === null || p.intent === "hung");
+    const delay = boot ? this.backoff(p.slot) : this.cfg.respawnMs;
     if (crashed && this.wantsBundle(p)) this.bundle(p, p.intent === "hung" ? "hung" : `exit ${code ?? signal}`);
     else removeIfEmpty(p.replayDir);
-    if (!this.stopped && !this.draining) {
-      this.respawning.set(p.slot, setTimeout(() => {
-        this.respawning.delete(p.slot);
-        this.fill();
-      }, delay));
-    }
+    if (!this.stopped && !this.draining) this.refill(p.slot, delay);
     this.onChange();
+  }
+
+  /** The delay after one more failure of `slot` to get a process up. */
+  private backoff(slot: number): number {
+    const n = (this.bootFailures.get(slot) ?? 0) + 1;
+    this.bootFailures.set(slot, n);
+    if (n <= QUICK_FAILURES) return this.cfg.respawnMs;
+    return Math.min(1000 * 2 ** (n - QUICK_FAILURES - 1), BACKOFF_MAX_MS);
+  }
+
+  private refill(slot: number, delayMs: number): void {
+    this.respawning.set(slot, setTimeout(() => {
+      this.respawning.delete(slot);
+      this.fill();
+    }, delayMs));
   }
 
   private wantsBundle(p: Proc): boolean {
@@ -176,9 +203,14 @@ export class Pool {
 
   // Never in the way of the respawn: collected and uploaded on the side.
   private bundle(p: Proc, why: string): void {
-    const secrets = [p.token, this.cfg.agentSecret, ...Object.values(this.cfg.joinEnv)];
+    const keys = Object.entries(this.cfg.childEnv).filter(([k]) => !k.endsWith("_URL")).map(([, v]) => v);
+    const secrets = [p.token, this.cfg.agentSecret, ...keys];
+    this.unbundled.add(p.replayDir);
     const work = this.bundles.collect({ tag: p.tag, slot: p.slot, matchId: p.matchId, replayDir: p.replayDir, secrets, why })
-      .then(() => this.bundles.flush())
+      .then(() => {
+        this.unbundled.delete(p.replayDir);
+        return this.bundles.flush();
+      })
       .catch((e: Error) => this.log("crash_bundle_failed", { slot: p.slot, message: e.message }))
       .finally(() => this.collecting.delete(work));
     this.collecting.add(work);
@@ -219,15 +251,18 @@ export class Pool {
   }
 
   /** Passes the allocation to the slot's process and returns the status to answer FleetManager with. */
-  async allocate(slot: number, config: any, blocks: unknown, processTokenHash: string | null): Promise<number> {
+  async allocate(slot: number, config: any, blocks: unknown, processTokenHash: string): Promise<number> {
     const p = this.procs.get(slot);
     if (!p || !p.ready || p.intent || this.draining) return 503;
-    if (processTokenHash !== null && processTokenHash !== p.hash) return 409; // meant for an earlier process
+    if (processTokenHash !== p.hash) return 409; // meant for an earlier process
     if (p.matchId !== null || this.active() >= this.cfg.maxActive) return 409;
     p.matchId = config.match_id; // taken before the await: a second allocation sees it
     const status = await post(this.cfg.controlPortBase + slot, "/allocate", p.token, { config, blocks });
     // 400 / 422 refuse the config and leave the process warm. Any other failure: FleetManager kills it.
-    if (status === 400 || status === 422) p.matchId = null;
+    if (status === 400 || status === 422) {
+      p.matchId = null;
+      if (this.draining) void this.end(p, "drain"); // the drain passed it over while it held the offer
+    }
     this.onChange();
     return status >= 200 && status < 300 ? 204 : status === 400 || status === 422 ? status : 502;
   }
@@ -250,14 +285,13 @@ export class Pool {
     }));
   }
 
-  private pruneReplays(): void {
-    const root = join(this.cfg.stateDir, "replay");
-    mkdirSync(root, { recursive: true });
-    for (const name of readdirSync(root)) {
-      const dir = join(root, name);
-      if (Date.now() - statSync(dir).mtimeMs > REPLAY_KEEP_MS) rmSync(dir, { recursive: true, force: true });
-      else removeIfEmpty(dir);
-    }
+  /** Never the directory of a live process or of a bundle that is not written. */
+  pruneReplays(): void {
+    const keep = new Set([...[...this.procs.values()].map((p) => p.replayDir), ...this.unbundled]);
+    const items = list(join(this.cfg.stateDir, "replay"));
+    for (const i of items) if (i.bytes === 0 && !keep.has(i.path)) removeIfEmpty(i.path); // left by an earlier agent
+    prune(oldestFirst(items.filter((i) => i.bytes > 0)), this.cfg.limits.replay, (path) => keep.has(path),
+      (path) => this.log("replay_pruned", { path }));
   }
 
   async stop(): Promise<void> {
