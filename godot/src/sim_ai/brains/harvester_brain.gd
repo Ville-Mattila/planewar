@@ -5,8 +5,8 @@ class_name HarvesterBrain extends AiBrain
 ## PICK_FIELD -> TO_FIELD -> MINE -> TO_REFINERY -> QUEUE / UNLOAD -> PICK_FIELD (sticky to the same field), FLEE, and for
 ## orders HOLD / MOVE (HARVEST_HERE = the cycle on the field nearest the order's point until it runs dry).
 ## Think (every `think_period_ticks`, staggered): the order, the threat (a hull loss within `hit_window_s`, or an armed enemy
-## ship the team sees within `flee_radius_m`), then the mode's transitions and the route health (ticket timeout = a stuck
-## strike, `NO_PATH`, a path-grid face of the route changed, off the route, no progress for 10 s: repath, then another
+## ship the team sees within `flee_radius_m`), then the mode's transitions and the route health (`GroundFollower.health`:
+## `NO_PATH`, a path-grid face of the route changed, off the route, no progress for 10 s: repath, then another
 ## destination, then give up to PICK_FIELD). Act (every tick): poll the ticket, then `GroundFollower.drive`; a unit without a
 ## route waits (BRAKE, then still); a unit the sim holds (MINE, QUEUE, UNLOAD) turns in place toward its next stop (BUG-4).
 ## A unit the sim already has MINING (the start kit, R0 B.6) is adopted where it stands. State is `AiState` only: mode,
@@ -365,19 +365,12 @@ func _dock(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink: Comman
 # --- route health (05 s5.7) ------------------------------------------------------------------------------------------
 
 func _route_health(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
-	var g: AiGround = st.ground
-	if (st.bflags[s] & B_NOPATH) != 0:
-		st.bflags[s] &= ~B_NOPATH
-		g.strikes[s] = maxi(g.strikes[s], 1)
-		_strike(id, s, p, view, st, sink, tick)
-	elif st.path_ticket[s] >= 0:
-		if tick - g.req[s] >= prm.ground.path_wait_ticks:
-			_strike(id, s, p, view, st, sink, tick)   # a ticket not answered in time
-	elif not GroundFollower.has_route(s, st):
-		_start(s, p, st.goal[s], st, sink, tick)       # refused (no free ticket) or cleared: ask again
-	elif GroundFollower.changed(s, st, view) or GroundFollower.off_route(s, p, st, prm.ground):
-		_start(s, p, st.goal[s], st, sink, tick)       # the world or the unit changed: repath, no strike
-	elif GroundFollower.stuck(s, p, tick, st, prm.ground):
+	var no_path: bool = (st.bflags[s] & B_NOPATH) != 0
+	st.bflags[s] &= ~B_NOPATH
+	var h: GroundFollower.Health = GroundFollower.health(s, p, tick, no_path, st, view, prm.ground)
+	if h == GroundFollower.Health.ASK:
+		_start(s, p, st.goal[s], st, sink, tick)
+	elif h == GroundFollower.Health.STRIKE:
 		_strike(id, s, p, view, st, sink, tick)
 
 

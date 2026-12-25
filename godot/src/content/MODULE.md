@@ -144,8 +144,14 @@ const ORDER_NAMES: PackedStringArray; const EVENT_NAMES: PackedStringArray; cons
 var map: StringName; var player_slot: int; var teams: Array; var rules: Dictionary; var assist_options: PackedStringArray; var bots: Array
 var objectives: Array; var fail: Array; var triggers: Array; var medals: Dictionary
 var sun_period_s: float; var sun_phase_deg: float; var cold_trap_sunlit_mult: float; var core_exposure_s: float; var hard_end_s: float   # = the GD-33 MatchRules fields
+var entities: Array; var start_ore: int; var start_ice: int               # GD-64: R0 A-195 (checked by MissionEntities) and A-200 (whole numbers, -1 = absent)
+func team_slots() -> PackedInt32Array;  func kit_slots() -> PackedInt32Array;  func team_of(slot: int) -> int;  func has_objective(oid: String) -> bool   # kit_slots: every slot when rules.start_kit is null
 static func from_dict(d: Dictionary) -> MissionDef;  static func from_json(text: String) -> MissionDef
 func is_valid() -> bool;  func error_of(code: String) -> String
+class_name MissionEntities extends RefCounted   # GD-64: the errors of `entities`, `rules.start_kit` and the start stock that a mission shows alone (R0 A-195 (5)); defs and map: tools/mission_entities.py
+const KEYS: PackedStringArray; const PLACE_KEYS: PackedStringArray; const SPAWN_KEYS: PackedStringArray; const KIT_DOCKS: PackedStringArray
+const DOCK_TAG: String; const CORE: String; const TAG_PATTERN: String
+static func check(m: MissionDef) -> void;  static func is_timed(e: Dictionary) -> bool;  static func is_whole(v: Variant) -> bool
 
 class_name ResolvedDefs extends RefCounted
 var doctrine_id: StringName; var ships: Array[ShipDef]; var ground_units: Array[GroundUnitDef]; var structures: Array[StructureDef]
