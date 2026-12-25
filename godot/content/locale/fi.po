@@ -1534,6 +1534,9 @@ msgstr ""
 msgid "ui.settings.key.colour_preset"
 msgstr ""
 
+msgid "ui.settings.key.crash_reports"
+msgstr ""
+
 msgid "ui.settings.key.cruise"
 msgstr ""
 

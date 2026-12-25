@@ -12,12 +12,17 @@ var flow: ScreenFlow = null
 var boot: BootFlow = null
 var marker_sink: Callable = Callable()   ## test seam: Callable(line: String); default is the web console
 var auto_run: bool = true
+var crash: CrashReporter = null   ## NET-41: null when `auto_run` is off (tests set their own)
 
 var _layer: CanvasLayer = null
 var _host: Control = null
 
 
 func _ready() -> void:
+	if auto_run:
+		crash = CrashReporter.new()
+		App.add_child(crash)   # outlives scene changes; leaving the tree is the clean exit
+		crash.start_default()
 	_layer = CanvasLayer.new()
 	add_child(_layer)
 	_host = Control.new()
@@ -40,6 +45,9 @@ func _ready() -> void:
 
 func _on_progress(state: StringName, fraction: float) -> void:
 	Log.info(&"boot", "%s %.1f at %d ms" % [state, fraction, Time.get_ticks_msec()])
+	if state == BootFlow.PREWARM and fraction == 0.0 and crash != null:   # settings are loaded: the earliest send
+		crash.set_content_hash(ContentDB.content_hash_hex())
+		crash.send_pending(CrashReporter.allowed(boot.settings.get_bool(CrashReporter.SETTING), boot.prefs.age_band()))
 	var screen: BootScreen = flow.current as BootScreen
 	if screen != null:
 		screen.show_state(state, fraction)
@@ -51,6 +59,8 @@ func _on_finished(next: StringName, args: Dictionary) -> void:
 
 
 func _on_screen_changed(id: StringName, _args: Dictionary) -> void:
+	if crash != null:
+		crash.set_kind(&"menu" if id != ScreenId.MATCH else (&"offline" if App.offline_match else &"online"))
 	if id == ScreenId.MATCH and App.offline_match and App.settings != null:
 		SettingsApplier.apply_game_speed(App.settings.snapshot(), true)   # back from pause Settings: the new speed
 	elif not (App.offline_match and PAUSE_SCREENS.has(id)) and id != ScreenId.MATCH:   # menus, loading, online: full speed

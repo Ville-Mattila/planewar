@@ -424,6 +424,7 @@
   "ui.settings.opt.quality_tier.high": "High",
   "ui.settings.key.render_scale": "Render scale",
   "ui.settings.key.fps_cap": "Frame rate cap",
+  "ui.settings.key.crash_reports": "Send anonymous crash reports",
   "ui.settings.opt.fps_cap.30": "30",
   "ui.settings.opt.fps_cap.60": "60",
   "ui.settings.opt.fps_cap.120": "120",
