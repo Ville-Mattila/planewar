@@ -3,7 +3,7 @@ extends Node
 ## TA-34 nightly soak scene: bot-vs-bot matches for 30 sim-minutes with no NaN and no stall; tick times recorded.
 ##
 ## godot --headless --path godot res://test/soak/soak_match.tscn -- --config=standard [--ticks=N]
-##   --config=<name>  test/soak/configs/<name>.json (standard | reduced | lite)
+##   --config=<name>  test/soak/configs/<name>.json (standard | reduced | lite | soak_a)
 ##   --ticks=N        shorten the run (local smoke); default: the config's minutes x 1800
 ## Exit 0 passed, 1 a check failed (SOAK_FAIL line), 2 bad arguments or config.
 
@@ -36,8 +36,7 @@ func _ready() -> void:
 			get_tree().quit(2)
 			return
 	_runner = SoakRunner.new(config, ContentDB.content_set(), ticks)
-	print("SOAK_START config=%s caps=%s map=%s slots=%d minutes=%d" % [config.name, config.caps_profile,
-		config.map_id, config.slots.size(), config.minutes])
+	print(_runner.start_line())
 
 
 func _process(_delta: float) -> void:

@@ -11,5 +11,6 @@
 	"slots": [0, 1, 2, 3, 4, 5, 6, 7],
 	"teams": [0, 1, 0, 1, 0, 1, 0, 1],
 	"ai_offline": false,
-	"stall_tick_ms": 5000
+	"stall_tick_ms": 5000,
+	"stop": "minutes"
 }

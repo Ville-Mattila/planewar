@@ -15,6 +15,20 @@ func test_the_three_caps_profile_configs_load() -> void:
 		assert_int(c.setup(c.seed_value).slots.size()).is_equal(c.slots.size())
 
 
+func test_the_soak_a_config_plays_standard_to_a_match_end() -> void:
+	var c: SoakConfig = SoakConfig.load_file(DIR + "soak_a.json")
+	assert_str(c.error).is_empty()
+	assert_str(c.stop).is_equal("match_end")
+	var hard_end_s: float = 0.0
+	for m: ModeDef in _content().modes:
+		if m.id == c.mode:
+			hard_end_s = m.hard_end_s
+	assert_float(c.minutes * 60.0).is_greater(hard_end_s)
+	var d: Dictionary = _standard()
+	d["stop"] = "never"
+	assert_str(_read(d).error).contains("stop must be")
+
+
 func test_a_missing_file_is_an_error() -> void:
 	assert_str(SoakConfig.load_file(DIR + "nope.json").error).contains("no such config")
 

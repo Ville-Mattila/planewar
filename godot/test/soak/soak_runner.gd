@@ -1,9 +1,9 @@
 class_name SoakRunner
 extends RefCounted
 ## TA-34: plays bot-vs-bot matches of a SoakConfig on the shipped offline path (MatchWorldBuilder + ServerSession) for
-## `minutes` sim-minutes; a match that ends early is followed by one on the next seed. `lines` collects the report
-## (SOAK_MINUTE, SOAK_ROW <json>, SOAK_FAIL, SOAK_END) for the caller to print and `tools/soak_report.py` to parse.
-## Stops at the first failed check.
+## `minutes` sim-minutes; a match that ends early is followed by one on the next seed (`stop` "match_end": the run ends
+## with the first match instead). `lines` collects the report (SOAK_MINUTE, SOAK_ROW <json>, SOAK_FAIL, SOAK_END) for
+## the caller to print and `tools/soak_report.py` to parse. Stops at the first failed check.
 
 const SCHEMA: int = 1
 const TICKS_PER_MINUTE: int = 1800
@@ -22,6 +22,8 @@ var _seed: int = 0
 var _teams: PackedInt32Array = PackedInt32Array()
 var _match_ticks: int = 0
 var _target_ticks: int = 0
+var _need_end: bool = false            ## `stop` "match_end" on a full-length run
+var _caps: CapsDef = null
 var _all_us: PackedInt32Array = PackedInt32Array()
 var _minute_us: PackedInt32Array = PackedInt32Array()
 var _minute_p95: PackedInt32Array = PackedInt32Array()
@@ -33,6 +35,7 @@ func _init(p_config: SoakConfig, content: ContentSet, ticks: int = 0) -> void:
 	config = p_config
 	_content = content
 	_target_ticks = ticks if ticks > 0 else config.minutes * TICKS_PER_MINUTE
+	_need_end = config.stop == "match_end" and ticks <= 0
 	_seed = config.seed_value
 	_started_usec = Time.get_ticks_usec()
 
@@ -40,6 +43,17 @@ func _init(p_config: SoakConfig, content: ContentSet, ticks: int = 0) -> void:
 ## The world of the running match, null before the first tick.
 func world() -> SimWorld:
 	return _session.world() if _session != null else null
+
+
+## The session of the running match, null between matches.
+func session() -> ServerSession:
+	return _session
+
+
+## The SOAK_START line: what a crashed or hung run still says about itself.
+func start_line() -> String:
+	return "SOAK_START config=%s caps=%s map=%s slots=%d minutes=%d seed=%d sha=%s runner=%s" % [config.name,
+		config.caps_profile, config.map_id, config.slots.size(), config.minutes, config.seed_value, _sha(), _runner_name()]
 
 
 ## Runs up to `n` ticks; false once the run is over (`done`), passed or failed.
@@ -54,6 +68,10 @@ func advance(n: int) -> bool:
 
 
 func _start_match() -> bool:
+	var bad: String = _unknown_name()
+	if bad != "":
+		_fail(bad)
+		return false
 	var setup: MatchSetup = config.setup(_seed)
 	var w: SimWorld = MatchWorldBuilder.build_world(setup, _content)
 	if w == null:
@@ -72,7 +90,44 @@ func _start_match() -> bool:
 	monitor.forget()
 	_teams = setup.teams()
 	_match_ticks = 0
+	bad = _not_as_configured(w)
+	if bad != "":
+		_fail(bad)
+		return false
 	return true
+
+
+# A name the content does not have; the builders would silently play something else.
+func _unknown_name() -> String:
+	_caps = _content.match_rules.caps.get(config.caps_profile)
+	if _caps == null:
+		return "unknown caps profile '%s'" % config.caps_profile
+	if not MatchConfig.is_tier(config.difficulty, _content):
+		return "unknown difficulty '%s'" % config.difficulty
+	for m: ModeDef in _content.modes:
+		if m.id == config.mode:
+			return ""
+	return "unknown mode '%s'" % config.mode
+
+
+# The started match against the config: the world's own caps and the registered bots.
+func _not_as_configured(w: SimWorld) -> String:
+	var got: Array[int] = []
+	for t: int in _teams:
+		var v: TeamStateView = w.view().team_state(t)
+		got = [v.unit_cap, v.structure_cap, w.projectiles().live_cap, w.economy().salvage.cap]
+		var want: Array[int] = [_caps.units, _caps.structures, _caps.projectiles, _caps.wrecks]
+		if got != want:
+			return "world caps %s (units, structures, projectiles, wrecks) are not profile '%s' %s" % [
+				str(got), config.caps_profile, str(want)]
+	if config.slots.size() > _caps.slots:
+		return "%d slots, profile '%s' allows %d" % [config.slots.size(), config.caps_profile, _caps.slots]
+	for slot: int in config.slots:
+		if not _session.bot_slot.has(slot):
+			return "bot of slot %d is not registered" % slot
+	if _session.bot_slot.size() != config.slots.size():
+		return "%d bots registered, %d configured" % [_session.bot_slot.size(), config.slots.size()]
+	return ""
 
 
 func _step() -> void:
@@ -92,8 +147,9 @@ func _step() -> void:
 		_fail("stall: tick %d took %d ms (limit %d)" % [w.tick(), floori(float(us) / 1000.0), config.stall_tick_ms])
 		return
 	monitor.observe(w)
+	monitor.observe_bots(_session.ai(), config.slots)
 	var bad: String = monitor.non_finite(w)
-	if bad == "" and _match_ticks % SoakMonitor.MOVE_SAMPLE_TICKS == 0:
+	if bad == "" and _match_ticks % SoakMonitor.SAMPLE_TICKS == 0:
 		bad = monitor.non_finite_teams(w, _teams)
 	if bad != "":
 		_fail(bad)
@@ -101,12 +157,15 @@ func _step() -> void:
 	if sim_ticks % TICKS_PER_MINUTE == 0 and not _minute():
 		return
 	var ended: bool = _session.phase == Protocol.SessionPhase.ENDED
+	if _need_end and not ended and sim_ticks >= _target_ticks:
+		_fail("no match end within %d sim-minutes" % config.minutes)
+		return
 	if ended or sim_ticks >= _target_ticks:
 		_match_row(ended)
 		_session = null
 		_seed += 1
-	if sim_ticks >= _target_ticks:
-		_finish()
+		if sim_ticks >= _target_ticks or (ended and config.stop == "match_end"):
+			_finish()
 
 
 func _minute() -> bool:
@@ -119,20 +178,32 @@ func _minute() -> bool:
 		m, p95, SoakMonitor.percentile(_minute_us, 1.0), st.live_count(), _session.world().projectiles().live_count(),
 		roundi(moved), _wall_s()])
 	_minute_us.clear()
+	var silent: PackedInt32Array = monitor.take_silent_bots(config.slots)
 	if moved < monitor.min_moved_m:
 		_fail("stall: no unit moved during sim-minute %d" % m)
+		return false
+	if not silent.is_empty():
+		_fail("no AI: bot slot(s) %s did not think in sim-minute %d" % [str(Array(silent)), m])
 		return false
 	return true
 
 
+# The row of the current (or, on a failed start, the unstarted) match.
 func _match_row(ended: bool) -> void:
-	var w: SimWorld = _session.world()
-	var row: Dictionary = {"type": "match", "schema": SCHEMA, "config": config.name, "map": String(config.map_id),
-		"mode": String(config.mode), "caps_profile": String(config.caps_profile), "seed": _seed, "ticks": _match_ticks,
-		"ended": ended, "winner_team": w.judge().winner() if ended else -1,
-		"end_reason": w.judge().end_reason() if ended else -1}
+	var w: SimWorld = world()
+	var row: Dictionary = _row("match", _seed)
+	row.merge({"match": match_rows.size() + 1, "ticks": _match_ticks if w != null else 0, "ended": ended,
+		"ok": failure == "", "fail": failure, "winner_team": w.judge().winner() if ended else -1,
+		"end_reason": w.judge().end_reason() if ended else -1})
 	match_rows.append(row)
 	_emit(row)
+
+
+# The keys every row carries. `ts`: UTC, ISO 8601 with offset (what tools/perf_report.py reads).
+func _row(type: String, row_seed: int) -> Dictionary:
+	return {"type": type, "schema": SCHEMA, "ts": Time.get_datetime_string_from_system(true) + "+00:00",
+		"sha": _sha(), "runner": _runner_name(), "seed": row_seed, "config": config.name,
+		"caps_profile": String(config.caps_profile), "map": String(config.map_id), "mode": String(config.mode)}
 
 
 func _finish() -> void:
@@ -140,27 +211,48 @@ func _finish() -> void:
 	var total: int = 0
 	for v: int in _all_us:
 		total += v
-	_emit({"type": "run", "schema": SCHEMA, "config": config.name, "caps_profile": String(config.caps_profile),
-		"map": String(config.map_id), "seed": config.seed_value, "sim_ticks": sim_ticks, "matches": match_rows.size(),
-		"ok": failure == "", "fail": failure, "wall_s": _wall_s(), "runner": OS.get_environment("RUNNER_NAME"),
-		"sha": OS.get_environment("GITHUB_SHA"),
+	var row: Dictionary = _row("run", config.seed_value)
+	var cap: Dictionary = {}
+	var reached: Dictionary = {}
+	var peak: Dictionary = {"ships": monitor.peak_ships, "ground": monitor.peak_ground,
+		"structures": monitor.peak_structures, "projectiles": monitor.peak_projectiles, "wrecks": monitor.peak_wrecks,
+		"player_units": monitor.peak_player_units, "player_structures": monitor.peak_player_structures}
+	if _caps != null:
+		cap = {"units": _caps.units, "structures": _caps.structures, "projectiles": _caps.projectiles,
+			"wrecks": _caps.wrecks, "slots": _caps.slots}
+		reached = {"units": monitor.peak_player_units >= _caps.units,
+			"structures": monitor.peak_player_structures >= _caps.structures,
+			"projectiles": monitor.peak_projectiles >= _caps.projectiles, "wrecks": monitor.peak_wrecks >= _caps.wrecks}
+	row.merge({"stop": config.stop, "sim_ticks": sim_ticks, "matches": match_rows.size(), "ok": failure == "",
+		"fail": failure, "wall_s": _wall_s(),
 		"tick_us": {"p50": SoakMonitor.percentile(_all_us, 0.5), "p95": SoakMonitor.percentile(_all_us, 0.95),
 			"p99": SoakMonitor.percentile(_all_us, 0.99), "max": SoakMonitor.percentile(_all_us, 1.0),
 			"mean": floori(float(total) / float(maxi(_all_us.size(), 1)))},
-		"minute_p95_us": Array(_minute_p95),
-		"peak": {"ships": monitor.peak_ships, "ground": monitor.peak_ground, "structures": monitor.peak_structures,
-			"projectiles": monitor.peak_projectiles}})
+		"minute_p95_us": Array(_minute_p95), "peak": peak, "cap": cap, "cap_reached": reached})
+	_emit(row)
 	var _a: bool = lines.push_back("SOAK_END ticks=%d ok=%d" % [sim_ticks, 1 if failure == "" else 0])
 
 
 func _fail(why: String) -> void:
 	failure = why
-	var _a: bool = lines.push_back("SOAK_FAIL %s" % why)
+	var _a: bool = lines.push_back("SOAK_FAIL config=%s match=%d seed=%d: %s" % [config.name, match_rows.size() + 1,
+		_seed, why])
+	_match_row(false)
+	_session = null
 	_finish()
 
 
 func _emit(row: Dictionary) -> void:
 	var _a: bool = lines.push_back("SOAK_ROW %s" % JSON.stringify(row))
+
+
+func _sha() -> String:
+	return OS.get_environment("GITHUB_SHA")
+
+
+func _runner_name() -> String:
+	var n: String = OS.get_environment("RUNNER_NAME")
+	return n if n != "" else "local"
 
 
 func _wall_s() -> int:

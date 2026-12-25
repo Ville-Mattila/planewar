@@ -5,20 +5,24 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import soak_report  # noqa: E402
 
 CONFIGS = Path(__file__).resolve().parents[2] / "godot" / "test" / "soak" / "configs"
-RUN_ROW = {"type": "run", "config": "standard", "caps_profile": "standard", "sim_ticks": 3600, "matches": 1,
-           "wall_s": 40, "tick_us": {"p50": 1, "p95": 2, "p99": 3, "max": 4, "mean": 1},
-           "peak": {"ships": 5, "ground": 6, "structures": 7, "projectiles": 8}}
+RUN_ROW = {"type": "run", "ts": "2026-12-25T02:17:00+00:00", "sha": "abc", "runner": "r1", "seed": 3401, "ok": True,
+           "stop": "minutes", "config": "standard", "caps_profile": "standard", "sim_ticks": 3600, "matches": 1,
+           "wall_s": 40, "tick_us": {"p50": 1000, "p95": 2000, "p99": 3000, "max": 4000, "mean": 1000},
+           "peak": {"player_units": 5, "player_structures": 7}, "cap": {"units": 80, "structures": 60}}
+END_ROW = {"type": "match", "ended": True}
 BAD_LOGS = [
     (lambda ls: ls[:-1], "no SOAK_END"),
     (lambda ls: ls[:-1] + ["SOAK_END ticks=3600 ok=0"], "ok=0"),
     (lambda ls: ls + ["SOAK_FAIL non-finite entity slot 3"], "non-finite"),
     (lambda ls: ls + ["SCRIPT ERROR: Invalid access"], "SCRIPT ERROR"),
+    (lambda ls: ls + ["[ERROR] server: add_bot: bad slot 0"], "add_bot"),
     (lambda ls: ls + ["SOAK_CONFIG_ERROR no such config"], "no such config"),
     (lambda ls: [x for x in ls if not x.startswith("SOAK_MINUTE 2")], "SOAK_MINUTE lines"),
     (lambda ls: [x for x in ls if not x.startswith("SOAK_ROW")], "no run row"),
@@ -54,7 +58,7 @@ class SoakReport(unittest.TestCase):
         self.assertEqual(json.loads(rows[0])["config"], "standard")
         self.assertIn("| standard | standard | 2 | 1 |", printed)
         code, _, rows = self.run_report(good_log())
-        self.assertEqual((code, len(rows)), (0, 2), "rows are appended, not overwritten")
+        self.assertEqual((code, len(rows)), (0, 4), "run + perf row per call, appended, not overwritten")
 
     def test_a_bad_log_fails_with_file_and_line(self) -> None:
         for change, message in BAD_LOGS:
@@ -68,6 +72,32 @@ class SoakReport(unittest.TestCase):
         code, printed, _ = self.run_report(good_log(), minutes=30)
         self.assertEqual(code, 1)
         self.assertIn("need 30 sim-minutes", printed)
+
+    def test_the_verdict_comes_first_and_repeated_errors_are_counted(self) -> None:
+        noise = ["SCRIPT ERROR: again"] * 40
+        code, printed, _ = self.run_report(noise + good_log() + ["SOAK_FAIL config=standard match=1 seed=3401: x"])
+        errors = [x for x in printed.splitlines() if x.startswith("::error::")]
+        self.assertEqual(code, 1)
+        self.assertIn("SOAK_FAIL config=standard", errors[0])
+        self.assertEqual(len(errors), 1 + soak_report.SHOWN + 1)
+        self.assertIn("35 more error lines", errors[-1])
+
+    def test_a_match_end_run_needs_an_ended_match_not_the_minutes(self) -> None:
+        run = "SOAK_ROW " + json.dumps(dict(RUN_ROW, stop="match_end"))
+        lines = [run if x.startswith("SOAK_ROW") else x for x in good_log()]
+        code, printed, _ = self.run_report(lines, minutes=30)
+        self.assertEqual(code, 1)
+        self.assertIn("no match ended", printed)
+        code, printed, _ = self.run_report(lines + ["SOAK_ROW " + json.dumps(END_ROW)], minutes=30)
+        self.assertEqual(code, 0, printed)
+
+    def test_the_perf_row_has_the_shape_perf_report_reads(self) -> None:
+        # The reader is tools/perf_report.py of #344 (TA-32); until it is on main this copies its parse_row rules.
+        _, _, rows = self.run_report(good_log())
+        row = [json.loads(x) for x in rows if json.loads(x)["type"] == "perf"][0]
+        self.assertEqual((row["scenario"], row["row"], row["runner"], row["sha"]), ("standard", "total", "r1", "abc"))
+        self.assertEqual((row["p50"], row["p95"], row["p99"]), (1.0, 2.0, 3.0))
+        self.assertIsNotNone(datetime.fromisoformat(row["ts"]).tzinfo)
 
     def test_the_three_caps_profiles_have_a_thirty_minute_config(self) -> None:
         for profile in ("standard", "reduced", "lite"):

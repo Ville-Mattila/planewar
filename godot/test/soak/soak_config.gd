@@ -4,7 +4,8 @@ extends RefCounted
 ## GD-24 add their own files here.
 
 const KEYS: PackedStringArray = ["_doc", "name", "map", "mode", "caps_profile", "seed", "minutes", "difficulty",
-	"doctrines", "slots", "teams", "ai_offline", "stall_tick_ms"]
+	"doctrines", "slots", "teams", "ai_offline", "stall_tick_ms", "stop"]
+const STOPS: PackedStringArray = ["minutes", "match_end"]
 
 var name: String = ""
 var map_id: StringName = &""
@@ -18,6 +19,7 @@ var slots: PackedInt32Array = PackedInt32Array()
 var teams: PackedInt32Array = PackedInt32Array()
 var ai_offline: bool = false
 var stall_tick_ms: int = 0
+var stop: String = ""   ## "minutes": play `minutes`; "match_end": end with the first match, which must come within `minutes`
 var error: String = ""   ## empty when the file is valid
 
 
@@ -56,6 +58,7 @@ func read(d: Dictionary) -> void:
 	minutes = _int(d["minutes"])
 	stall_tick_ms = _int(d["stall_tick_ms"])
 	ai_offline = d["ai_offline"] == true
+	stop = str(d["stop"])
 	for e: Variant in _list(d["doctrines"]):
 		doctrines.append(StringName(str(e)))
 	for e: Variant in _list(d["slots"]):
@@ -66,6 +69,8 @@ func read(d: Dictionary) -> void:
 		error = "slots, teams and doctrines must be non-empty, one team per slot"
 	elif minutes < 1 or stall_tick_ms < 1:
 		error = "minutes and stall_tick_ms must be positive"
+	elif not STOPS.has(stop):
+		error = "stop must be one of %s" % str(STOPS)
 
 
 ## The offline match record of one bot-only match on this config with `match_seed`.
