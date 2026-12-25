@@ -113,6 +113,7 @@ func test_a_refusal_carries_the_servers_code_and_leaving_from_pause_frees_the_ma
 	var codes: Array[int] = []
 	var _a: int = mc.possess_rejected.connect(func(_id: int, r: CommandResult) -> void: codes.append(r.code))
 	var core: int = MatchQueries.own_structure(mc.view(), 0, _rig.content.entity_index[&"core"])
+	assert_int(core).is_not_equal(0)   # MATCH hands over only once the view holds the world
 	var _p: CommandResult = mc.possess(core)
 	assert_bool(await _until(func() -> bool: return not codes.is_empty())).is_true()
 	assert_int(codes[0]).is_equal(mc._asked_code)

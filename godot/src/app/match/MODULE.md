@@ -69,7 +69,7 @@ func begin(p_match_flow: MatchFlow) -> void
 ## Invariants
 
 - F1: LOADING is one frame of screen, the map's hash check (`LoadingJob`), the open, then the view drawn behind an opaque
-  cover for at least `warm_frames` and until the planet queue is empty (`warm_frames_max` caps it). An offline sim has
+  cover for at least `warm_frames` and until the planet queue is empty (and, online, the view holds structures; `warm_frames_max` caps it). An offline sim has
   ticked exactly once (or stands at the saved tick + 1) when MATCH shows; online ticks throughout.
 - F2: the match lives only while the screen is in `KEEP`; entering any other screen frees it (nodes, HUD, controller;
   an online one leaves first). PAUSE stops an offline sim; SETTINGS over it keeps it stopped.

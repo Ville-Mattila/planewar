@@ -199,7 +199,9 @@ func _warm() -> void:
 	warm_frames += 1
 	var least: int = int(ScreenParams.param("warm_frames"))
 	_progress(1.0, float(warm_frames) / float(maxi(least, 1)))
-	if warm_frames >= least and (host.planet_settled() or warm_frames >= int(ScreenParams.param("warm_frames_max"))):
+	# Online: the first keyframe may trail PLAYING, so MATCH also waits until the view holds the world.
+	var shown: bool = not boot.match_online or not host.controller.view().structures().is_empty()
+	if warm_frames >= least and (shown and host.planet_settled() or warm_frames >= int(ScreenParams.param("warm_frames_max"))):
 		stage = Stage.PLAY
 		if not flow.go(ScreenId.MATCH):
 			leave(NOTICE_FAILED)
