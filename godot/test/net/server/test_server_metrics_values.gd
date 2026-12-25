@@ -195,7 +195,7 @@ func test_governor_level_and_time_rtt_and_loss_are_the_links() -> void:
 	assert_float(summary.governor_s).is_equal_approx(float(governed) / 30.0, 0.000001)
 
 
-## One short match: two strikes, a requested KEYFRAME, a stale ack, a reconnect by secret and a slot that changes hands.
+## One short match: two strikes, a requested KEYFRAME, two stale acks, a reconnect by secret and a slot that changes hands.
 func test_strikes_keyframes_reconnects_and_a_changed_hand_add_up_per_slot() -> void:
 	var r: ReconnectRig = ReconnectRig.new(_world(4))
 	var rig: ServerRig = r.rig
@@ -215,10 +215,11 @@ func test_strikes_keyframes_reconnects_and_a_changed_hand_add_up_per_slot() -> v
 	rig.endpoints[1].send(LocalTransport.CLIENT_CONN, Protocol.channel_of(Protocol.REQUEST_KEYFRAME),
 			PackedByteArray([Protocol.REQUEST_KEYFRAME, Protocol.KeyframeRequest.DESYNC]), true)
 	_step(rig, 20)
-	rig.frozen[1] = 1                                       # acks stop: one stale-ack KEYFRAME, then none
-	_step(rig, KeyframePolicy.STALE_TICKS * 2)
-	rig.frozen[1] = 0
-	_step(rig, 10)
+	for _i: int in 2:                                       # acks stop twice: one stale-ack KEYFRAME each time
+		rig.frozen[1] = 1
+		_step(rig, KeyframePolicy.STALE_TICKS * 2)
+		rig.frozen[1] = 0
+		_step(rig, 20)
 	r.cut(0)
 	var took: int = 0
 	while rig.clients[0].state != ClientSession.State.PLAYING or took < 5:
@@ -237,19 +238,19 @@ func test_strikes_keyframes_reconnects_and_a_changed_hand_add_up_per_slot() -> v
 	_step(rig, 5)
 	var summary: Dictionary = _summary(rig.session)
 	var set_: Dictionary[String, float] = _metric_set(MatchMetrics.new(), rig.session, 1000)
-	assert_float(set_["pw_keyframes_total{reason=stale_ack}"]).is_equal(1.0)
+	assert_float(set_["pw_keyframes_total{reason=stale_ack}"]).is_equal(2.0)
 	assert_float(set_["pw_keyframes_total{reason=request}"]).is_equal(1.0)
 	assert_int(rig.session.peers().size()).is_equal(2)
 	assert_float(set_["pw_strikes_total"]).is_equal(2.0)
 	var zero: Dictionary = _player(summary, 0)
 	var one: Dictionary = _player(summary, 1)
 	assert_array([zero.strikes, zero.keyframe_resets, zero.reconnects]).is_equal([2, 0, 1])
-	assert_array([one.strikes, one.keyframe_resets, one.reconnects]).is_equal([0, 2, 1])
-	assert_array([summary.strikes, summary.keyframe_resets, summary.reconnects]).is_equal([2, 2, 2])
+	assert_array([one.strikes, one.keyframe_resets, one.reconnects]).is_equal([0, 3, 1])
+	assert_array([summary.strikes, summary.keyframe_resets, summary.reconnects]).is_equal([2, 3, 2])
 	assert_int(one.bytes_out).is_equal(_got[1] + _got[2])   # both holders of slot 1
 	# join KEYFRAMEs: two first joins, the reconnect and the new holder of slot 1
 	assert_float(set_["pw_keyframes_total{reason=join}"]).is_equal(4.0)
-	assert_int(_keyframes_read).is_equal(6)
+	assert_int(_keyframes_read).is_equal(7)
 
 
 ## The reviewer's case: the old link dropped, the player returns with a new join token and no secret.
