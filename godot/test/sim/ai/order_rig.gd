@@ -83,6 +83,20 @@ func until(cond: Callable, max_ticks: int) -> int:
 	return -1
 
 
+func fly(id: int) -> void:
+	var _r: CommandResult = w.apply_command(Command.possess(0, id))
+
+
+func let_go() -> void:
+	var _r: CommandResult = w.apply_command(Command.release(0))
+
+
+## No route leads to (or from) the ground at `p`: every path cell round it is blocked.
+func wall_in(p: Vector3) -> void:
+	for c: int in Sphere.neighbours8(PathGrid.cell_of(p.normalized()), PathGrid.N):
+		w._pathing.set_weight(c, PathGrid.W_BLOCKED)
+
+
 func kill(id: int) -> void:
 	w._applier.kill(EntityId.slot(id))
 

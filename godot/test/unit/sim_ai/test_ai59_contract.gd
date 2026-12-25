@@ -55,6 +55,18 @@ func test_mark_seen_restarts_the_clock() -> void:
 	assert_int(st.form_order[4]).is_equal(123)
 
 
+# A release under an ATTACK: the target's clock on an entity, the gun fire's too on a ground point.
+func test_a_release_restarts_the_clocks() -> void:
+	var st: AiState = AiState.new()
+	st.burst_tick[4] = 50
+	AttackHead.released(st, 4, OrderSpec.make(OrderSpec.Kind.ATTACK, 9), 123)
+	assert_int(st.form_order[4]).is_equal(123)
+	assert_int(st.burst_tick[4]).is_equal(50)
+	AttackHead.released(st, 4, OrderSpec.make(OrderSpec.Kind.ATTACK), 200)
+	assert_int(st.form_order[4]).is_equal(200)
+	assert_int(st.burst_tick[4]).is_equal(0)
+
+
 func test_the_rounds_a_run_has_left() -> void:
 	var r: OrderRig = OrderRig.make()
 	var lancer: int = r.unit(&"lancer", 0, 0.0)
