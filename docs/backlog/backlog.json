@@ -5439,7 +5439,7 @@
       " 06 UX-33"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 A-190 Q3 (PR #292): UX-33 inherits QualityDownshift unchanged (one step, never raises in a match) and adds the 06 s9.3 mobile thermal proxy (p90 > 1.3 x budget for 20 s) as a second trigger feeding the same step-down (whichever fires first steps once); its two numbers go in quality_tiers.json as an optional sub-block of benchmark with defaults; UX-33 does not edit 03's three downshift values; TA-31's QualitySelector.MOBILE_FPS (30) moves to quality_tiers.json with it; the headless boot log of the ART-18 pre-warm is in the PR (the on-device hitch check is in QA-07)"
+    "acceptance_append": "; R0 A-190 Q3 (PR #292): UX-33 inherits QualityDownshift unchanged (one step, never raises in a match) and adds the 06 s9.3 mobile thermal proxy (p90 > 1.3 x budget for 20 s) as a second trigger feeding the same step-down (whichever fires first steps once); its two numbers go in quality_tiers.json as an optional sub-block of benchmark with defaults; UX-33 does not edit 03's three downshift values; TA-31's QualitySelector.MOBILE_FPS (30) moves to quality_tiers.json with it; the headless boot log of the ART-18 pre-warm is in the PR (the on-device hitch check is in QA-07); from QA-01 (#342): settings or the F3 overlay show the resolved quality tier and what chose it (rows M-02 and D-01 wait on it); `permissions/vibrate` is set on both Android presets when haptics are built (grant for godot/export_presets.cfg; row M-07); settle the doc mismatches 03 s13 against 06 s9.3 (when a downshift happens, A-190 Q3; the HIGH fps cap) and R3 s3 Deck 30 fps default against 01 s8.2 (60 / 30), and update the sheets that quote them"
   },
   {
     "id": "UX-34",
@@ -6296,7 +6296,10 @@
       "06 s9",
       " 01 s8.2"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-25",
+    "pr": 342,
+    "notes": "Device and browser test sheets (8 devices, 116 procedures) and README; Haiku author, Sonnet from round 3; rows that wait on a task stay empty"
   },
   {
     "id": "QA-05",
@@ -6319,7 +6322,7 @@
       " 06 s10"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-34: the Deck checklist (06 s9.4) all pass on a real Steam Deck, with the 60 -> 30 fps observation"
+    "acceptance_append": "; from UX-34: the Deck checklist (06 s9.4) all pass on a real Steam Deck, with the 60 -> 30 fps observation; from QA-01 (#342): a row that is empty in docs/qa/device-matrix was not measured and does not count as passed; read the N-A notes of M-05, D-04 and D-06 before closing"
   },
   {
     "id": "QA-04",
