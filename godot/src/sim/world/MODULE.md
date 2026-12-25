@@ -46,6 +46,7 @@ func validate_system(cmd: Command, ended: bool, queued: int) -> CommandResult   
 func check(cmd: Command) -> int                                              # pure state rules; CommandResult.Code; re-run in step 1
 func begin_tick() -> void;  func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
 class_name CommandApplier extends RefCounted                                 # step 1: control kinds and ORDER to ControlMachine, the rest here
+func load_out(s: int, owner: int, def_id: int) -> void                        # (GD-64) the doctrine-resolved ammo, bombs, rockets or tower pool of a new entity; also EntityPlacer
 const DEATH_CAUSE_DEBUG: int;  var dying: PackedInt32Array;  var dying_cause: PackedInt32Array   # dying_cause[i] = SimEvent.DeathCause of dying[i] (GD-20)
 func kill_for(s: int, cause: int) -> void                                    # kill() with a named DeathCause; kill() stays DEBUG
 func store_pilot(cmd: Command) -> void;  func apply(cmd: Command, tick: int) -> void   # store_pilot also flags the input fresh (05 C13)
@@ -121,8 +122,12 @@ var build: Build; var economy: Economy; var construction: Construction; var prod
 var docking: Docking                                                         # (GD-15) landing, pad queues, service: step 10 after production; SimWorld calls track (step 4) and land (end of step 9) (sim/docking/MODULE.md)
 static func handles(kind: Command.Kind) -> bool;  func apply(cmd: Command) -> void;  func begin_tick(t: int) -> void;  func step(t: int, dt: float) -> void;  func on_death(s: int) -> void
 func spawn_start_kit(slot: int, centre: Vector3, toward: Vector3, tick: int) -> bool;  func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool
+var placer: EntityPlacer;  func load_map_dir(map_dir: String, restoring: bool) -> void   # (GD-64) load_map_dir: the baked features the economy reads (Ore Fields, Cold Traps, Start Refineries, Plateaus)
 func unlink() -> void                                                         # (BUG-5, S18) cuts validator -> Build / Production and AutoReplenish -> Production; SimWorld NOTIFICATION_PREDELETE
 var start_refineries: StartRefineries                                         # (ART-29, R0 A-79 (2)) the baked Start Refinery points; `spawn_start_kit` stands the Refinery there when `centre` is that start slot's Core, else the `start_refinery_dist_m` rule toward `toward`
+class_name EntityPlacer extends RefCounted                                   # (GD-64, R0 A-196) the body of `SimWorld.spawn_placed`
+func _init(store: EntityStore, players: PlayerTable, defs: WorldDefs, terrain: Terrain, events: SimEvents, applier: CommandApplier, build: Build, economy: Economy, docking: Docking) -> void
+func place(slot: int, def_id: int, at: Vector3, facing: Vector3, alt_m: float, dock_at: int, tick: int) -> int;  func pad_free(pad: int, team: int) -> bool
 class_name StartRefineries extends RefCounted                                # (ART-29) loaded by SimWorld.load_map from features.json `start_refinery` nodes; load-time only
 func load_map_dir(map_dir: String) -> int;  func clear() -> void;  func dir_for(slot: int, centre: Vector3) -> Vector3   # count / -1 unreadable; ZERO when no baked point or `centre` is not the baked Core (within half a build cell)
 class_name StateIO                                                           # S4 bytes: named properties via put_var / get_var, type-checked
@@ -134,7 +139,7 @@ static func size_of(v: Variant) -> int;  static func sizes_ok(o: Object, names: 
 
 - W1: `CommandValidator.check` is pure; `CommandApplier.apply` re-runs it, so a command that turned invalid after `validate` (a second POSSESS of the same entity, a dead target) has no effect (S10). Same-tick POSSESS claims are rejected at `validate` already.
 - W2: the token bucket holds `BURST * tick_hz` units, refills `RATE_PER_S` per tick and charges `tick_hz` per command: integer arithmetic, so the rate is exact and deterministic. PILOT_INPUT is exempt.
-- W3: `SimEvents.emit` stamps the tick `SimWorld.step()` set before step 1; nothing outside `step()` emits (S5).
+- W3: `SimEvents.emit` stamps the tick `SimWorld.step()` set before step 1; nothing outside `step()` emits (S5), except the SPAWNs of `spawn_start_kit` and `spawn_placed` between two steps, with the tick of the call.
 - W4: `ShipMotion` and `ProjectileMotion` allocate nothing per entity: one `ShipState`, one `PilotInput`, one `ProjectileState` scratch; each SoA array is copied at most once per tick (copy-on-write of the local handle).
 - W5: every class holding state has `write_state` / `read_state`; `SimWorld.serialize` writes them in a fixed order and `deserialize(serialize())` reproduces each byte for byte (S4).
 - W6: Control state, overlay and `ReleaseReason` are `ControlMachine`'s enums (AI-02, sim/control/MODULE.md CM1); nothing here redefines them.
@@ -142,6 +147,9 @@ static func size_of(v: Variant) -> int;  static func sizes_ok(o: Object, names: 
 - W8 (lock loss, 02 s4.4, GD-09): a guided projectile whose live flying-ship target (not a ground unit, structure or landed ship) is under the projectile def's `lock_break_agl_m` AGL (`|p| - R - terrain`), or whose target ship started a flip this tick (`flip_time` within 1.5 ticks of `flip_duration_s`) while the projectile is within [`lock_break_flip_min_m`, `lock_break_flip_max_m`] of it, loses the target for good (`F_GUIDED` cleared, `target` 0) and flies straight to the end of its life. Numbers are the typed `ProjectileDef.lock_break_agl_m` / `lock_break_flip_min_m` / `lock_break_flip_max_m` (and `fuse_delay_s`) fields, read by `WorldDefs` (GD-44; absent or 0 = never); no dice (C-04).
 - W9 (turret slew, A-118 / A-123): `TurretSlew` turns a finished (not BUILDING) tower by `turret_turn_dps x dt` at most: the (pitch, yaw) pair clamped to unit norm, yaw about `n = pos.normalized()` (+ = muzzle left), pitch about `right` (+ = up), the commanded rate in full in its tick, elevation truncated at the pole, and every tick ends with `right = fwd x n` re-projected (pole guard: previous right minus `n x right.dot(n)`), `up = right x fwd`, so `right.dot(n)` stays <= 1e-6 over any number of ticks. Power does not stop a slew (an offline tower slews; WeaponFire refuses its shots). No saved state (the basis is `fwd` / `up`, S4).
 - W10 (start kit, BUG-4; R0 B.6, 02 s8.1 "1 Harvester already mining Field A"): `spawn_start_kit`'s Harvester (a ground def whose doctrine-resolved `mine_rate` > 0), when an Ore Field contains `toward` (Home Field A) and Harvest H3 would grant the claim (a free miner slot, at least 1 Ore), stands in that field `radius_m - bounding_radius` from its centre toward the Refinery (on the ground, BUG-3), faces the Refinery, is stopped and holds `link = Harvest.pack(MINING, field)`: it mines from the first step (Harvest H4) with no autopilot, and the first load leaves on the shortest leg. With no field at `toward` (the flat datum) or no claim it stands `start_adjacent_dist_m` past the Refinery, empty, as in TA-19. No new state (`link` is EntityStore's, S4). Tests: `godot/test/sim/structures/test_start_kit_harvester.gd`; through the AI-16 brain on cradle (first delivery <= 95 s, determinism, S4) `godot/test/sim/ai/test_bug4_harvest_cycle.gd`.
+- W11 (GD-64, R0 A-196 (1)): `EntityPlacer.place` allocates nothing unless it succeeds, takes no Ore and emits one SPAWN. A structure
+  must fit on free cells, and nothing else of `Build.can_place` is asked; it is stamped finished at rotation 0. A docked ship starts
+  DOCKED (refuelling like any other) and only on a pad `pad_free` allows: no occupant and nobody queued.
 
 ## Data owned
 

@@ -153,14 +153,14 @@ func spawn(def_id: int, owner: int, team: int, p: Vector3, v: Vector3, fwd_in: V
 		_store.fuel[s] = sd.fuel_s
 		_store.flip_time[s] = -sd.flip_cooldown_s
 		_store.boost_time[s] = -sd.boost_cooldown_s
-	_load_out(s, owner, def_id)
+	load_out(s, owner, def_id)
 	var _e: SimEvent = _events.emit(SimEvent.Kind.SPAWN, id, def_id, p, 0.0, team)
 	return s
 
 
-# Rounds of a fresh entity (GD-36): ship primary ammo and its secondary count into `bombs` or `rockets` by the weapon's
-# kind, a ground unit's `ammo`, a tower's `ammo_pool` (the tower's pool lives in `ammo`).
-func _load_out(s: int, owner: int, def_id: int) -> void:
+## Rounds of a fresh entity (GD-36): ship primary ammo and its secondary count into `bombs` or `rockets` by the weapon's
+## kind, a ground unit's `ammo`, a tower's `ammo_pool` (the tower's pool lives in `ammo`).
+func load_out(s: int, owner: int, def_id: int) -> void:
 	var r: ResolvedDefs = _defs.resolved(owner)
 	var sd: ShipDef = r.ship(def_id)
 	if sd != null:
