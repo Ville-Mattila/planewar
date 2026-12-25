@@ -150,7 +150,7 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 		if m == AiTag.Tag.BOMB:
 			var _rs: int = modes.run.resume(id, view, st, tick)   # 05 s2.5: re-plan the run from here
 		if kind == OrderSpec.Kind.ATTACK:
-			AttackHead.mark_seen(st, s, tick)
+			AttackHead.released(st, s, head, tick)
 	var choices: int = modes.stats_choices
 	modes.attack.wants_return = false
 	m = _dispatch(id, s, m, head, kind, view, st, tick)

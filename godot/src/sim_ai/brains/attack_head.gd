@@ -6,7 +6,7 @@ class_name AttackHead extends RefCounted
 ##   fail INVALID_TARGET: the team has not seen the target for `ghost_timeout_s` (from the order's first think when never),
 ##     it is the own team's now, or it is a ship and this class has no air-to-air weapon (Bomber);
 ##   fail NO_AMMO: nothing left to attack it with (gun and rockets on a ship; the run's rounds otherwise), then RETURN.
-## Passes flown with an entity target still standing is not over: the run starts again. An aborted run, and every run of a
+## Passes flown with an entity target still standing, or on a point without a bomb or a shot released, is not over: the run starts again. An aborted run, and every run of a
 ## class with `return_after` (Bomber), goes home first with the order standing (RETURN prepended, it resumes after service).
 ## While the target is out of sight the ship flies its AUTO behaviour under the order. `wants_return` tells the brain to send
 ## the system RETURN in the same think. State is AiState only: `form_order` = the tick the target was last seen (an ATTACK
@@ -34,6 +34,13 @@ func _init(params: DartParams, run: AttackRun, combat: DartCombat) -> void:
 ## The clock of `ghost_timeout_s` starts (a new ATTACK head, a release from possession).
 static func mark_seen(st: AiState, s: int, tick: int) -> void:
 	st.form_order[s] = tick
+
+
+## A release under an ATTACK (OE2): the clocks start again, the ghost's and, on a ground point, the gun fire's.
+static func released(st: AiState, s: int, head: OrderSpec, tick: int) -> void:
+	mark_seen(st, s, tick)
+	if head.target == 0:
+		st.burst_tick[s] = 0
 
 
 ## 05 s3.2 for an entity target, every brain (ships, Siege Crawler, towers): OPEN, DONE (dead: complete) or the OrderFail
@@ -112,9 +119,14 @@ func _point(id: int, s: int, m: int, at: Vector3, view: SimView, st: AiState, ti
 	var spent: bool = _run.rockets and st.burst_tick[s] != 0 and tick - st.burst_tick[s] >= _prm.gun_ticks
 	if _run.think(id, 0, view, st, tick) != AttackRun.Step.DONE and not spent:
 		return AiTag.Tag.BOMB
-	if (st.bflags[s] & AttackRun.F_ABORTED) != 0 and _run.left(id, 0, view, st) > 0:
+	var left: int = _run.left(id, 0, view, st)
+	var hit: bool = st.burst_tick[s] != 0 if _run.rockets else (st.bflags[s] & AttackRun.F_RELEASED) != 0
+	if left > 0 and ((st.bflags[s] & AttackRun.F_ABORTED) != 0 or (return_after and not hit)):
 		return _leave(s, true, st)
-	return _end(id, s, -1, return_after or _run.left(id, 0, view, st) <= 0, st)
+	if hit or left <= 0:
+		return _end(id, s, -1 if hit else ControlMachine.OrderFail.NO_AMMO, return_after or left <= 0, st)
+	_run.begin(id, view, st, at, tick)   # flown without a shot at the point: not attacked yet
+	return AiTag.Tag.BOMB
 
 
 # The current AttackRun step is one of a run (it was flown, whatever its end).

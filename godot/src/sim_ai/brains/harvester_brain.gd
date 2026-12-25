@@ -28,7 +28,7 @@ var picture: TeamPicture = TeamPicture.new()
 var stats_thinks: int = 0
 var stats_picks: int = 0
 var stats_strikes: int = 0
-var stats_gave_up: int = 0       ## destinations given up after three strikes (05 s5.7: ORDER_FAILED(STUCK) has no sink call yet)
+var stats_gave_up: int = 0       ## destinations given up after three strikes (05 s5.7)
 var stats_flees: int = 0
 var _inp: PilotInput = PilotInput.new()
 
@@ -371,11 +371,12 @@ func _route_health(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink
 	if h == GroundFollower.Health.ASK:
 		_start(s, p, st.goal[s], st, sink, tick)
 	elif h == GroundFollower.Health.STRIKE:
-		_strike(id, s, p, view, st, sink, tick)
+		_strike(id, s, p, no_path, view, st, sink, tick)
 
 
-# Strike 1: repath. Strike 2: another destination (another field / Refinery). Strike 3: give up the destination.
-func _strike(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+# Strike 1: repath. 2: another field / Refinery. 3: give the destination up; a MOVE, and a HARVEST_HERE on its way to the field,
+# fail with it (UNREACHABLE without a path, else STUCK); a lone MOVE that came within `arrival_m` stands there (OE1).
+func _strike(id: int, s: int, p: Vector3, no_path: bool, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
 	stats_strikes += 1
 	var n: int = st.ground.strikes[s] + 1
 	st.ground.strikes[s] = n
@@ -387,7 +388,13 @@ func _strike(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink: Comm
 	elif n == 2 and m == AiTag.Tag.TO_REFINERY:
 		_go_refinery(id, s, p, st.target[s], view, st, sink, tick)
 	else:
-		stats_gave_up += 1
-		st.ground.strikes[s] = 0
+		var head: OrderSpec = view.order_head(id)
+		var f: int = st.bflags[s]
 		_reset(s, st, sink)
-		_mode(id, s, AiTag.Tag.MOVE if m == AiTag.Tag.MOVE else AiTag.Tag.PICK_FIELD, st, sink, tick)
+		if m == AiTag.Tag.MOVE and (f & B_REACHED) != 0:
+			st.bflags[s] |= B_ARRIVED
+			return
+		stats_gave_up += 1
+		_mode(id, s, AiTag.Tag.PICK_FIELD, st, sink, tick)
+		if m == AiTag.Tag.MOVE or (m == AiTag.Tag.TO_FIELD and (f & B_DRY) == 0 and head != null and head.kind == OrderSpec.Kind.HARVEST_HERE):
+			var _e: bool = end_head(id, st, sink, ControlMachine.OrderFail.UNREACHABLE if no_path else ControlMachine.OrderFail.STUCK)

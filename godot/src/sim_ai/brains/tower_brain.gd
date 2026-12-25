@@ -13,6 +13,7 @@ class_name TowerBrain extends AiBrain
 ## Missile Tower holds the trigger through the seeker's `lock_time_s` (`lock_tick` = the hold's start). Vision only.
 
 const B_DRIVEN: int = 1   ## bflags: the last drive carried a slew or FIRE1, so a zero drive must follow when it ends
+const B_CLOCK: int = 2    ## bflags: an ATTACK on an entity leads: its ghost clock stands still while a pilot has the tower (OE2)
 
 var prm: TowerParams
 var picture: TeamPicture = TeamPicture.new()
@@ -83,6 +84,8 @@ func act_batch(ids: PackedInt32Array, view: SimView, st: AiState, sink: CommandS
 	var tick: int = view.tick()
 	for id: int in ids:
 		var s: int = EntityId.slot(id)
+		if (st.bflags[s] & B_CLOCK) != 0 and view.control_state(id) == ControlMachine.State.POSSESSED:
+			st.seen_tick[s] = tick
 		if st.mode[s] == AiTag.Tag.TRACK and st.target[s] != 0:
 			_track(id, s, view, st, sink, tick)
 		elif (st.bflags[s] & B_DRIVEN) != 0:
@@ -125,6 +128,7 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 # team has not seen it for `ghost_timeout_s`, it is the own team's now, or the order names a ground point (a tower takes a
 # "manual target"). GUARD: INVALID_TARGET when the guarded structure died. An empty pool refills by itself: no NO_AMMO.
 func _head_over(id: int, s: int, head: OrderSpec, team: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> bool:
+	st.bflags[s] &= ~B_CLOCK
 	if head == null or (head.kind != OrderSpec.Kind.ATTACK and head.kind != OrderSpec.Kind.GUARD):
 		return false
 	var t: int = head.target
@@ -135,6 +139,7 @@ func _head_over(id: int, s: int, head: OrderSpec, team: int, view: SimView, st: 
 		var seen: bool = view.alive(t) and view.visible_to(team, t)
 		if seen:
 			st.seen_tick[s] = tick
+		st.bflags[s] |= B_CLOCK
 		v = AttackHead.verdict(t, team, seen, st.seen_tick[s], prm.ghost_ticks, view, tick)
 	return v != AttackHead.OPEN and AiBrain.end_head(id, st, sink, v)
 

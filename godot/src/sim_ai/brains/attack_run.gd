@@ -22,6 +22,7 @@ class_name AttackRun extends RefCounted
 
 enum Step { NONE, ROUTE, RUN_IN, RELEASE, EGRESS, REATTACK, DONE }
 enum Band { LOW, DECK, HIGH }
+const F_RELEASED: int = 2        ## bflags: AI-59: a stick was released under this order (cleared with a new head)
 const F_ABORTED: int = 4         ## bflags: the run was aborted (no reattack)
 const F_RELEASING: int = 8       ## bflags: the stick is being released (FIRE2 held)
 const F_DIVING: int = 64         ## bflags: the Dart's R2 dive has begun
@@ -161,7 +162,7 @@ func act(id: int, view: SimView, st: AiState, out: PilotInput) -> void:
 	var centre: float = 0.5 * float(n - 1) * v.length() * prm.bomb_interval   # the stick straddles the aim point
 	if (miss - h * along).length() <= prm.release_tol and along <= centre + prm.release_tol:
 		st.wp[s] = maxi(view.bombs(id) - n, 0)
-		st.bflags[s] |= F_RELEASING
+		st.bflags[s] |= F_RELEASING | F_RELEASED
 		out.buttons |= PilotInput.FIRE2
 
 
