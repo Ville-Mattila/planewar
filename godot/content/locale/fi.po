@@ -1039,6 +1039,9 @@ msgstr ""
 msgid "ui.pause.reason.no_save"
 msgstr ""
 
+msgid "ui.pause.reason.no_save_yet"
+msgstr ""
+
 msgid "ui.pause.reason.offline"
 msgstr ""
 

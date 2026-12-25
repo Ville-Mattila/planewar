@@ -116,7 +116,7 @@ static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void
 		for it: PauseItem in items:
 			if it.id == &"load" and it.enabled and not MatchSaves.has():
 				it.enabled = false
-				it.reason_key = &"ui.pause.reason.no_save"
+				it.reason_key = &"ui.pause.reason.no_save_yet"
 		inner.call(&"configure", items)
 	ScreenKit.on(Signal(inner, &"item_chosen"), func(item: StringName) -> void: var _p: bool = on_pause_item(flow, boot, item))
 

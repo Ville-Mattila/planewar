@@ -1,0 +1,142 @@
+extends GdUnitTestSuite
+## APP-04 (acceptance_append): the online source through the real screens over LocalTransport: connectors reconnect, a
+## drop shows RECONNECTING without a death cam, a second loss is reported, the end of the 120 s window returns to the menu
+## with its reason; winner and refusal come from the decoded messages.
+
+const PATH: String = "user://test_match_flow_online.cfg"
+const SETTINGS: String = "user://test_match_flow_online_settings.cfg"
+const FRAMES_MAX: int = 600
+
+var _root: BootRoot
+var _rig: AppOnlineRig
+var _online: bool = true
+var _scale: float = 1.0
+var _fps: int = 0
+
+
+func before_test() -> void:
+	_scale = Engine.time_scale
+	_fps = Engine.max_fps
+	_online = true
+	var _s: Error = BootPrefs.new(PATH).complete_intro(&"18_plus")
+	_root = BootRoot.new()
+	_root.auto_run = false
+	add_child(_root)
+	_root.boot.prefs = BootPrefs.new(PATH)
+	_root.boot.benchmark_enabled = false
+	_root.boot.settings_path = SETTINGS
+	await _root.boot.run(_root)
+	_rig = AppOnlineRig.new()
+
+
+func after_test() -> void:
+	_root.match_flow.close()
+	_root.queue_free()
+	await get_tree().process_frame
+	_rig = null
+	Engine.time_scale = _scale
+	Engine.max_fps = _fps
+	for p: String in [PATH, SETTINGS]:
+		var _e: Error = DirAccess.remove_absolute(p)
+
+
+func _connect() -> Transport:
+	return _rig.server.connect_client() if _online else null
+
+
+## Server tick, client tick (the controller's own `_process` is off) and one drawn frame.
+func _step() -> void:
+	_rig.step()
+	await get_tree().process_frame
+
+
+func _until(cond: Callable) -> bool:
+	for _i: int in FRAMES_MAX:
+		if cond.call():
+			return true
+		await _step()
+	return false
+
+
+func _join() -> bool:
+	var request: MatchRequest = MatchRequest.online(_rig.server.connect_client(), 0, PackedByteArray([1, 2, 3]), [_connect])
+	if not MatchFlow.launch(_root.flow, request):
+		return false
+	for _i: int in FRAMES_MAX:
+		if _root.match_flow.host != null:
+			break
+		await get_tree().process_frame
+	_rig.mc = _root.match_flow.host.controller as OnlineMatchController
+	_rig.mc.set_process(false)
+	return await _until(func() -> bool: return _root.flow.current_id == ScreenId.MATCH)
+
+
+func _drop() -> void:
+	_rig.server.close(_rig.session.peers()[0].link.conn, Transport.DisconnectReason.LOCAL_CLOSE)
+
+
+func test_two_losses_reconnect_without_a_death_cam_and_the_window_ends_in_the_menu() -> void:
+	assert_bool(await _join()).is_true()
+	var mc: OnlineMatchController = _rig.mc
+	assert_int(mc.client.reconnect.connectors.size()).is_equal(1)
+	assert_object(mc.client.match_result).is_null()
+	assert_int(mc.winner_team()).is_equal(-1)
+	var dart: int = _rig.spawn_dart()
+	var _p: CommandResult = mc.possess(dart)
+	assert_bool(await _until(func() -> bool: return mc.possessed_id == dart)).is_true()
+	var lost: Array[StringName] = []
+	var _a: int = mc.match_ended.connect(func(o: StringName, _r: int) -> void: lost.append(o))
+	for round_no: int in 2:
+		_drop()
+		assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.RECONNECTING)).is_true()
+		assert_int(mc.possessed_id).is_equal(0)
+		assert_int(mc.submit(Command.release(0)).code).is_equal(CommandResult.Code.REJECTED_PHASE)
+		assert_bool(_root.match_flow.host.rig.in_death_cam()).is_false()
+		assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.MATCH)).is_true()
+		assert_bool(_root.match_flow.host.rig.in_death_cam()).is_false()
+		assert_int(lost.size()).is_equal(round_no + 1)
+		assert_str(String(lost.back())).is_equal(String(OnlineMatchController.LOST))
+	_online = false
+	_drop()
+	assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.RECONNECTING)).is_true()
+	_rig.clock.advance_ms(ClientReconnect.WINDOW_MS)
+	assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.MAIN_MENU)).is_true()
+	assert_str(String(lost.back())).is_equal(String(OnlineMatchController.GAVE_UP))
+	var menu: MainMenuScreen = (_root.flow.current as ScreenHost).inner as MainMenuScreen
+	assert_str(menu.status_text()).is_equal(tr(&"ui.menu.notice.lost"))
+	assert_object(_root.match_flow.host).is_null()
+
+
+func test_a_refusal_carries_the_servers_code_and_leaving_from_pause_frees_the_match() -> void:
+	assert_bool(await _join()).is_true()
+	var mc: OnlineMatchController = _rig.mc
+	var codes: Array[int] = []
+	var _a: int = mc.possess_rejected.connect(func(_id: int, r: CommandResult) -> void: codes.append(r.code))
+	var core: int = MatchQueries.own_structure(mc.view(), 0, _rig.content.entity_index[&"core"])
+	var _p: CommandResult = mc.possess(core)
+	assert_bool(await _until(func() -> bool: return not codes.is_empty())).is_true()
+	assert_int(codes[0]).is_equal(mc._asked_code)
+	assert_bool(_root.flow.back()).is_true()
+	var pause: PauseScreen = (_root.flow.current as ScreenHost).inner as PauseScreen
+	assert_bool(pause.button_of(&"save").disabled).is_true()
+	assert_bool(mc.is_paused()).is_false()
+	var _l: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"leave")
+	assert_object(_root.match_flow.host).is_null()
+	assert_int(mc.client.state).is_equal(ClientSession.State.ENDED)
+
+
+func test_the_results_rows_come_from_the_decoded_match_end() -> void:
+	var info: MatchEndInfo = MatchEndInfo.new()
+	info.winner_team = 1
+	info.reason = Protocol.MatchEndReason.SURRENDER
+	info.structure_value = PackedInt64Array([10, 20])
+	var row: MatchEndRow = MatchEndRow.new()
+	row.slot = 1
+	row.kills = 4
+	info.players = [row]
+	var data: ResultsData = ResultsData.from_dict(MatchResults.online(info, AppOnlineRig.setup_tiny()))
+	assert_int(data.winner_team).is_equal(1)
+	assert_int(data.value_of(1)).is_equal(20)
+	assert_int(data.rows[0].team).is_equal(1)
+	assert_int(data.rows[0].kills).is_equal(4)
+	assert_str(data.rows[0].player_name).is_equal(tr(&"ui.match.name.bot").format({"n": 2}))

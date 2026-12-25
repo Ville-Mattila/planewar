@@ -582,6 +582,7 @@
   "ui.setup.difficulty.hard": "Hard",
   "ui.setup.difficulty.brutal": "Brutal",
   "ui.match.pause": "Pause",
+  "ui.pause.reason.no_save_yet": "no saved game",
   "ui.match.name.you": "You",
   "ui.match.name.bot": "Bot {n}",
   "ui.match.name.player": "Player {n}",

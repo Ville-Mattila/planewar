@@ -1039,6 +1039,9 @@ msgstr "Surrender"
 msgid "ui.pause.reason.no_save"
 msgstr "not in this mode"
 
+msgid "ui.pause.reason.no_save_yet"
+msgstr "no saved game"
+
 msgid "ui.pause.reason.offline"
 msgstr "online only"
 
