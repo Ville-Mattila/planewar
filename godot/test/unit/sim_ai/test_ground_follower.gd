@@ -46,7 +46,6 @@ func test_params_come_from_the_follow_block_and_the_sim_reverse_hold() -> void:
 	assert_float(_prm.kp_yaw).is_equal(2.0)
 	assert_float(_prm.thrust_turn).is_equal(0.4)
 	assert_float(_prm.turn_slow_rad).is_equal_approx(deg_to_rad(45.0), 1e-6)
-	assert_int(_prm.path_wait_ticks).is_equal(30)
 	assert_float(_prm.stuck_progress_m).is_equal(5.0)
 	assert_int(_prm.stuck_window_ticks).is_equal(10 * c.rules.tick_hz)
 	# BRAKE is held one tick short of the reverse hold: 0.5 s x 30 Hz = 15 ticks, reverse starts on the 15th
@@ -302,6 +301,53 @@ func test_no_path_is_reported_once_and_frees_the_ticket() -> void:
 	assert_int(got).is_equal(GroundFollower.Poll.NO_PATH)
 	assert_int(_st.path_ticket[S]).is_equal(-1)
 	assert_bool(GroundFollower.has_route(S, _st)).is_false()
+
+
+# --- route health (GF2, AI-60) --------------------------------------------------------------------------------------------
+
+func _health(w: SimWorld, tick: int, no_path: bool = false, p: Vector3 = _pt(0.0)) -> GroundFollower.Health:
+	return GroundFollower.health(S, p, tick, no_path, _st, w.view(), _prm)
+
+
+func test_a_pending_ticket_is_no_strike_however_long_it_waits() -> void:
+	var rig: Array = _rig()
+	var w: SimWorld = rig[0]
+	var sink: CommandSink = rig[1]
+	assert_bool(GroundFollower.request(S, _pt(0.0), _pt(600.0), 25, _st, sink, 0)).is_true()
+	var ticket: int = _st.path_ticket[S]
+	for tick: int in [29, 30, 31, _prm.stuck_window_ticks, 100000]:             # never advanced: still queued
+		assert_int(_health(w, tick)).is_equal(GroundFollower.Health.OK)
+	assert_int(_st.path_ticket[S]).is_equal(ticket)
+	assert_int(_st.ground.strikes[S]).is_equal(0)
+
+
+func test_a_route_starts_its_stuck_window_when_it_arrives() -> void:
+	var rig: Array = _rig()
+	var w: SimWorld = rig[0]
+	var sink: CommandSink = rig[1]
+	assert_bool(GroundFollower.request(S, _pt(0.0), _pt(600.0), 25, _st, sink, 0)).is_true()
+	var wait: int = 2 * _prm.stuck_window_ticks                                  # the search took longer than a stuck window
+	Ai16Kit.step(w, wait)
+	assert_int(GroundFollower.poll(S, _st, sink, w.view())).is_equal(GroundFollower.Poll.READY)
+	assert_int(_health(w, wait)).is_equal(GroundFollower.Health.OK)
+	assert_int(_health(w, wait + _prm.stuck_window_ticks - 1)).is_equal(GroundFollower.Health.OK)
+	assert_int(_health(w, wait + _prm.stuck_window_ticks)).is_equal(GroundFollower.Health.STRIKE)   # a window on the route, no progress
+
+
+func test_no_path_strikes_past_the_repath_and_no_route_a_change_or_a_deviation_ask() -> void:
+	var rig: Array = _rig()
+	var w: SimWorld = rig[0]
+	var sink: CommandSink = rig[1]
+	assert_int(_health(w, 1, true)).is_equal(GroundFollower.Health.STRIKE)
+	assert_int(_st.ground.strikes[S]).is_equal(1)                                # the brain's ladder goes on at strike 2
+	assert_int(_health(w, 1)).is_equal(GroundFollower.Health.ASK)                # no ticket, no route (refused, cleared)
+	assert_bool(GroundFollower.request(S, _pt(0.0), _pt(600.0), 25, _st, sink, 0)).is_true()
+	Ai16Kit.step(w, 40)
+	assert_int(GroundFollower.poll(S, _st, sink, w.view())).is_equal(GroundFollower.Poll.READY)
+	assert_int(_health(w, 41)).is_equal(GroundFollower.Health.OK)
+	assert_int(_health(w, 41, false, _pt(0.0, 300.0))).is_equal(GroundFollower.Health.ASK)   # off the route
+	w._pathing.set_weight(PathGrid.cell_of(_pt(3000.0, 900.0)), PathGrid.W_BLOCKED)
+	assert_int(_health(w, 41)).is_equal(GroundFollower.Health.ASK)               # a face of it changed
 
 
 func test_an_unbound_sink_is_no_path_not_a_crash() -> void:

@@ -356,19 +356,12 @@ func _relocate(id: int, s: int, p: Vector3, st: AiState, sink: CommandSink, tick
 # --- route health (05 s5.7, as the Harvester) ------------------------------------------------------------------------
 
 func _route_health(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
-	var g: AiGround = st.ground
-	if (st.bflags[s] & B_NOPATH) != 0:
-		st.bflags[s] &= ~B_NOPATH
-		g.strikes[s] = maxi(g.strikes[s], 1)
-		_strike(id, s, p, st, sink, tick)
-	elif st.path_ticket[s] >= 0:
-		if tick - g.req[s] >= prm.ground.path_wait_ticks:
-			_strike(id, s, p, st, sink, tick)
-	elif not GroundFollower.has_route(s, st):
+	var no_path: bool = (st.bflags[s] & B_NOPATH) != 0
+	st.bflags[s] &= ~B_NOPATH
+	var h: GroundFollower.Health = GroundFollower.health(s, p, tick, no_path, st, view, prm.ground)
+	if h == GroundFollower.Health.ASK:
 		_start(s, p, st.goal[s], st, sink, tick)
-	elif GroundFollower.changed(s, st, view) or GroundFollower.off_route(s, p, st, prm.ground):
-		_start(s, p, st.goal[s], st, sink, tick)
-	elif GroundFollower.stuck(s, p, tick, st, prm.ground):
+	elif h == GroundFollower.Health.STRIKE:
 		_strike(id, s, p, st, sink, tick)
 
 
