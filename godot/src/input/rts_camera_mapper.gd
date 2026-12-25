@@ -21,6 +21,7 @@ var viewport_size: Vector2 = Vector2.ZERO
 var _held: Dictionary = {}
 var _axes: Dictionary = {}
 var _mouse_pos: Vector2 = Vector2.ZERO
+var _mouse_seen: bool = false   # UX-71: an unmoved cursor is not at the screen edge
 var _last_pan: Vector2 = Vector2.ZERO
 
 
@@ -31,12 +32,23 @@ func reset() -> void:
 	_last_pan = Vector2.ZERO
 
 
+## Focus was lost, so no release will arrive: forgets held keys, axes and the cursor, and stops a running pan.
+func release_all() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _last_pan != Vector2.ZERO:
+		out.append(_make(Intents.CAM_PAN_VEL, {Intents.K_VEL: Vector2.ZERO}))
+	reset()
+	_mouse_seen = false
+	return out
+
+
 ## Event-driven intents (wheel, MMB drag, Tab, H, View, L3, pan changes). Empty for events it does not bind.
 func feed(event: InputEvent) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if event is InputEventMouseButton:
 		_wheel(event as InputEventMouseButton, out)
 	elif event is InputEventMouseMotion:
+		_mouse_seen = true
 		_motion(event as InputEventMouseMotion, out)
 		_pan(out)
 	elif event is InputEventKey:
@@ -116,8 +128,10 @@ func _pad_button(e: InputEventJoypadButton, out: Array[Dictionary]) -> void:
 ## Emits CAM_PAN_VEL when the combined deflection changed (zero vector on release).
 func _pan(out: Array[Dictionary]) -> void:
 	var v: Vector2 = Vector2(
-		_key_axis(KEY_D, KEY_A) + _key_axis(KEY_RIGHT, KEY_LEFT) + _edge(_mouse_pos.x, viewport_size.x),
-		_key_axis(KEY_W, KEY_S) + _key_axis(KEY_UP, KEY_DOWN) - _edge(_mouse_pos.y, viewport_size.y))
+		_key_axis(KEY_D, KEY_A) + _key_axis(KEY_RIGHT, KEY_LEFT),
+		_key_axis(KEY_W, KEY_S) + _key_axis(KEY_UP, KEY_DOWN))
+	if _mouse_seen:
+		v += Vector2(_edge(_mouse_pos.x, viewport_size.x), -_edge(_mouse_pos.y, viewport_size.y))
 	v += Vector2(_stick(JOY_AXIS_LEFT_X), -_stick(JOY_AXIS_LEFT_Y))
 	v = v.limit_length(1.0)
 	if v == _last_pan:
