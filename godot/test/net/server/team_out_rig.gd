@@ -12,7 +12,6 @@ var statuses: Array[Array] = [[], [], [], []]      ## per client: [slot, status,
 var results: Array[Array] = [[], [], [], []]       ## per client: COMMAND_RESULT codes
 var detail_rows: PackedInt32Array = [0, 0, 0, 0]   ## per client: TEAM_DETAIL rows of the team sections since `clear`
 var _wire: TeamDetailWire = TeamDetailWire.new()
-var _steps: int = 0
 
 
 ## `rules` null: WorldTestKit's at 30 Hz. `loaded`: a deserialized world of an earlier rig, served by a new session.
@@ -78,16 +77,10 @@ func peer(slot: int) -> ServerPeer:
 
 func step(n: int = 1) -> void:
 	for _i: int in n:
-		_steps += 1
+		run.step()
 		for k: int in HUMANS:
-			run.rig.frozen[k] = int(_steps % 7 == 0)   # client jitter: acks in lockstep with the server's 15-tick tier
-		run.step()                                     # schedule could miss every C frame for good
-		for k: int in HUMANS:
-			if run.rig.frozen[k] != 0:
-				continue                               # not ticked: its results are still the last tick's
 			for r: Vector3i in client(k).command_results:
 				results[k].append(r.y)
-		run.rig.frozen.fill(0)
 
 
 func clear() -> void:

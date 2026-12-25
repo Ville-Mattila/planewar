@@ -100,6 +100,11 @@ func test_a_defeated_team_of_three_watches_in_place_and_the_others_play_on() -> 
 	t.step(3)
 	assert_int(t.peer(0).follow_id).is_equal(foe)
 	assert_int(t.peer(0).interest.follow).is_equal(EntityId.slot(foe))
+	# The mate's ordered Dart, still skidding, is brought to rest before the two rejoins: a ship creeping under 1 m/s
+	# is dead-reckoned between tier-C records, just over the 1 m a resting one gets.
+	t.world.store().vel[EntityId.slot(mate)] = Vector3.ZERO
+	t.step(15)
+	assert_float(t.world.view().vel(mate).length()).is_less(0.05)
 	# A connected member reconnects: the same seat and session by its secret, the same view, told TEAM_OUT again.
 	t.clear()
 	t.run.cut(0)
