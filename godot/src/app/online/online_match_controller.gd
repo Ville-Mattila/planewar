@@ -6,7 +6,9 @@ class_name OnlineMatchController extends MatchController
 ## `is_running` turns true at the first PLAYING tick (`online_ready`); `match_ended(outcome, reason)` fires once, for
 ## `LOST` (a `Transport.DisconnectReason`), `REFUSED` (`Protocol.RefuseReason`), `MATCH_END` (`Protocol.MatchEndReason`)
 ## or `BAD_MAP` (the server's map is missing here or differs). After `LOST` the session is still ticked (its retry runs
-## inside `tick`, NET-20); PLAYING again raises `match_resumed`. World, save, load and pause are refused.
+## inside `tick`, NET-20); PLAYING again raises `match_resumed`, and when the reconnect window runs out `GAVE_UP` follows
+## (APP-04). While the link is down nothing is possessed, so no camera takes it for a death. World, save, load and pause
+## are refused.
 
 signal online_ready
 signal match_ended(outcome: StringName, reason: int)
@@ -16,6 +18,7 @@ const LOST: StringName = &"lost"
 const REFUSED: StringName = &"refused"
 const MATCH_END: StringName = &"match_end"
 const BAD_MAP: StringName = &"bad_map"
+const GAVE_UP: StringName = &"gave_up"
 const FALLBACK_DOCTRINE: StringName = &"vanguard"
 
 var client: ClientSession = null
@@ -27,6 +30,9 @@ var _ground: Terrain = Terrain.new()   ## loaded in place when WELCOME names the
 var _ready_to_play: bool = false
 var _events: Array[SimEvent] = []
 var _asked: int = 0                    ## entity of an unanswered POSSESS
+var _asked_seq: int = -1               ## its command sequence number
+var _asked_code: int = -1              ## the COMMAND_RESULT code that refused it, -1 none yet
+var _sent_seq: int = -1
 var _held: int = 0                     ## what this slot possessed when it asked
 var _own: ShipState = ShipState.new()  ## scratch: the newest predicted state
 var _dead: Dictionary[int, bool] = {}  ## ids a DEATH / STRUCTURE_LOST event named
@@ -39,8 +45,10 @@ func _init() -> void:
 
 
 ## Joins the match behind `transport` (connecting, or a LocalTransport endpoint) as player `player` with `join_token`.
-## Call once, before the first `advance`; the token is only sent, never kept or logged.
-func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray) -> Result:
+## Call once, before the first `advance`; the token is only sent, never kept or logged. `connectors` (each () ->
+## Transport) are the reconnect attempts after a lost link; with none the session waits out the window.
+func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray,
+		connectors: Array[Callable] = []) -> Result:
 	if client != null or content == null or transport == null:
 		return Result.failure(ERR_UNCONFIGURED, "join needs content and a transport, once")
 	_content = content
@@ -48,8 +56,10 @@ func join(content: ContentSet, transport: Transport, player: int, join_token: Pa
 	_period = 1.0 / float(content.rules.tick_hz)
 	client = ClientSession.new(transport, player)
 	client.configure(content, _ground)
+	for make: Callable in connectors:
+		client.reconnect.connectors.append(_reconnect_via.bind(make))
 	var input_class: int = Protocol.WireInputClass.TOUCH if DisplayServer.is_touchscreen_available() else Protocol.WireInputClass.POINTER
-	if not client.hello(content.content_hash, join_token, _platform(), input_class, Protocol.Role.PLAYER):
+	if not client.hello(content.content_hash, join_token, OnlineSetup.platform(), input_class, Protocol.Role.PLAYER):
 		return Result.failure(ERR_INVALID_PARAMETER, "HELLO refused: content hash or token size")
 	var _a: int = transport.disconnected.connect(_on_lost)
 	assists = AssistContextFiller.new(content)
@@ -109,6 +119,7 @@ func tick_once() -> void:
 	_drain()
 	if outcome == LOST and client.state == ClientSession.State.PLAYING:
 		_resume()
+	_note_refusal()
 	if client.state == ClientSession.State.LOADING:
 		if not _ground.is_loaded():
 			_load_map()
@@ -118,7 +129,7 @@ func tick_once() -> void:
 		_ready_to_play = true
 		router.set_mode(InputRouter.Mode.RTS)
 		online_ready.emit()
-	if _ready_to_play:
+	if _ready_to_play and client.state == ClientSession.State.PLAYING:
 		_follow(_net_possessed())
 		_check_refused()
 		ticked.emit(tick())
@@ -167,9 +178,9 @@ func removed_is_death(id: int) -> bool:
 	return _dead.has(id) or (p.state == Prediction.State.DEAD_HOLD and p.entity == id)
 
 
-## MATCH_END's winning team, -1 unknown. Seam for NET-20 (#336): `ClientSession` does not publish it yet.
+## MATCH_END's winning team, -1 before it (or no winner).
 func winner_team() -> int:
-	return -1
+	return client.match_result.winner_team if client != null and client.match_result != null else -1
 
 
 ## The possessed ship comes from the prediction (R0 C1-07); anything else, also a possessed ground unit or tower
@@ -186,7 +197,9 @@ func render_pose(a: float) -> Transform3D:
 func possess(id: int) -> CommandResult:
 	_held = possessed_id
 	_asked = id
+	_asked_code = -1
 	var r: CommandResult = super(id)
+	_asked_seq = _sent_seq
 	if r.code != CommandResult.Code.ACCEPTED:
 		_asked = 0   # refused here, already reported
 	return r
@@ -195,11 +208,11 @@ func possess(id: int) -> CommandResult:
 ## Commands go to the server; ACCEPTED means sent, not applied.
 func submit(cmd: Command) -> CommandResult:
 	var r: CommandResult = CommandResult.new()
-	if client == null or outcome != &"" or not _ready_to_play:
+	if client == null or outcome != &"" or not _ready_to_play or client.state != ClientSession.State.PLAYING:
 		r.code = CommandResult.Code.REJECTED_PHASE
 		return r
 	cmd.player = setup.local_slot
-	var _seq: int = client.send_command(cmd)
+	_sent_seq = client.send_command(cmd)
 	return r
 
 
@@ -227,19 +240,26 @@ func load_file(_path: String, content: ContentSet) -> Result:
 	return load_bytes(PackedByteArray(), content)
 
 
-func _platform() -> int:
-	match OS.get_name():
-		"Windows":
-			return Protocol.Platform.WIN
-		"Android":
-			return Protocol.Platform.ANDROID
-		"Web":
-			return Protocol.Platform.WEB
-	return Protocol.Platform.LINUX
-
-
 func _on_lost(_conn: int, why: int) -> void:
 	_lost_reason = why
+
+
+## One reconnect attempt: the new link's losses are reported like the first's, the old one's are not.
+func _reconnect_via(make: Callable) -> Transport:
+	var t: Transport = make.call()
+	if t != null:
+		if _transport.disconnected.is_connected(_on_lost):
+			_transport.disconnected.disconnect(_on_lost)
+		_transport = t
+		var _a: int = t.disconnected.connect(_on_lost)
+	return t
+
+
+## A refusal is this tick's COMMAND_RESULT with the POSSESS's sequence number.
+func _note_refusal() -> void:
+	for r: Vector3i in client.command_results:
+		if _asked != 0 and r.x == _asked_seq and r.y != Protocol.ResultCode.ACCEPTED:
+			_asked_code = r.y
 
 
 func _drain() -> void:
@@ -254,7 +274,7 @@ func _drain() -> void:
 ## The map WELCOME named: loaded, checked against the server's hash (an all-zero one is unchecked), then LOADED.
 func _load_map() -> void:
 	var w: WelcomeInfo = client.welcome
-	setup = _setup_from(w)
+	setup = OnlineSetup.from_welcome(w, _content)
 	var id: String = w.map_id
 	if not id.is_valid_ascii_identifier() or _ground.load_map(MatchWorldBuilder.map_dir(setup)) != OK:
 		_end(BAD_MAP, 0)
@@ -264,17 +284,6 @@ func _load_map() -> void:
 		_end(BAD_MAP, 1)
 		return
 	client.mark_loaded(w.map_hash)
-
-
-func _setup_from(w: WelcomeInfo) -> MatchSetup:
-	var s: MatchSetup = MatchSetup.new()
-	s.map_id = StringName(w.map_id)
-	s.local_slot = w.slot
-	for k: int in w.player_slot.size():
-		var d: int = w.player_doctrine[k]
-		var doctrine: StringName = _content.doctrines[d].id if d >= 0 and d < _content.doctrines.size() else FALLBACK_DOCTRINE
-		var _a: MatchSetup = s.add(MatchSlot.make(w.player_slot[k], w.player_team[k], doctrine, w.player_kind[k]))
-	return s
 
 
 ## 06 s2.3: the assists steer by the predicted state, not the view's lagging sample.
@@ -313,8 +322,11 @@ func _check_refused() -> void:
 	possess_rejected.emit(id, r)
 
 
-## Inferred: the wire code is not public. Seam for NET-20's COMMAND_RESULT list (#336).
+## The server's COMMAND_RESULT code (the wire ordinals mirror `CommandResult.Code`); a POSSESS that only timed out is
+## told apart by who holds the unit.
 func _reject_code(id: int) -> CommandResult.Code:
+	if _asked_code >= 0:
+		return _asked_code as CommandResult.Code
 	var owner_slot: int = view().possessor(id)
 	if owner_slot >= 0 and owner_slot != setup.local_slot:
 		return CommandResult.Code.REJECTED_ALREADY_POSSESSED
@@ -329,7 +341,18 @@ func _check_end() -> void:
 	elif client.end_reason >= 0:
 		_end(MATCH_END, client.end_reason)
 	elif _lost_reason >= 0 and outcome == &"":
+		_drop_link()
 		_end(LOST, _lost_reason)
+	elif outcome == LOST and client.state == ClientSession.State.ENDED:
+		_end(GAVE_UP, reason)
+
+
+## The link is gone: nothing is possessed (not a death) and a command in flight will never be answered.
+func _drop_link() -> void:
+	_asked = 0
+	_asked_seq = -1
+	if _ready_to_play:
+		_follow(0)
 
 
 func _resume() -> void:

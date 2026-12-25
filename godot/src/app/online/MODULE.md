@@ -19,10 +19,10 @@ class_name OnlineMatchController extends MatchController   # drives ClientSessio
 signal online_ready                                        # first PLAYING tick; is_running() is true from then on
 signal match_ended(outcome: StringName, reason: int)       # once per outcome (LOST may be followed by another)
 signal match_resumed                                       # PLAYING again after LOST
-func winner_team() -> int                                  # MATCH_END winner, -1 while the session does not publish it
-const LOST: StringName; const REFUSED: StringName; const MATCH_END: StringName; const BAD_MAP: StringName; const FALLBACK_DOCTRINE: StringName
+func winner_team() -> int                                  # MATCH_END winner, -1 before it
+const LOST: StringName; const REFUSED: StringName; const MATCH_END: StringName; const BAD_MAP: StringName; const GAVE_UP: StringName; const FALLBACK_DOCTRINE: StringName
 var client: ClientSession; var outcome: StringName; var reason: int
-func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray) -> Result   # once; the token is sent, not kept
+func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray, connectors: Array[Callable] = []) -> Result   # once; the token is sent, not kept; connectors () -> Transport retry a lost link
 func leave() -> void                                       # also on _exit_tree; closes the transport
 func advance(delta: float) -> void;  func tick_once() -> void
 func is_running() -> bool;  func start(_setup: MatchSetup, _content_set: ContentSet, _debug_commands: bool = false) -> Result
@@ -32,6 +32,8 @@ func possess(id: int) -> CommandResult;  func submit(cmd: Command) -> CommandRes
 func is_paused() -> bool;  func set_paused(_on: bool) -> void
 func save_bytes() -> PackedByteArray;  func save_file(_path: String) -> Error
 func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  func load_file(_path: String, content: ContentSet) -> Result
+class_name OnlineSetup extends RefCounted
+static func platform() -> int;  static func from_welcome(w: WelcomeInfo, content: ContentSet) -> MatchSetup
 class_name NetEventAdapter extends RefCounted
 static func to_sim(w: WireEvent, view: NetSimView) -> SimEvent     # inverts EventRouter.SOURCES; unknown reference = 0
 class_name OnlineScreens extends RefCounted
@@ -44,6 +46,9 @@ static func resume(flow: ScreenFlow) -> bool                    # RECONNECTING -
 - N0: the session is ticked at `rules.tick_hz` from `_process` only; `_physics_process` is an empty override.
 - N1: one tick is router gestures / RTS tick / `emit_tick` -> `set_pilot_input` (only while possessing) -> `ClientSession.tick`
   -> events -> map load or PLAYING -> possession follow -> `ticked` -> end check. At most `MAX_CATCH_UP` per frame.
+- N7 (APP-04): while the link is down or the session is re-joining nothing is possessed (no death cam), no tick is emitted,
+  commands are refused and a POSSESS in flight is dropped. A refusal is the COMMAND_RESULT with that POSSESS's sequence
+  number. When the reconnect window ends the outcome `GAVE_UP` follows `LOST`.
 - N2: `possessed_id` is the predicted ship while the prediction flies, else `player_state(local_slot).possessed`; 0 while the
   prediction holds a death. A POSSESS the prediction abandons raises `possess_rejected` once (the wire result code is not
   public: `REJECTED_ALREADY_POSSESSED` when another slot holds the unit, else `REJECTED_NOT_POSSESSABLE`).
@@ -59,4 +64,4 @@ static func resume(flow: ScreenFlow) -> bool                    # RECONNECTING -
   `OnlineScreens`: MATCH_END -> RESULTS, LOST -> RECONNECTING, anything else restarts at MAIN_MENU.
 
 ## Test entry points
-- `godot/test/unit/app/test_online_match.gd`, `test_online_ground.gd` (rig: `online_rig.gd`; loopback over `LocalTransport`)
+- `godot/test/unit/app/test_online_match.gd`, `test_online_ground.gd`, `test_match_flow_online.gd` (rig: `online_rig.gd`; loopback over `LocalTransport`)

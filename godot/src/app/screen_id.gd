@@ -41,6 +41,8 @@ static func all_ids() -> Array[StringName]:
 ## PAUSE->SAVE_LOAD and SAVE_LOAD->PAUSE / SAVE_LOAD->LOADING (Load restarts via Loading), all from the
 ## Pause items list (06:796); AGE_GATE->MAIN_MENU (the first-run age prompt still shows when no Mission 1 exists) and
 ## MAIN_MENU->ABOUT (the menu's About item, UX-25), SETTINGS->ACCOUNT and SETTINGS->PROFILE (the settings Account tab) are APP-01 additions.
+## APP-04 adds SETUP_SKIRMISH->LOADING (offline has no lobby screen), MAIN_MENU->LOADING (Continue) and PAUSE->LOADING
+## (Load of the quick save, until UX-42's SAVE_LOAD screen).
 static func targets(from: StringName) -> Array[StringName]:
 	match from:
 		BOOT:
@@ -50,15 +52,17 @@ static func targets(from: StringName) -> Array[StringName]:
 		AGE_GATE:
 			return [LOADING, MAIN_MENU]  # first run goes straight into Campaign M1; MAIN_MENU while no mission exists (APP-01)
 		MAIN_MENU:
-			return [ONLINE, SETUP_SKIRMISH, SETUP_COOP, CAMPAIGN, REPLAYS, SETTINGS, PROFILE, ABOUT]
+			return [ONLINE, SETUP_SKIRMISH, SETUP_COOP, CAMPAIGN, REPLAYS, SETTINGS, PROFILE, ABOUT, LOADING]
 		ONLINE:
 			return [ACCOUNT, QUEUE, SETUP_CUSTOM]
 		SETTINGS:
 			return [ACCOUNT, PROFILE]   # Settings -> Account tab sign-in, delete account (APP-01)
 		ACCOUNT:
 			return [ONLINE]
-		QUEUE, SETUP_CUSTOM, SETUP_SKIRMISH, SETUP_COOP:
+		QUEUE, SETUP_CUSTOM, SETUP_COOP:
 			return [LOBBY]
+		SETUP_SKIRMISH:
+			return [LOBBY, LOADING]
 		CAMPAIGN:
 			return [BRIEFING]
 		BRIEFING:
@@ -72,7 +76,7 @@ static func targets(from: StringName) -> Array[StringName]:
 		MATCH:
 			return [PAUSE, RECONNECTING, RESULTS]
 		PAUSE:
-			return [MATCH, SAVE_LOAD, SETTINGS, MAIN_MENU]
+			return [MATCH, SAVE_LOAD, SETTINGS, MAIN_MENU, LOADING]
 		SAVE_LOAD:
 			return [PAUSE, LOADING]
 		RECONNECTING:
