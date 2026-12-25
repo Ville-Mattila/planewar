@@ -31,7 +31,9 @@
           "adjutant": {"enum": ["off", "economy", "full"]},
           "input_class": {"type": "integer", "minimum": 0, "maximum": 2},
           "display_name": {"type": "string", "maxLength": 24},
-          "role": {"enum": ["player", "spectator", "admin"]}
+          "role": {"enum": ["player", "spectator", "admin"]},
+          "chat_allowed": {"type": "boolean"},
+          "analytics_opt_out": {"type": "boolean"}
         }
       }
     },

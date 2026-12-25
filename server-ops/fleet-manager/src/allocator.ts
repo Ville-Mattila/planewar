@@ -12,7 +12,9 @@ import { HOST_SILENT_MS, LIVE, atomically, matchRow, type MatchRow, type Reply, 
 const RETRY_AFTER_MS = 2000;
 const ENET_PORT_BASE = 30000; // server_flags.gd
 const PICK_DOCTRINE = 255;
-const FLAG_DELAYED = 8; // 04 s11.1
+const FLAG_CHAT_ALLOWED = 1; // 04 s11.1
+const FLAG_ANALYTICS_OPT_OUT = 2;
+const FLAG_DELAYED = 8;
 const ROLES: Record<string, number> = { player: 0, spectator: 1 };
 
 const bad = (errors: string[]): Reply => ({ status: 400, body: { errors: errors.slice(0, 8) } });
@@ -125,6 +127,11 @@ function matchConfig(svc: Service, body: any): { config: any; errors: string[] }
   return { config, errors };
 }
 
+function tokenFlags(player: any, delayed: boolean): number {
+  return (player.chat_allowed === true ? FLAG_CHAT_ALLOWED : 0)
+    | (player.analytics_opt_out === true ? FLAG_ANALYTICS_OPT_OUT : 0) | (delayed ? FLAG_DELAYED : 0);
+}
+
 function grant(svc: Service, host: HostConfig, slot: number, tokenHash: string, contentHash: string, config: any): Reply {
   const issuedAt = Math.floor(svc.now() / 1000);
   const tokens: Record<string, string> = {};
@@ -132,7 +139,7 @@ function grant(svc: Service, host: HostConfig, slot: number, tokenHash: string, 
     const role = ROLES[p.role ?? "player"];
     tokens[p.user_id] = signJoinToken({
       role, slot: role === ROLES.spectator ? SPECTATOR_SLOT : p.slot, team: p.team, inputClass: p.input_class ?? 0,
-      flags: role === ROLES.spectator && config.mode.startsWith("pvp_") ? FLAG_DELAYED : 0,
+      flags: tokenFlags(p, role === ROLES.spectator && config.mode.startsWith("pvp_")),
       contentHash16: Buffer.from(contentHash.slice(0, 4), "hex"), issuedAt, expiresAt: issuedAt + LIFETIME_S,
       matchId: uuidBytes(config.match_id), userId: uuidBytes(p.user_id), nonce: randomBytes(16),
       displayName: p.display_name ?? "",

@@ -122,6 +122,5 @@ LOBBY phase (NET-46; `test/net/server/test_lobby.gd`):
 
 ## Open items
 
-- needs NET-30: allocation intake (`ServerMain.start_match`), heartbeat, result
-  POST (`server-ops/fleet-manager`, fields in `test/net/server/fixtures/fleet_payloads.json`), replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
+- The allocation intake, heartbeat, result POST and replay are `../fleet/MODULE.md` (NET-30).
 - WELCOME `config` (04 s2.3, the serialized `MatchConfig`) is still sent empty (the client accepts that).
