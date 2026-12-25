@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
 ## NET-41: consent, the send and its retry rule against a loopback stand-in, and the log tail writer.
-## timing: runaway guards only
+## timing: runaway guards only (R0 B.17 A-97)
 
 const DIR: String = "user://test_crash_reporter"
 const WAIT_MS: int = 5000
