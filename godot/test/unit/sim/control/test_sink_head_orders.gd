@@ -24,7 +24,7 @@ func test_the_base_sink_refuses_both_calls() -> void:
 func test_sim_sink_completes_the_standing_head_in_the_hook() -> void:
 	var w: SimWorld = ControlTestKit.world()
 	var id: int = ControlTestKit.dart(w)
-	var _a: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(0, id, OrderSpec.Kind.MOVE))
+	var _a: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(0, id, OrderSpec.Kind.ATTACK))
 	var h: Probe = Probe.new()
 	h.act = func(sink: CommandSinkBase) -> bool: return sink.complete_head(id)
 	w.set_ai_hook(h)
@@ -32,11 +32,30 @@ func test_sim_sink_completes_the_standing_head_in_the_hook() -> void:
 	assert_array(h.results).is_equal([true])
 	var done: Array[SimEvent] = ControlTestKit.of_kind(ev, SimEvent.Kind.ORDER_DONE)
 	assert_int(done.size()).is_equal(1)
-	assert_float(done[0].value).is_equal(float(OrderSpec.Kind.MOVE))
+	assert_float(done[0].value).is_equal(float(OrderSpec.Kind.ATTACK))
 	assert_int(ControlTestKit.state(w, id)).is_equal(ControlMachine.State.AUTO)
 	h.act = func(sink: CommandSinkBase) -> bool: return sink.complete_head(id)
 	var _b: Array[SimEvent] = ControlTestKit.step(w)
 	assert_array(h.results).is_equal([true, false])   # no standing head left
+
+
+# R0 B.41 A-199: through the sink too, a lone MOVE is refused and an order behind it lets it complete.
+func test_sim_sink_refuses_to_complete_a_lone_move() -> void:
+	var w: SimWorld = ControlTestKit.world()
+	var id: int = ControlTestKit.dart(w)
+	var _a: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(0, id, OrderSpec.Kind.MOVE))
+	var h: Probe = Probe.new()
+	h.act = func(sink: CommandSinkBase) -> bool: return sink.complete_head(id)
+	w.set_ai_hook(h)
+	var ev: Array[SimEvent] = ControlTestKit.step(w)
+	assert_array(h.results).is_equal([false])
+	assert_int(ControlTestKit.of_kind(ev, SimEvent.Kind.ORDER_DONE).size()).is_equal(0)
+	var _b: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(0, id, OrderSpec.Kind.HOLD, 0, OrderSpec.FLAG_QUEUE))
+	h.act = func(sink: CommandSinkBase) -> bool: return sink.complete_head(id)
+	ev = ControlTestKit.step(w)
+	assert_array(h.results).is_equal([false, true])
+	assert_int(ControlTestKit.of_kind(ev, SimEvent.Kind.ORDER_DONE).size()).is_equal(1)
+	assert_int(w.view().order_head(id).kind).is_equal(OrderSpec.Kind.HOLD)
 
 
 func test_sim_sink_fails_the_head_with_the_reason() -> void:
