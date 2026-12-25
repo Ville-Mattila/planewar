@@ -264,7 +264,7 @@ class CampaignScripts(unittest.TestCase):
             f = root / "godot/content/defs/build_orders.json"
             f.parent.mkdir(parents=True)
             f.write_text(json.dumps({"build_orders": [self.SCRIPT]}), encoding="utf-8")
-            placed = {"rules": {"start_kit": [{"def": "relay_pylon", "tag": "relay_east"}]}, "bots": [{"script": "s"}]}
+            placed = {"entities": [{"def": "relay_pylon", "tag": "relay_east"}], "bots": [{"script": "s"}]}
             rep = validate_content.Report()
             validate_content.check_mission_scripts(rep, root, "m.json", placed)
             self.assertEqual(rep.errors, [])

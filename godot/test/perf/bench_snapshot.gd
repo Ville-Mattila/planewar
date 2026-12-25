@@ -242,6 +242,7 @@ func _append_row(row: Dictionary) -> void:
 	f.seek_end()
 	row["sha"] = _env("GITHUB_SHA", "local")
 	row["runner"] = _env("RUNNER_NAME", "local")
+	row["ts"] = Time.get_datetime_string_from_system(true) + "Z"   ## UTC, ISO 8601 (TA-32 perf_report window)
 	var _ok: bool = f.store_line(JSON.stringify(row))
 	f.close()
 	print("BENCH_SNAPSHOT history appended to %s (%s)" % [_history, str(row["scenario"])])
