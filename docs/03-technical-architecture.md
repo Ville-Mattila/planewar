@@ -1215,7 +1215,7 @@ Web-mobile (budget 800 MB) follows the mobile column plus the wasm baseline: ~47
 | Sim tick, per step | `SimWorld.profile` (4.4) | every perf run, every soak; absolute gates on the pinned production-SKU runner only (TA-42) | `perf/history.jsonl` rows `{sha, runner, scenario, row, p50, p95, p99}` |
 | Client frame | `Performance.get_monitor(TIME_PROCESS / TIME_PHYSICS_PROCESS / RENDER_TOTAL_DRAW_CALLS_IN_FRAME / RENDER_TOTAL_PRIMITIVES_IN_FRAME / RENDER_VIDEO_MEM_USED)` sampled per second by `presentation/perf_overlay.gd` (F3 toggle, always compiled in) | manual + golden scenes nightly | overlay screenshot attached to presentation PRs (ADR-11) |
 | GDScript hot spots | Godot editor profiler for manual sessions; for CI, `--profile-gpu` is unavailable headless, so per-step `usec` timers are the source of truth | on demand | |
-| Web | Chrome Performance panel; `perf_overlay` also prints to `console.log` via `JavaScriptBridge` on web | S-WEB-1, then per release | |
+| Web | Chrome Performance panel; `perf_overlay` prints its line with `print` while shown on web (Godot's web export writes `print` to the browser `console.log`; no `JavaScriptBridge`, D9) | S-WEB-1, then per release | |
 | Mobile | Android: Perfetto trace (R2 s12.1) + overlay; iOS (v1.1): Xcode Instruments on a physical Mac acquired before the first v1.1 iOS performance milestone (01 Q10); until then weekly iOS export checks on GitHub-hosted macOS runners only | per release | |
 | Network | 04 owns; the sim exposes `ServerSession.stats()` bytes per tier per client | every net test | |
 

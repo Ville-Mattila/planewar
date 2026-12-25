@@ -968,7 +968,7 @@ All endpoints are HTTPS behind Caddy on the control host (`https://fleet.<domain
 | `GET /v1/fleet` | admin, Nakama | - | `{ hosts: [{ name, region, warm, playing, allocated, draining, version, last_seen }] }` | Nakama uses it to show "servers available" in the lobby |
 | `GET /v1/health` | anyone | - | `200 { ok, warm_total, playing_total }` | unauthenticated, for uptime checks |
 | `GET /metrics` | Prometheus | - | text exposition | loopback only |
-| `POST /v1/agents/{host}/register` | FleetAgent | `{ version, content_hash, pool: [{ slot, process_token_hash, state }] }` | `204` | on agent start and every 5 s |
+| `POST /v1/agents/{host}/register` | FleetAgent | `{ version, content_hash, pool: [{ slot, process_token_hash, state }] }` | `204`, or `200 { drain_requested: bool, lost: [process_token_hash] }` when the host is draining or a listed process's match was given up (CRASHED, or aborted by the process); the agent ends a lost process only if it hangs | on agent start and every 5 s |
 | `POST /v1/accounts/{user_id}/purge` | Nakama (deletion RPC) | `{ deletion_id }` | `200 { purged_results: n, purged_reports: n, replay_redactions: n }` | Section 10.6 |
 
 **`MatchConfig`** (R0 C2-12: `server/match_config.gd`, schema `tools/schemas/match_config.schema.json`; not to be confused with the sim's `MatchRules` in `sim/match_rules.gd` or 02's `match_rules.json` / `MatchRulesDef`): the per-match allocation. Timer defaults come from `match_rules.json` and per-mode values from `modes.json` (R0 B.6); `MatchConfig` repeats them so the process needs no lookup and a custom host's edits travel with the match.

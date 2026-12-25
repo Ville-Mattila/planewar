@@ -1,0 +1,251 @@
+{
+ "_doc": "NET-41 crash log scrub: one list for godot/src/app/crash/crash_scrub.gd and server-ops/fleet-manager/src/scrub.ts.",
+ "cases": [
+  {
+   "in": "C:\\Users\\O'Brien\\AppData\\x",
+   "out": "<path>",
+   "names": [
+    "O'Brien"
+   ]
+  },
+  {
+   "in": "C:\\Users\\O'Brien\\AppData\\x",
+   "out": "<path>"
+  },
+  {
+   "in": "at: C:/Users/Jane Doe/dev/Planewar/godot/src/app/x.gd:3",
+   "out": "at: <path>/godot/src/app/x.gd:3"
+  },
+  {
+   "in": "open /home/jörg müller/.local/share/godot/app_userdata/PLANEWAR/crash",
+   "out": "open <path>/app_userdata/PLANEWAR/crash"
+  },
+  {
+   "in": "load /Users/a b/x/res://scenes/app/boot.tscn",
+   "out": "load <path>res://scenes/app/boot.tscn"
+  },
+  {
+   "in": "\"C:\\\\Users\\\\Jane\\\\x.gd\"",
+   "out": "\"C:\\<path>"
+  },
+  {
+   "in": "D:\\dev\\zed_player\\save",
+   "out": "D:\\dev\\<os>\\save",
+   "names": [
+    "Zed_Player"
+   ]
+  },
+  {
+   "in": "display_name=\"Jane Doe\"",
+   "out": "<line removed>"
+  },
+  {
+   "in": "displayName: Jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "Authorization: Basic ZGVtbzpkZW1v",
+   "out": "<line removed>"
+  },
+  {
+   "in": "username=jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "join_token=abc",
+   "out": "<line removed>"
+  },
+  {
+   "in": "refresh_token: abc",
+   "out": "<line removed>"
+  },
+  {
+   "in": "USER_ID 7",
+   "out": "<line removed>"
+  },
+  {
+   "in": "client-secret = x",
+   "out": "<line removed>"
+  },
+  {
+   "in": "Pass_word hunter2",
+   "out": "<line removed>"
+  },
+  {
+   "in": "päivi.mäkinen@example.com",
+   "out": "<line removed>"
+  },
+  {
+   "in": "e-mail bounced",
+   "out": "<line removed>"
+  },
+  {
+   "in": "[chat] meet at base",
+   "out": "<line removed>"
+  },
+  {
+   "in": "peer 203.0.113.9:30001",
+   "out": "<line removed>"
+  },
+  {
+   "in": "peer 203.0.113.9.",
+   "out": "<line removed>"
+  },
+  {
+   "in": "peer [2001:db8:1:2::9]",
+   "out": "<line removed>"
+  },
+  {
+   "in": "peer ::1 closed",
+   "out": "<line removed>"
+  },
+  {
+   "in": "peer 2001:db8:0:0:0:0:0:1",
+   "out": "<line removed>"
+  },
+  {
+   "in": "peer fe80::1%eth0",
+   "out": "<line removed>"
+  },
+  {
+   "in": "id 0a1b2c3d-0000-4000-8000-000000000000",
+   "out": "<line removed>"
+  },
+  {
+   "in": "key a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+   "out": "<line removed>"
+  },
+  {
+   "in": "jwt eyJhbGciOiJ.x.y",
+   "out": "<line removed>"
+  },
+  {
+   "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "out": "<line removed>"
+  },
+  {
+   "in": "a\u0001b\tc",
+   "out": "a b\tc"
+  },
+  {
+   "in": "ERROR: boom",
+   "out": "ERROR: boom"
+  },
+  {
+   "in": "   at: MatchView._process (res://src/app/match_view.gd:12)",
+   "out": "   at: MatchView._process (res://src/app/match_view.gd:12)"
+  },
+  {
+   "in": "saved user://replays/1.pwr at 00:12:33, 4.7.2",
+   "out": "saved user://replays/1.pwr at 00:12:33, 4.7.2"
+  },
+  {
+   "in": "   at: Node::add_child (scene/main/node.cpp:1700)",
+   "out": "   at: Node::add_child (scene/main/node.cpp:1700)"
+  },
+  {
+   "in": "[1] 7ff6ead34d61 (main+40d4d61) - no debug info",
+   "out": "[1] 7ff6ead34d61 (main+40d4d61) - no debug info"
+  },
+  {
+   "in": "one\r\npeer 10.0.0.1\r\nthree\n",
+   "out": "one\n<line removed>\nthree\n"
+  },
+  {
+   "in": "ERROR: [3] /home/deck/.local/share/Steam/steamapps/common/PLANEWAR/planewar.x86_64() [0x4a8b2c]",
+   "out": "ERROR: [3] <path>/planewar.x86_64() [0x4a8b2c]"
+  },
+  {
+   "in": "[4] /home/deck/.local/share/Steam/steamapps/common/PLANEWAR/planewar.x86_64(+0x1f2a3c) [0x55d1c0a1f2a3]",
+   "out": "[4] <path>/planewar.x86_64(+0x1f2a3c) [0x55d1c0a1f2a3]"
+  },
+  {
+   "in": "[5] /home/deck/.local/share/Steam/steamapps/common/PLANEWAR/planewar.x86_64(_ZN9SceneTree13process_timerEdbbbbbbbb+0x1a) [0x4a8b2c]",
+   "out": "[5] <path>/planewar.x86_64(_ZN9SceneTree13process_timerEdbbbbbbbb+0x1a) [0x4a8b2c]"
+  },
+  {
+   "in": "[1] /lib/x86_64-linux-gnu/libc.so.6(+0x45330) [0x7f2a1c045330]",
+   "out": "[1] /lib/x86_64-linux-gnu/libc.so.6(+0x45330) [0x7f2a1c045330]"
+  },
+  {
+   "in": "[2] /home/jane [0x1]",
+   "out": "[2] <path>"
+  },
+  {
+   "in": "ERROR: Engine version: Godot Engine v4.7.2.stable.official (ed1daf0bf001b61586d9930840f2f1394092c079)",
+   "out": "ERROR: Engine version: Godot Engine v4.7.2.stable.official (ed1daf0bf001b61586d9930840f2f1394092c079)"
+  },
+  {
+   "in": "ERROR: Cannot convert argument 1 from StringName to int.",
+   "out": "ERROR: Cannot convert argument 1 from StringName to int."
+  },
+  {
+   "in": "   at: add_child (scene/main/node.cpp:12) ERROR: filename is empty",
+   "out": "   at: add_child (scene/main/node.cpp:12) ERROR: filename is empty"
+  },
+  {
+   "in": "   at: ServerSession::tick (res://src/server/server_session.gd:40)",
+   "out": "   at: ServerSession::tick (res://src/server/server_session.gd:40)"
+  },
+  {
+   "in": "session=ab12",
+   "out": "<line removed>"
+  },
+  {
+   "in": "Session: ab12",
+   "out": "<line removed>"
+  },
+  {
+   "in": "{\"session\": 7}",
+   "out": "<line removed>"
+  },
+  {
+   "in": "sessionId 4",
+   "out": "<line removed>"
+  },
+  {
+   "in": "ticket=9f",
+   "out": "<line removed>"
+  },
+  {
+   "in": "pwd=abc",
+   "out": "<line removed>"
+  },
+  {
+   "in": "Bearer abc123",
+   "out": "<line removed>"
+  },
+  {
+   "in": "sent bearer x",
+   "out": "<line removed>"
+  },
+  {
+   "in": "device id: 0123456789abcdef",
+   "out": "<line removed>"
+  },
+  {
+   "in": "device_id=0123456789abcdef",
+   "out": "<line removed>"
+  },
+  {
+   "in": "userName jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "displayname jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "my_name_is jane",
+   "out": "<line removed>"
+  },
+  {
+   "in": "accessToken x",
+   "out": "<line removed>"
+  },
+  {
+   "in": "nickname jane",
+   "out": "<line removed>"
+  }
+ ]
+}

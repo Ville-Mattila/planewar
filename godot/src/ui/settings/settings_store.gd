@@ -16,6 +16,7 @@ var path: String = ""
 var ranked: bool = false
 var state: State = State.CLEAN
 var updated_at: int = 0
+var blocked: Dictionary[StringName, StringName] = {}   ## key -> locale key of why this player cannot change it
 ## Test seam: Callable() -> int, unix seconds.
 var clock: Callable = Callable()
 
@@ -53,12 +54,20 @@ func values() -> Dictionary:
 
 
 func is_locked(key: StringName) -> bool:
-	return ranked and SettingsDefs.is_ranked_locked(key)
+	return blocked.has(key) or (ranked and SettingsDefs.is_ranked_locked(key))
 
 
 ## Locale key of the reason `key` is disabled, or &"" when it is editable.
 func lock_reason(key: StringName) -> StringName:
-	return REASON_RANKED if is_locked(key) else &""
+	return blocked.get(key, REASON_RANKED) if is_locked(key) else &""
+
+
+## Disables `key` for this player with the given reason; an empty reason lifts it.
+func set_blocked(key: StringName, reason: StringName) -> void:
+	if reason.is_empty():
+		var _e: bool = blocked.erase(key)
+	else:
+		blocked[key] = reason
 
 
 ## Writes a validated value, saves and emits `changed`. False when the key is unknown, an action row or locked.

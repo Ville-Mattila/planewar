@@ -1,0 +1,24 @@
+{
+  "_doc": "GD-64 fixture: one team without a kit; an untimed base, a named ring, a docked Dart that respawns, a timed mast and Dart, a tower after an objective.",
+  "id": "gd64_fixture",
+  "map": "cradle",
+  "player_slot": 0,
+  "teams": [[0]],
+  "rules": {"start_kit": [], "start_ore": 1234, "start_ice": 200},
+  "objectives": [
+    {"id": "o_wait", "kind": "SURVIVE_UNTIL", "params": {"s": 4}},
+    {"id": "o_dart", "kind": "PRODUCE", "params": {"def": "dart", "count": 1}},
+    {"id": "o_ring", "kind": "REACH_GATES", "params": {"features": ["ring_1"], "radius_m": 60}, "optional": true},
+    {"id": "o_long", "kind": "SURVIVE_UNTIL", "params": {"s": 600}}
+  ],
+  "entities": [
+    {"tag": "home_core", "def": "core", "slot": 0, "place": {"slot": 0}},
+    {"tag": "survey_pad", "def": "pad", "slot": 0, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 400, "facing_deg": 45}},
+    {"tag": "ring_1", "place": {"feature": "home_field_a_s0", "alt_m": 300}},
+    {"tag": "trainer", "def": "dart", "slot": 0, "place": {"dock": "tag:home_core"}, "respawn_s": 2},
+    {"tag": "mast", "def": "sensor_mast", "slot": 0, "place": {"slot": 0, "bearing_deg": 0, "distance_m": 300}, "at_s": 2},
+    {"def": "dart", "slot": 0, "place": {"lat": 1.5, "lon": 24.0, "facing_deg": 90, "alt_m": 400}, "at_s": 3},
+    {"tag": "tower", "def": "autocannon_turret", "slot": 0, "place": {"slot": 0, "bearing_deg": 180, "distance_m": 200}, "after": "o_wait", "delay_s": 1}
+  ],
+  "fail": [{"kind": "CORE_LOST"}]
+}

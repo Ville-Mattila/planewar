@@ -81,6 +81,8 @@ var path: String = ""
 var ranked: bool = false
 var state: State = State.CLEAN
 var updated_at: int = 0
+var blocked: Dictionary[StringName, StringName] = {}
+func set_blocked(key: StringName, reason: StringName) -> void
 var clock: Callable = Callable()
 func now() -> int
 func get_value(key: StringName) -> Variant
@@ -144,7 +146,7 @@ func pick(p_pos: Vector2) -> StringName
 ## Invariants
 
 - U24 (UX-28): every setting of 06 s8 lives in `content/ui/settings.json` (tab, kind, default, range, options, `ranked_lock`, `sync`, `blob`); `SettingsStore.set_value` validates through `SettingsDefs.coerce` (bool as is, a choice must be an option, a range clamped and snapped to its step, a layout sanitised) and writes `user://settings/settings.cfg` at once. The tabs are Gameplay, Controls, Touch layout, Camera, Graphics, Audio, Accessibility, Language, Account, About.
-- U25 (UX-28): while `store.ranked` is set a `ranked_lock` setting refuses writes, is omitted from `snapshot()` and is drawn disabled with the `ui.settings.locked_ranked` reason. State is CLEAN until the first change, APPLIED once saved, DIRTY while a change could not be written (storage unavailable).
+- U25 (UX-28): while `store.ranked` is set a `ranked_lock` setting refuses writes, is omitted from `snapshot()` and is drawn disabled with the `ui.settings.locked_ranked` reason. A key in `blocked` (NET-41: `crash_reports` under 13) is disabled the same way with the reason given to `set_blocked`. State is CLEAN until the first change, APPLIED once saved, DIRTY while a change could not be written (storage unavailable).
 - U26 (UX-28): `snapshot()` is the only thing other lanes read: `tier` (0 raw .. 2 full) and `steer` (0 direct .. 2 mouse_aim) are omitted for "auto", the five tri-state assists (auto_level, auto_dock, auto_throttle, cruise, bomb_release) are omitted for "auto" else bool, `quality_tier` is the `QualityManager.apply_prefs` key, every other setting passes through under its key.
 - U27 (UX-28): the touch layout is `{mirror, controls: {id: {dx, dy, scale, opacity}}}` over the 06 s4.3 defaults in `content/ui/touch_layout.json` (within 1 du of the table, test-enforced); scale 75-150 %, opacity 30-100 %, the drawn size never below 44 du (64 du for stick, FIRE, BOMB), the rect stays inside the 720 x 340 safe rect, a move that puts more than 7 centres on the right half is refused (06 s4.3 lint), the default layout keeps every pair >= 8 du apart and a closer pair is flagged, not blocked.
 - U28 (UX-28): the screen is navigable by pad and keyboard alone (every row, the editor's pick, nudge and slider controls and the footer are `FOCUS_ALL`; LB / RB step the tabs; B / Esc closes the delete confirmation, then leaves); buttons >= `button_h_du`, text >= `font_du_min`; every string is a locale key (`ui.settings.*`, `ui.touch.*`).
