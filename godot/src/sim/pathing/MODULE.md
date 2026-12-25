@@ -127,7 +127,7 @@ func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPee
   With `hier_min_cells` 0 (the game) an unreachable goal is proven in the region search from any start: a start cell without a region (too steep, under a wreck)
   stands for the regions of its passable orthogonal neighbours, and without one it has no path. Tests:
   `test_requests_answered_at_once_leave_the_running_search_alone`, `test_a_flood_of_requests_never_delays_the_running_search`,
-  `test_a_start_without_a_region_*`.
+  `test_a_start_without_a_region_*`. Requests answered at once are not counted in the expansion budget (about 16-32 us each).
 - P13 (AI-60): the cache is read at `request` and again when the ticket reaches the head, so units that ask together for one
   goal from one cluster search once (`test_the_cache_is_read_again_when_a_search_starts`). Not for a route longer than the
   cache's 128 cells (`PathCache.STRIDE`): it is never cached.
