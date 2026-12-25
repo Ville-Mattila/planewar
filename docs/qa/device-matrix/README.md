@@ -15,7 +15,7 @@ One CSV sheet per device or browser run. Each sheet opens in any spreadsheet app
 | `steps` | Numbered steps. |
 | `observe` | What the tester sees or reads, and where a build gives no way to see it. |
 | `pass_condition` | The pass condition, with its number where the doc gives one. |
-| `result` | `PASS`, `FAIL` or `N-A` (N-A needs the reason in `notes`). |
+| `result` | `PASS`, `FAIL` or `N-A` (N-A needs the reason in `notes`). A row that waits on something (a task, a review, a ruling) stays empty, never N-A, so that QA-05 cannot close with it unmeasured. |
 | `measured`, `tester`, `date`, `notes` | Filled in by the tester only from a run on the device. |
 
 All result columns (`result` to `notes`) are empty on purpose. QA-05 needs a dated result on every row.
@@ -43,7 +43,7 @@ Row id prefixes: `P0` = 06 s9.0 platform set; `W` = 06 s9.1 Web; `PT` = 06 s9.2 
 |---|---|
 | Windows | Uninstall in Steam, delete `%APPDATA%\Godot\app_userdata\PLANEWAR`, install again. |
 | Steam Deck | Uninstall, delete the game's folder under `steamapps/compatdata/<appid>` (Desktop Mode), install again. |
-| Android | Uninstall, or Settings > Apps > PLANEWAR > Storage > Clear storage and cache. |
+| Android | Uninstall, or clear the app's storage in Android's app settings. |
 | Web | Clear site data and cache for the game's origin. |
 
 **First run and later runs** (06 s8, s9.1): a first run shows the age screen and then Mission 1, never the main menu; later runs go to the menu (web: after "Tap to start").
@@ -55,20 +55,23 @@ Row id prefixes: `P0` = 06 s9.0 platform set; `W` = 06 s9.1 Web; `PT` = 06 s9.2 
 Apart from the F3 overlay, none of these needs a change to the build. A PC with `adb` is needed for the Android rows.
 
 - **PresentMon** (Windows frame times): `PresentMon --process_name planewar.exe --output_file run.csv`; take p95 of the between-presents column.
-- **MangoHud log** (Steam Deck): Steam launch options `MANGOHUD_CONFIG=log_interval=0,autostart_log=1,output_folder=/home/deck mangohud %command%`; the CSV has one frame time per frame. If no file appears, record the row as N-A with that reason.
+- **MangoHud log** (Steam Deck): Steam launch options `MANGOHUD_CONFIG=log_interval=0,autostart_log=1,output_folder=/home/deck mangohud %command%`; the CSV has one frame time per frame. If no file appears, leave the row empty and report it.
 - **Android frame statistics:** `adb shell dumpsys SurfaceFlinger --timestats -clear -enable`, play, then `adb shell dumpsys SurfaceFlinger --timestats -dump`; use the `present2present` histogram of the `com.planewar.game` layer. p95, p90 and the median are read by summing its buckets. For 20 s files (M-05), run on the PC: `while :; do adb shell dumpsys SurfaceFlinger --timestats -clear -enable; sleep 20; adb shell dumpsys SurfaceFlinger --timestats -dump > t_$(date +%H%M%S).txt; done`
-- **Console frame recorder** (browsers; phone through `chrome://inspect`): select the game's frame as the console context, paste the line below, call `pwReset()` at the start of the window and `pwStats()` at its end.
+- **Console frame recorder** (browsers; phone through `chrome://inspect`): if the game runs in a frame (itch.io), switch the console to that frame, paste the line below, call `pwReset()` at the start of the window and `pwStats()` at its end.
 
 ```js
 (()=>{const t=[];let p;const f=n=>{if(p!==undefined){const d=n-p;t.push(d);if(d>50)console.log('long frame',Math.round(d),'ms at',new Date().toLocaleTimeString())}p=n;requestAnimationFrame(f)};requestAnimationFrame(f);window.pwReset=()=>{t.length=0};window.pwStats=()=>{const s=[...t].sort((a,b)=>a-b);const q=x=>s[Math.floor(x*(s.length-1))];return {frames:s.length,p50:q(0.5),p90:q(0.9),p95:q(0.95),over50:s.filter(x=>x>50).length,max:q(1)}}})();
 ```
 
 - **Perfetto** (X-03, B-07 on Android): System tracing on the phone, opened in ui.perfetto.dev (03 s12.1).
-- **F3 overlay** (TA-32, PR #344), used only for draw calls and triangles. It is hidden until F3 is pressed and shows one sample per second of `fps | frame | sim | draw | tri | mem static, video`; on web it also prints each sample to the browser console as `PERF_OVERLAY ...`. It gives no per-frame record, no worst frame and no tier, its static-memory figure reads 0 in release builds, and no screen mounts it yet. So frame times and memory are measured with the tools above and the operating system's own.
+- **F3 overlay** (TA-32, PR #344), used only for draw calls and triangles. It is hidden until F3 is pressed; while shown it gives one line per second, `fps | frame avg / worst ms | process | sim worst | draw | tri | mem static, video`, and on web prints that line to the browser console as `PERF_OVERLAY ...`. `worst` is the longest frame of the second, a time: `draw` and `tri` are still one sample per second. It gives no p95 and no tier, its static-memory figure reads `n/a` in release builds, and no screen mounts it yet.
+- **NetLimiter** (Windows), for Firefox only: DevTools there has fixed presets and none is 20 Mbit/s (they include Regular 4G / LTE at 4 Mbit/s, DSL at 2 and Wi-Fi at 30). Set DL Limit on `firefox.exe` to 2.5 MB/s.
+
+Menu paths that a row marks "not confirmed here" were not checked against the tool's documentation: the tester notes the path used.
 
 ## What rows wait on
 
-A row whose task below has not merged stays empty (not N-A, not FAIL). Once it has merged, a missing feature is a FAIL.
+A row whose task or other item below is not done stays empty (not N-A, not FAIL). Once it has merged, a missing feature is a FAIL.
 
 | Rows | Wait on |
 |---|---|
@@ -76,12 +79,14 @@ A row whose task below has not merged stays empty (not N-A, not FAIL). Once it h
 | First run into Mission 1 (`P0-1` to `P0-3`, `W-09`) | GD-30, APP-03 |
 | Web shell, storage, stall, orientation (`W-01`, `W-04` to `W-09`); map packs on web | UX-31, TA-28 |
 | Touch flight on a phone (all phone match rows) | UX-06 |
+| Month question for boundary years (`C-01`, run C) | UX-35 |
 | Online, friends, chat, report, deletion, unlocks (`C-02` to `C-05`; Run M on phone and web) | UX-26, UX-35, NET-36, UX-40 |
 | Mobile tiers, battery saver, thermal, resume, haptics (`M-04` to `M-07`) | UX-33 |
+| Vibration (`M-07`) | `permissions/vibrate` in the Android export preset (UX-33) |
 | Deck keyboard, cap rule, cloud (`D-03`, `D-04`, `D-06`, `V-06`) | UX-34, REL-01 |
 | Store pages and own-site URL (`P0`, `W-01`, `PT`, `B-05`) | REL-01, REL-02, REL-03 |
-| Draw calls and triangles on Android, Deck and web (`B-02`, `B-03`) | TA-32, plus the overlay mounted in the release build |
-| Resolved quality tier (`M-02`, tier part of `D-01`) | no task shows it: N-A until the build does |
+| Draw calls and triangles (`B-02`, `B-03`) | TA-32, plus the overlay mounted in the release build (app); on phones also a keyboard-free toggle |
+| Resolved quality tier (`M-02`, `D-01`) | the resolved tier display (UX-33) |
 
 ## Assumptions to confirm
 
