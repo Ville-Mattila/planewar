@@ -10164,9 +10164,7 @@
       "godot/src/sim/pathing/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/334#issuecomment-7999331398"
     ],
-    "status": "todo",
-    "merged": "2026-12-26",
-    "notes": "long routes no longer hold up the queue: instant answers leave the running search alone, unreachable goals proven at once"
+    "status": "todo"
   },
   {
     "id": "AI-50",
@@ -10757,7 +10755,10 @@
       "godot/src/ui/rts/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 357,
+    "notes": "every Tactical / Commander intent of 06 s3.3 from mouse, keyboard and gamepad"
   },
   {
     "id": "UX-72",
@@ -10973,7 +10974,7 @@
     "title": "app: a playable match with mouse and keyboard and gamepad: possess, release and Quick Fly, selection and orders, production drawer and placement mounted in the match MatchFlow starts",
     "lane": "app+ui+presentation",
     "tier": "Sonnet",
-    "size_days": 3,
+    "size_days": 4,
     "depends_on": [
       "APP-04",
       "UX-71",
@@ -10995,6 +10996,7 @@
       "godot/src/ui/hud/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from UX-71 (#357), read both lists in https://github.com/Ville-Mattila/planewar/pull/357#issuecomment-8078170613 : keep rts_actions.placement_armed / drawer_focused / has_selection current and stay in Mode.RTS while placing (never Mode.PLACEMENT); POSSESS and orders carry a screen `pos`, so resolve entity and cell here; the drawer needs a public tab switch, and its build_armed signal must reach the BUILD_ARM camera dive; a press dropped by a mode change, focus loss or arming sends no end event, so the listener closes its own radial, ping wheel, box or paint circle and watches focus itself (write this into I16 of input/MODULE.md); BACK closes the drawer or overlay before it reaches ScreenFlow; with the Roster or the chooser open the router is in MENU mode; only MOUSE_FILTER_STOP blocks world clicks; focused buttons also take Space and Enter. GAMEPAD MENUS do not work on main, against 06 s3.4: ui_accept has no joypad button (grant: the [input] section of project.godot, joypad button 0 beside its three keys), ScreenFlow ignores joypad B and nothing calls flow.on_intent; test: main menu -> skirmish -> pause -> resume -> quit by gamepad events only"
   }
 ]
