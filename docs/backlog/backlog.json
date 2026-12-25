@@ -2073,8 +2073,11 @@
       "01 ADR-11",
       " 03 TA-34"
     ],
-    "status": "todo",
-    "acceptance_append": "; R0 A-186.6: nightly.yml gains job soak-gdunit on the nightly cron and workflow_dispatch running every godot/test/soak/test_*.gd through .github/scripts/gdunit_shard.sh soak all soak (usage comment updated, TA-67 zero-case guard kept, timeout 30 min, reports uploaded); soak suites never join the PR gdunit matrix (03 s14.5 PR budget 15 min); wall time report-only (A-97); this clause does not depend on TA-22 and may land as the task's first commit; from AI-26 (#306): the nightly soak job runs test/soak/test_ai26_pole_vanguard.gd and adds a bulwark_standard pole-Outpost case (CI's sim-ai-b shard runs only foundry_standard)"
+    "status": "done",
+    "acceptance_append": "; R0 A-186.6: nightly.yml gains job soak-gdunit on the nightly cron and workflow_dispatch running every godot/test/soak/test_*.gd through .github/scripts/gdunit_shard.sh soak all soak (usage comment updated, TA-67 zero-case guard kept, timeout 30 min, reports uploaded); soak suites never join the PR gdunit matrix (03 s14.5 PR budget 15 min); wall time report-only (A-97); this clause does not depend on TA-22 and may land as the task's first commit; from AI-26 (#306): the nightly soak job runs test/soak/test_ai26_pole_vanguard.gd and adds a bulwark_standard pole-Outpost case (CI's sim-ai-b shard runs only foundry_standard)",
+    "merged": "2026-12-25",
+    "pr": 346,
+    "notes": "nightly soak matrix (standard, reduced, lite, soak_a to the hard end) with real caps, bots and AI-alive checks, dated perf rows"
   },
   {
     "id": "TA-35",
@@ -4143,7 +4146,8 @@
       " R0 C3-20",
       " 02 GD-24"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from TA-34 (#346), same files: a test for the mismatch branch of SoakRunner._not_as_configured; the comment on SoakMonitor.observe names the old constant MOVE_SAMPLE_TICKS; engine errors (`ERROR: ...`) must fail the soak report as `[ERROR]` lines do; watch soak_a's time against its 20-minute step limit"
   },
   {
     "id": "GD-25",
@@ -4223,7 +4227,9 @@
       "UX-23",
       "UX-22",
       "TA-41",
-      "HUM-07"
+      "HUM-07",
+      "APP-05",
+      "UX-72"
     ],
     "milestone": "M3",
     "acceptance": "Report with the 02 s18.4 metrics, top 10 issues filed as tasks; slice judged 'fun to fly, understandable to command' by the owner",
@@ -10953,7 +10959,7 @@
     "docs": [
       "docs/06-platforms-input-ux.md s3.3",
       "docs/06-platforms-input-ux.md s7",
-      "docs/02-game-design-document.md s5",
+      "docs/02-game-design.md s5",
       "godot/src/app/MODULE.md",
       "godot/src/ui/rts/MODULE.md",
       "godot/src/ui/hud/MODULE.md",
