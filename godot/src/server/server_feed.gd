@@ -165,8 +165,9 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 
 func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
-	if p.delayed != null and not p.delayed.snapshot_due():
-		p.due_b = p.due_b or cl.b_tick          # sent on the next snapshot tick (server/spectator)
+	# A joined link is never sent a SNAPSHOT against nothing (K7): a tick with no base sends none.
+	if (p.delayed != null and not p.delayed.snapshot_due()) or p.store.base_for(t) == 0:
+		p.due_b = p.due_b or cl.b_tick          # sent on the next snapshot tick
 		p.due_c = p.due_c or cl.c_tick
 		return
 	cl.live_c(interest, p.c_live)

@@ -169,7 +169,7 @@ var pilot: PilotBlock;  var pilot_tick: int;  var missing: PackedInt32Array;  va
 func _init(gravity_mps2: float, tick_hz: int, team_id: int, roster_ref: Roster) -> void;  func current() -> BaselineFrame;  func decode(bytes: PackedByteArray) -> int;  func forget_tick(tick: int) -> void;  func reset() -> void; func accept_keyframe(tick: int) -> BaselineFrame   # NET-25 replay chunks / seek; NET-07 keyframe reset (net/keyframe/MODULE.md)
 
 class_name BaselineStore extends RefCounted           # net/baseline_store.gd: ring of DEPTH (32) frames per client
-const DEPTH: int;  var team: int;  var acked_tick: int;  var newest_tick: int;  var complete_tick: int;  func _init(team_id: int = 0) -> void
+const DEPTH: int;  var team: int;  var acked_tick: int;  var newest_tick: int;  var complete_tick: int;  var key_tick: int;  func _init(team_id: int = 0) -> void
 func frame_at(t: int) -> BaselineFrame;  func begin(t: int, base_tick: int) -> BaselineFrame;  func ack(t: int) -> void;  func base_for(t: int) -> int;  func reset() -> void
 
 class_name BaselineFrame extends RefCounted           # net/baseline_frame.gd: what one client holds per roster index after a tick
