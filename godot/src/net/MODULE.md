@@ -157,6 +157,7 @@ static func pos_mask(res: Vector3i) -> int;  static func wire_residual(mask: int
 class_name SnapshotMasks extends RefCounted         # net/snapshot_masks.gd: DELTA mask consts + pos_mask / wire_residual / applied_residual / delta_body_bytes statics (SnapshotCodec forwards them; NET-60 line-cap split)
 static func pos_mask(res: Vector3i) -> int;  static func wire_residual(mask: int, res: Vector3i) -> Vector3i;  static func applied_residual(mask: int, res: Vector3i) -> Vector3i;  static func delta_body_bytes(mask: int, tier_b: bool, own: bool) -> int
 class_name SnapshotWriter extends RefCounted          # net/snapshot_writer.gd: packet assembly for encode()
+static var tier_bytes: PackedInt64Array               # NET-35: section bytes emitted per tier A, B, C since process start
 var packets: int;  func start(tick: int, base_tick: int, pilot: PilotBlock, out: Array[PackedByteArray], limit: int) -> void
 func place(s: int, tier: int, body: int) -> bool;  func finish() -> int;  func put_u24(v: int) -> void;  func put_full(pos_q: int, ori: int, vel: int, hp: int, flags: int, ai_tag: int, barrel: int = 0) -> void;  func put_full_words(w0: int, w1: int, w2: int, own: bool, barrel: int = 0) -> void
 func put_delta(mask: int, res: Vector3i, ori: int, tier_b: bool, vel: int, hp: int, flags: int, ai_tag: int, barrel: int = 0) -> void   # barrel: 0 or BARREL_KNOWN | byte

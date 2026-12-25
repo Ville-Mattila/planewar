@@ -39,6 +39,7 @@ var last_events: Array[SimEvent] = []       ## the tick's drained events (tests,
 var refused: int = 0
 var commands_applied: int = 0
 var commands_rejected: int = 0
+var stats: SessionStats = SessionStats.new()    ## the match's counters for metrics and the summary (NET-35)
 var seat_slot: PackedInt32Array = PackedInt32Array()     ## human seats in claim order (add_human_seat)
 var seat_team: PackedInt32Array = PackedInt32Array()
 var seat_key: PackedInt32Array = PackedInt32Array()      ## the peer holding the seat, 0 = free
@@ -214,9 +215,11 @@ func _feed(t: int) -> void:
 		if p.is_playing():
 			feed.assign(p, t, possessed_of(p.link.slot))
 	budget.mark(TickBudget.Phase.INTEREST)
+	stats.snapshot_begin()
 	for p: ServerPeer in _peers:
 		if p.is_playing():
 			feed.send_world(p, _world, t, possessed_of(p.link.slot), _match_slots)
+	stats.snapshot_end()
 	budget.mark(TickBudget.Phase.SNAPSHOTS)
 	handoff.send(self, t)
 	feed.route(_peers, t, last_events)
@@ -248,10 +251,22 @@ func _housekeeping(now: int) -> void:
 				spectators.gone(self, p)
 			_release_seat(p)
 			validator().forget_connection(p.key)
+			stats.retire(p)
+			_log_left(p)
 			var _e: bool = _by_key.erase(p.key)
 			_peers.remove_at(k)
 		else:
 			k += 1
+
+
+func tick_hz() -> int:
+	return _content.rules.tick_hz
+
+
+func _log_left(p: ServerPeer) -> void:
+	var kicked: bool = p.link.close_reason == ClientLink.CloseReason.KICKED
+	ServerLog.event(Log.Level.WARN if kicked else Log.Level.INFO, &"peer_left", {"conn": p.link.conn, "slot": p.link.slot,
+			"reason": str(ClientLink.CloseReason.find_key(p.link.close_reason)).to_lower(), "strikes": p.link.strikes})
 
 
 ## Every peer's governor sees this tick's bytes: the only `Transport.stats` reader of the link (04 s4.2; NET-09 G4).
@@ -260,7 +275,8 @@ func _govern() -> void:
 		var was: int = p.governor.level
 		var level: int = p.governor.observe(p.wire(), p.link.conn)
 		if level != was:
-			Log.info(&"server", "governor: slot %d level %d -> %d (%d B/s)" % [p.link.slot, was, level, p.governor.rate_bps()])
+			ServerLog.event(Log.Level.WARN, &"governor", {"conn": p.link.conn, "slot": p.link.slot, "from": was, "level": level,
+					"bytes_per_s": p.governor.rate_bps()})
 
 
 ## Seats the peer (first free human seat); NO_SEAT when the match is full. A seat in its reconnect grace is not free once its

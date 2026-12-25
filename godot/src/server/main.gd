@@ -14,9 +14,12 @@ const EXIT_NO_KEYS: int = 3
 var flags: ServerFlags = null
 var session: ServerSession = null
 var lifecycle: MatchLifecycle = null
+var telemetry: ServerTelemetry = null         ## JSON log, metrics push, match summary (NET-35, metrics/MODULE.md)
 
 
 func _ready() -> void:
+	telemetry = ServerTelemetry.from_env()
+	telemetry.open()
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.is_empty():
 		args = ServerFlags.from_role(OS.get_cmdline_args())
@@ -68,3 +71,5 @@ func _physics_process(_delta: float) -> void:
 		lifecycle.tick()
 	elif session != null:
 		session.tick()
+	if session != null and telemetry != null:
+		telemetry.poll(session, lifecycle, Time.get_ticks_msec())

@@ -36,6 +36,7 @@ var dropped_state: int = 0
 var dropped_queue: int = 0             ## evicted or refused because a bounded queue was full
 var malformed: int = 0
 var packets_in: int = 0
+var bytes_in: int = 0                  ## payload bytes received, dropped packets included (NET-35)
 
 var _packets: TokenBucket
 var _bytes: TokenBucket
@@ -73,6 +74,7 @@ func _init(p_conn: int, p_transport: Transport, p_limits: LinkLimits, now_ms: in
 ## per-id handler. Never throws; a packet that fails any gate is dropped and counted.
 func on_packet(channel: int, bytes: PackedByteArray, now_ms: int) -> Verdict:
 	packets_in += 1
+	bytes_in += bytes.size()
 	if state >= State.CLOSING:
 		return Verdict.DROPPED_STATE
 	if channel < 0 or channel >= Protocol.CHANNEL_COUNT or bytes.is_empty():

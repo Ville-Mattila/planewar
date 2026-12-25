@@ -132,6 +132,7 @@ static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
 	p.begin_play(p.link.slot, p.link.team, tick)
 	p.inputs.begin_epoch(s.epoch_of(p.link.slot))
 	p.link.start_playing()
+	ServerLog.event(Log.Level.INFO, &"peer_joined", {"conn": p.link.conn, "slot": p.link.slot})
 
 
 static func _control(p: ServerPeer, b: PackedByteArray, tick: int) -> void:
@@ -177,6 +178,7 @@ static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, no
 			detail = res.reject if code == CommandResult.Code.REJECTED_PLACEMENT else 0
 			if code == CommandResult.Code.ACCEPTED:
 				v.on_accepted(cmd, s.world().tick())
+	s.stats.command(cmd.kind, code)
 	if code == CommandResult.Code.ACCEPTED:
 		s.commands_applied += 1
 	else:

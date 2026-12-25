@@ -146,6 +146,8 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 		Log.error(&"server", "KEYFRAME encode refused (records %d)" % p.kf_indices.size())
 		return
 	p.send(Protocol.CH_EVENTS, msg)
+	if p.joined:                                # after the join a KEYFRAME means the client's state is reset
+		ServerLog.event(Log.Level.WARN, &"keyframe_reset", {"conn": p.link.conn, "slot": p.link.slot, "scope": p.kf_scope})
 	_self_ack(p, t)
 	p.keyframes_sent += 1
 	p.refresh.note_full(p.kf_indices, t)

@@ -31,6 +31,8 @@ export interface Config {
   allowTinyTest: boolean;
   retentionDays: number; // finished matches, results and report keys
   endedKillAfterS: number; // a process still listed this long after its result is killed
+  certDomains?: string[]; // NET-35: public names whose certificate expiry is exported
+  opsDir?: string; // NET-35: where the upload and restore-drill stamps are; default beside the database
 }
 
 type Env = Record<string, string | undefined>;
@@ -81,7 +83,13 @@ export function loadConfig(env: Env): Config {
   if (!Number.isInteger(endedKillAfterS) || endedKillAfterS <= SPOOL_WINDOW_S) {
     throw new Error(`FM_ENDED_KILL_AFTER_S must be a number of seconds above ${SPOOL_WINDOW_S}`);
   }
+  const certDomains = (env.FM_CERT_DOMAINS ?? "").split(",").map((d) => d.trim()).filter((d) => d !== "");
+  if (certDomains.some((d) => !/^[a-z0-9.-]{1,253}$/i.test(d) || !/[a-z]/i.test(d))) {
+    throw new Error("FM_CERT_DOMAINS must be a comma separated list of host names");
+  }
   return {
+    certDomains,
+    opsDir: env.FM_OPS_DIR || undefined,
     bind: env.FM_BIND || "127.0.0.1",
     port,
     dbPath: need(env, "FM_DB_PATH"),
