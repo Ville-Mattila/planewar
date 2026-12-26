@@ -1492,6 +1492,51 @@ msgstr "That unit cannot be flown right now"
 msgid "ui.roster.who"
 msgstr "{name} (T{team})"
 
+msgid "ui.save.autosave"
+msgstr "Autosave"
+
+msgid "ui.save.autosave_failed"
+msgstr "Autosave failed; the earlier one is unchanged"
+
+msgid "ui.save.autosaved"
+msgstr "Game autosaved"
+
+msgid "ui.save.back"
+msgstr "Back"
+
+msgid "ui.save.confirm_load"
+msgstr "{slot}: press again to load (unsaved progress is lost)"
+
+msgid "ui.save.confirm_overwrite"
+msgstr "{slot}: press again to overwrite"
+
+msgid "ui.save.damaged"
+msgstr "This save is damaged; it cannot be loaded."
+
+msgid "ui.save.detail"
+msgstr "{slot}: {map}, {players} players, {time} played\n{when}"
+
+msgid "ui.save.empty"
+msgstr "{slot}: empty"
+
+msgid "ui.save.incompatible"
+msgstr "Saved by another game version; it cannot be loaded."
+
+msgid "ui.save.quick"
+msgstr "Quick save"
+
+msgid "ui.save.saved"
+msgstr "Saved to {slot}."
+
+msgid "ui.save.slot"
+msgstr "Slot {n}"
+
+msgid "ui.save.title_load"
+msgstr "LOAD GAME"
+
+msgid "ui.save.title_save"
+msgstr "SAVE GAME"
+
 msgid "ui.settings.account.delete"
 msgstr "Delete account"
 

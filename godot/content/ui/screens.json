@@ -1,5 +1,5 @@
 {
-  "_doc": "docs/06 s8 match overlays (UX-27): The Reconnecting window (match_rules reconnect_grace_s) and the loading timeout (load_timeout_s) are read from ContentDB.match_rules, not copied here. Resync drop 60 s (06 s9.1 Stall detection), REMATCH_VOTE 20 s. Fonts in du, never below hud.json font_du_min. focus_gap_factor (UX-55, 07 A11Y-13): separation of side-by-side button rows is focus_gap_factor x the focus stylebox expand_margin (ScreenKit.focus_pad), so a focused button's offset ring does not touch its neighbour's fill; the rule is 2 x focus expand_margin.",
+  "_doc": "docs/06 s8 match overlays (UX-27): The Reconnecting window (match_rules reconnect_grace_s) and the loading timeout (load_timeout_s) are read from ContentDB.match_rules, not copied here. Resync drop 60 s (06 s9.1 Stall detection), REMATCH_VOTE 20 s. Fonts in du, never below hud.json font_du_min. focus_gap_factor (UX-55, 07 A11Y-13): separation of side-by-side button rows is focus_gap_factor x the focus stylebox expand_margin (ScreenKit.focus_pad), so a focused button's offset ring does not touch its neighbour's fill; the rule is 2 x focus expand_margin. UX-42: save_list_h_du is the height of the Save/Load slot list; autosave_interval_s is the 5 minutes of 06 s8 / 02 s9.0 (match time).",
   "reconnect_retry_s": 3,
   "resync_drop_s": 60,
   "rematch_vote_s": 20,
@@ -17,5 +17,7 @@
   "warm_frames": 30,
   "warm_frames_max": 900,
   "match_end_delay_s": 3,
-  "match_pause_margin_du": 8
+  "match_pause_margin_du": 8,
+  "save_list_h_du": 230,
+  "autosave_interval_s": 300
 }

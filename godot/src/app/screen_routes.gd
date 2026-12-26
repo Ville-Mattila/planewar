@@ -10,7 +10,7 @@ const STATIC_SCENES: Dictionary[StringName, String] = {
 	ScreenId.CAMPAIGN: "campaign.tscn", ScreenId.BRIEFING: "briefing.tscn",
 	ScreenId.REPLAYS: "replays.tscn", ScreenId.ABOUT: "about.tscn", ScreenId.SETTINGS: "settings.tscn",
 	ScreenId.PAUSE: "pause.tscn", ScreenId.LOADING: "loading.tscn", ScreenId.RESULTS: "results.tscn",
-	ScreenId.RECONNECTING: "reconnecting.tscn",
+	ScreenId.RECONNECTING: "reconnecting.tscn", ScreenId.SAVE_LOAD: "save_load.tscn",
 }
 ## Main menu item id (MenuModel) -> screen it opens; items with no screen yet (online, quit...) are not listed.
 const MENU_TARGETS: Dictionary[StringName, StringName] = {
@@ -118,7 +118,7 @@ static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void
 	if inner.has_method(&"configure"):
 		var items: Array[PauseItem] = PauseModel.items(boot.match_online, true, PauseModel.SCOPE_IN_PROCESS, false)
 		for it: PauseItem in items:
-			if it.id == &"load" and it.enabled and not MatchSaves.has():
+			if it.id == &"load" and it.enabled and not MatchSaves.any():
 				it.enabled = false
 				it.reason_key = &"ui.pause.reason.no_save_yet"
 		inner.call(&"configure", items)
@@ -138,6 +138,8 @@ static func on_pause_item(flow: ScreenFlow, boot: BootFlow, item: StringName) ->
 			return flow.go(ScreenId.SETTINGS, args_for(ScreenId.SETTINGS, boot))
 		&"leave":
 			return flow.go(ScreenId.MAIN_MENU, args_for(ScreenId.MAIN_MENU, boot))
+		&"save", &"load":
+			return flow.go(ScreenId.SAVE_LOAD, SaveMenu.args(String(item), ContentDB.content_set()))
 	boot.pause_item.emit(item)
 	return false
 
@@ -153,7 +155,7 @@ static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> 
 		flow.quit_requested.emit()
 		return true
 	if item == MenuModel.CONTINUE:
-		return MatchFlow.launch(flow, MatchRequest.saved(MatchSaves.QUICK))
+		return MatchFlow.launch(flow, MatchRequest.saved(MatchSaves.newest_loadable(ContentDB.content_set())))
 	if not MENU_TARGETS.has(item):
 		return false
 	var target: StringName = MENU_TARGETS[item]

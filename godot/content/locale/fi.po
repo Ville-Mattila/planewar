@@ -1492,6 +1492,51 @@ msgstr ""
 msgid "ui.roster.who"
 msgstr ""
 
+msgid "ui.save.autosave"
+msgstr ""
+
+msgid "ui.save.autosave_failed"
+msgstr ""
+
+msgid "ui.save.autosaved"
+msgstr ""
+
+msgid "ui.save.back"
+msgstr ""
+
+msgid "ui.save.confirm_load"
+msgstr ""
+
+msgid "ui.save.confirm_overwrite"
+msgstr ""
+
+msgid "ui.save.damaged"
+msgstr "Tallennus on vioittunut, eikä sitä voi ladata."
+
+msgid "ui.save.detail"
+msgstr ""
+
+msgid "ui.save.empty"
+msgstr ""
+
+msgid "ui.save.incompatible"
+msgstr "Tallennettu toisella peliversiolla; sitä ei voi ladata."
+
+msgid "ui.save.quick"
+msgstr ""
+
+msgid "ui.save.saved"
+msgstr ""
+
+msgid "ui.save.slot"
+msgstr ""
+
+msgid "ui.save.title_load"
+msgstr ""
+
+msgid "ui.save.title_save"
+msgstr ""
+
 msgid "ui.settings.account.delete"
 msgstr ""
 

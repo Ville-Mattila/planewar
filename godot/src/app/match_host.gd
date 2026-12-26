@@ -37,6 +37,15 @@ func open(request: MatchRequest, p_content: ContentSet) -> Result:
 	return request.open(controller, content)
 
 
+## UX-42: an offline match keeps its autosave slot; the toast says when.
+func add_autosave(interval_s: float) -> void:
+	var saver: Autosave = Autosave.make(controller, interval_s, content.rules.tick_hz)
+	ScreenKit.on(saver.written, func(err: Error) -> void:
+		if overlay != null:
+			overlay.show_reason(tr(&"ui.save.autosaved" if err == OK else &"ui.save.autosave_failed")))
+	add_child(saver)
+
+
 func is_built() -> bool:
 	return match_view != null
 

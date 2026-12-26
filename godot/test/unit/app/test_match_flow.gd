@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 
 const PATH: String = "user://test_match_flow.cfg"
 const SETTINGS: String = "user://test_match_flow_settings.cfg"
+const SAVES: String = "user://test_match_flow_saves"   ## never the player's own slots
 const FRAMES_MAX: int = 3000
 
 var _root: BootRoot
@@ -15,7 +16,8 @@ var _fps: int = 0
 func before_test() -> void:
 	_scale = Engine.time_scale
 	_fps = Engine.max_fps
-	var _r: Error = DirAccess.remove_absolute(MatchSaves.QUICK)
+	MatchSaves.dir = SAVES
+	_wipe_saves()
 	var _s: Error = BootPrefs.new(PATH).complete_intro(&"18_plus")
 	_root = BootRoot.new()
 	_root.auto_run = false
@@ -34,8 +36,24 @@ func after_test() -> void:
 	Engine.time_scale = _scale
 	Engine.max_fps = _fps
 	App.offline_match = false
-	for p: String in [PATH, SETTINGS, MatchSaves.QUICK]:
+	for p: String in [PATH, SETTINGS]:
 		var _e: Error = DirAccess.remove_absolute(p)
+	_wipe_saves()
+	MatchSaves.dir = MatchSaves.DEFAULT_DIR
+
+
+func _wipe_saves() -> void:
+	for f: String in DirAccess.get_files_at(SAVES):
+		var _f: Error = DirAccess.remove_absolute(SAVES.path_join(f))
+	for d: String in DirAccess.get_directories_at(SAVES):
+		var _d: Error = DirAccess.remove_absolute(SAVES.path_join(d))
+
+
+## Pause -> Save / Load -> the screen.
+func _slots(item: StringName) -> SaveLoadScreen:
+	var _p: bool = _root.flow.back()
+	(_screen() as PauseScreen).item_chosen.emit(item)
+	return _screen() as SaveLoadScreen
 
 
 func _screen() -> Control:
@@ -153,15 +171,23 @@ func test_save_from_pause_then_load_and_continue_resume_the_saved_tick() -> void
 	assert_bool(await _start_tiny()).is_true()
 	assert_bool(await _until(func() -> bool: return _controller().tick() > 10)).is_true()
 	var _p: bool = _root.flow.back()
-	var pause: PauseScreen = _screen() as PauseScreen
-	assert_bool(pause.button_of(&"load").disabled).is_true()
+	assert_bool((_screen() as PauseScreen).button_of(&"load").disabled).is_true()   # nothing saved yet
+	(_screen() as PauseScreen).item_chosen.emit(&"save")
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.SAVE_LOAD))
+	var screen: SaveLoadScreen = _screen() as SaveLoadScreen
 	var saved_tick: int = _controller().tick()
-	pause.item_chosen.emit(&"save")
-	assert_bool(MatchSaves.has()).is_true()
-	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	screen.button_of(&"slot2").pressed.emit()
+	assert_bool(MatchSaves.has(&"slot2")).is_true()
+	assert_str(screen.notice.text).is_equal(tr(&"ui.save.saved").format({"slot": screen.slot_name(&"slot2")}))
+	assert_bool(_root.flow.back()).is_true()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+	assert_bool(_root.flow.back()).is_true()
 	assert_bool(await _until(func() -> bool: return _controller().tick() > saved_tick + 5)).is_true()
-	_p = _root.flow.back()
-	(_screen() as PauseScreen).item_chosen.emit(&"load")
+	screen = _slots(&"load")
+	assert_bool(screen.button_of(&"slot1").disabled).is_true()
+	screen.button_of(&"slot2").pressed.emit()   # first press asks: unsaved progress is lost
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.SAVE_LOAD))
+	screen.button_of(&"slot2").pressed.emit()
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.LOADING))
 	assert_bool(await _until(func() -> bool: return _root.match_flow.stage == MatchFlow.Stage.WARM)).is_true()
 	assert_int(_controller().tick()).is_equal(saved_tick + 1)
@@ -173,6 +199,48 @@ func test_save_from_pause_then_load_and_continue_resume_the_saved_tick() -> void
 	assert_bool(await _until(func() -> bool: return _root.match_flow.stage == MatchFlow.Stage.WARM)).is_true()
 	assert_int(_controller().tick()).is_equal(saved_tick + 1)
 	assert_bool(await _on(ScreenId.MATCH)).is_true()
+
+
+func test_the_autosave_is_written_on_match_time_and_continue_loads_it() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	var saver: Autosave = null
+	for c: Node in _root.match_flow.host.get_children():
+		if c is Autosave:
+			saver = c
+	assert_int(saver.interval_ticks).is_equal(int(ScreenParams.param("autosave_interval_s")) * ContentDB.content_set().rules.tick_hz)
+	saver.interval_ticks = 6
+	assert_bool(await _until(func() -> bool: return MatchSaves.has(MatchSaves.AUTOSAVE))).is_true()
+	saver.interval_ticks = 1 << 30
+	assert_bool(saver.save_now()).is_true()
+	var saved_tick: int = _controller().tick()
+	var _p: bool = _root.flow.back()
+	var _l: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"leave")
+	(_screen() as MainMenuScreen).item_chosen.emit(MenuModel.CONTINUE)
+	assert_bool(await _until(func() -> bool: return _root.match_flow.stage == MatchFlow.Stage.WARM)).is_true()
+	assert_int(_controller().tick()).is_equal(saved_tick + 1)
+
+
+func test_a_damaged_save_says_so_and_the_running_match_goes_on() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	assert_int(MatchSaves.write(_controller(), &"slot1")).is_equal(OK)
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(MatchSaves.path(&"slot1"))
+	bytes[bytes.size() - 1] = bytes[bytes.size() - 1] ^ 0xFF
+	var f: FileAccess = FileAccess.open(MatchSaves.path(&"slot1"), FileAccess.WRITE)
+	var _w: bool = f.store_buffer(bytes)
+	f.close()
+	var mc: MatchController = _controller()
+	var screen: SaveLoadScreen = _slots(&"load")
+	assert_bool(screen.button_of(&"slot1").disabled).is_true()
+	# the file that turns bad between the list and the press is refused by the trial load
+	SaveMenu.load_slot(_root.flow, screen, ContentDB.content_set(), &"slot1")
+	assert_str(screen.notice.text).is_equal(tr(&"ui.save.damaged"))
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.SAVE_LOAD))
+	assert_object(_controller()).is_same(mc)
+	assert_bool(_root.flow.back() and _root.flow.back()).is_true()
+	var tick: int = mc.tick()
+	assert_bool(await _until(func() -> bool: return mc.tick() > tick)).is_true()
 
 
 func test_failures_and_leaving_the_loading_screen_return_to_the_menu() -> void:
@@ -217,15 +285,19 @@ func test_the_export_smoke_runs_a_skirmish_and_quits_zero() -> void:
 	assert_array(codes).is_equal([0])
 
 
-func test_a_save_that_did_not_happen_keeps_the_pause_menu_and_says_so() -> void:
+func test_a_save_that_did_not_happen_keeps_the_old_one_and_says_so() -> void:
 	_to_menu()
 	assert_bool(await _start_tiny()).is_true()
-	var _d: Error = DirAccess.make_dir_recursive_absolute(MatchSaves.QUICK)   # the write fails: a directory is in the way
-	var _p: bool = _root.flow.back()
-	var pause: PauseScreen = _screen() as PauseScreen
-	pause.item_chosen.emit(&"save")
-	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
-	assert_str(pause.notice.text).is_equal(tr(&"ui.pause.notice.save_failed"))
+	assert_int(MatchSaves.write(_controller(), &"slot1")).is_equal(OK)
+	var old: PackedByteArray = FileAccess.get_file_as_bytes(MatchSaves.path(&"slot1"))
+	SafeFile.store = func(_f: FileAccess, _b: PackedByteArray) -> bool: return false
+	var screen: SaveLoadScreen = _slots(&"save")
+	screen.button_of(&"slot1").pressed.emit()
+	assert_bool(screen.notice.text.is_empty()).is_true()   # a used slot asks first
+	screen.button_of(&"slot1").pressed.emit()
+	SafeFile.store = Callable()
+	assert_str(screen.notice.text).is_equal(tr(&"ui.pause.notice.save_failed"))
+	assert_bool(FileAccess.get_file_as_bytes(MatchSaves.path(&"slot1")) == old).is_true()
 
 
 func test_an_ended_match_is_not_saved() -> void:
@@ -234,12 +306,10 @@ func test_an_ended_match_is_not_saved() -> void:
 	assert_bool(await _start_tiny()).is_true()
 	_win()
 	assert_bool(await _until(func() -> bool: return _root.match_flow._ending_s >= 0.0)).is_true()
-	var _p: bool = _root.flow.back()
-	var pause: PauseScreen = _screen() as PauseScreen
-	pause.item_chosen.emit(&"save")
-	assert_bool(MatchSaves.has()).is_false()
-	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
-	assert_str(pause.notice.text).is_equal(tr(&"ui.pause.notice.match_over"))
+	var screen: SaveLoadScreen = _slots(&"save")
+	screen.button_of(&"slot1").pressed.emit()
+	assert_bool(MatchSaves.has(&"slot1")).is_false()
+	assert_str(screen.notice.text).is_equal(tr(&"ui.pause.notice.match_over"))
 
 
 func test_back_and_pad_b_close_the_roster_before_they_pause() -> void:

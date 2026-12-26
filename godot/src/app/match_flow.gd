@@ -39,7 +39,6 @@ func setup(p_flow: ScreenFlow, p_boot: BootFlow) -> void:
 	boot = p_boot
 	flow.register(ScreenId.MATCH, func() -> FlowScreen: return MatchScreen.new())
 	ScreenKit.on(flow.screen_changed, _on_screen_changed)
-	ScreenKit.on(boot.pause_item, _on_pause_item)
 
 
 func _on_screen_changed(id: StringName, args: Dictionary) -> void:
@@ -55,6 +54,8 @@ func _on_screen_changed(id: StringName, args: Dictionary) -> void:
 			_pause_sim()
 		ScreenId.RECONNECTING:
 			_wire_reconnecting()
+		ScreenId.SAVE_LOAD:
+			_wire_save_load()
 
 
 ## Ends the match and frees everything it made.
@@ -174,6 +175,7 @@ func _open() -> void:
 		ScreenKit.on(online.match_resumed, _on_online_resumed)
 	else:
 		host.process_mode = Node.PROCESS_MODE_DISABLED   # no sim tick, no input until MATCH shows
+		host.add_autosave(ScreenParams.param("autosave_interval_s"))
 	stage = Stage.WAIT
 
 
@@ -214,6 +216,14 @@ func _progress(map01: float, warm01: float) -> void:
 	var loading: LoadingScreen = screen.inner as LoadingScreen if screen != null else null
 	if loading != null:
 		loading.model.set_progress(map01, warm01)
+
+
+## UX-42: the Save/Load screen over the paused match (`SaveMenu`).
+func _wire_save_load() -> void:
+	var screen: ScreenHost = flow.current as ScreenHost
+	var inner: SaveLoadScreen = screen.inner as SaveLoadScreen if screen != null else null
+	if inner != null and host != null:
+		SaveMenu.wire(flow, inner, host.controller, ContentDB.content_set(), _ending_s >= 0.0)
 
 
 # --- match -----------------------------------------------------------------------------------------------------------
@@ -271,31 +281,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not (flow.current_id == ScreenId.MATCH and pad.button_index == JOY_BUTTON_B and _close_overlay()):
 		return
 	get_viewport().set_input_as_handled()
-
-
-func _on_pause_item(id: StringName) -> void:
-	if host == null or boot.match_online:
-		return
-	if id == &"save":
-		_save()
-	elif id == &"load" and MatchSaves.has():
-		var _l: bool = launch(flow, MatchRequest.saved(MatchSaves.QUICK))
-
-
-## The pause menu's Save: closes the menu only when the game was written. An ended match is not saved (loading it
-## would never reach Results).
-func _save() -> void:
-	var over: bool = _ending_s >= 0.0
-	var err: Error = ERR_UNAVAILABLE if over else MatchSaves.write(host.controller)
-	Log.info(&"match", "quick save: %d" % err)
-	var screen: ScreenHost = flow.current as ScreenHost
-	if screen == null:
-		return
-	var pause: PauseScreen = screen.inner as PauseScreen
-	if err == OK:
-		var _b: bool = screen.pop_via(flow)
-	elif pause != null:
-		pause.show_notice(NOTICE_MATCH_OVER if over else NOTICE_SAVE_FAILED)
 
 
 func _on_ticked(_tick: int) -> void:

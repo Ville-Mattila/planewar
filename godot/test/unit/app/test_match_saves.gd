@@ -1,0 +1,116 @@
+extends GdUnitTestSuite
+## UX-42: the save slots: what each file is, the round trip, and which one Continue takes.
+
+const DIR: String = "user://test_match_saves"
+
+var _scale: float = 1.0
+
+
+func before_test() -> void:
+	_scale = Engine.time_scale
+	MatchSaves.dir = DIR
+	_wipe()
+
+
+func after_test() -> void:
+	_wipe()
+	MatchSaves.dir = MatchSaves.DEFAULT_DIR
+	Engine.time_scale = _scale
+	App.offline_match = false
+
+
+func _wipe() -> void:
+	for f: String in DirAccess.get_files_at(DIR):
+		var _r: Error = DirAccess.remove_absolute(DIR.path_join(f))
+
+
+func _started() -> MatchController:
+	var mc: MatchController = auto_free(MatchController.new()) as MatchController
+	add_child(mc)
+	assert_bool(mc.start(AppOnlineRig.setup_tiny(), Ai16Kit.content(), true).ok).is_true()
+	for _i: int in 5:
+		mc.tick_once()
+	return mc
+
+
+func _put(id: StringName, bytes: PackedByteArray) -> void:
+	var _m: Error = DirAccess.make_dir_recursive_absolute(DIR)
+	assert_int(SafeFile.write(MatchSaves.path(id), bytes)).is_equal(OK)
+
+
+func _state(id: StringName) -> int:
+	return MatchSaves.probe(id, Ai16Kit.content())["state"]
+
+
+func test_three_manual_slots_and_the_autosave_round_trip() -> void:
+	var mc: MatchController = _started()
+	for id: StringName in MatchSaves.ids():
+		assert_int(_state(id)).is_equal(MatchSaves.State.EMPTY)
+	assert_bool(MatchSaves.any()).is_false()
+	var ticks: Array[int] = []
+	var ids: Array[StringName] = [MatchSaves.AUTOSAVE, &"slot1", &"slot2", &"slot3"]
+	for id: StringName in ids:
+		mc.tick_once()
+		ticks.append(mc.tick())
+		assert_int(MatchSaves.write(mc, id)).is_equal(OK)
+	for k: int in ids.size():
+		var info: Dictionary = MatchSaves.probe(ids[k], Ai16Kit.content())
+		assert_int(info["state"]).is_equal(MatchSaves.State.OK)
+		assert_int(info["tick"]).is_equal(ticks[k])
+		assert_str(String(info["map"])).is_equal("tiny_test")
+		assert_int(MatchSaves.trial(ids[k], Ai16Kit.content())).is_equal(MatchSaves.State.OK)
+		var other: MatchController = auto_free(MatchController.new()) as MatchController
+		assert_bool(other.load_file(MatchSaves.path(ids[k]), Ai16Kit.content()).ok).is_true()
+		assert_int(other.tick()).is_equal(ticks[k])
+	assert_array(MatchSaves.ids()).contains_exactly([&"autosave", &"slot1", &"slot2", &"slot3"])
+
+
+func test_damaged_and_foreign_and_other_version_files_are_told_apart() -> void:
+	var mc: MatchController = _started()
+	var good: PackedByteArray = mc.save_bytes()
+	_put(&"slot1", good.slice(0, 7))                       # cut short
+	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.DAMAGED)
+	_put(&"slot1", "not a save at all".to_utf8_buffer())
+	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.DAMAGED)
+	_put(&"slot1", good.slice(0, good.size() - 20))        # body cut short
+	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.DAMAGED)
+	var flipped: PackedByteArray = good.duplicate()
+	flipped[flipped.size() - 1] = flipped[flipped.size() - 1] ^ 0xFF
+	_put(&"slot1", flipped)
+	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.DAMAGED)
+	var other_container: PackedByteArray = good.duplicate()
+	other_container.encode_u32(4, MatchSave.FORMAT + 1)
+	_put(&"slot1", other_container)
+	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.INCOMPATIBLE)
+	var s: MatchSave = MatchSave.unpack(good)
+	var older: PackedByteArray = s.world_bytes.duplicate()
+	older.encode_u32(4, SimSerialize.FORMAT - 1)
+	_put(&"slot1", MatchSave.pack(s.setup, s.tick, older))
+	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.INCOMPATIBLE)
+
+
+func test_continue_takes_the_newest_save_that_loads() -> void:
+	var mc: MatchController = _started()
+	assert_str(MatchSaves.newest_loadable(Ai16Kit.content())).is_empty()
+	_put(&"slot1", "junk".to_utf8_buffer())
+	assert_str(MatchSaves.newest_loadable(Ai16Kit.content())).is_empty()
+	assert_int(MatchSaves.write(mc, &"slot2")).is_equal(OK)
+	assert_str(MatchSaves.newest_loadable(Ai16Kit.content())).is_equal(MatchSaves.path(&"slot2"))
+	_put(MatchSaves.QUICK, mc.save_bytes())
+	assert_array(MatchSaves.ids()).contains([&"quick"])
+
+
+func test_the_autosave_stops_once_the_match_is_over() -> void:
+	var mc: MatchController = _started()
+	var saver: Autosave = auto_free(Autosave.make(mc, 100.0, 30)) as Autosave
+	assert_int(saver.interval_ticks).is_equal(3000)
+	saver.interval_ticks = 2
+	mc.tick_once()
+	assert_bool(MatchSaves.has(MatchSaves.AUTOSAVE)).is_false()
+	mc.tick_once()
+	assert_bool(MatchSaves.has(MatchSaves.AUTOSAVE)).is_true()
+	saver._over = true
+	assert_bool(saver.save_now()).is_false()
+	saver._over = false
+	saver._notification(NOTIFICATION_APPLICATION_PAUSED)
+	assert_int(MatchSaves.probe(MatchSaves.AUTOSAVE, Ai16Kit.content())["tick"]).is_equal(mc.tick())

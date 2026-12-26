@@ -590,5 +590,18 @@
   "ui.match.name.player": "Player {n}",
   "ui.menu.notice.load_failed": "The match could not be started.",
   "ui.menu.notice.lost": "Connection to the match was lost.",
-  "ui.menu.notice.refused": "The server refused the connection."
+  "ui.menu.notice.refused": "The server refused the connection.",
+  "ui.save.title_save": "SAVE GAME",
+  "ui.save.title_load": "LOAD GAME",
+  "ui.save.slot": "Slot {n}",
+  "ui.save.autosave": "Autosave",
+  "ui.save.quick": "Quick save",
+  "ui.save.empty": "{slot}: empty",
+  "ui.save.detail": "{slot}: {map}, {players} players, {time} played\n{when}",
+  "ui.save.confirm_overwrite": "{slot}: press again to overwrite",
+  "ui.save.confirm_load": "{slot}: press again to load (unsaved progress is lost)",
+  "ui.save.saved": "Saved to {slot}.",
+  "ui.save.back": "Back",
+  "ui.save.autosaved": "Game autosaved",
+  "ui.save.autosave_failed": "Autosave failed; the earlier one is unchanged"
 }
