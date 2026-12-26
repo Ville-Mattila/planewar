@@ -3764,7 +3764,7 @@
       " 07 ART-06"
     ],
     "status": "todo",
-    "acceptance_append": "; the PR posts five renders (Dart at Chase, Tactical and landing pose; Core at Chase and Tactical) and stays in review until HUM-09 is written on it; a change list is fixed in the same PR; the rim-fade taste check (07 s2, R0 A-58) rides along"
+    "acceptance_append": "; the PR posts five renders (Dart at Chase, Tactical and landing pose; Core at Chase and Tactical) and stays in review until HUM-09 is written on it; a change list is fixed in the same PR; the rim-fade taste check (07 s2, R0 A-58) rides along; the sim docks a ship at the structure's own position, so the Core's pad (free circle of pad_radius_m 12) is in the middle of the slab and the tiered tower stands behind or around it, never on it and never between the chase camera and the docked ship: correct 07 s4.5's \"central tiered hex tower\" in the same PR and add a sixth render, a docked Dart seen from the chase camera (UX-59, #364)"
   },
   {
     "id": "ART-07",
@@ -3820,7 +3820,8 @@
       " R0 C2-31",
       " 07 ART-09"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; every pad-bearing structure keeps the circle of pad_radius_m at its centre free and open from above, with walls and masts outside it, so that the chase camera sees a docked ship (UX-59, #364); correct 07 s4.5's Outpost row in the same PR"
   },
   {
     "id": "ART-10",
