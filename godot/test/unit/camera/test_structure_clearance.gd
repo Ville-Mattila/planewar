@@ -53,6 +53,12 @@ func _assert_outside(cam: Vector3, size: Vector2, what: String) -> void:
 			"%s: camera inside the mesh (rho %.1f / %.1f, h %.1f / %.1f)" % [what, l.x, size.x, l.y, size.y]).is_true()
 
 
+## A nose-up Dart standing `h` m over the base.
+func _hover(c: ChaseController, h: float) -> void:
+	c.follow(_base + _up * h, _up, _side, Vector3.ZERO)
+	c.update(DT)
+
+
 ## The obstacle the driver passes for pad structure `id` at heading `fwd`: its tower block only.
 func _block(id: StringName, fwd: Vector3) -> Array:
 	var r: float = maxf(_defs.radius_of(int(_content.entity_index[id])), 1.0)
@@ -168,6 +174,60 @@ func test_a_lifted_camera_keeps_the_unit_where_it_was_on_screen() -> void:
 	var lifted: Vector3 = c.xform.basis.inverse() * (p - c.xform.origin).normalized()
 	var open: Vector3 = free.xform.basis.inverse() * (p - free.xform.origin).normalized()
 	assert_float(rad_to_deg(lifted.angle_to(open))).is_less(3.0)
+
+
+## Ordinary flight past (and through) a building: the shift is rate limited, the view turns no harder than a swing of
+## that size, and outside the wall nothing moves at all.
+func test_passing_a_shipyard_at_120_shifts_the_camera_only_as_needed_and_gently() -> void:
+	var size: Vector2 = _size(&"shipyard")
+	var tuning: CameraTuning = CameraTuning.load_file()
+	var limit: float = tuning.num("chase/structure", "flight_shift_mps", 0.0)
+	var wall: float = size.x + tuning.num("chase/structure", "clearance_m", 0.0)
+	var speed: float = 120.0
+	var across: Vector3 = _up.cross(_side)
+	var worst: float = 0.0
+	for off: float in [wall + 23.0, wall + 1.0, wall - 3.0, wall * 0.5, 0.0]:
+		var c: ChaseController = _controller(size)
+		var free: ChaseController = _controller(Vector2.ZERO)
+		var prev: Vector3 = Vector3.ZERO
+		for i: int in 360:
+			var p: Vector3 = (_base + across * off + _side * (speed * DT * float(i - 180)) + _up * 30.0).normalized() \
+					* (Sphere.PLANET_RADIUS + 30.0)
+			for k: ChaseController in [c, free]:
+				k.follow(p, _side, p.normalized(), _side * speed)
+				k.update(DT)
+			var shift: Vector3 = c.xform.origin - free.xform.origin
+			var what: String = "off %.0f frame %d" % [off, i]
+			if off > wall:
+				assert_bool(c.xform == free.xform).override_failure_message(what + " moved").is_true()
+			assert_float(shift.distance_to(prev)).override_failure_message(what + " fast").is_less(limit * DT * 1.05)
+			assert_float(rad_to_deg((-c.xform.basis.z).angle_to(-free.xform.basis.z))).is_less(60.0)
+			_assert_outside(c.xform.origin, size, what)
+			worst = maxf(worst, shift.length())
+			prev = shift
+		assert_float(c.xform.origin.distance_to(free.xform.origin)).is_less(0.1)
+		if off == wall - 3.0:
+			assert_float(worst).override_failure_message("a graze moves the camera by the graze").is_less(5.0)
+		worst = 0.0
+
+
+func test_a_structure_that_appears_or_goes_moves_the_camera_over_a_short_time() -> void:
+	var size: Vector2 = _size(&"shipyard")
+	var c: ChaseController = _controller(Vector2.ZERO)
+	var prev: Vector3 = Vector3.ZERO
+	var moved: int = 0
+	for i: int in 240:
+		if i == 20:
+			c.set_structures(PackedVector3Array([_base]), PackedVector2Array([size]))
+		if i == 140:
+			c.set_structures(PackedVector3Array(), PackedVector2Array())
+		_hover(c, DART_RADIUS)
+		if i > 0:
+			var step: float = c.xform.origin.distance_to(prev)
+			assert_float(step).override_failure_message("frame %d" % i).is_less(2.0)
+			moved += 1 if step > 0.1 else 0
+		prev = c.xform.origin
+	assert_int(moved).override_failure_message("in and out again").is_greater(60)
 
 
 func test_a_crawler_parked_beside_a_bay_keeps_its_camera_outside() -> void:

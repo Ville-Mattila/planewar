@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 
 const DT: float = 1.0 / 60.0
 const MAX_UP_TURN_DEG: float = 20.0   ## per 60 fps frame; a flip would be ~180
+const CRAWLER_CHASE_M: float = 41.0   ## GROUND_FRAME_K x its bounding radius 7
 
 var _mc: MatchController
 var _c: ContentSet
@@ -164,20 +165,112 @@ func test_rebinding_does_not_double_connect_possession_changed() -> void:
 	assert_int(_mc.possession_changed.get_connections().size()).is_equal(before)
 
 
-func test_a_dart_docked_at_the_core_is_framed_as_in_open_space() -> void:
+func _core() -> int:
 	var v: SimView = _mc.view()
-	var core: int = 0
 	for id: int in v.structures():
 		if v.team(id) == 0 and _c.structures[v.def_id(id) - DefRanges.STRUCTURE_BASE].id == &"core":
-			core = id
-	var up: Vector3 = v.pos(core).normalized()
-	var dart: int = _mc.world().spawn_placed(0, int(_c.entity_index[&"dart"]), v.pos(core), MatchHost.tangent(up), 0.0, core)
+			return id
+	return 0
+
+
+func _place(def: StringName, at: Vector3, facing: Vector3, dock_at: int = 0) -> int:
+	var id: int = _mc.world().spawn_placed(0, int(_c.entity_index[def]), at, facing, 0.0, dock_at)
 	_mc.tick_once()
-	assert_int(_mc.possess(dart).code).is_equal(CommandResult.Code.ACCEPTED)
+	assert_bool(_mc.view().alive(id)).override_failure_message("%s not placed" % def).is_true()
+	return id
+
+
+func _possess(id: int, frames: int = 30) -> void:
+	assert_int(_mc.possess(id).code).is_equal(CommandResult.Code.ACCEPTED)
 	_mc.tick_once()
-	for i: int in 30:
+	for i: int in frames:
 		_frame()
+
+
+## Open ground 700 m from the own Core (beyond the driver's 500 m reach of it), with a tangent.
+func _site() -> Array[Vector3]:
+	var core: Vector3 = _mc.view().pos(_core()).normalized()
+	var side: Vector3 = MatchHost.tangent(core)
+	var up: Vector3 = (core * Sphere.PLANET_RADIUS + side * 700.0).normalized()
+	var at: Vector3 = up * (Sphere.PLANET_RADIUS + _mc.terrain().height_at(up))
+	return [at, CamMath.perp(side, up).normalized()]
+
+
+## The camera is not inside the drawn tower of structure (or wreck) `id`.
+func _assert_outside_tower(id: int, what: String) -> void:
+	var at: Vector3 = _mc.view().pos(id)
+	var up: Vector3 = at.normalized()
+	var box: AABB = PlaceholderMeshes.mesh_for(DefRanges.K_STRUCTURE).get_aabb()
+	var r: float = maxf(_mc.view().radius(id), 1.0)
+	var rel: Vector3 = _cam.global_position - at
+	var h: float = rel.dot(up)
+	assert_bool(h > box.end.y * r or (rel - up * h).length() > r).override_failure_message(
+			"%s: camera inside (rho %.1f / %.1f, h %.1f / %.1f)" % [what, (rel - up * h).length(), r, h, box.end.y * r]).is_true()
+
+
+func test_a_docked_dart_is_framed_as_open_space_and_on_the_deck_only_the_tower_block_counts() -> void:
+	var core: int = _core()
+	var at: Vector3 = _mc.view().pos(core)
+	var up: Vector3 = at.normalized()
+	var fwd: Vector3 = -_mc.view().basis(core).z
+	var dart: int = _place(&"dart", at, fwd, core)
+	_possess(dart)
 	var ship: Vector3 = _mc.view().pos(dart)
 	# 35 m chase distance plus the 7 m height: nowhere near the lift the old 73 m Core tower needed.
 	assert_float(_cam.global_position.distance_to(ship)).is_less(_drv.chase.chase_distance() * 1.1)
 	assert_float(rad_to_deg((-_cam.global_transform.basis.z).angle_to(ship - _cam.global_position))).is_less(20.0)
+	assert_int(_mc.release().code).is_equal(CommandResult.Code.ACCEPTED)
+	_mc.tick_once()
+	# A Crawler on the deck with its back to the rear block: its camera falls where the drawn block stands.
+	var r: float = _mc.view().radius(core)
+	var block_z: float = PlaceholderMeshes.PAD_BLOCK_Z * r
+	var crawler: int = _place(&"siege_crawler", at - fwd * (block_z - CRAWLER_CHASE_M), fwd)
+	_possess(crawler)
+	var rel: Vector3 = _cam.global_position - (at - fwd * block_z)
+	var h: float = rel.dot(up)
+	var top: float = (PlaceholderMeshes.PAD_DECK_TOP + PlaceholderMeshes.PAD_BLOCK_HEIGHT) * r
+	assert_bool(h > top or (rel - up * h).length() > PlaceholderMeshes.PAD_BLOCK_HALF.length() * r) \
+			.override_failure_message("inside the drawn block, h %.1f of %.1f" % [h, top]).is_true()
+
+
+## acceptance_append: a unit parked beside a production bay, through the driver.
+func test_a_crawler_beside_a_vehicle_bay_keeps_its_camera_outside() -> void:
+	var site: Array[Vector3] = _site()
+	var bay: int = _place(&"vehicle_bay", site[0], site[1])
+	var at: Vector3 = _mc.view().pos(bay)
+	var r: float = _mc.view().radius(bay)
+	var crawler: int = _place(&"siege_crawler", at + site[1] * (r + 7.0), site[1])
+	_possess(crawler)
+	_assert_outside_tower(bay, "beside the bay")
+
+
+func test_a_bay_built_after_the_first_frame_moves_the_camera_out_over_a_short_time() -> void:
+	var site: Array[Vector3] = _site()
+	var crawler: int = _place(&"siege_crawler", site[0] + site[1] * 50.0, site[1])
+	_possess(crawler)
+	var before: Vector3 = _cam.global_position
+	var bay: int = _mc.world().spawn_placed(0, int(_c.entity_index[&"vehicle_bay"]), before, site[1], 0.0, 0)
+	assert_int(bay).is_not_equal(0)
+	_frame()
+	assert_float(_cam.global_position.distance_to(before)).is_less(3.0)
+	for i: int in 120:
+		_frame()
+	_assert_outside_tower(bay, "after the bay appeared")
+	assert_float(_cam.global_position.distance_to(before)).is_greater(10.0)
+
+
+func test_the_camera_stays_out_of_a_structure_wreck() -> void:
+	var site: Array[Vector3] = _site()
+	var bay: int = _place(&"vehicle_bay", site[0], site[1])
+	assert_int(_mc.world().apply_command(CommandPayload.debug_set(0, bay, CommandPayload.SET_HP, 0.0)).code) \
+			.is_equal(CommandResult.Code.ACCEPTED)
+	_mc.tick_once()
+	_mc.tick_once()
+	assert_bool(_mc.view().alive(bay)).is_false()
+	var wrecks: PackedInt32Array = _mc.view().wrecks()
+	assert_int(wrecks.size()).is_greater(0)
+	var wreck: int = wrecks[0]
+	var at: Vector3 = _mc.view().pos(wreck)
+	var crawler: int = _place(&"siege_crawler", at + site[1] * CRAWLER_CHASE_M, site[1])
+	_possess(crawler, 90)   # the wreck may only come into sight after the first frame: the camera eases out
+	_assert_outside_tower(wreck, "wreck")

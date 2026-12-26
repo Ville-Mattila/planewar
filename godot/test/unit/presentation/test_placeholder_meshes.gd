@@ -66,3 +66,26 @@ func test_pad_mesh_fits_the_far_budget_and_keeps_every_pad_clear() -> void:
 		else:
 			assert_object(mesh).override_failure_message(String(d.id)).is_same(PlaceholderMeshes.mesh_for(DefRanges.K_STRUCTURE))
 	assert_int(pads).is_greater_equal(5)
+
+
+## The wiring: what the player sees is the pad mesh, both as a pooled view and in the `_Far` pool.
+func test_pooled_and_far_views_of_a_pad_structure_draw_the_pad_mesh() -> void:
+	var table: EntityClassTable = EntityClassTable.from_content(WorldTestKit.content())
+	var core: int = WorldTestKit.def_id(&"core")
+	var at: Vector3 = Vector3(0.0, 0.0, Sphere.PLANET_RADIUS)
+	for view_cap: int in [4, 0]:
+		var cfg: EntityViewConfig = EntityViewConfig.new()
+		cfg.view_cap = view_cap
+		var pool: EntityViewPool = auto_free(EntityViewPool.new()) as EntityViewPool
+		add_child(pool)
+		pool.setup(cfg, table, UnitMaterialCache.new())
+		pool.cam_pos = at + Vector3(0.0, 0.0, 100.0)
+		var v: StubSimView = StubSimView.new()
+		var id: int = v.put(0, at, core, 0, 52.0)
+		pool.sync(v, 0.0)
+		if view_cap > 0:
+			assert_object(pool.view_for(id).mesh).is_same(PlaceholderMeshes.pad_mesh())
+		else:
+			var far: MultiMeshPool = pool.far.pools[table.group_of(core)]
+			assert_int(far.count).is_equal(1)
+			assert_object(far.multimesh.mesh).is_same(PlaceholderMeshes.pad_mesh())
