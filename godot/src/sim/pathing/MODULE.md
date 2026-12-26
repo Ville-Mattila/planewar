@@ -54,7 +54,7 @@ func set_weights(bytes: PackedByteArray) -> bool;  func set_terrain(t: Terrain) 
 static func read_faces(map_dir: String) -> PackedByteArray
 static func read_slope_faces(map_dir: String) -> PackedByteArray   # (TA-54) the six face<f>.pslope.u8, SHA-checked; empty when absent or corrupt
 static func meta_outputs(map_dir: String) -> Dictionary;  func install_baked_slopes(bytes: PackedByteArray, map_hash: String) -> bool
-func center_dir(cell: int) -> Vector3;  static func cell_of(p: Vector3) -> int;  static func cluster_of(cell: int) -> int
+func center_dir(cell: int) -> Vector3;  func neighbour_cell(cell: int, k: int) -> int;  static func cell_of(p: Vector3) -> int;  static func cluster_of(cell: int) -> int
 func passable(cell: int, limit_q: int) -> bool;  func neighbours(cell: int) -> void;  func sample_slope(cell: int) -> int
 func override_slope(cell: int, slope_deg: int) -> void;  static func limit_q_of(mask: int) -> int
 func set_weight(cell: int, w: int) -> bool;  static func blocks(w: int) -> bool;  func version_sum(face_bits: int) -> int
@@ -82,7 +82,7 @@ const CN: int; const CS: int; const CLUSTERS: int; const MAX_REG: int; const REG
 const MASK_SLOTS: int; const BUILD_COST: int; const LINK_COST: int
 var grid: PathLabel; var builds: int; var overflows: int; var orphans: int
 func invalidate() -> void;  func slot_for(mask: int) -> int;  func prepare(mask: int) -> void;  func on_flip(cell: int) -> void
-func region_of(cell: int, sl: int) -> int;  func region_count(c: int, sl: int) -> int
+func region_of(cell: int, sl: int) -> int;  func exit_region(cell: int, k: int, sl: int) -> int;  func region_count(c: int, sl: int) -> int
 func adjacency(region: int, k: int, sl: int) -> int;  func neighbour(c: int, k: int) -> int
 func ensure_labels(sl: int, c: int) -> int;  func ensure_links(sl: int, c: int) -> int
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool   # versions, counters, graph data (zstd)
@@ -90,7 +90,7 @@ func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPee
 class_name PathClusters extends PathRegions                                  # resumable region A*, corridor stamping
 var heuristic_pct: int; var state: int; var start: int; var goal: int; var slot: int
 func begin(from_r: int, to_r: int, to_dir: Vector3, sl: int) -> void;  func run(budget: int) -> int
-func mark_corridor() -> void;  func mark_region(r: int, sl: int) -> void;  func mark_around(cell: int, sl: int) -> int
+func reached(r: int) -> bool;  func mark_corridor() -> void;  func mark_region(r: int, sl: int) -> void;  func mark_around(cell: int, sl: int) -> int
 func route() -> PackedInt32Array
 func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPeerBuffer) -> bool   # + the region search in flight
 
@@ -108,7 +108,11 @@ func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPee
 
 - P1: every DONE result is a chain of `Sphere.neighbours8` steps from the start cell to the goal cell; every cell after
   the start is passable for the mask (weight not 0 / 255, slope <= mask); no diagonal step has a blocked orthogonal
-  cell beside it, so no straight segment between consecutive centres touches a blocked cell.
+  cell beside it, so no straight segment between consecutive centres touches a blocked cell. A `set_weight` during the
+  search (AI-60): a found route with a blocked cell on it, or beside a diagonal step inside one face, at the tick the ticket is
+  DONE is neither answered nor cached, and the ticket is searched again at the head
+  (`test_a_cell_blocked_during_the_search_is_not_on_the_answer`). A cell blocked meanwhile beside a diagonal step across a face
+  edge is not checked for.
 - P2: ST_NO_PATH only when the goal is unreachable for the mask (region exhaustion is a proof: the region graph is a
   superset of cell connectivity while `orphans == 0`; `test_region_graph_is_consistent_with_cell_adjacency`).
 - P3: at `heuristic_pct` 0 with `hier_min_cells` covering the query, the route cost equals brute-force Dijkstra under
@@ -116,6 +120,17 @@ func write_state(buf: StreamPeerBuffer) -> void;  func read_state(buf: StreamPee
   bound measured is <= 1.3 x optimal on the fixtures.
 - P4: `advance()` spends at most `expansions_per_tick` units when the region graphs of the masks in use are prepared
   and no flip is pending; a lazy label / link build is atomic and may overrun once per tick.
+- P12 (AI-60): the search at the head always ends, whatever other requests arrive: `request` and `release` of another ticket
+  never touch the job in flight (`_answer`, not `_finish`), so it takes the same units and tick as alone. A ticket at the head
+  ends within one cache splice (at most once: a miss sets `_NO_SPLICE`), at most two region searches, one corridor search and
+  one full search (each closes a cell or region once). Only a `set_weight` that blocks the very route found starts it again (P1).
+  With `hier_min_cells` 0 (the game) an unreachable goal is proven in the region search from any start: a start cell without a region (too steep, under a wreck)
+  stands for the regions of its passable orthogonal neighbours, and without one it has no path. Tests:
+  `test_requests_answered_at_once_leave_the_running_search_alone`, `test_a_flood_of_requests_never_delays_the_running_search`,
+  `test_a_start_without_a_region_*`. Requests answered at once are not counted in the expansion budget (about 16-32 us each).
+- P13 (AI-60): the cache is read at `request` and again when the ticket reaches the head, so units that ask together for one
+  goal from one cluster search once (`test_the_cache_is_read_again_when_a_search_starts`). Not for a route longer than the
+  cache's 128 cells (`PathCache.STRIDE`): it is never cached.
 - P5: tickets are served FIFO: `done_tick` is non-decreasing in request order (cache answers excepted: they are DONE
   at `request`); a released ticket never delays later ones.
 - P6: identical calls (weights, terrain, requests, advance count) give identical cells and identical units per tick;
@@ -147,6 +162,11 @@ None. Consumes no `Command`; `set_weight` is called by Build / structure placeme
 
 03 s4.2 row 3b: 0.5 ms per tick (unchanged until S-SIM-1 on the pinned runner, R0 B.11 A-55 / A-62). Measured in `docs/spikes/TA-20/REPORT.md`
 at 120 expansions, dev box quiet: amortised 0.27-0.34 ms, p95 1.56-1.70 ms, max 3.6 ms; ~15 us per expansion in-tick (cold arrays), 4.55 us warm.
+
+Time to an answer (AI-60, 120 units per tick, cache cleared, all pairs of start slots + 60 random pairs, both masks; ticks): longest single search
+rimewater 439, anvil 312, cradle 146. Queue of 88 tickets asked in one tick (8 players x 8 Harvesters to their nearest Ore Fields + 3 Crawlers to the
+farthest start), last answer: rimewater 10,025, anvil 8,696, cradle 571 (10,250 / 9,056 / 574 before the cache was read again: the 24 long routes are
+never cached and decide it). All 88 to the farthest start: 35,340 / 26,538 / 1,877, unchanged. A goal that cannot be reached: a few ticks to ~20. Weighted ground floods most of the region corridor (~50,000 expansions for 515 cells).
 
 ## Test entry points
 

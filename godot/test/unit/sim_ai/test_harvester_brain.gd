@@ -241,7 +241,8 @@ func test_the_stuck_ladder_repaths_then_picks_another_field_then_gives_up() -> v
 	assert_int(_b.stats_gave_up).is_greater_equal(1)                           # strike 3: the destination is given up
 
 
-func test_an_unanswered_ticket_is_one_strike_after_30_ticks() -> void:
+# AI-60: a ticket still queued or searched is no strike and is never asked again; the mode and the order stay.
+func test_an_unanswered_ticket_is_never_a_strike_nor_asked_again() -> void:
 	var h: int = _world()
 	var sink: CommandSink = CommandSink.new()
 	var inner: GroundFollowerPathSink = GroundFollowerPathSink.new()
@@ -254,13 +255,13 @@ func test_an_unanswered_ticket_is_one_strike_after_30_ticks() -> void:
 	assert_int(st.mode[s]).is_equal(AiTag.Tag.TO_FIELD)
 	assert_bool(st.path_ticket[s] >= 0).is_true()
 	var first_ticket: int = st.path_ticket[s]
-	_b.think_one(h, _w.view(), st, sink, t0 + 29)
-	assert_int(_b.stats_strikes).is_equal(0)                                    # 29 ticks: still waiting
+	for k: int in range(1, 1000):
+		_b.think_one(h, _w.view(), st, sink, t0 + 10 * k)                         # 333 s of thinks
+	assert_int(_b.stats_strikes).is_equal(0)
 	assert_int(st.path_ticket[s]).is_equal(first_ticket)
-	_b.think_one(h, _w.view(), st, sink, t0 + 30)
-	assert_int(_b.stats_strikes).is_equal(1)                                    # 30 ticks: one strike, asked again
-	assert_int(st.ground.req[s]).is_equal(t0 + 30)
-	assert_int(st.ground.strikes[s]).is_equal(1)
+	assert_int(st.ground.req[s]).is_equal(t0)
+	assert_int(st.mode[s]).is_equal(AiTag.Tag.TO_FIELD)
+	assert_int(inner.pa.requests).is_equal(1)
 
 
 class GroundFollowerPathSink extends CommandSinkBase:
