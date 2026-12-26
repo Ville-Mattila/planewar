@@ -22,7 +22,12 @@ var possess_button: Button = null
 var orders_button: Button = null
 var clear_button: Button = null
 var toasts: int = 0
+var refusal_label: Label = null
+var refusals: int = 0                 ## refusals told
 
+var _refusal: String = ""
+var _refusal_n: int = 0
+var _refusal_left: float = 0.0
 var _top: PanelContainer = null
 var _toast_left: float = 0.0
 
@@ -54,6 +59,8 @@ func _ready() -> void:
 	hint = _line(UiTokens.UI_TEXT_DIM)
 	toast_label = _line(UiTokens.UI_WARN)
 	toast_label.visible = false
+	refusal_label = _line(UiTokens.UI_DANGER)
+	refusal_label.visible = false
 
 
 func _button(row: HBoxContainer, key: StringName, sig: Signal) -> Button:
@@ -80,6 +87,16 @@ func say(text: String) -> void:
 	toast_label.visible = true
 	_toast_left = TOAST_S
 	toasts += 1
+
+
+## Why a command did not happen. Its own line, so no later news hides it; the same reason again is counted.
+func refuse(text: String) -> void:
+	_refusal_n = _refusal_n + 1 if _refusal_left > 0.0 and text == _refusal else 1
+	_refusal = text
+	_refusal_left = TOAST_S
+	refusal_label.text = text if _refusal_n == 1 else "%s (x%d)" % [text, _refusal_n]
+	refusal_label.visible = true
+	refusals += 1
 
 
 ## `hint_key` = a locale key of the line for what can be done now, &"" for none.
@@ -155,3 +172,8 @@ func _process(delta: float) -> void:
 	hint.position = Vector2(0.0, size.y - HINT_DU)
 	toast_label.size = Vector2(size.x, toast_label.get_minimum_size().y)
 	toast_label.position = Vector2(0.0, TOAST_Y_DU)
+	if _refusal_left > 0.0:
+		_refusal_left -= delta
+		refusal_label.visible = _refusal_left > 0.0
+	refusal_label.size = Vector2(size.x, refusal_label.get_minimum_size().y)
+	refusal_label.position = Vector2(0.0, TOAST_Y_DU + toast_label.size.y)

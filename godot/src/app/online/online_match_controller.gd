@@ -24,6 +24,7 @@ const FALLBACK_DOCTRINE: StringName = &"vanguard"
 var client: ClientSession = null
 var outcome: StringName = &""          ## set when the match ended
 var reason: int = -1
+var ledger: CommandLedger = CommandLedger.new()   ## one outcome per command sent
 
 var _transport: Transport = null
 var _ground: Terrain = Terrain.new()   ## loaded in place when WELCOME names the map (the session keeps this reference)
@@ -218,6 +219,7 @@ func submit(cmd: Command) -> CommandResult:
 		return r
 	cmd.player = setup.local_slot
 	_sent_seq = client.send_command(cmd)
+	ledger.sent(_sent_seq, cmd.kind, client.decoder.store.newest_tick)
 	return r
 
 
@@ -271,8 +273,9 @@ func _reconnect_via(make: Callable) -> Transport:
 	return t
 
 
-## A refusal is this tick's COMMAND_RESULT with the POSSESS's sequence number.
+## This tick's COMMAND_RESULTs: the ledger answers every command; a POSSESS keeps its refusal code.
 func _note_refusal() -> void:
+	ledger.observe(client.command_results, client.decoder.store.newest_tick, ceili(client.clock.rtt_ms / client.clock.tick_ms), _period)
 	for r: Vector3i in client.command_results:
 		if _asked != 0 and r.x == _asked_seq and r.y != Protocol.ResultCode.ACCEPTED:
 			_asked_code = r.y
@@ -365,6 +368,7 @@ func _check_end() -> void:
 
 ## The link is gone: nothing is possessed (not a death) and a command in flight will never be answered.
 func _drop_link() -> void:
+	ledger.drop()
 	_asked = 0
 	_asked_seq = -1
 	if _ready_to_play:

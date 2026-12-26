@@ -34,6 +34,12 @@ func is_paused() -> bool;  func set_paused(_on: bool) -> void
 func set_overlay(on: bool) -> void                        # a menu over the match: neutral input, the match runs on
 func save_bytes() -> PackedByteArray;  func save_file(_path: String) -> Error
 func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  func load_file(_path: String, content: ContentSet) -> Result
+class_name CommandLedger extends RefCounted                 # OnlineMatchController.ledger: one outcome per command sent
+enum Outcome { ACCEPTED, REFUSED, NO_ANSWER }
+signal answered(seq: int, kind: int, outcome: int, code: int, detail: int)   # silence past the round trip = ACCEPTED
+const SETTLE_TICKS: int = 3;  const WAIT_S: float = 3.0
+func sent(seq: int, kind: int, server_tick: int) -> void;  func open_count() -> int;  func drop() -> void
+func observe(results: Array[Vector3i], server_tick: int, rtt_ticks: int, dt: float) -> void
 class_name OnlineSetup extends RefCounted
 static func platform() -> int;  static func from_welcome(w: WelcomeInfo, content: ContentSet) -> MatchSetup
 class_name NetEventAdapter extends RefCounted

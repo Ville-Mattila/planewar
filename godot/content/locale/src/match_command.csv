@@ -57,3 +57,4 @@ ui.cmd.reject.uplink,No link to the unit,Ei yhteyttä yksikköön,42,Refused com
 ui.cmd.reject.phase,Not possible right now,Ei onnistu juuri nyt,44,Refused command,
 ui.cmd.reject.locked,Your early share is used up,Alkuosuutesi on käytetty,54,Refused command,
 ui.cmd.reject.prereq,A required building is missing,Vaadittu rakennus puuttuu,60,Refused command,
+ui.cmd.no_answer,No answer from the server,Palvelin ei vastaa,52,Refused command,

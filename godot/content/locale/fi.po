@@ -685,6 +685,9 @@ msgstr "{name} ei ole sinun"
 msgid "ui.cmd.no_alerts"
 msgstr "Ei hälytyksiä"
 
+msgid "ui.cmd.no_answer"
+msgstr "Palvelin ei vastaa"
+
 msgid "ui.cmd.no_ground"
 msgstr "Siellä ei ole maata"
 

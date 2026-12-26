@@ -10,6 +10,7 @@ const ITEM_SIZE: Vector2 = Vector2(88.0, 40.0)
 
 var is_open: bool = false
 var at: Vector2 = Vector2.ZERO
+var ground: Vector3 = Vector3.ZERO   ## the world point the menu was opened on (the host)
 
 var _buttons: Array[Button] = []
 

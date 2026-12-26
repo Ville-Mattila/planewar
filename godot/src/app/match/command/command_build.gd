@@ -6,13 +6,13 @@ class_name CommandBuild extends Node
 const DRAWER_SCENE: String = "res://scenes/ui/production_drawer.tscn"
 const REFRESH_S: float = 0.25
 const ARM_SLACK_M: float = 1.0
-const ONLINE_WAIT_S: float = 3.0      ## an online BUILD with no result by then counts as sent
 const MARGIN_DU: float = 8.0
 
 var controller: MatchController = null
 var picker: CommandPicker = null
 var rig: CameraRig = null
 var say: Callable = Callable()
+var outcomes: CommandOutcomes = null
 var drawer: ProductionDrawer = null
 var handle: Button = null              ## opens / closes the drawer
 var placement: PlacementController = PlacementController.new()
@@ -24,8 +24,6 @@ var cursor: Vector2 = Vector2.INF      ## the screen point the ghost follows
 var _root: HudRoot = null
 var _since: float = REFRESH_S
 var _ctx: DrawerContext = DrawerContext.new()
-var _wait_seq: int = -1
-var _wait_s: float = 0.0
 var _explicit: bool = false            ## the player opened it (BACK closes it first)
 
 
@@ -174,8 +172,6 @@ func _process(delta: float) -> void:
 	if _since >= REFRESH_S:
 		_since = 0.0
 		_refresh()
-	if _wait_seq >= 0:
-		_poll_result(delta)
 	if is_placing():
 		_step_ghost()
 
@@ -249,42 +245,29 @@ func _set_focusable(on: bool) -> void:
 
 
 func _on_command(cmd: Command) -> void:
-	var r: CommandResult = controller.submit(cmd)
 	_since = REFRESH_S
-	if r.code != CommandResult.Code.ACCEPTED:
-		_tell(CommandOrders.refusal(r.code))
-	elif cmd.kind == Command.Kind.PRODUCE:
-		_tell(TranslationServer.translate(&"ui.cmd.queued").format({"name": TranslationServer.translate(
-				DrawerCatalog.name_key(CommandOrders.def_name(cmd.payload.decode_u16(0))))}))
+	var noted: Callable = Callable()
+	if cmd.kind == Command.Kind.PRODUCE:
+		var unit: StringName = DrawerCatalog.name_key(CommandOrders.def_name(cmd.payload.decode_u16(0)))
+		noted = func() -> void:
+			_tell(TranslationServer.translate(&"ui.cmd.queued").format({"name": TranslationServer.translate(unit)}))
+	var _s: bool = outcomes.submit(cmd, noted)
 
 
+## The ghost waits ("Sending") until the outcome: accepted closes it, a refusal or no answer leaves it up.
 func _on_build(cmd: Command) -> void:
-	var r: CommandResult = controller.submit(cmd)
-	var online: OnlineMatchController = controller as OnlineMatchController
-	if online != null and r.code == CommandResult.Code.ACCEPTED:
-		_wait_seq = online.sent_seq()
-		_wait_s = 0.0
-		return
-	placement.on_result(r)
-	if r.code == CommandResult.Code.ACCEPTED:
-		_tell(TranslationServer.translate(&"ui.cmd.building").format({"name": TranslationServer.translate(
-				DrawerCatalog.name_key(placement.machine.def_id))}))
+	var building: StringName = DrawerCatalog.name_key(placement.machine.def_id)
+	var _s: bool = outcomes.submit(cmd, func() -> void:
+		placement.on_result(CommandResult.new())
+		_tell(TranslationServer.translate(&"ui.cmd.building").format({"name": TranslationServer.translate(building)})),
+		_on_build_failed)
 
 
-func _poll_result(delta: float) -> void:
-	var online: OnlineMatchController = controller as OnlineMatchController
-	_wait_s += delta
-	var result: CommandResult = null
-	for r: Vector3i in online.client.command_results:
-		if r.x == _wait_seq:
-			result = CommandResult.new()
-			result.code = r.y as CommandResult.Code
-			result.reject = r.z
-	if result == null and _wait_s > ONLINE_WAIT_S:
-		result = CommandResult.new()
-	if result != null:
-		_wait_seq = -1
-		placement.on_result(result)
+func _on_build_failed(r: CommandResult) -> void:
+	if r == null:
+		var _a: bool = placement.machine.result(false)
+	else:
+		placement.on_result(r)
 
 
 func _can_place(def: int, cell: int, rotation: int) -> int:
@@ -310,7 +293,7 @@ func _on_toast(key: StringName, args: Dictionary) -> void:
 	if args.has("need"):
 		var name_key: String = args["need"]
 		args["need"] = TranslationServer.translate(StringName(name_key))
-	_tell(TranslationServer.translate(key).format(args))
+	outcomes.refuse.call(TranslationServer.translate(key).format(args))
 
 
 func _on_flip(_valid: bool) -> void:

@@ -189,9 +189,9 @@ func test_build_arms_cancels_and_explains_a_bad_spot() -> void:
 	build.move_to(_at(_own(&"core")))
 	build.rotate_by(1)
 	assert_str(build.reason_line()).is_not_empty()
-	_said.clear()
+	var told: int = _cmd().bar.refusals
 	build.confirm(_at(_own(&"core")), false)
-	assert_array(_said).is_not_empty()   # a click on a bad spot says why
+	assert_int(_cmd().bar.refusals).is_equal(told + 1)   # a click on a bad spot says why
 	assert_float(build.focus_point().length()).is_greater(Sphere.PLANET_RADIUS * 0.9)
 	assert_bool(build.has_focus()).is_false()
 	build.release_focus()

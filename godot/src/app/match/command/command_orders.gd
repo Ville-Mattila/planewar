@@ -13,6 +13,9 @@ var rules: OrderClassRules = null
 var say: Callable = Callable()
 var rally: Dictionary[int, Vector3] = {}   ## factory id -> the rally point set here
 var sent: int = 0                          ## Commands accepted (tests, feedback)
+var outcomes: CommandOutcomes = null
+
+var _fields: OreFields = null              ## the map's Ore Fields, for a view that has none (online)
 
 
 func _init() -> void:
@@ -74,18 +77,18 @@ func context(ids: PackedInt32Array, pos: Vector2, queue: bool) -> bool:
 		_tell(&"ui.cmd.order_none")
 		return false
 	for c: Command in cmds:
+		var noted: Callable = Callable()
 		if c.kind == Command.Kind.SET_RALLY:
-			if _submit(c):
+			noted = func() -> void:
 				rally[c.target] = at
 				_tell(&"ui.cmd.rally_set")
-		else:
-			var _s: bool = _submit(c)
+		var _s: bool = _submit(c, noted)
 	return true
 
 
 ## HOLD for the selection (order menu).
 func hold(ids: PackedInt32Array) -> bool:
-	return _spec_order(ids, OrderSpec.Kind.HOLD, 0)
+	return _spec_order(ids, OrderSpec.Kind.HOLD, 0, _tell.bind(&"ui.cmd.holding"))
 
 
 ## RETURN each unit to its nearest friendly pad (order menu).
@@ -102,7 +105,7 @@ func return_home(ids: PackedInt32Array) -> bool:
 	return any
 
 
-func _spec_order(ids: PackedInt32Array, kind: OrderSpec.Kind, target: int) -> bool:
+func _spec_order(ids: PackedInt32Array, kind: OrderSpec.Kind, target: int, noted: Callable) -> bool:
 	var allowed: PackedInt32Array = PackedInt32Array()
 	for id: int in ids:
 		if rules.allows(kind, class_key(id)):
@@ -113,17 +116,16 @@ func _spec_order(ids: PackedInt32Array, kind: OrderSpec.Kind, target: int) -> bo
 	var any: bool = false
 	for i: int in range(0, allowed.size(), OrderSpec.WIRE_MAX_IDS):
 		any = _submit(Command.order(controller.local_slot(), allowed.slice(i, i + OrderSpec.WIRE_MAX_IDS),
-				OrderSpec.make(kind, target, Vector3.ZERO, 0))) or any
+				OrderSpec.make(kind, target, Vector3.ZERO, 0)), noted if i == 0 else Callable()) or any
 	return any
 
 
-func _submit(c: Command) -> bool:
-	var r: CommandResult = controller.submit(c)
-	if r.code == CommandResult.Code.ACCEPTED:
+## `noted` () runs once the server or the sim has accepted `c`.
+func _submit(c: Command, noted: Callable = Callable()) -> bool:
+	return outcomes.submit(c, func() -> void:
 		sent += 1
-		return true
-	_say(refusal(r.code))
-	return false
+		if noted.is_valid():
+			noted.call())
 
 
 ## The reason line of a refused Command.
@@ -133,16 +135,15 @@ static func refusal(code: CommandResult.Code) -> String:
 	return TranslationServer.translate(key)
 
 
-## Offline only (NetSimView has no field list): a ground click inside an Ore Field means "harvest here".
+## A ground click inside an Ore Field means "harvest here". An online view lists no fields: the map's file does.
 func _ore_field(ground: Vector3) -> bool:
 	var local: LocalSimView = controller.view() as LocalSimView
-	if local == null or local.fields == null:
-		return false
-	var dir: Vector3 = ground.normalized()
-	for i: int in local.fields.dirs.size():
-		if Sphere.great_circle(dir, local.fields.dirs[i]) <= local.fields.radius_m[i]:
-			return true
-	return false
+	if local != null and local.fields != null:
+		return local.fields.field_at(ground.normalized()) >= 0
+	if _fields == null:
+		_fields = OreFields.new()
+		var _n: int = _fields.load_map_dir(MatchWorldBuilder.map_dir(controller.setup))
+	return _fields.field_at(ground.normalized()) >= 0
 
 
 func _tell(key: StringName) -> void:
