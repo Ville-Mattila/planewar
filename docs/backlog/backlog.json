@@ -10954,7 +10954,7 @@
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
     "status": "todo",
-    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review)"
+    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review); from the review of #362 (APP-05), what touch cannot do today: order to a chosen point (tap to order), attack, harvest, set a rally point, place a building (Place / Rotate / Cancel buttons), Quick Fly, groups, ping, queue orders: the touch column of 06 s3.3 with FLY / FOLLOW / ADD / PING buttons, the order menu at a chosen point, a group bar, and a queue toggle that a gamepad can use too; the hint keys (B, N, R, F, O, Esc; pad LB, X, Y) are taught once on screen"
   },
   {
     "id": "TA-77",
