@@ -26,7 +26,7 @@ static func label(text: String, size_du: int = 0, color: Color = UiTokens.UI_TEX
 static func button(text: String) -> Button
 static func shell(root: Control, min_width_du: float) -> VBoxContainer
 static func focus_pad(host: Control) -> int               # UX-53: focus stylebox expand_margin from the theme
-static func focus_pad_of(sb: StyleBox) -> int
+static func focus_pad_of(sb: StyleBox) -> int;  static func compact(screen: Control) -> bool;  static func fit_list(screen: Control, box: VBoxContainer, scroll: ScrollContainer, max_du: float) -> void   # UX-42: phone canvas
 static func padded_for_focus(host: Control, content: Control) -> MarginContainer  # scroll-hosted focusable rows
 static func row_gap(host: Control) -> int                 # UX-55: focus_gap_factor (screens.json) x focus_pad; separation of side-by-side buttons
 static func gap_row(host: Control, row: HBoxContainer) -> HBoxContainer  # sets row_gap(host) as the separation, returns row
@@ -197,7 +197,7 @@ static func bool_of(d: Dictionary, key: String, fallback: bool) -> bool
 class_name MenuModel extends RefCounted      # main menu states and item rules
 enum State { GUEST, SIGNED_IN, OFFLINE, CONTINUE_AVAILABLE, UPDATE_REQUIRED }
 static func state_for(signed_in: bool, reachable: bool, continue_available: bool, update_required: bool) -> State
-static func items(continue_available: bool, native: bool) -> PackedStringArray
+static func items(continue_available: bool, native: bool, saves_available: bool = false) -> PackedStringArray
 static func enabled(id: StringName, state: State) -> bool
 static func status_key(state: State) -> StringName
 static func footer_params(version: String, content_hash: String, git_sha: String) -> Dictionary

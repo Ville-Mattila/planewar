@@ -3,8 +3,9 @@ class_name SpectatorOverlay extends Control
 ## what the camera follows (previous / next, free camera, players), the player list with scores, and in the replay
 ## viewer play / pause, seek and speed. No consumables, drawer or flight controls. It only raises signals and shows
 ## what the host gives it. Keys: , . previous / next, F free camera, P players (the roster intent), Space play / pause,
-## J L seek, [ ] speed. Pad: LB RB previous / next, Y free camera, X players, A play / pause, D-pad left / right seek,
-## up speed; while the list is open the D-pad and A move in it and B closes it. scenes/ui/spectator_overlay.tscn.
+## J L seek, - + speed (keys a Finnish and a German keyboard have). The overlay takes nothing while a menu is over the
+## match (`listening`) or its player list is open: those keys and buttons are the menu's. Pad: LB RB previous / next, Y free camera, X players, A play / pause, D-pad left / right seek,
+## up speed; in the list the D-pad and A move and B closes it. scenes/ui/spectator_overlay.tscn.
 
 signal step_requested(step: int)
 signal free_requested
@@ -22,6 +23,7 @@ var target: Label
 var hint: Label
 var playback: Label
 var list_open: bool = false
+var listening: bool = true            ## false while Pause, Settings or Save/Load is the current screen
 var rows: Array[RosterRow] = []
 var _buttons: Dictionary[StringName, Button] = {}
 var _row_buttons: Array[Button] = []
@@ -212,6 +214,8 @@ func _input(event: InputEvent) -> void:
 
 ## The key / pad map of the header; true when consumed. Public for tests.
 func handle(event: InputEvent) -> bool:
+	if not listening or list_open:
+		return false
 	var key: InputEventKey = event as InputEventKey
 	if key != null:
 		return key.pressed and _handle_key(key.keycode)
@@ -240,9 +244,9 @@ func _handle_replay_key(code: Key) -> bool:
 			seek_requested.emit(-1)
 		KEY_L:
 			seek_requested.emit(1)
-		KEY_BRACKETLEFT:
+		KEY_MINUS, KEY_KP_SUBTRACT:
 			speed_requested.emit(-1)
-		KEY_BRACKETRIGHT:
+		KEY_PLUS, KEY_EQUAL, KEY_KP_ADD:
 			speed_requested.emit(1)
 		_:
 			return false
@@ -260,7 +264,7 @@ func _handle_pad(button: JoyButton) -> bool:
 		JOY_BUTTON_X:
 			players_requested.emit()
 		_:
-			return replay and not list_open and _handle_replay_pad(button)
+			return replay and _handle_replay_pad(button)
 	return true
 
 

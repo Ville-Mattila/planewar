@@ -150,7 +150,7 @@ func test_edge_table_pinned_to_06_s8() -> void:
 		"boot": ["start_gate", "age_gate", "main_menu"],
 		"start_gate": ["age_gate", "main_menu"],
 		"age_gate": ["loading", "main_menu"],
-		"main_menu": ["online", "setup_skirmish", "setup_coop", "campaign", "replays", "settings", "profile", "about", "loading"],
+		"main_menu": ["online", "setup_skirmish", "setup_coop", "campaign", "replays", "settings", "profile", "about", "loading", "save_load"],
 		"online": ["account", "queue", "setup_custom"],
 		"account": ["online"],
 		"queue": ["lobby"], "setup_custom": ["lobby"], "setup_skirmish": ["lobby", "loading"], "setup_coop": ["lobby"],

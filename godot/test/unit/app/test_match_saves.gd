@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## UX-42: the save slots: what each file is, the round trip, and which one Continue takes.
 
-const DIR: String = "user://test_match_saves"
+var DIR: String = "user://test_match_saves_%d" % OS.get_process_id()   # two checkouts run at once
 
 var _scale: float = 1.0
 
@@ -14,6 +14,7 @@ func before_test() -> void:
 
 func after_test() -> void:
 	_wipe()
+	var _d: Error = DirAccess.remove_absolute(DIR)
 	MatchSaves.dir = MatchSaves.DEFAULT_DIR
 	Engine.time_scale = _scale
 	App.offline_match = false
@@ -33,9 +34,14 @@ func _started() -> MatchController:
 	return mc
 
 
+## `bytes` as the slot's only file.
 func _put(id: StringName, bytes: PackedByteArray) -> void:
 	var _m: Error = DirAccess.make_dir_recursive_absolute(DIR)
-	assert_int(SafeFile.write(MatchSaves.path(id), bytes)).is_equal(OK)
+	for suffix: String in [SafeFile.TMP_SUFFIX, SafeFile.BAK_SUFFIX]:
+		var _r: Error = DirAccess.remove_absolute(MatchSaves.path(id) + suffix)
+	var f: FileAccess = FileAccess.open(MatchSaves.path(id), FileAccess.WRITE)
+	var _w: bool = f.store_buffer(bytes)
+	f.close()
 
 
 func _state(id: StringName) -> int:
@@ -154,3 +160,36 @@ func test_a_mission_save_is_loaded_by_the_mission_controller_from_slots_and_cont
 	assert_str(str(MatchSaves.probe(&"slot2", content).get("reason", ""))).is_equal("ui.save.mission_changed")
 	assert_int(MatchSaves.trial(&"slot2", content)).is_equal(MatchSaves.State.INCOMPATIBLE)
 	MissionCatalog.dir = MissionCatalog.DEFAULT_DIR
+
+
+func test_a_slot_that_is_missing_or_damaged_is_read_from_what_is_left_beside_it() -> void:
+	var mc: MatchController = _started()
+	var good: PackedByteArray = mc.save_bytes()
+	var tick: int = mc.tick()
+	for suffix: String in [SafeFile.TMP_SUFFIX, SafeFile.BAK_SUFFIX]:
+		_wipe()
+		_put(&"slot1", good)
+		assert_int(DirAccess.rename_absolute(MatchSaves.path(&"slot1"), MatchSaves.path(&"slot1") + suffix)).is_equal(OK)
+		assert_bool(MatchSaves.has(&"slot1")).is_true()
+		assert_int(_state(&"slot1")).is_equal(MatchSaves.State.OK)
+		assert_int(MatchSaves.trial(&"slot1", Ai16Kit.content())).is_equal(MatchSaves.State.OK)
+		var other: MatchController = auto_free(MatchController.new()) as MatchController
+		assert_bool(other.load_file(MatchSaves.newest_loadable(Ai16Kit.content()), Ai16Kit.content()).ok).is_true()
+		assert_int(other.tick()).is_equal(tick)
+	_put(&"slot1", good)
+	mc.tick_once()
+	assert_int(MatchSaves.write(mc, &"slot1")).is_equal(OK)            # leaves a .bak of the earlier one
+	var cut: FileAccess = FileAccess.open(MatchSaves.path(&"slot1"), FileAccess.WRITE)
+	var _w: bool = cut.store_buffer(good.slice(0, good.size() - 20))
+	cut.close()
+	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.OK)
+	assert_int(MatchSaves.probe(&"slot1", Ai16Kit.content())["tick"]).is_equal(tick)
+
+
+func test_continue_takes_the_newest_save() -> void:
+	var mc: MatchController = _started()
+	for id: StringName in [&"slot2", &"slot1", &"slot3", &"slot1"]:
+		mc.tick_once()
+		assert_int(MatchSaves.write(mc, id)).is_equal(OK)
+		assert_str(MatchSaves.newest_loadable(Ai16Kit.content())).is_equal(MatchSaves.path(id))
+		OS.delay_msec(1100)                                            # file times are whole seconds

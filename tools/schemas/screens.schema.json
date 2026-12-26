@@ -26,6 +26,8 @@
     "match_end_delay_s": {"type": "number", "minimum": 0.0},
     "match_pause_margin_du": {"type": "integer", "minimum": 0},
     "save_list_h_du": {"type": "integer", "minimum": 1},
+    "menu_compact_columns": {"type": "integer", "minimum": 1},
+    "pause_compact_columns": {"type": "integer", "minimum": 1},
     "autosave_interval_s": {"type": "integer", "minimum": 1},
     "spectate_follow_altitude_m": {"type": "integer", "minimum": 1},
     "spectate_seek_s": {"type": "integer", "minimum": 1},
@@ -41,7 +43,7 @@
                "loading_prewarm_weight", "loading_ready_weight", "font_du", "title_font_du", "button_h_du",
                "dim_alpha", "name_col_du", "num_col_du", "remap_list_h_du", "focus_gap_factor",
                "warm_frames", "warm_frames_max", "match_end_delay_s", "match_pause_margin_du",
-               "save_list_h_du", "autosave_interval_s", "spectate_follow_altitude_m", "spectate_seek_s", "spectate_list_w_du",
+               "save_list_h_du", "menu_compact_columns", "pause_compact_columns", "autosave_interval_s", "spectate_follow_altitude_m", "spectate_seek_s", "spectate_list_w_du",
                "spectate_list_h_du",
                "mission_panel_w_du", "mission_panel_y_du", "mission_font_du", "mission_dialogue_s", "mission_beat_hold_s"]
 }

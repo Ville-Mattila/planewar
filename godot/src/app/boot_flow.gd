@@ -80,7 +80,7 @@ func args_for(id: StringName) -> Dictionary:
 
 func menu_args() -> Dictionary:
 	return {
-		"signed_in": false, "reachable": true, "continue_available": not MatchSaves.newest_loadable(ContentDB.content_set()).is_empty(), "update_required": false,
+		"signed_in": false, "reachable": true, "continue_available": not MatchSaves.newest_loadable(ContentDB.content_set()).is_empty(), "saves_available": MatchSaves.any(), "update_required": false,
 		"native": not probe.is_web, "version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"content_hash": ContentDB.content_hash_hex().left(8), "git_sha": "",
 	}

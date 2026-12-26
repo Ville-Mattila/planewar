@@ -7,8 +7,18 @@ const SAVE: String = "save"
 const LOAD: String = "load"
 
 
-static func args(mode: String, content: ContentSet) -> Dictionary:
-	return {"mode": mode, "rows": rows(mode, content), "in_match": true}
+static func args(mode: String, content: ContentSet, in_match: bool = true) -> Dictionary:
+	return {"mode": mode, "rows": rows(mode, content), "in_match": in_match}
+
+
+## Why a save that Continue or the list offered did not start: the list's own line for the file, never a generic one.
+static func refusal(path: String, error: Error, content: ContentSet) -> StringName:
+	var info: Dictionary = MatchSaves.probe_file(path, content)
+	var state: int = info["state"]
+	if state == MatchSaves.State.OK or state == MatchSaves.State.EMPTY:
+		state = MatchSaves.State.INCOMPATIBLE if error == ERR_FILE_UNRECOGNIZED else MatchSaves.State.DAMAGED
+	var fallback: StringName = SaveLoadModel.reason_key(state)
+	return info.get("reason", fallback)
 
 
 ## One dictionary per listed slot (`SaveLoadModel`): the probe plus the slot id and the tick rate.
@@ -52,4 +62,4 @@ static func load_slot(flow: ScreenFlow, screen: SaveLoadScreen, content: Content
 		Log.warn(&"match", "load %s refused: %s" % [id, str(MatchSaves.State.find_key(state))])
 		screen.show_notice(SaveLoadModel.reason_key(int(state)))
 		return
-	var _l: bool = MatchFlow.launch(flow, MatchRequest.saved(MatchSaves.path(id)))
+	var _l: bool = MatchFlow.launch(flow, MatchRequest.saved(MatchSaves.file(id)))

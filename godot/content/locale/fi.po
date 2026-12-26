@@ -727,6 +727,9 @@ msgstr ""
 msgid "ui.menu.item.coop"
 msgstr ""
 
+msgid "ui.menu.item.load"
+msgstr ""
+
 msgid "ui.menu.item.online"
 msgstr ""
 

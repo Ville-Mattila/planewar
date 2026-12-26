@@ -25,6 +25,16 @@ class Entry extends RefCounted:
 
 func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
+	_accept_with_pad()
+
+
+## Godot's `ui_accept` has no pad button, so pad A pressed no focused button on any screen (06 s4.2: A selects).
+static func _accept_with_pad() -> void:
+	var a: InputEventJoypadButton = InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.device = -1
+	if not InputMap.action_has_event(&"ui_accept", a):
+		InputMap.action_add_event(&"ui_accept", a)
 
 
 ## `host` is the Control that parents the active screen.

@@ -8,7 +8,7 @@ const DIR: String = "res://test/unit/app/mission/"
 const PATH: String = "user://test_mission_flow.cfg"
 const SETTINGS: String = "user://test_mission_flow_settings.cfg"
 const PROGRESS: String = "user://test_mission_flow_progress.cfg"
-const SAVES: String = "user://test_mission_flow_saves"   ## never the player's own slots
+var SAVES: String = "user://test_mission_flow_saves_%d" % OS.get_process_id()   ## never the player's own slots
 const FRAMES_MAX: int = 3000
 
 var _root: BootRoot

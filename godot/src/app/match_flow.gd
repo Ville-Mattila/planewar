@@ -49,6 +49,8 @@ func _on_screen_changed(id: StringName, args: Dictionary) -> void:
 	if not KEEP.has(id):
 		close()
 		return
+	if host != null and host.spectator != null:
+		host.spectator.listening = id == ScreenId.MATCH
 	match id:
 		ScreenId.LOADING:
 			_begin(args)
@@ -126,7 +128,10 @@ func end_with(mission: Dictionary) -> void:
 	_ending_s = end_delay_s if end_delay_s >= 0.0 else ScreenParams.param("match_end_delay_s")
 
 
-func _fail() -> void:
+func _fail(error: Error = FAILED) -> void:
+	if request != null and request.source == MatchRequest.Source.SAVED:   # Continue after the probe said it loads
+		leave(SaveMenu.refusal(request.save_path, error, ContentDB.content_set()))
+		return
 	leave(NOTICE_FIRST_RUN if _quiet else NOTICE_FAILED)
 
 
@@ -188,13 +193,10 @@ func _open() -> void:
 	var res: Result = host.open(request, ContentDB.content_set())
 	if not res.ok:
 		Log.warn(&"match", "start failed: %s" % res.message)
-		var notice: StringName = NOTICE_FAILED
 		if request.source == MatchRequest.Source.REPLAY:
-			notice = NOTICE_REPLAY_VERSION if res.error == ERR_FILE_UNRECOGNIZED else NOTICE_REPLAY_DAMAGED
-		if request.source == MatchRequest.Source.REPLAY:
-			leave(notice)
+			leave(NOTICE_REPLAY_VERSION if res.error == ERR_FILE_UNRECOGNIZED else NOTICE_REPLAY_DAMAGED)
 		else:
-			_fail()
+			_fail(res.error)
 		return
 	boot.match_online = host.controller is OnlineMatchController
 	boot.match_replay = host.controller is ReplayMatchController

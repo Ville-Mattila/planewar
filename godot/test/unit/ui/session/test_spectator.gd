@@ -64,7 +64,7 @@ func test_buttons_keys_and_pad_raise_the_same_signals() -> void:
 	assert_array(_got).is_equal([["step", -1], ["step", 1], ["free"], ["players"], ["seek", -1], ["play"], ["seek", 1],
 			["speed", 1]])
 	_got.clear()
-	for code: Key in [KEY_COMMA, KEY_PERIOD, KEY_F, KEY_SPACE, KEY_J, KEY_L, KEY_BRACKETRIGHT]:
+	for code: Key in [KEY_COMMA, KEY_PERIOD, KEY_F, KEY_SPACE, KEY_J, KEY_L, KEY_EQUAL]:
 		assert_bool(_key(code)).is_true()
 	for b: JoyButton in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_Y, JOY_BUTTON_X, JOY_BUTTON_A,
 			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP]:

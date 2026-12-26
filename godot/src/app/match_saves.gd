@@ -20,7 +20,27 @@ static func path(id: StringName) -> String:
 
 
 static func has(id: StringName) -> bool:
-	return FileAccess.file_exists(path(id))
+	return SafeFile.exists(path(id))
+
+
+## The file that holds `id`: the slot itself, or what `SafeFile` left beside it when the slot is missing or damaged.
+static func file(id: StringName) -> String:
+	return SafeFile.pick(path(id), whole)
+
+
+## A complete save, of this build or another: the header reads and the world body matches its hash.
+static func whole(bytes: PackedByteArray) -> bool:
+	if bytes.size() < MatchSave.HEAD_BYTES or bytes.slice(0, MatchSave.MAGIC.size()) != MatchSave.MAGIC:
+		return false
+	if bytes.decode_u32(MatchSave.MAGIC.size()) != MatchSave.FORMAT:
+		return true
+	var s: MatchSave = MatchSave.unpack(bytes)
+	if s == null:
+		return false
+	var head: SimSerialize.Status = SimSerialize.check(s.world_bytes)
+	if head != SimSerialize.Status.OK:
+		return head in MatchController.OTHER_VERSION
+	return not SimSerialize.unpack(s.world_bytes).is_empty()
 
 
 ## Every slot the Load list shows, newest meaning first: autosave, the manual slots, the quick save when there is one.
@@ -47,8 +67,11 @@ static func write(controller: MatchController, id: StringName) -> Error:
 
 ## {state, map, players, tick, unix} of a slot (`reason`: its own line for a changed mission); only `state` when the file is missing, foreign or damaged.
 static func probe(id: StringName, content: ContentSet) -> Dictionary:
-	var p: String = path(id)
-	if not FileAccess.file_exists(p):
+	return probe_file(file(id), content)
+
+
+static func probe_file(p: String, content: ContentSet) -> Dictionary:
+	if p.is_empty() or not FileAccess.file_exists(p):
 		return {"state": State.EMPTY}
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(p)
 	if bytes.size() < MatchSave.HEAD_BYTES or bytes.slice(0, MatchSave.MAGIC.size()) != MatchSave.MAGIC:
@@ -100,14 +123,14 @@ static func newest_loadable(content: ContentSet) -> String:
 		var info: Dictionary = probe(id, content)
 		var when: int = info.get("unix", -1)
 		if info["state"] == State.OK and when > best_unix:
-			best = path(id)
+			best = file(id)
 			best_unix = when
 	return best
 
 
 ## Builds the saved world and throws it away: a load from inside a match must not end it for a file that then fails.
 static func trial(id: StringName, content: ContentSet) -> State:
-	var s: MatchSave = MatchSave.unpack(FileAccess.get_file_as_bytes(path(id)))
+	var s: MatchSave = MatchSave.unpack(FileAccess.get_file_as_bytes(file(id)))
 	if s == null:
 		return State.DAMAGED
 	var ground: Terrain = Terrain.new()

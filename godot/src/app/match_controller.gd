@@ -350,7 +350,7 @@ func save_bytes() -> PackedByteArray:
 
 
 func save_file(path: String) -> Error:
-	return SafeFile.write(path, save_bytes())
+	return SafeFile.write(path, save_bytes(), MatchSaves.whole)
 
 
 func load_file(path: String, content: ContentSet) -> Result:

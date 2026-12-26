@@ -54,6 +54,21 @@ static func shell(root: Control, min_width_du: float) -> VBoxContainer:
 	return box
 
 
+## UX-42: a canvas as low as a phone's (06 s4.1 COMPACT), where a `shell` column of buttons does not fit.
+static func compact(screen: Control) -> bool:
+	return screen.size.y > 0.0 and screen.size.y < UiScale.param("compact_below_height_du")
+
+
+## UX-42: the scroll list of a `shell` takes what the canvas leaves, so what is under it (Back) stays on screen.
+static func fit_list(screen: Control, box: VBoxContainer, scroll: ScrollContainer, max_du: float) -> void:
+	var panel: Control = box.get_parent().get_parent() as Control
+	var rest: float = panel.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	var room: float = screen.size.y - rest - 2.0 * ScreenParams.param("match_pause_margin_du")
+	var h: float = clampf(room, ScreenParams.param("button_h_du"), max_du)
+	if not is_equal_approx(h, scroll.custom_minimum_size.y):
+		scroll.custom_minimum_size.y = h
+
+
 ## Inner padding for a focusable list inside a ScrollContainer (UX-53, A11Y-13): the focus stylebox's largest
 ## expand_margin, read from the theme, so the offset focus ring is not clipped at the scroll rect. 0 without a focus style.
 static func focus_pad(host: Control) -> int:

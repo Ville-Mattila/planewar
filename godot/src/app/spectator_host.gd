@@ -13,6 +13,11 @@ var match_host: MatchHost = null
 var overlay: SpectatorOverlay = null
 var active: bool = false
 var following: int = 0               ## EntityId the camera follows, 0 = free camera
+var listening: bool = true:          ## false while a menu screen is over the match (`MatchFlow`)
+	set(value):
+		listening = value
+		if overlay != null:
+			overlay.listening = value
 var _free: bool = false
 var _since_rows: float = ROWS_PERIOD_S
 
@@ -50,11 +55,11 @@ func _process(delta: float) -> void:
 
 
 func _start(mc: MatchController) -> void:
+	if mc.possessed_id != 0:   # before `spectating`, which refuses every command
+		var _r: CommandResult = mc.submit(Command.release(mc.local_slot()))
 	mc.spectating = true
 	if not mc is OnlineMatchController and not mc is ReplayMatchController:
 		mc.all_seeing = AllSeeingView.new(mc.world().view())
-	if mc.possessed_id != 0:
-		var _r: CommandResult = mc.submit(Command.release(mc.local_slot()))
 	if overlay == null:
 		_build(mc)
 	overlay.visible = true
@@ -78,6 +83,7 @@ func _stop() -> void:
 func _build(mc: MatchController) -> void:
 	overlay = (load(SCENE) as PackedScene).instantiate() as SpectatorOverlay
 	overlay.replay = mc is ReplayMatchController
+	overlay.listening = listening
 	match_host.hud_root.add_child(overlay)
 	var replayed: ReplayMatchController = mc as ReplayMatchController
 	var online: OnlineMatchController = mc as OnlineMatchController

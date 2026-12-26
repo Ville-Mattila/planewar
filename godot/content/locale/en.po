@@ -727,6 +727,9 @@ msgstr "Continue"
 msgid "ui.menu.item.coop"
 msgstr "Co-op"
 
+msgid "ui.menu.item.load"
+msgstr "Load game"
+
 msgid "ui.menu.item.online"
 msgstr "Play online"
 
@@ -2213,7 +2216,7 @@ msgid "ui.spectator.hint.kbm"
 msgstr ", . previous and next    F free camera    P players"
 
 msgid "ui.spectator.hint.kbm_replay"
-msgstr ", . units    F free    P players    Space pause    J L seek    [ ] speed"
+msgstr ", . units    F free    P players    Space pause    J L seek    - + speed"
 
 msgid "ui.spectator.hint.pad"
 msgstr "LB RB previous and next    Y free camera    X players"

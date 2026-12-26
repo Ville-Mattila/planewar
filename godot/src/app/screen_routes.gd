@@ -17,7 +17,7 @@ const MENU_TARGETS: Dictionary[StringName, StringName] = {
 	MenuModel.SKIRMISH: ScreenId.SETUP_SKIRMISH, MenuModel.COOP: ScreenId.SETUP_COOP,
 	MenuModel.CAMPAIGN: ScreenId.CAMPAIGN, MenuModel.REPLAYS: ScreenId.REPLAYS,
 	MenuModel.SETTINGS: ScreenId.SETTINGS, MenuModel.PROFILE: ScreenId.PROFILE,
-	MenuModel.ONLINE: ScreenId.ONLINE, MenuModel.ABOUT: ScreenId.ABOUT,
+	MenuModel.ONLINE: ScreenId.ONLINE, MenuModel.ABOUT: ScreenId.ABOUT, MenuModel.LOAD: ScreenId.SAVE_LOAD,
 }
 
 
@@ -46,6 +46,8 @@ static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
 				"difficulty": StaticParams.text("default_difficulty")}
 		ScreenId.CAMPAIGN:
 			return MissionEntry.campaign_args(StaticParams.id_list("mission_ids"))
+		ScreenId.SAVE_LOAD:   # UX-42: the main menu's Load game; Pause passes its own
+			return SaveMenu.args(SaveMenu.LOAD, ContentDB.content_set(), false)
 		ScreenId.REPLAYS:
 			return {"entries": [], "protocol_version": Protocol.PROTOCOL_VERSION, "content_hash": ContentDB.content_hash_hex()}
 		ScreenId.ABOUT:
@@ -83,6 +85,9 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 			wire_settings(flow, boot, inner)
 		ScreenId.PAUSE:
 			wire_pause(flow, boot, inner)
+		ScreenId.SAVE_LOAD:
+			if boot.pause_host == null:   # from the main menu; over a match `MatchFlow` wires it
+				SaveMenu.wire(flow, inner as SaveLoadScreen, null, ContentDB.content_set(), false)
 		ScreenId.SETUP_SKIRMISH:
 			ScreenKit.on(Signal(inner, &"start_requested"), func(players: int) -> void: var _s: bool = start_skirmish(flow, inner as SetupScreen, players))
 		ScreenId.RESULTS:

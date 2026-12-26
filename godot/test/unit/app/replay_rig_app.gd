@@ -2,7 +2,7 @@ class_name AppReplayRig extends RefCounted
 ## UX-42 test helper: plays an offline match on tiny_test and records it to a `.pwr`, keeping the live positions of
 ## chosen ticks to compare the viewer against.
 
-const PATH: String = "user://test_replay_viewer.pwr"
+static var PATH: String = "user://test_replay_viewer_%d.pwr" % OS.get_process_id()
 
 var mc: MatchController = null
 var content: ContentSet = null

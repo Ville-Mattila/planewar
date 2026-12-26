@@ -12,11 +12,14 @@ var notice: Label = null
 var _title: Label
 var _list: VBoxContainer
 var _back: Button
+var _box: VBoxContainer
+var _scroll: ScrollContainer
 var _buttons: Dictionary[StringName, Button] = {}
 
 
 func _ready() -> void:
 	var box: VBoxContainer = ScreenKit.shell(self, 440.0)
+	_box = box
 	_title = ScreenKit.label("", int(ScreenParams.param("title_font_du")))
 	box.add_child(_title)
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -24,6 +27,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	box.add_child(scroll)
+	_scroll = scroll
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(ScreenKit.padded_for_focus(scroll, _list))
@@ -32,7 +36,14 @@ func _ready() -> void:
 	_back = ScreenKit.button(tr(&"ui.save.back"))
 	ScreenKit.on(_back.pressed, func() -> void: back_requested.emit())
 	box.add_child(_back)
+	ScreenKit.on(resized, _fit)
+	ScreenKit.on((box.get_parent().get_parent() as Control).minimum_size_changed, _fit)
 	set_rows(rows)
+
+
+## The list shrinks on a low canvas (a phone) and scrolls; the line under it and Back stay visible.
+func _fit() -> void:
+	ScreenKit.fit_list(self, _box, _scroll, ScreenParams.param("save_list_h_du"))
 
 
 func enter(args: Dictionary) -> void:

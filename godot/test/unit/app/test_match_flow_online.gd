@@ -262,3 +262,45 @@ func test_an_invited_spectator_watches_and_the_server_learns_where_it_looks() ->
 	for _i: int in 30:
 		await _step()
 	assert_int(peer.interest.camera_tier).is_equal(want[0])
+
+
+func _spectating() -> bool:
+	var spec: SpectatorHost = _root.match_flow.host.spectator
+	return spec != null and spec.active and spec.overlay.visible and _rig.mc.spectating
+
+
+func test_a_team_that_is_out_watches_at_once_and_again_after_a_reconnect() -> void:
+	_rig = AppOnlineRig.new(AppOnlineRig.setup_three())
+	assert_bool(await _join()).is_true()
+	assert_bool(_spectating()).is_false()
+	var view: SimView = _rig.world.view()
+	for id: int in view.structures():
+		if view.team(id) == 0:
+			var _c: CommandResult = _rig.world.apply_command(CommandPayload.debug_set(0, id, CommandPayload.SET_HP, 0.0))
+	assert_bool(await _until(_spectating)).is_true()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	_drop()
+	assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.RECONNECTING)).is_true()
+	assert_bool(await _until(func() -> bool: return _root.flow.current_id == ScreenId.MATCH)).is_true()
+	assert_bool(await _until(_spectating)).is_true()
+	for _i: int in 30:
+		await _step()
+	assert_bool(_spectating()).is_true()
+	assert_int(_rig.mc.submit(Command.release(0)).code).is_equal(CommandResult.Code.REJECTED_NO_RIGHTS)
+
+
+## R0 A-212: a player, not only a spectator, gets tier B where the Commander camera looks.
+func test_a_player_in_the_commander_camera_is_served_at_its_focus() -> void:
+	assert_bool(await _join()).is_true()
+	for _i: int in 30:
+		await _step()
+	var host: MatchHost = _root.match_flow.host
+	var core: Vector3 = _rig.world.view().pos(_rig.world.view().structures()[0]).normalized()
+	host.rig.jump_to(core.rotated(core.cross(Vector3.UP).normalized(), 0.4), 4000.0)
+	assert_int(host.rig.tier).is_equal(CameraRig.Tier.COMMANDER)
+	for _i: int in 90:
+		await _step()
+	var peer: ServerPeer = _rig.session.peers()[0]
+	assert_bool(peer.spectating).is_false()
+	assert_int(peer.interest.camera_tier).is_equal(InterestClient.CameraTier.COMMANDER)
+	assert_int(peer.interest.focus_cell).is_equal(Sphere.cell_of(host.orbit.controller.d_f, Sphere.GRID_INTEREST))

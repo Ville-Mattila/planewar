@@ -5,7 +5,7 @@ extends GdUnitTestSuite
 
 const PATH: String = "user://test_match_flow.cfg"
 const SETTINGS: String = "user://test_match_flow_settings.cfg"
-const SAVES: String = "user://test_match_flow_saves"   ## never the player's own slots
+var SAVES: String = "user://test_match_flow_saves_%d" % OS.get_process_id()   ## never the player's own slots
 const FRAMES_MAX: int = 3000
 
 var _root: BootRoot
@@ -252,12 +252,14 @@ func test_failures_and_leaving_the_loading_screen_return_to_the_menu() -> void:
 	(_screen() as LoadingScreen).leave_requested.emit()
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MAIN_MENU))
 	assert_object(_root.match_flow.host).is_null()
-	var f: FileAccess = FileAccess.open("user://test_match_flow_bad.pws", FileAccess.WRITE)
+	var bad: String = SAVES.path_join("bad.pws")
+	var _m: Error = DirAccess.make_dir_recursive_absolute(SAVES)
+	var f: FileAccess = FileAccess.open(bad, FileAccess.WRITE)
 	var _w: bool = f.store_string("junk")
 	f.close()
-	assert_bool(MatchFlow.launch(_root.flow, MatchRequest.saved("user://test_match_flow_bad.pws"))).is_true()
+	assert_bool(MatchFlow.launch(_root.flow, MatchRequest.saved(bad))).is_true()
 	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
-	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.menu.notice.load_failed"))
+	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.save.damaged"))
 	var _d: Error = DirAccess.remove_absolute("user://test_match_flow_bad.pws")
 	# a LOADING entry without a request (a mission briefing before APP-03) does not hang
 	var _b: bool = _root.flow.start(ScreenId.LOADING, {"mission": "m9"})
@@ -403,7 +405,7 @@ func test_a_knocked_out_player_keeps_watching_without_fog_or_commands() -> void:
 
 
 func test_a_damaged_replay_returns_to_the_menu_with_its_own_message() -> void:
-	var path: String = "user://test_match_flow_bad.pwr"
+	var path: String = "user://test_match_flow_bad_%d.pwr" % OS.get_process_id()
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	var _w: bool = f.store_string("junk")
 	f.close()
@@ -414,3 +416,119 @@ func test_a_damaged_replay_returns_to_the_menu_with_its_own_message() -> void:
 	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
 	assert_str((_screen() as MainMenuScreen)._notice).is_equal(String(MatchFlow.NOTICE_REPLAY_DAMAGED))
 	var _r: Error = DirAccess.remove_absolute(path)
+
+
+func _key(code: Key) -> void:
+	var e: InputEventKey = InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _pad(button: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var e: InputEventJoypadButton = InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
+
+func _paused_replay() -> ReplayMatchController:
+	var rig: AppReplayRig = AppReplayRig.new()
+	rig.record(self, 300)
+	rig.free_match()
+	assert_bool(MatchFlow.launch(_root.flow, MatchRequest.replay(rig.PATH))).is_true()
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+	assert_bool(await _until(_spectating)).is_true()
+	return _controller() as ReplayMatchController
+
+
+func test_the_overlay_leaves_pad_and_keys_to_the_menu_over_it() -> void:
+	var mc: ReplayMatchController = await _paused_replay()
+	var spec: SpectatorHost = _root.match_flow.host.spectator
+	var _b: bool = _root.flow.back()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+	await get_tree().process_frame
+	var playing: bool = mc.playing
+	var speed: float = mc.speed
+	var at: float = mc.position_s()
+	var held: Control = get_viewport().gui_get_focus_owner()
+	assert_object(held).is_not_null()
+	_key(KEY_SPACE)
+	_key(KEY_L)
+	_pad(JOY_BUTTON_DPAD_DOWN)
+	assert_object(get_viewport().gui_get_focus_owner()).is_not_same(held)     # the menu moved
+	_pad(JOY_BUTTON_DPAD_UP)
+	_pad(JOY_BUTTON_DPAD_RIGHT)
+	_pad(JOY_BUTTON_X)
+	assert_bool(spec.overlay.list_open).is_false()
+	assert_bool(mc.playing).is_equal(playing)
+	assert_float(mc.speed).is_equal(speed)
+	assert_float(mc.position_s()).is_equal(at)
+	(_screen() as PauseScreen).button_of(&"resume").grab_focus()
+	_pad(JOY_BUTTON_A)                                                        # pad A presses the button
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+	assert_bool(mc.playing).is_equal(playing)
+	_key(KEY_SPACE)                                                           # back on the match the keys are the viewer's
+	assert_bool(mc.playing).is_not_equal(playing)
+	var _r: Error = DirAccess.remove_absolute(AppReplayRig.PATH)
+
+
+func test_the_player_list_keeps_space_and_the_pad_to_itself() -> void:
+	var mc: ReplayMatchController = await _paused_replay()
+	var spec: SpectatorHost = _root.match_flow.host.spectator
+	spec.overlay.players_requested.emit()
+	assert_bool(spec.overlay.list_open).is_true()
+	var playing: bool = mc.playing
+	var speed: float = mc.speed
+	_key(KEY_SPACE)
+	_pad(JOY_BUTTON_DPAD_UP)
+	assert_bool(mc.playing).is_equal(playing)
+	assert_float(mc.speed).is_equal(speed)
+	var _r: Error = DirAccess.remove_absolute(AppReplayRig.PATH)
+
+
+func test_the_speed_keys_exist_without_brackets() -> void:
+	var o: SpectatorOverlay = auto_free(SpectatorOverlay.new()) as SpectatorOverlay
+	o.replay = true
+	var seen: Array[int] = []
+	var _c: int = o.speed_requested.connect(func(d: int) -> void: seen.append(d))
+	for code: Key in [KEY_MINUS, KEY_KP_SUBTRACT, KEY_PLUS, KEY_EQUAL, KEY_KP_ADD]:
+		var e: InputEventKey = InputEventKey.new()
+		e.keycode = code
+		e.pressed = true
+		assert_bool(o.handle(e)).is_true()
+	assert_array(seen).is_equal([-1, -1, 1, 1, 1])
+
+
+func test_the_main_menu_loads_a_slot_without_a_match_first() -> void:
+	_to_menu()
+	assert_object((_screen() as MainMenuScreen).button_of(MenuModel.LOAD)).is_null()   # nothing saved yet
+	assert_bool(await _start_tiny()).is_true()
+	assert_int(MatchSaves.write(_controller(), &"slot2")).is_equal(OK)
+	var saved_tick: int = _controller().tick()
+	var _p: bool = _root.flow.back()
+	var _l: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"leave")
+	(_screen() as MainMenuScreen).item_chosen.emit(MenuModel.LOAD)
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.SAVE_LOAD))
+	var _b: bool = _root.flow.back()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MAIN_MENU))
+	(_screen() as MainMenuScreen).item_chosen.emit(MenuModel.LOAD)
+	(_screen() as SaveLoadScreen).button_of(&"slot2").pressed.emit()          # nothing to lose: one press
+	assert_bool(await _until(func() -> bool: return _root.match_flow.stage == MatchFlow.Stage.WARM)).is_true()
+	assert_int(_controller().tick()).is_equal(saved_tick + 1)
+
+
+func test_a_continue_that_fails_after_the_probe_says_why() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	var saved: MatchSave = MatchSave.unpack(_controller().save_bytes())
+	saved.world_bytes.encode_u32(4, SimSerialize.FORMAT + 1)                  # another version's world
+	var path: String = SAVES.path_join("other.pws")
+	assert_int(SafeFile.write(path, MatchSave.pack(saved.setup, saved.tick, saved.world_bytes))).is_equal(OK)
+	_root.match_flow.leave()
+	assert_bool(MatchFlow.launch(_root.flow, MatchRequest.saved(path))).is_true()
+	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
+	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.save.incompatible"))

@@ -63,21 +63,23 @@ enum State { EMPTY, OK, INCOMPATIBLE, DAMAGED }
 const DEFAULT_DIR: String; const EXT: String; const AUTOSAVE: StringName; const QUICK: StringName; const MANUAL: Array[StringName]
 static var dir: String                             # tests point it elsewhere
 static func path(id: StringName) -> String;  static func has(id: StringName) -> bool;  static func ids() -> Array[StringName];  static func any() -> bool
+static func file(id: StringName) -> String;  static func whole(bytes: PackedByteArray) -> bool;  static func probe_file(p: String, content: ContentSet) -> Dictionary   # the slot or its .tmp / .bak
 static func write(controller: MatchController, id: StringName) -> Error
 static func probe(id: StringName, content: ContentSet) -> Dictionary        # {state, map, players, tick, unix}
 static func newest_loadable(content: ContentSet) -> String                   # "" none: Continue is off
 static func trial(id: StringName, content: ContentSet) -> State              # deserializes into a throwaway world
-class_name SafeFile extends RefCounted             # write to <path>.tmp, check, rename over: a failed write keeps the old file
-const TMP_SUFFIX: String
-static var store: Callable                         # test seam
-static func write(path: String, bytes: PackedByteArray) -> Error
+class_name SafeFile extends RefCounted             # .tmp, read back, old file to .bak, then into place: no failure or kill costs the last whole copy
+const TMP_SUFFIX: String; const BAK_SUFFIX: String
+static var store: Callable; static var move: Callable      # test seams (a full disk; a locked file, a kill)
+static func exists(path: String) -> bool;  static func pick(path: String, whole: Callable = Callable()) -> String
+static func write(path: String, bytes: PackedByteArray, whole: Callable = Callable()) -> Error
 class_name Autosave extends Node                   # offline only, on match time (screens.json autosave_interval_s) and on app pause
 signal written(err: Error)
 var interval_ticks: int
 static func make(p_controller: MatchController, interval_s: float, tick_hz: int) -> Autosave
 func save_now() -> bool
 class_name SaveMenu extends RefCounted             # the Save / Load screen's glue
-static func args(mode: String, content: ContentSet) -> Dictionary;  static func rows(mode: String, content: ContentSet) -> Array[Dictionary]
+static func args(mode: String, content: ContentSet, in_match: bool = true) -> Dictionary;  static func refusal(path: String, error: Error, content: ContentSet) -> StringName;  static func rows(mode: String, content: ContentSet) -> Array[Dictionary]
 static func wire(flow: ScreenFlow, screen: SaveLoadScreen, controller: MatchController, content: ContentSet, over: bool) -> void
 static func save(screen: SaveLoadScreen, controller: MatchController, content: ContentSet, id: StringName, over: bool) -> void
 static func load_slot(flow: ScreenFlow, screen: SaveLoadScreen, content: ContentSet, id: StringName) -> void
