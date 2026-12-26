@@ -16,13 +16,14 @@ const SPEC_DEFAULTS: Dictionary = {
 	"stretch": 0.15, "spring_omega": 12.0, "look_vel_min_mps": 20.0, "look_vel_blend": 0.25, "tau_dir_s": 0.08,
 	"k_roll": 0.35, "roll_clamp_deg": 30.0, "roll_fade_lo_deg": 90.0, "roll_fade_hi_deg": 150.0,
 	"tau_roll_s": 0.25, "roll_fade_by_vertical": true, "vertical_lo_deg": 35.0, "vertical_hi_deg": 15.0,
-	"up_rate_max_dps": 300.0, "clearance_m": 2.5, "clearance_samples": 4, "clearance_min_frac": 0.4,
+	"up_rate_max_dps": 300.0, "clearance_m": 2.5, "clearance_samples": 4, "clearance_min_frac": 0.4, "frame_max_deg": 20.0, "frame_hold_s": 2.0,
 	"fov_deg": 70.0, "fov_user_min_deg": 60.0, "fov_user_max_deg": 90.0, "fov_boost_deg": 6.0,
 	"fov_dive_deg": 4.0, "fov_tau_s": 0.3, "free_look_yaw_deg": 150.0, "free_look_pitch_deg": 60.0,
 	"free_look_return_tau_s": 0.2, "hover_pitch_lo_deg": 30.0, "hover_pitch_hi_deg": 60.0,
 	"hover_depression_deg": 20.0, "hover_speed_lo_mps": 25.0, "hover_speed_hi_mps": 45.0,
 	"turret": {"pivot_m": 8.0, "back_m": 12.0, "up_m": 3.0, "tau_dir_s": 0.05},
 	"ground": {"distance_m": 18.0, "height_m": 6.0, "k_roll": 0.0},
+	"structure": StructureClearance.SPEC_DEFAULTS,
 }
 const _EPS2: float = 1e-6
 
@@ -30,6 +31,8 @@ var mode: Mode = Mode.FLIGHT
 var xform: Transform3D = Transform3D.IDENTITY    ## camera pose after update()
 var fov: float = 0.0                              ## vertical FOV (deg) after update(); configure() seeds it
 var hover_w: float = 0.0                          ## 0 flight view .. 1 hover view (FLIGHT only)
+var _framing: float = 0.0                         # K25 weight: hover_w, held for frame_hold_s after it
+var _off: Vector3 = Vector3.ZERO                  # K24: what the structures move the camera by
 var ground_radius: Callable = Callable()          ## (dir: Vector3) -> float: ground distance from the moon centre
 var s_user: float = 1.0                           ## option: chase distance scale, clamped to distance_user_min..max
 var fov_user_deg: float = 0.0                     ## option: base FOV (configure(): fov_deg), clamped to min..max
@@ -43,6 +46,7 @@ var _c: Dictionary = {}
 var _tur: Dictionary = {}
 var _gnd: Dictionary = {}
 var _presentation: Dictionary = {}
+var _structures: StructureClearance = StructureClearance.new()
 var _d0: float = 0.0
 var _v_cruise: float = INF                       # INF until set_ship(): no dive stretch
 var _v_dive: float = INF
@@ -74,6 +78,7 @@ func configure(tuning: CameraTuning) -> void:
 	var spec_gnd: Dictionary = SPEC_DEFAULTS["ground"]
 	_tur = _merge(tuning.section("chase/turret"), spec_tur)
 	_gnd = _merge(tuning.section("chase/ground"), spec_gnd)
+	_structures.configure(tuning)
 	fov_user_deg = _n("fov_deg")
 	fov = fov_user_deg
 	up_rate_max = deg_to_rad(_n("up_rate_max_dps"))
@@ -118,6 +123,11 @@ func follow(p: Vector3, fwd: Vector3, up: Vector3, v: Vector3, boosting: bool = 
 	_boost = boosting
 
 
+## The drawn structures to stay outside of (`StructureClearance.set_structures`); kept by reference until the next call.
+func set_structures(base: PackedVector3Array, size: PackedVector2Array) -> void:
+	_structures.set_structures(base, size)
+
+
 ## MOUSE_AIM: d* = the aim direction (06 s5.2). Vector3.ZERO returns to the flight look target.
 func set_aim(dir: Vector3) -> void:
 	_aim = dir.normalized() if dir.length_squared() > _EPS2 else Vector3.ZERO
@@ -150,13 +160,14 @@ func update(dt: float) -> void:
 		var tau: float = _nt("tau_dir_s") if mode == Mode.TURRET else _n("tau_dir_s")
 		_d = Sphere.slerp_dir(_d, d_star, 1.0 - exp(-dt / tau)).normalized()
 	var b: Basis = _head_up(n, dt)
+	_framing = maxf(hover_w, _framing - dt / _n("frame_hold_s")) if _primed else hover_w
 	var stretch: float = 0.0
 	if mode == Mode.FLIGHT and is_finite(_v_cruise) and is_finite(_v_dive):
 		stretch = clampf((_v.length() - _v_cruise) / maxf(_v_dive - _v_cruise, 1.0), 0.0, 1.0)
 	if mode == Mode.TURRET:
 		# 06 s5.2 "3 m up" is along the camera up b.y (= n for a level aim), so the pivot stays framed aiming high.
 		var pivot: Vector3 = _p + n * _nt("pivot_m")
-		_set_pose(b, pivot, -_d * _nt("back_m") + b.y * _nt("up_m"))
+		_set_pose(b, pivot, -_d * _nt("back_m") + b.y * _nt("up_m"), dt)
 	else:
 		_place(b, stretch, dt)
 	_update_fov(stretch, dt)
@@ -233,17 +244,51 @@ func _place(b: Basis, stretch: float, dt: float) -> void:
 		var r: PackedVector3Array = CamMath.crit_damp(_o, _o_vel, o_star, _n("spring_omega"), dt)
 		_o = r[0]
 		_o_vel = r[1]
-	_set_pose(b, _p, _o)
+	_set_pose(b, _p, _o, dt)
 
 
 ## Clearance (06 s5.2): shorten the arm to the farthest clear sample of the origin-camera segment (never below
-## clearance_min_frac), then lift the camera along its radial to clearance_m above the ground.
-func _set_pose(b: Basis, origin: Vector3, o: Vector3) -> void:
+## clearance_min_frac), then lift the camera along its radial to clearance_m above the ground, then out of any
+## structure (K24).
+func _set_pose(b: Basis, origin: Vector3, o: Vector3, dt: float) -> void:
 	var cam: Vector3 = origin + o * _clear_fraction(origin, o)
 	var floor_r: float = _ground_r(cam) + _n("clearance_m")
 	if cam.length() < floor_r:
 		cam = cam.normalized() * floor_r
+	if _framing > 0.0:
+		b = _keep_in_frame(b, origin - cam)
+	_move_off_structures(cam, dt)
+	if _off != Vector3.ZERO:
+		var moved: Vector3 = cam + _off
+		var low: float = _ground_r(moved) + _n("clearance_m")
+		if moved.length() < low:
+			moved = moved.normalized() * low
+		if mode != Mode.TURRET:   # the turret view is the aim; else turn with the unit so it keeps its place on screen
+			b = Basis(Quaternion((origin - cam).normalized(), (origin - moved).normalized())) * b
+		cam = moved
 	xform = Transform3D(b, cam)
+
+
+## K24: `_off` follows the structure rule (over the roof in the hover view and for frame_hold_s after it, on the ground
+## and in a turret; else the short dodge), never faster than flight_shift_mps, plus twice the unit's own speed under
+## the roof rule. The limit also smooths the change of rule and a structure that appears or goes.
+func _move_off_structures(cam: Vector3, dt: float) -> void:
+	var roof: bool = mode != Mode.FLIGHT or _framing > 0.0
+	var target: Vector3 = cam.normalized() * _structures.lift(cam) if roof else _structures.dodge(cam, _v)
+	var rate: float = _structures.flight_shift_mps + (2.0 * _v.length() if roof else 0.0)
+	_off = _off.move_toward(target, rate * dt) if _primed else target
+
+
+## Take-off (K25): the spring lags while the look direction swings from the hover view to the climb, which left only
+## the ship's tail on screen. In the hover view and for frame_hold_s after it, the ship stays within frame_max_deg.
+func _keep_in_frame(b: Basis, to: Vector3) -> Basis:
+	var fwd: Vector3 = -b.z
+	var off: float = fwd.angle_to(to)
+	var limit: float = deg_to_rad(_n("frame_max_deg"))
+	if off <= limit:
+		return b
+	var w: float = smoothstep(0.0, 0.5, _framing)   # full for half the hold, then fades out
+	return CamMath.view_basis(fwd.slerp(to.normalized(), w * (off - limit) / off), b.y)   # keeps the capped roll
 
 
 func _clear_fraction(origin: Vector3, o: Vector3) -> float:

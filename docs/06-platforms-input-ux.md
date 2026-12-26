@@ -468,7 +468,7 @@ basis   = Basis(x, y, z) with z = -d, y = normalize(perp(u_cam, d)), x = y.cross
 
 `k_roll` = 0.35: the horizon tilts a little in turns, and the camera stays head-up when inverted (01 s4.1). 0 in reduced motion; 1, unclamped, in the FREE_ROLL option. All time constants are <= 0.3 s, avoiding R1 s2.6's slow catch-up.
 
-**Hover view (S-FLIGHT-1).** Below cruise the look direction blends toward the belly view (TA-30 REPORT s6) with weight `hover_w = smoothstep(hover_pitch_lo_deg 30, hover_pitch_hi_deg 60, nose pitch) * slow`, where `slow = 1 - smoothstep(hover_speed_lo_mps 25, hover_speed_hi_mps 45, |v|)` (all camera.json `chase` keys). The gate is on speed only: off above 45 m/s, fully on below 25 m/s.
+**Hover view (S-FLIGHT-1).** Below cruise the look direction blends toward the belly view (TA-30 REPORT s6) with weight `hover_w = smoothstep(hover_pitch_lo_deg 30, hover_pitch_hi_deg 60, nose pitch) * slow`, where `slow = 1 - smoothstep(hover_speed_lo_mps 25, hover_speed_hi_mps 45, |v|)` (all camera.json `chase` keys). The gate is on speed only: off above 45 m/s, fully on below 25 m/s. In the hover view and for `frame_hold_s` (2 s) after it, the followed ship stays within `frame_max_deg` (20 deg) of the view centre, because the spring arm lags the swing from the hover view to the climb (UX-59).
 
 **Spring arm on the offset** (no velocity lag at 110-190 m/s):
 

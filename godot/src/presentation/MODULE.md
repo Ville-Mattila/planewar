@@ -26,7 +26,7 @@ const BIG_FOOTPRINT_CELLS: int = 3
 static func from_content(c: ContentSet) -> EntityClassTable
 func group_count() -> int
 func group_name(group: int) -> StringName
-func group_kind(group: int) -> int
+func group_kind(group: int) -> int;  func group_mesh(group: int) -> ArrayMesh   # placeholder of the group; a def with pad_radius_m > 0 draws pad_mesh()
 func group_of(def_id: int) -> int
 
 class_name EntityView extends MeshInstance3D
@@ -100,18 +100,16 @@ var rot_hi: PackedVector4Array = PackedVector4Array()
 var pending: bool = false
 var split: int = 0
 func begin(ids: PackedInt32Array) -> void
-func read_head(view: SimView) -> void
-func read_tail(view: SimView) -> void
-func reset() -> void
+func read_head(view: SimView) -> void;  func read_tail(view: SimView) -> void;  func reset() -> void
 
 class_name PlaceholderMeshes extends RefCounted
 const TEAM_PAINT_CELL: int = 18
 const ATLAS_COLS: int = 16
 const HEX_SIDES: int = 6
 const FAR_TRI_BUDGET: int = 48
-const QUAD_HALF: float = 0.5
-static func mesh_for(kind: int) -> ArrayMesh
-static func triangle_count(kind: int) -> int
+const QUAD_HALF: float = 0.5;  const PAD_CLEAR: float; const PAD_DECK_TOP: float; const PAD_DECK_BOTTOM: float; const PAD_BLOCK_Z: float; const PAD_BLOCK_HALF: Vector2; const PAD_BLOCK_HEIGHT: float; const PAD_CELL: int; const DECK_SIDE_CELL: int
+static func mesh_for(kind: int) -> ArrayMesh;  static func pad_mesh() -> ArrayMesh   # faces clockwise from outside; pad: flat deck, clear landing circle, tower block at +Z (rear)
+static func triangle_count(kind: int) -> int;  static func triangles_of(mesh: ArrayMesh) -> int
 static func icon_quad() -> QuadMesh
 static func crossed_quads() -> ArrayMesh
 static func flat_quad() -> ArrayMesh
