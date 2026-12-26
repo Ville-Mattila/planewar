@@ -4216,7 +4216,7 @@
       " 02 GD-34"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.37 A-174 (replaces the B.27 A-139 lever text): C-06 is closed by GD-59 with the Bomber held on its run; GD-34 does not sweep flak_gun.spread_deg for C-06, the 1.2 deg default is withdrawn and spread_deg is back inside the +-15 % anchor latitude; C-06 at floors 60 / 80 is a gate on every Flak or Bomber number GD-34 moves for a BAL band (flak_gun spread_deg / salvo / reload_s, flak_shell fuse_delay_s, Bomber hp / v_cruise): re-run it and quote both legs' split, shells spent and hp01 at release in the PR (the one-Flak leg passes with one salvo of margin; the two-Flak leg needs 10 hits before the release point); flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); GD-59 owns the wording of the two 02 s10.4 Flak rows: edit them only if a Flak or Bomber number moved, with the re-measured shells and damage and without changing their outcomes; re-check BAL-12 and the Flak columns of 02 s10.1 only if a Flak number moved; if GD-59 closed with a floor below 60 / 80, GD-34 owns the band by A-139's lever order read with A-174's cause, or files the design change as a contract question; C-08 is not GD-34's (AI-46, A-140); R0 A-186.5 (step 0, before any retune): the balance gates under godot/test/sim/balance/ run on the shipped autopilots.json: Ai14Kit.content() stops overriding it and ai14_autopilots.json is deleted when no suite needs it; a rig overrides only the keys its 02 s18.3 row names (C-06: the A-139 band heights and the A-174 hull rules) on a copy of the shipped record; C-06 and C-08 are re-measured and their measured pins and floors re-pinned by the existing rule (measured minus 10 points, floor 0), the 02 s18.3 and s10.4 rows edited only where a figure moved; a non-balance Ai14Kit suite that fails on shipped gains is listed in the PR as a finding and alone may keep the frozen fixture",
+    "acceptance_append": "; R0 B.37 A-174 (replaces the B.27 A-139 lever text): C-06 is closed by GD-59 with the Bomber held on its run; GD-34 does not sweep flak_gun.spread_deg for C-06, the 1.2 deg default is withdrawn and spread_deg is back inside the +-15 % anchor latitude; C-06 at floors 60 / 80 is a gate on every Flak or Bomber number GD-34 moves for a BAL band (flak_gun spread_deg / salvo / reload_s, flak_shell fuse_delay_s, Bomber hp / v_cruise): re-run it and quote both legs' split, shells spent and hp01 at release in the PR (the one-Flak leg passes with one salvo of margin; the two-Flak leg needs 10 hits before the release point); flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); GD-59 owns the wording of the two 02 s10.4 Flak rows: edit them only if a Flak or Bomber number moved, with the re-measured shells and damage and without changing their outcomes; re-check BAL-12 and the Flak columns of 02 s10.1 only if a Flak number moved; if GD-59 closed with a floor below 60 / 80, GD-34 owns the band by A-139's lever order read with A-174's cause, or files the design change as a contract question; C-08 is not GD-34's (AI-46, A-140); R0 A-186.5 (step 0, before any retune): the balance gates under godot/test/sim/balance/ run on the shipped autopilots.json: Ai14Kit.content() stops overriding it and ai14_autopilots.json is deleted when no suite needs it; a rig overrides only the keys its 02 s18.3 row names (C-06: the A-139 band heights and the A-174 hull rules) on a copy of the shipped record; C-06 and C-08 are re-measured and their measured pins and floors re-pinned by the existing rule (measured minus 10 points, floor 0), the 02 s18.3 and s10.4 rows edited only where a figure moved; a non-balance Ai14Kit suite that fails on shipped gains is listed in the PR as a finding and alone may keep the frozen fixture; every balance run from before BUG-8 (#353) had silent built towers and is void: repeat it. With working towers the raids per slot in the AI-27 match have means of 3.7 / 8.3 / 10.3 / 7.7 over three seeds (R0 A-218)",
     "note": "R0 B.25 A-128: owns the C-06 band only if GD-59 closes with a floor below 60 / 80. R0 B.37 A-174: the C-06 legs measured the autopilot's hull abort (05 s6.3, abort_hp01 0.5 in R2), not Flak lethality; held Bomber probe meets the band with shipped data; the spread lever of A-139 is withdrawn; C-06 is a gate, GD-59 restores the floors."
   },
   {
@@ -4233,7 +4233,8 @@
       "HUM-07",
       "APP-05",
       "UX-72",
-      "BUG-10"
+      "BUG-10",
+      "BUG-11"
     ],
     "milestone": "M3",
     "acceptance": "Report with the 02 s18.4 metrics, top 10 issues filed as tasks; slice judged 'fun to fly, understandable to command' by the owner",
@@ -5110,7 +5111,7 @@
       " 06 UX-42"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open; from R0 A-204, A-209 (#341): scores come from the TEAM_DETAIL `players[]` rows; no economy figures are shown; the client enters SPECTATING without delay when its own slot carries `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` (R0 A-209), online and in offline skirmish, and returns to it after a reconnect; from APP-04 (#350): MatchRequest.online has no role and `join` always sends PLAYER, so add the spectator role; the PiP pin button waits for the selection bar of UX-72: here only PipCamera.pin and its call are ready; R0 A-212: this task owns the INTEREST_HINT sender (ClientSession.set_interest_hint; grant for net/client), for every client whose camera moves freely, not only spectators; R0 A-213: a damaged replay or save (CORRUPT, TOO_SHORT, BAD_MAGIC) gets its own plain message"
+    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open; from R0 A-204, A-209 (#341): scores come from the TEAM_DETAIL `players[]` rows; no economy figures are shown; the client enters SPECTATING without delay when its own slot carries `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` (R0 A-209), online and in offline skirmish, and returns to it after a reconnect; from APP-04 (#350): MatchRequest.online has no role and `join` always sends PLAYER, so add the spectator role; the PiP pin button waits for the selection bar of UX-72: here only PipCamera.pin and its call are ready; R0 A-212: this task owns the INTEREST_HINT sender (ClientSession.set_interest_hint; grant for net/client), for every client whose camera moves freely, not only spectators; R0 A-213: a damaged replay or save (CORRUPT, TOO_SHORT, BAD_MAGIC) gets its own plain message; from the review of #350: a failed write leaves the old quick save at 0 bytes and Continue is still offered: write to a temporary file, check store_buffer, then rename; test_match_flow must not delete the user's real quick save (own folder for tests)"
   },
   {
     "id": "GD-29",
@@ -5339,6 +5340,26 @@
     ],
     "status": "todo",
     "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning; from GD-64 (#348): a docked Dart with full service that nobody possesses launches by itself about 0.5 s after the start, so the host possesses it before the first step, and after a respawn between place_due and step; slopes are not checked for placed structures, so the mission places them on ground the map really has flat"
+  },
+  {
+    "id": "GD-66",
+    "title": "campaign: the three tutorial moments today's mission steps cannot do: low fuel in M1, a minimum speed on a gate, and a shooter in M2 that locks but never fires",
+    "lane": "campaign",
+    "tier": "Sonnet",
+    "size_days": 1.5,
+    "depends_on": [
+      "GD-30",
+      "PM-02"
+    ],
+    "milestone": "M5",
+    "acceptance": "The Architect rules the schema and script additions first (R0 row): a step that sets a tagged ship's fuel, an optional minimum speed on a RING gate, and a scripted shooter that locks and holds fire; the forced dive of M1 may be dropped. Then: M1 sends the player home at 22 % fuel; ring 2 of M1 needs boost; M2 teaches the flip against a lock that cannot kill, before the armed Darts come; M2's optional goals (hit count, Harvester undamaged through HARVESTER_ATTACKED of BUG-11) and its medals work. Each with a unit test and in the mission grid test of GD-30 (seeds, start offsets, clumsy pilot). Opus review",
+    "docs": [
+      "docs/02-game-design.md",
+      "docs/06-platforms-input-ux.md s12",
+      "godot/src/campaign/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
+    ],
+    "status": "todo"
   },
   {
     "id": "GD-31",
@@ -9838,7 +9859,10 @@
       "godot/src/sim/build/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/348"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 353,
+    "notes": "towers a player or a bot builds now get their gunner: they aim and fire; an unmanned built tower was silent since the start"
   },
   {
     "id": "BUG-9",
@@ -9879,6 +9903,27 @@
       "docs/reviews/R0-resolution-register.md A-30",
       "godot/src/sim/combat/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/359"
+    ],
+    "status": "todo",
+    "acceptance_append": "; from the review of #358: a ship that lies on the ground with an empty tank is a dead end today (M1 and M2 have no other ship): after a time from defs it is lost with an own cause, so that a mission or the player can replace it"
+  },
+  {
+    "id": "BUG-11",
+    "title": "sim: alerts nobody sends: Core and base under attack, bombers detected, Harvester attacked, unit lost, low Ice, tower offline and others never reach the player",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "BUG-10"
+    ],
+    "milestone": "M3",
+    "acceptance": "Found in the review of GD-30 (#358): AlertKind has 32 kinds and 06 s7.4 gives each a priority, a lane, a sound and a jump target, but nothing in sim emits CORE_UNDER_ATTACK, CORE_EXPOSURE_WARNING, BASE_UNDER_ATTACK, BOMBERS_DETECTED, HARVESTER_ATTACKED, UNIT_LOST, ICE_LOW, POLE_CONTESTED, FACTORY_IDLE, TOWER_OFFLINE, ORDER_OVERRIDDEN and DUSK_WARN (TEAMMATE_PING, SUPPLY_AWAY, WING_STATE and METEOR_WARN belong to open or later features: name the owner task of each). First commit: a table test over every kind that names its emitter or its open task, failing today. Then each kind of the first list is emitted by the module that knows it, to the owner or team that 06 names, with the subject as jump target and a repeat limit from defs so that a siege is one alert and not one per hit; no alert reveals what the team does not see (BOMBERS_DETECTED only for a Bomber in team vision). A condition 02, 05 or 06 does not give is a contract question, not an invention. One test per kind incl. the repeat limit; the events reach a remote client (EventRouter); sim tick cost measured. Opus review",
+    "docs": [
+      "docs/06-platforms-input-ux.md s7.4",
+      "docs/reviews/R0-resolution-register.md B.3",
+      "docs/07-art-audio-content.md",
+      "godot/src/sim/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
     ],
     "status": "todo"
   },
@@ -11015,7 +11060,7 @@
       "godot/src/app/MODULE.md"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md; from APP-04 (#350): `prepare` runs after a save is loaded, but the script must be bound before SimWorld.deserialize; MatchFlow needs a public way to end a match with a mission result; a first run must never end at the menu with \"The match could not be started\""
+    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md; from APP-04 (#350): `prepare` runs after a save is loaded, but the script must be bound before SimWorld.deserialize; MatchFlow needs a public way to end a match with a mission result; a first run must never end at the menu with \"The match could not be started\"; from GD-30 (#358): possess the mission's `trainer` entity before the first step and each new one between place_due and step, never right after a deliberate release; set_bot_script before add_bot / register_kit_units, team index = the mission's teams index; report on_camera_tier, offer assist_options, show the M1 alert chip; working host loop: test/sim/campaign/mission_run.gd"
   },
   {
     "id": "APP-04",
@@ -11038,8 +11083,11 @@
       "godot/src/app/boot/MODULE.md",
       "godot/src/ui/screens/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; from APP-02 (#335) review: the online source reconnects in the real client: client.reconnect.connectors is set, a drop shows RECONNECTING without a death cam, a second loss is reported, the end of the 120 s window returns to the menu with its reason, and winner_team() and _reject_code read NET-20's match_result and command_results (a refusal matched to its command by sequence number); tested over LocalTransport with two losses; from NET-20 (#336) review: a command sent while RECONNECTING gets a normal sequence number but never a result, so the app drops its pending commands when the link is lost and does not wait for them"
+    "status": "done",
+    "acceptance_append": "; from APP-02 (#335) review: the online source reconnects in the real client: client.reconnect.connectors is set, a drop shows RECONNECTING without a death cam, a second loss is reported, the end of the 120 s window returns to the menu with its reason, and winner_team() and _reject_code read NET-20's match_result and command_results (a refusal matched to its command by sequence number); tested over LocalTransport with two losses; from NET-20 (#336) review: a command sent while RECONNECTING gets a normal sequence number but never a result, so the app drops its pending commands when the link is lost and does not wait for them",
+    "merged": "2026-12-26",
+    "pr": 350,
+    "notes": "Play vs bots, online, watch and load all start from the menu; pause, results, quick save"
   },
   {
     "id": "APP-05",
@@ -11069,6 +11117,6 @@
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-71 (#357), read both lists in https://github.com/Ville-Mattila/planewar/pull/357#issuecomment-8078170613 : keep rts_actions.placement_armed / drawer_focused / has_selection current and stay in Mode.RTS while placing (never Mode.PLACEMENT); POSSESS and orders carry a screen `pos`, so resolve entity and cell here; the drawer needs a public tab switch, and its build_armed signal must reach the BUILD_ARM camera dive; a press dropped by a mode change, focus loss or arming sends no end event, so the listener closes its own radial, ping wheel, box or paint circle and watches focus itself (write this into I16 of input/MODULE.md); BACK closes the drawer or overlay before it reaches ScreenFlow; with the Roster or the chooser open the router is in MENU mode; only MOUSE_FILTER_STOP blocks world clicks; focused buttons also take Space and Enter. GAMEPAD MENUS do not work on main, against 06 s3.4: ui_accept has no joypad button (grant: the [input] section of project.godot, joypad button 0 beside its three keys), ScreenFlow ignores joypad B and nothing calls flow.on_intent; test: main menu -> skirmish -> pause -> resume -> quit by gamepad events only"
+    "acceptance_append": "; from UX-71 (#357), read both lists in https://github.com/Ville-Mattila/planewar/pull/357#issuecomment-8078170613 : keep rts_actions.placement_armed / drawer_focused / has_selection current and stay in Mode.RTS while placing (never Mode.PLACEMENT); POSSESS and orders carry a screen `pos`, so resolve entity and cell here; the drawer needs a public tab switch, and its build_armed signal must reach the BUILD_ARM camera dive; a press dropped by a mode change, focus loss or arming sends no end event, so the listener closes its own radial, ping wheel, box or paint circle and watches focus itself (write this into I16 of input/MODULE.md); BACK closes the drawer or overlay before it reaches ScreenFlow; with the Roster or the chooser open the router is in MENU mode; only MOUSE_FILTER_STOP blocks world clicks; focused buttons also take Space and Enter. GAMEPAD MENUS do not work on main, against 06 s3.4: ui_accept has no joypad button (grant: the [input] section of project.godot, joypad button 0 beside its three keys), ScreenFlow ignores joypad B and nothing calls flow.on_intent; test: main menu -> skirmish -> pause -> resume -> quit by gamepad events only; from the review of #350: remove MatchFlow's own handling of joypad B once BACK is wired, or one press acts twice"
   }
 ]

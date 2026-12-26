@@ -13,5 +13,9 @@
   "name_col_du": 110,
   "num_col_du": 70,
   "remap_list_h_du": 280,
-  "focus_gap_factor": 2
+  "focus_gap_factor": 2,
+  "warm_frames": 30,
+  "warm_frames_max": 900,
+  "match_end_delay_s": 3,
+  "match_pause_margin_du": 8
 }

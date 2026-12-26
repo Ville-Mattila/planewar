@@ -664,6 +664,18 @@ msgstr ""
 msgid "ui.loading.waiting"
 msgstr ""
 
+msgid "ui.match.name.bot"
+msgstr ""
+
+msgid "ui.match.name.player"
+msgstr ""
+
+msgid "ui.match.name.you"
+msgstr ""
+
+msgid "ui.match.pause"
+msgstr ""
+
 msgid "ui.medal.feather_touch"
 msgstr ""
 
@@ -725,6 +737,15 @@ msgid "ui.menu.item.settings"
 msgstr ""
 
 msgid "ui.menu.item.skirmish"
+msgstr ""
+
+msgid "ui.menu.notice.load_failed"
+msgstr ""
+
+msgid "ui.menu.notice.lost"
+msgstr ""
+
+msgid "ui.menu.notice.refused"
 msgstr ""
 
 msgid "ui.menu.status.continue"
@@ -1015,7 +1036,16 @@ msgstr ""
 msgid "ui.pause.item.surrender"
 msgstr ""
 
+msgid "ui.pause.notice.match_over"
+msgstr ""
+
+msgid "ui.pause.notice.save_failed"
+msgstr ""
+
 msgid "ui.pause.reason.no_save"
+msgstr ""
+
+msgid "ui.pause.reason.no_save_yet"
 msgstr ""
 
 msgid "ui.pause.reason.offline"
@@ -1906,10 +1936,37 @@ msgstr ""
 msgid "ui.setup.cap_notice"
 msgstr ""
 
+msgid "ui.setup.difficulty"
+msgstr ""
+
+msgid "ui.setup.difficulty.brutal"
+msgstr ""
+
+msgid "ui.setup.difficulty.easy"
+msgstr ""
+
+msgid "ui.setup.difficulty.hard"
+msgstr ""
+
+msgid "ui.setup.difficulty.normal"
+msgstr ""
+
 msgid "ui.setup.fewer"
 msgstr ""
 
 msgid "ui.setup.invalid.slots"
+msgstr ""
+
+msgid "ui.setup.map"
+msgstr ""
+
+msgid "ui.setup.map.anvil"
+msgstr ""
+
+msgid "ui.setup.map.cradle"
+msgstr ""
+
+msgid "ui.setup.map.rimewater"
 msgstr ""
 
 msgid "ui.setup.more"

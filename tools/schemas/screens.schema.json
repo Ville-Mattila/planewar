@@ -20,9 +20,14 @@
     "name_col_du": {"type": "integer", "minimum": 1},
     "num_col_du": {"type": "integer", "minimum": 1},
     "remap_list_h_du": {"type": "integer", "minimum": 1},
-    "focus_gap_factor": {"type": "integer", "minimum": 2}
+    "focus_gap_factor": {"type": "integer", "minimum": 2},
+    "warm_frames": {"type": "integer", "minimum": 1},
+    "warm_frames_max": {"type": "integer", "minimum": 1},
+    "match_end_delay_s": {"type": "number", "minimum": 0.0},
+    "match_pause_margin_du": {"type": "integer", "minimum": 0}
   },
   "required": ["_doc", "reconnect_retry_s", "resync_drop_s", "rematch_vote_s", "loading_map_weight",
                "loading_prewarm_weight", "loading_ready_weight", "font_du", "title_font_du", "button_h_du",
-               "dim_alpha", "name_col_du", "num_col_du", "remap_list_h_du", "focus_gap_factor"]
+               "dim_alpha", "name_col_du", "num_col_du", "remap_list_h_du", "focus_gap_factor",
+               "warm_frames", "warm_frames_max", "match_end_delay_s", "match_pause_margin_du"]
 }
