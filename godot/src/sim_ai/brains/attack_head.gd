@@ -6,11 +6,13 @@ class_name AttackHead extends RefCounted
 ##   fail INVALID_TARGET: the team has not seen the target for `ghost_timeout_s` (from the order's first think when never),
 ##     it is the own team's now, or it is a ship and this class has no air-to-air weapon (Bomber);
 ##   fail NO_AMMO: nothing left to attack it with (gun and rockets on a ship; the run's rounds otherwise), then RETURN.
-## Passes flown with an entity target still standing, or on a point without a bomb or a shot released, is not over: the run starts again. An aborted run, and every run of a
-## class with `return_after` (Bomber), goes home first with the order standing (RETURN prepended, it resumes after service).
-## While the target is out of sight the ship flies its AUTO behaviour under the order. `wants_return` tells the brain to send
-## the system RETURN in the same think. State is AiState only: `form_order` = the tick the target was last seen (an ATTACK
-## ship has no escort state), `burst_tick` = the first gun shot of a point attack, the run's and the fight's own fields.
+## Passes flown with an entity target still standing, or on a point without a bomb or a shot released, is not over: the run
+## starts again. An aborted run, and every run of a class with `return_after` (Bomber), goes home first with the order
+## standing (RETURN prepended, it resumes after service).
+## A structure out of sight is attacked at its place (R0 A-219); while a target that can move is out of sight the ship flies
+## its AUTO behaviour under the order. `wants_return` tells the brain to send the system RETURN in the same think. State is
+## AiState only: `form_order` = the tick the target was last seen (an ATTACK ship has no escort state), `burst_tick` = the
+## first gun shot of a point attack, the run's and the fight's own fields.
 
 const OPEN: int = -2   ## `verdict`: the order goes on
 const DONE: int = -1   ## `verdict`: the target is dead
@@ -45,12 +47,18 @@ static func released(st: AiState, s: int, head: OrderSpec, tick: int) -> void:
 
 ## 05 s3.2 for an entity target, every brain (ships, Siege Crawler, towers): OPEN, DONE (dead: complete) or the OrderFail
 ## INVALID_TARGET (unseen for `ghost` ticks since `last_seen`, or the own team's now). Ownership is read only while seen.
-static func verdict(t: int, team: int, seen: bool, last_seen: int, ghost: int, view: SimView, tick: int) -> int:
+## `travels` (ships, Siege Crawler): a structure or site is not lost by being unseen, the unit attacks its place (R0 A-219).
+static func verdict(t: int, team: int, seen: bool, last_seen: int, ghost: int, view: SimView, tick: int, travels: bool = false) -> int:
 	if not view.alive(t):
 		return DONE
-	if view.team(t) == team if seen else tick - last_seen >= ghost:
+	if view.team(t) == team if seen else (tick - last_seen >= ghost and not (travels and fixed(t, view))):
 		return ControlMachine.OrderFail.INVALID_TARGET
 	return OPEN
+
+
+## `t` stands and cannot move: a structure or site. Its place is known without seeing it: the order was given on it (R0 A-219).
+static func fixed(t: int, view: SimView) -> bool:
+	return view.def_kind(t) == EntityStore.K_STRUCTURE
 
 
 ## One think under the ATTACK `head`: the fight's mode, or NONE when the ship flies its AUTO behaviour (`DartModes`).
@@ -67,7 +75,7 @@ func think(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiState,
 	var seen: bool = view.visible_to(view.team(id), t)
 	if seen:
 		mark_seen(st, s, tick)
-	var v: int = verdict(t, view.team(id), seen, st.form_order[s], _prm.ghost_ticks, view, tick)
+	var v: int = verdict(t, view.team(id), seen, st.form_order[s], _prm.ghost_ticks, view, tick, true)
 	if v != OPEN:
 		return _end(id, s, v, return_after, st)
 	if view.def_kind(t) == EntityStore.K_SHIP:
@@ -93,8 +101,8 @@ func _ship(id: int, s: int, m: int, t: int, seen: bool, view: SimView, st: AiSta
 
 func _ground(id: int, s: int, m: int, t: int, seen: bool, view: SimView, st: AiState, tick: int) -> int:
 	if m != AiTag.Tag.BOMB or st.target[s] != t:
-		if not seen:
-			return AiTag.Tag.NONE   # no aim point to fly at (vision only)
+		if not seen and not fixed(t, view):
+			return AiTag.Tag.NONE   # it may be anywhere: no aim point to fly at (vision only)
 		if _run.left(id, t, view, st) <= 0:
 			return _end(id, s, ControlMachine.OrderFail.NO_AMMO, true, st)
 		st.set_target(s, t)

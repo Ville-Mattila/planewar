@@ -7,9 +7,9 @@ class_name CrawlerBrain extends AiBrain
 ## cadence) only on a tick whose slew ends on the solved elevation. An enemy bomb landing within 60 m
 ## (BOMB_IMPACT through `on_impact`, which the driver turns into a wake) moves it `relocate_step_m` along the ring away
 ## from the impact (mode RELOCATE), then SIEGE again. The order ends here (AI-59, 05 s3.2): complete when the target died or a
-## ground point was under fire for `gun_ticks`; failed with NO_AMMO (05 s6.7), INVALID_TARGET (unseen for `ghost_ticks`),
-## UNREACHABLE (no spot, no route) or STUCK; then it holds or takes the next head. Vision only: the target is read only while the
-## team sees it; never seen under this order = HOLD; a ground-unit target out of sight is not fired at. AiState only: mode,
+## ground point was under fire for `gun_ticks`; failed with NO_AMMO (05 s6.7), INVALID_TARGET (a unit unseen for
+## `ghost_ticks`), UNREACHABLE (no spot, no route) or STUCK; then it holds or takes the next head. A structure or site is shelled at
+## its place, seen or not (R0 A-219); a unit is read only while seen: never seen = HOLD, out of sight = not fired at. AiState only: mode,
 ## `order_tick`, `target`, `home` = target's last seen position, `seen_tick`, `goal` = the spot, `aux_id` = spot search
 ## index, `bflags`, `fire_mask` (1 = solved), `tti` = the solved elevation, `aim_lead` = own position at the last act,
 ## `sub` = team + 1, `land_mark` = the last near impact, `timer` = the order's first tick or the last one a pilot drove, `burst_tick` = its first shot since.
@@ -247,7 +247,7 @@ func _siege(id: int, s: int, t: int, point: Vector3, team: int, p: Vector3, view
 		var d: Vector3 = point.normalized()
 		st.home[s] = d * (Sphere.PLANET_RADIUS + terrain.height_at(d))
 		st.wp[s] = 0
-	elif seen:
+	elif seen or AttackHead.fixed(t, view):     # a structure stands where the order was given, seen or not (R0 A-219)
 		var moved: bool = st.seen_tick[s] != 0 and st.home[s].distance_to(view.pos(t)) > prm.loft_tol_m
 		st.home[s] = view.pos(t)
 		st.seen_tick[s] = tick
@@ -301,7 +301,7 @@ static func path_left(s: int, st: AiState) -> bool:
 func _verdict(id: int, s: int, t: int, team: int, seen: bool, view: SimView, st: AiState, tick: int) -> int:
 	var v: int = AttackHead.OPEN
 	if t != 0:
-		v = AttackHead.verdict(t, team, seen, maxi(st.seen_tick[s], roundi(st.timer[s])), prm.ghost_ticks, view, tick)
+		v = AttackHead.verdict(t, team, seen, maxi(st.seen_tick[s], roundi(st.timer[s])), prm.ghost_ticks, view, tick, true)
 	elif st.burst_tick[s] != 0 and tick - st.burst_tick[s] >= prm.gun_ticks:
 		v = AttackHead.DONE
 	if v == AttackHead.OPEN and view.ammo(id) <= 0:

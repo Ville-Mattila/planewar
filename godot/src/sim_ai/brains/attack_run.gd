@@ -172,8 +172,13 @@ func _stick(id: int, view: SimView, st: AiState) -> int:
 	var n: int = view.bombs(id)
 	if t == 0 or not view.alive(t) or prm.bomb_damage <= 0.0:
 		return n
-	var hp: float = view.hp01(t) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
+	var hp: float = _hp01(id, t, view) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
 	return clampi(ceili(hp / prm.bomb_damage), 1, n)
+
+
+# A target out of sight counts as whole: its damage is not known (R0 A-219: its place is).
+static func _hp01(id: int, t: int, view: SimView) -> float:
+	return view.hp01(t) if view.visible_to(view.team(id), t) else 1.0
 
 
 func _route(id: int, view: SimView, st: AiState, tick: int) -> void:
@@ -305,7 +310,7 @@ func _salvo(id: int, view: SimView, st: AiState) -> int:
 	var t: int = st.target[EntityId.slot(id)]
 	if t == 0 or not view.alive(t) or round_damage <= 0.0:
 		return 1
-	var hp: float = view.hp01(t) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
+	var hp: float = _hp01(id, t, view) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
 	return maxi(ceili(hp / round_damage), 1)
 
 
