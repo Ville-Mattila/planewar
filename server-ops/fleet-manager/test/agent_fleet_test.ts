@@ -161,6 +161,24 @@ scenario("a spooled result is delivered before the next register, and only once"
   assert.equal(rig.logs.filter((l) => l.event === "spool_replayed" && l.match_id === F.match_id).length, 1);
 });
 
+scenario("a spooled result is delivered while its process still runs, and counted once", async (rig) => {
+  const request = { ...F.allocate_request, match_id: F.match_id };
+  assert.equal(await rig.fmPost("/v1/allocate", rig.fmCfg.nakamaSecret, request, { "x-nakama-request-id": "r" }), 200);
+  const p = [...rig.pool.procs.values()].find((q) => q.matchId === F.match_id)!;
+  const path = join(rig.cfg.stateDir, "spool", `${F.match_id}.json`);
+  writeFileSync(`${path}.tmp`, "{"); // half written
+  await new Promise((done) => setTimeout(done, 5 * rig.cfg.registerMs));
+  assert.ok(existsSync(`${path}.tmp`), "a half-written file is neither sent nor moved");
+  assert.ok(!existsSync(join(rig.cfg.stateDir, "spool", "rejected")));
+  writeFileSync(path, JSON.stringify(F.result));
+  await until("delivery", () => !existsSync(path));
+  assert.equal(rig.pool.procs.get(p.slot), p, "the process is still running");
+  assert.equal(await rig.fmPost(`/v1/matches/${F.match_id}/result`, p.token, F.result), 200); // its own POST
+  const count = (sql: string): number => (rig.svc!.db.prepare(sql).get(F.match_id) as any).n;
+  assert.equal(count("SELECT COUNT(*) AS n FROM results WHERE match_id = ?"), 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM outbox WHERE key = 'result:' || ?"), 1);
+});
+
 scenario("match processes get their own token and ports, and none of the agent's secrets", async (rig) => {
   process.env.FA_AGENT_SECRET = "must-not-be-inherited";
   const old = rig.pool.procs.get(1)!;

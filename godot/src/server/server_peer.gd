@@ -34,6 +34,7 @@ var reconnecting: bool = false              ## HELLO carried the seat's secret, 
 var quit: bool = false                      ## LEAVE(QUIT): no grace (04 NQ5)
 var status_told: bool = false               ## the PLAYER_STATUS table was sent after the join
 var spectating: bool = false                ## a spectator link (NET-26, server/spectator): no seat, sees everything
+var team_out: bool = false                  ## its team is defeated: a seated player that watches (NET-70, TeamOut)
 var delayed: DelayedTransport = null        ## its delay buffer (also `link.transport`), null = live
 var nonce: PackedByteArray = PackedByteArray()   ## the spectator token's nonce (empty: tokenless)
 var follow_id: int = EntityId.NULL_ID       ## SPECTATE_FOLLOW target, NULL_ID = free camera
@@ -41,6 +42,11 @@ var due_b: bool = false                     ## a tier B / C that fell on a skipp
 var due_c: bool = false
 var b_live: PackedInt32Array = PackedInt32Array()     ## scratch: the B list sent late
 var pause_logged: bool = false
+
+
+## Commands refused and every team visible: a spectator, or a player of a defeated team.
+func watches() -> bool:
+	return spectating or team_out
 
 
 ## The transport under the delay buffer: what the governor observes, so a delayed link is governed like any (A-203).

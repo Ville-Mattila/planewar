@@ -29,6 +29,9 @@ var stale: bool = false                     ## render_tick ran more than EXTRAP_
 var generation: int = 0
 var computed: int = 0                       ## entries computed since the last sample (work counter)
 var converted: int = 0                      ## record conversions since the last sample (cache misses)
+var at_pos: Vector3 = Vector3.ZERO          ## the last evaluate_at
+var at_vel: Vector3 = Vector3.ZERO
+var at_rot: Vector4 = Vector4(0.0, 0.0, 0.0, 1.0)
 var store: BaselineStore
 var roster: Roster
 var decoder: SnapshotDecoder = null          # born / born_gen (NET-58); null: every frame entry shows (replay, tests)
@@ -182,6 +185,20 @@ func has_ori(i: int) -> bool:
 func is_blip(i: int) -> bool:
 	_ensure(i)
 	return _blip[i] != 0
+
+
+## NET-67: entry `i` as the frame of tick `t` holds it, dead-reckoned to `t` (`at_pos`, `at_vel`, `at_rot`), whatever
+## the render tick shows. False when the ring no longer (or not yet) has that frame, the entry is not in it, or it has no
+## orientation there (a blip).
+func evaluate_at(i: int, t: int) -> bool:
+	var f: BaselineFrame = store.frame_at(t)
+	if not _has(f, i, _from(i)):
+		return false
+	_state(f, i, float(t))
+	at_pos = _sp
+	at_vel = _sv
+	at_rot = _sq
+	return _shq
 
 
 ## Fine velocity (DeadReckon, 1/1024 m/s per ENU axis of `cell`) in world space.

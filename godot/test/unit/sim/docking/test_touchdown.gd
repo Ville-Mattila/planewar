@@ -233,6 +233,7 @@ func test_a_crash_on_a_pad_deals_crash_pad_damage_to_it_named_after_the_ship() -
 		assert_int(pad_hits.size()).is_equal(1)
 		assert_int(pad_hits[0].b).is_equal(id)                               # attacker = the crashing ship
 		assert_float(pad_hits[0].value).is_equal(dmg)
+		assert_int(pad_hits[0].extra.size()).is_equal(0)                     # NET-67: no projectile, names no shot
 		_w.step()
 		assert_bool(_w.view().alive(id)).is_false()
 	var hp1: float = _w.store().hp[p]

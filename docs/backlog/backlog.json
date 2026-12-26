@@ -4207,7 +4207,8 @@
       "GD-59",
       "BUG-9",
       "BUG-10",
-      "AI-62"
+      "AI-62",
+      "GD-65"
     ],
     "milestone": "M3",
     "acceptance": ">= 90 % of BAL bands pass; changes recorded in a 02 revision",
@@ -4216,7 +4217,7 @@
       " 02 GD-34"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.37 A-174 (replaces the B.27 A-139 lever text): C-06 is closed by GD-59 with the Bomber held on its run; GD-34 does not sweep flak_gun.spread_deg for C-06, the 1.2 deg default is withdrawn and spread_deg is back inside the +-15 % anchor latitude; C-06 at floors 60 / 80 is a gate on every Flak or Bomber number GD-34 moves for a BAL band (flak_gun spread_deg / salvo / reload_s, flak_shell fuse_delay_s, Bomber hp / v_cruise): re-run it and quote both legs' split, shells spent and hp01 at release in the PR (the one-Flak leg passes with one salvo of margin; the two-Flak leg needs 10 hits before the release point); flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); GD-59 owns the wording of the two 02 s10.4 Flak rows: edit them only if a Flak or Bomber number moved, with the re-measured shells and damage and without changing their outcomes; re-check BAL-12 and the Flak columns of 02 s10.1 only if a Flak number moved; if GD-59 closed with a floor below 60 / 80, GD-34 owns the band by A-139's lever order read with A-174's cause, or files the design change as a contract question; C-08 is not GD-34's (AI-46, A-140); R0 A-186.5 (step 0, before any retune): the balance gates under godot/test/sim/balance/ run on the shipped autopilots.json: Ai14Kit.content() stops overriding it and ai14_autopilots.json is deleted when no suite needs it; a rig overrides only the keys its 02 s18.3 row names (C-06: the A-139 band heights and the A-174 hull rules) on a copy of the shipped record; C-06 and C-08 are re-measured and their measured pins and floors re-pinned by the existing rule (measured minus 10 points, floor 0), the 02 s18.3 and s10.4 rows edited only where a figure moved; a non-balance Ai14Kit suite that fails on shipped gains is listed in the PR as a finding and alone may keep the frozen fixture",
+    "acceptance_append": "; R0 B.37 A-174 (replaces the B.27 A-139 lever text): C-06 is closed by GD-59 with the Bomber held on its run; GD-34 does not sweep flak_gun.spread_deg for C-06, the 1.2 deg default is withdrawn and spread_deg is back inside the +-15 % anchor latitude; C-06 at floors 60 / 80 is a gate on every Flak or Bomber number GD-34 moves for a BAL band (flak_gun spread_deg / salvo / reload_s, flak_shell fuse_delay_s, Bomber hp / v_cruise): re-run it and quote both legs' split, shells spent and hp01 at release in the PR (the one-Flak leg passes with one salvo of margin; the two-Flak leg needs 10 hits before the release point); flak damage 30, blast_radius_m 25, speed_mps 300 and range_m 1,500 do not move (01-fixed, 02 s4.1); GD-59 owns the wording of the two 02 s10.4 Flak rows: edit them only if a Flak or Bomber number moved, with the re-measured shells and damage and without changing their outcomes; re-check BAL-12 and the Flak columns of 02 s10.1 only if a Flak number moved; if GD-59 closed with a floor below 60 / 80, GD-34 owns the band by A-139's lever order read with A-174's cause, or files the design change as a contract question; C-08 is not GD-34's (AI-46, A-140); R0 A-186.5 (step 0, before any retune): the balance gates under godot/test/sim/balance/ run on the shipped autopilots.json: Ai14Kit.content() stops overriding it and ai14_autopilots.json is deleted when no suite needs it; a rig overrides only the keys its 02 s18.3 row names (C-06: the A-139 band heights and the A-174 hull rules) on a copy of the shipped record; C-06 and C-08 are re-measured and their measured pins and floors re-pinned by the existing rule (measured minus 10 points, floor 0), the 02 s18.3 and s10.4 rows edited only where a figure moved; a non-balance Ai14Kit suite that fails on shipped gains is listed in the PR as a finding and alone may keep the frozen fixture; every balance run from before BUG-8 (#353) had silent built towers and is void: repeat it. With working towers the raids per slot in the AI-27 match have means of 3.7 / 8.3 / 10.3 / 7.7 over three seeds (R0 A-218)",
     "note": "R0 B.25 A-128: owns the C-06 band only if GD-59 closes with a floor below 60 / 80. R0 B.37 A-174: the C-06 legs measured the autopilot's hull abort (05 s6.3, abort_hp01 0.5 in R2), not Flak lethality; held Bomber probe meets the band with shipped data; the spread lever of A-139 is withdrawn; C-06 is a gate, GD-59 restores the floors."
   },
   {
@@ -4233,7 +4234,8 @@
       "HUM-07",
       "APP-05",
       "UX-72",
-      "BUG-10"
+      "BUG-10",
+      "BUG-11"
     ],
     "milestone": "M3",
     "acceptance": "Report with the 02 s18.4 metrics, top 10 issues filed as tasks; slice judged 'fun to fly, understandable to command' by the owner",
@@ -4712,8 +4714,11 @@
       "04 s9.3-9.4",
       " 04 NET-30"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle"
+    "status": "done",
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle",
+    "merged": "2026-12-26",
+    "pr": 351,
+    "notes": "match process talks to FleetManager: allocate, heartbeat, result and replay; a result is on disk from the tick the match ends (R0 A-215)"
   },
   {
     "id": "OPS-04",
@@ -4745,7 +4750,8 @@
       "OPS-02",
       "OPS-03",
       "NET-13",
-      "NET-12"
+      "NET-12",
+      "NET-74"
     ],
     "milestone": "M4",
     "acceptance": "S-BACKEND-1 scenario passes (04 s15.3): browser and native client in one match with WSS and ENet; result row with verified hash; a lone 1v1 ticket gets a vs-bot match after 120 s (Opus review)",
@@ -4756,7 +4762,7 @@
       " 04 NET-31"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job; R0 A-215 and #351 / #355: a match_result that arrives after a match_aborted for the same match must win in Nakama"
+    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job; R0 A-215 and #351 / #355: a match_result that arrives after a match_aborted for the same match must win in Nakama; from #351: Nakama sends chat_allowed and analytics_opt_out per player in the allocation; the build time of the world on the real host is measured (NET-74)"
   },
   {
     "id": "NET-32",
@@ -5339,6 +5345,26 @@
     ],
     "status": "todo",
     "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning; from GD-64 (#348): a docked Dart with full service that nobody possesses launches by itself about 0.5 s after the start, so the host possesses it before the first step, and after a respawn between place_due and step; slopes are not checked for placed structures, so the mission places them on ground the map really has flat"
+  },
+  {
+    "id": "GD-66",
+    "title": "campaign: the three tutorial moments today's mission steps cannot do: low fuel in M1, a minimum speed on a gate, and a shooter in M2 that locks but never fires",
+    "lane": "campaign",
+    "tier": "Sonnet",
+    "size_days": 1.5,
+    "depends_on": [
+      "GD-30",
+      "PM-02"
+    ],
+    "milestone": "M5",
+    "acceptance": "The Architect rules the schema and script additions first (R0 row): a step that sets a tagged ship's fuel, an optional minimum speed on a RING gate, and a scripted shooter that locks and holds fire; the forced dive of M1 may be dropped. Then: M1 sends the player home at 22 % fuel; ring 2 of M1 needs boost; M2 teaches the flip against a lock that cannot kill, before the armed Darts come; M2's optional goals (hit count, Harvester undamaged through HARVESTER_ATTACKED of BUG-11) and its medals work. Each with a unit test and in the mission grid test of GD-30 (seeds, start offsets, clumsy pilot). Opus review",
+    "docs": [
+      "docs/02-game-design.md",
+      "docs/06-platforms-input-ux.md s12",
+      "godot/src/campaign/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
+    ],
+    "status": "todo"
   },
   {
     "id": "GD-31",
@@ -9485,7 +9511,7 @@
       "R0 B.17 A-97"
     ],
     "status": "todo",
-    "acceptance_append": "; runs after ART-43; the binding run is windowed on the PC-mid reference device (01 s8.2: GTX 1060 / Ryzen 5 2600; HUM-06 'PC-mid exists'), never the GPU-less pinned runner; vfx_stress.tscn spawns every VfxCatalog id (set A and the set B placeholders), which is the right load because particle_quads_cap is catalogue-wide (07 s6 tier scaling): record it as the VFX tier-cap row, not set A only; record draws and cpu_update with p50/p95 for low / medium / high; if HIGH is over 2 ms, re-run once after ART-13 / ART-17 replace the placeholder looks before any REPORT asks the owner for a cap or row change; from ART-43 (#305): in a dev_match fight the stacked additive placeholder effects wash out to near-white (same as before batching); tune the catalog intensities/alpha so the effect families keep distinct tints at the 07 s5.3 load, with a dev_match screenshot (vfx_stress --tints shows the tints survive at alpha_scale 0.25); from ART-18 (#307) nits: VfxPrewarm's doc comment no longer says the file is absent, and vfx_prewarm is labelled correctly in tools/tests TOOLS_ONLY; from UX-15 (#315): put particles, trails and decals on VisualInstance3D layer 20 (PipView.VFX_LAYER_BIT) so the PiP camera culls them, and add a PiP chunk LOD so the 3D PiP stays inside the 150-draw-call budget (a base-dense Chase scene measured 217 and latched to 2D), with the measured draw calls in the PR; from FEAT-32 (#317) nits: add a golden for the 60 % earthshine floor (night side at progress 0) and fix the stale 'missions never call apply' line in EarthClock's doc comment"
+    "acceptance_append": "; runs after ART-43; the binding run is windowed on the PC-mid reference device (01 s8.2: GTX 1060 / Ryzen 5 2600; HUM-06 'PC-mid exists'), never the GPU-less pinned runner; vfx_stress.tscn spawns every VfxCatalog id (set A and the set B placeholders), which is the right load because particle_quads_cap is catalogue-wide (07 s6 tier scaling): record it as the VFX tier-cap row, not set A only; record draws and cpu_update with p50/p95 for low / medium / high; if HIGH is over 2 ms, re-run once after ART-13 / ART-17 replace the placeholder looks before any REPORT asks the owner for a cap or row change; from ART-43 (#305): in a dev_match fight the stacked additive placeholder effects wash out to near-white (same as before batching); tune the catalog intensities/alpha so the effect families keep distinct tints at the 07 s5.3 load, with a dev_match screenshot (vfx_stress --tints shows the tints survive at alpha_scale 0.25); from ART-18 (#307) nits: VfxPrewarm's doc comment no longer says the file is absent, and vfx_prewarm is labelled correctly in tools/tests TOOLS_ONLY; from UX-15 (#315): put particles, trails and decals on VisualInstance3D layer 20 (PipView.VFX_LAYER_BIT) so the PiP camera culls them, and add a PiP chunk LOD so the 3D PiP stays inside the 150-draw-call budget (a base-dense Chase scene measured 217 and latched to 2D), with the measured draw calls in the PR; from FEAT-32 (#317) nits: add a golden for the 60 % earthshine floor (night side at progress 0) and fix the stale 'missions never call apply' line in EarthClock's doc comment; from NET-67 (#352): shots of remote units get their muzzle flash and the Rail Lance its beam, as local ones do"
   },
   {
     "id": "ART-42",
@@ -9838,7 +9864,10 @@
       "godot/src/sim/build/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/348"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 353,
+    "notes": "towers a player or a bot builds now get their gunner: they aim and fire; an unmanned built tower was silent since the start"
   },
   {
     "id": "BUG-9",
@@ -9879,6 +9908,27 @@
       "docs/reviews/R0-resolution-register.md A-30",
       "godot/src/sim/combat/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/359"
+    ],
+    "status": "todo",
+    "acceptance_append": "; from the review of #358: a ship that lies on the ground with an empty tank is a dead end today (M1 and M2 have no other ship): after a time from defs it is lost with an own cause, so that a mission or the player can replace it"
+  },
+  {
+    "id": "BUG-11",
+    "title": "sim: alerts nobody sends: Core and base under attack, bombers detected, Harvester attacked, unit lost, low Ice, tower offline and others never reach the player",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "BUG-10"
+    ],
+    "milestone": "M3",
+    "acceptance": "Found in the review of GD-30 (#358): AlertKind has 32 kinds and 06 s7.4 gives each a priority, a lane, a sound and a jump target, but nothing in sim emits CORE_UNDER_ATTACK, CORE_EXPOSURE_WARNING, BASE_UNDER_ATTACK, BOMBERS_DETECTED, HARVESTER_ATTACKED, UNIT_LOST, ICE_LOW, POLE_CONTESTED, FACTORY_IDLE, TOWER_OFFLINE, ORDER_OVERRIDDEN and DUSK_WARN (TEAMMATE_PING, SUPPLY_AWAY, WING_STATE and METEOR_WARN belong to open or later features: name the owner task of each). First commit: a table test over every kind that names its emitter or its open task, failing today. Then each kind of the first list is emitted by the module that knows it, to the owner or team that 06 names, with the subject as jump target and a repeat limit from defs so that a siege is one alert and not one per hit; no alert reveals what the team does not see (BOMBERS_DETECTED only for a Bomber in team vision). A condition 02, 05 or 06 does not give is a contract question, not an invention. One test per kind incl. the repeat limit; the events reach a remote client (EventRouter); sim tick cost measured. Opus review",
+    "docs": [
+      "docs/06-platforms-input-ux.md s7.4",
+      "docs/reviews/R0-resolution-register.md B.3",
+      "docs/07-art-audio-content.md",
+      "godot/src/sim/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
     ],
     "status": "todo"
   },
@@ -10192,6 +10242,26 @@
     "merged": "2026-12-26",
     "pr": 349,
     "notes": "long routes no longer hold up the queue: instant answers leave the running search alone, unreachable goals proven at once"
+  },
+  {
+    "id": "AI-61",
+    "title": "A ship's MOVE or ATTACK beyond its fuel range fails UNREACHABLE at the second forced return (R0 A-220)",
+    "lane": "sim_ai",
+    "tier": "Opus",
+    "size_days": 1,
+    "depends_on": [
+      "AI-59"
+    ],
+    "milestone": "M3",
+    "acceptance": "A count per order head of fuel-rule interruptions before arrival, in the ship brains' saved state (sim_ai FORMAT bump with the SimSerialize.FORMAT bump). A Dart and a Hauler MOVE beyond reach (17.5 km, one pad) fail with ORDER_FAILED(UNREACHABLE) in the think that prepends the second RETURN; the ship is serviced and the order queued behind starts from the pad. A MOVE given with a part-empty tank to a point in reach from a full one arrives after one return and does not fail. A lone arrived MOVE that leaves its orbit to refuel any number of times never fails. MOVE A and MOVE B given in one tick, each needing one refuel on the way: neither fails (the count is tied to the head and survives the RETURN and the launch, although the brain treats the first head after a pad as new and both share an issue_tick). A ship possessed and flown dry twice on the way, then released, does not fail on its next forced return (a release restarts the count). With no pad left the rule does not apply (NO_PAD behaviour unchanged). Save and load between the two returns ends byte-identical with the uninterrupted match. The restart on a release is tied to the release itself, not to B_RESUMED (DartBrain.act_batch sets it after every overlay): an overlay (a pull-up) on the way does not restart the count. ATTACK: the first commit shows with a failing test that an ATTACK on a target beyond reach loops (out, forced return, out again, no ammunition used); then it fails with UNREACHABLE at the second forced return before the ship has begun its first run on the target, and an ATTACK whose first run has begun never fails by this rule; if an ATTACK does not loop, say so and build the MOVE rule alone. Report, without extending the rule: what GUARD, PATROL and ESCORT do beyond reach. No enumeration, wire or PROTOCOL_VERSION change.",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.44 A-220, B.41 A-199",
+      "docs/05-ai-autonomy-and-control.md s3.2",
+      "godot/src/sim_ai/brains/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/354#issuecomment-8078624255",
+      "https://github.com/Ville-Mattila/planewar/pull/360#issuecomment-8078932593"
+    ],
+    "status": "todo"
   },
   {
     "id": "AI-62",
@@ -10695,6 +10765,25 @@
     "notes": "Mission entities: SimWorld.spawn_placed, entities in the mission schema, MissionPlaces, MissionSpawner, mission save, start stock; Build.stamp sets possessable"
   },
   {
+    "id": "GD-65",
+    "title": "A finished tower starts with a full ammo pool (R0 A-217); the AI-27 soak asks a mean of 3 raids per slot over three seeds (R0 A-218)",
+    "lane": "sim",
+    "tier": "Opus",
+    "size_days": 0.5,
+    "depends_on": [
+      "BUG-8"
+    ],
+    "milestone": "M3",
+    "acceptance": "load_out in the tick of BUILD_DONE for every tower def, supplied or not. Tests through the real path (BUILD, assembly, BUILD_DONE): the pool is full in that tick beside a connected and beside an unconnected Relay Pylon; the unsupplied tower fires at half rate until empty and never refills; a site holds none and cannot fire; self-repair adds none; a Shield Projector finishes at charge 0. A save made before BUILD_DONE loads and ends byte-identical with the uninterrupted match. Goldens and sim scenarios re-baked, the changed ones listed. With a grant for the AI-27 soak test under godot/test/soak/: seeds (world, driver) = (27, 5), (1, 5), (27, 6); for every slot the mean of raids launched over the seeds is >= 3 and every slot launches >= 1 in every match; siege and ambush clauses unchanged; the per-slot table for the three seeds before and after the tower change in the PR; a slot mean under 3 is reported to GD-34, not loosened.",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.44 A-217, A-218",
+      "docs/02-game-design.md s5.4, s6.2, s6.3",
+      "godot/src/sim/build/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/353#issuecomment-8078509138"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "UX-68",
     "title": "ui: ChaseHud/FlightInstruments polish from the dev match — hide FUEL/flight-only readouts for ground units, landing-assist bars clear of the pitch ladder and the ship",
     "lane": "ui",
@@ -10890,7 +10979,10 @@
       "godot/src/net/events/MODULE.md",
       "godot/src/net/client/MODULE.md"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 352,
+    "notes": "other players' shots are drawn online and stop at hills, on the same tick as an exact check"
   },
   {
     "id": "NET-69",
@@ -10934,30 +11026,97 @@
       "docs/02-game-design.md s12.1",
       "godot/src/server/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-26 (#340): drop the unused stride 3 and correct its line in R0 A-202; let claim_seat give a newcomer a seat nobody has used before one that is in its grace (test: match without tokens, another seat free); server/MODULE.md is at 299 of 300 lines, so move or shorten text there before adding any (spectator/MODULE.md already exists)"
+    "status": "done",
+    "acceptance_append": "; from NET-26 (#340): drop the unused stride 3 and correct its line in R0 A-202; let claim_seat give a newcomer a seat nobody has used before one that is in its grace (test: match without tokens, another seat free); server/MODULE.md is at 299 of 300 lines, so move or shorten text there before adding any (spectator/MODULE.md already exists)",
+    "merged": "2026-12-26",
+    "pr": 347,
+    "notes": "a knocked-out player keeps watching their team online; delta base after a KEYFRAME per R0 A-210"
   },
   {
     "id": "NET-71",
-    "title": "Snapshot presence: an entity a link holds is in every delta base (R0 A-211, invariant K8)",
+    "title": "Server snapshot rules: presence in every delta base (K8, R0 A-211) and safe silence (K9, R0 A-216)",
     "lane": "net+server",
     "tier": "Opus",
-    "size_days": 2,
+    "size_days": 3,
     "depends_on": [
       "NET-70",
       "NET-07",
       "NET-08"
     ],
     "milestone": "M4",
-    "acceptance": "First commit: a failing link test on NET-70's base. At 1, 2 and 4 ticks one way, three client phases, a Dart built after the join and first seen in tier C is missing in 0 of 300 ticks once its first record's round trip is over (up to 282 of 300 today); the same for a unit that enters tier B, with the figure before the change reported. K8 as a contract test: every usable mirror frame holds the link's current A, B and C set, each entry under its current generation, less the entries waiting for the per-link cap or deferred by the packet cap; missing from the base means not present or an entry whose etick is before the first tick of the entity's current generation, and SnapshotCodec._plan applies the same test to every roster index in every tier (_born kept for the unit block as for projectiles); waiting entries go out longest wait first, then by roster index, the order applied by the feed before encode; none waits for ever while acks return. Reused slot: a unit dies and a new one takes its roster index after the quarantine, first listed in tier C, in tier B and in tier A, in the old occupant's cell and in another: counted from the arrival of the first FULL, in 0 of 300 ticks does the client's frame hold the old occupant's position, orientation, hp or flags for it (today: tier A 0, tier B 101, tier C 280 of 300). NetPose never shows a reused unit at the earlier occupant's pose, also while it waits for the per-link cap (the born gate covers projectiles only today; extend it to unit indices or choose another way; no wire change), and shows it within its first record's round trip otherwise. For tiers B and C the test fails on a rule that reads present alone; for tier A, where the DELTA already carries the right values, it asserts a FULL under the new generation. Replay files get a FULL for a reused slot (bytes change, layout does not). For the builder: snapshot_codec.gd is at its 400-line cap, and the feed needs one small public call for the test that _born holds privately. A link that never acknowledges: KB/s reported. 300 and 600 tier-C entities revealed in one tick: no A or B record deferred, the longest wait and the KB sent reported with the chosen cap, the per-link cap of new tier-C entries written into net/interest/MODULE.md. 04 s4.5 scene: KB/s per link before and after, inside the s4.6 table. Encode p95 for 8 clients before and after on one machine. No change to the wire, the decoder, PROTOCOL_VERSION or ClientSession.",
+    "acceptance": "First commit: a failing link test on NET-70's base. Every assertion on what the client holds reads the client's frame (decoder.current()), not NetSimView or NetPose: the view is NET-72's (R0 A-216), and NetPose's unit gate is built and tested there. At 1, 2 and 4 ticks one way, three client phases, a Dart built after the join and first seen in tier C is missing in 0 of 300 ticks once its first record's round trip is over (up to 282 of 300 today); the same for a unit that enters tier B, with the figure before the change reported. K8 as a contract test: every usable mirror frame holds the link's current A, B and C set, each entry under its current generation, less the entries waiting for the per-link cap or deferred by the packet cap; missing from the base means not present or an entry whose etick is before the first tick of the entity's current generation, and SnapshotCodec._plan applies the same test to every roster index in every tier (_born kept for the unit block as for projectiles); waiting entries go out longest wait first, then by roster index, the order applied by the feed before encode; none waits for ever while acks return. Reused slot: a unit dies and a new one takes its roster index after the quarantine, first listed in tier C, in tier B and in tier A, in the old occupant's cell and in another: counted from the arrival of the first FULL, in 0 of 300 ticks does the client's frame hold the old occupant's position, orientation, hp or flags for it (today: tier A 0, tier B 101, tier C 280 of 300). For tiers B and C the test fails on a rule that reads present alone; for tier A, where the DELTA already carries the right values, it asserts a FULL under the new generation. Replay files get a FULL for a reused slot (bytes change, layout does not). For the builder: snapshot_codec.gd is at its 400-line cap, and the feed needs one small public call for the test that _born holds privately. A link that never acknowledges: KB/s reported. 300 and 600 tier-C entities revealed in one tick: no A or B record deferred, the longest wait and the KB sent reported with the chosen cap, the per-link cap of new tier-C entries written into net/interest/MODULE.md. 04 s4.5 scene: KB/s per link before and after, inside the s4.6 table. Encode p95 for 8 clients before and after on one machine. K9 (R0 A-216 (4)): the server keeps, per link and held entity, the content of the last record it sent. On each tick the entity is listed in its tier, in this order: the truth differs from that record: send, and this tick is the last real change (an entity with no last record sent counts as changed; a KEYFRAME sets the last record sent for every entry it carries); otherwise the plan against the base is not empty: send as today, not a change; otherwise no acknowledged frame holds a record at least as new as the last real change: send one minimal record (a DELTA with one group, or a C-BLIP; tier C on each C tick); otherwise silent. Tests: a change of 1 and of 2 ticks that reverts (hp, ai_tag, a 2 m/s twitch; tier C: 300 m out and back), tiers A, B and C, 1 / 2 / 4 ticks one way, three ack phases, with and without 2 % loss: a record at least as new as the last real change reaches the client's decoder, and the keep-alive stops once it is held; a value that settled long ago starts no keep-alive on a steady link (fails when a real change is measured against the base); a rolling-refresh FULL that says nothing new starts none, and test_keyframe_link.gd stays green (R0 A-102 / NET-54); a test that fails on 'resend while the last record sent is newer than the base entry' (+6.4 KB/s in the prototype). Byte bar, in a scene of 40 / 200 / 700 entities with tier B structures taking hp hits at the 04 s4.5 rate, tier B units that move and then stop, and tier C entities under fire and moving 60 m out and back, steady link at 2 ticks one way, all three ack phases: SNAPSHOT bytes with K9 no more than 0.5 KB/s above the same build without K9 in each phase (reviewer measured +0.3, +0.1 and +0.4 at 2 ticks, without the stopped units), keep-alives per second per tier reported; the canonical scene's total before and after, inside the 04 s4.6 table. Encode bar: the check in its cheaper form: a DELTA or C-BLIP that carries position counts as a change without the second comparison only while the entity is moving (its quantised velocity is not zero). An entity at rest, and every rolling-refresh FULL, is compared with the last record sent; at rest against a last record that is also at rest, this is a comparison of the stored quantised fields, without dead reckoning. The prototype compared every listed entity twice and cost 1.4-1.9 x the encode median. Evidence in the PR, not a CI gate: the median encode time of the canonical 8-client scene with and without K9 (a switch on the codec, as cache_bytes), the two variants alternated tick by tick on the same scene, several repeats in one run, median ratio reported and below 1.4 (plausible with the cheaper form, not measured by anyone; two repeats of the prototype in one run gave 1.95 and 1.73). This is evidence in the PR, not a CI gate; if it is missed, report it and ask, and do not weaken the rule. The absolute 4.0 ms p95 row of 03 s4.2 stays NET-64's gate and is not re-priced here. Between this task and NET-72 tier C shows more far structures as blips (R0 A-216 (4)); say so in the PR. Tier B bytes of a steady link at 2 and 3 ticks one way beside a jittered link. No change to the wire, the decoder, PROTOCOL_VERSION or ClientSession.",
     "docs": [
-      "docs/reviews/R0-resolution-register.md B.43 A-210, A-211",
-      "docs/04-networking-and-backend.md s3.4, s4.1, s4.3",
+      "docs/reviews/R0-resolution-register.md B.43 A-210, A-211, B.44 A-216",
+      "docs/04-networking-and-backend.md s3.4, s4.1, s4.3, s5.6",
       "godot/src/net/keyframe/MODULE.md",
       "godot/src/net/interest/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/347#issuecomment-8075340105",
       "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8076501253",
-      "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8076810875"
+      "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8076810875",
+      "https://github.com/Ville-Mattila/planewar/pull/360#issuecomment-8079209772",
+      "https://github.com/Ville-Mattila/planewar/pull/360#issuecomment-8079702796",
+      "https://github.com/Ville-Mattila/planewar/pull/360#issuecomment-8080067545"
+    ],
+    "status": "todo",
+    "acceptance_append": "; from the review of #347: the scene of 12 own Darts after a join (see NET-72) on a perfect link, GOOD and TARGET: on every C tick on which a Dart differs from the last record sent, a record for it is sent, and a lost one is replaced on the next C tick (asserted on the records decoded, not on the frame's entry between C ticks)"
+  },
+  {
+    "id": "NET-72",
+    "title": "Client view from received records: NetPose and NetSimView show the newest record per entity, not the frame's inherited entry (R0 A-216, CS5)",
+    "lane": "net",
+    "tier": "Opus",
+    "size_days": 2,
+    "depends_on": [
+      "NET-71",
+      "NET-17",
+      "NET-58"
+    ],
+    "milestone": "M4",
+    "acceptance": "CS5 (R0 A-216 (5a)-(5e)) as contract tests; first commit: a failing test on NET-71's head. A scene in which hp and flags change. Real ServerSession and ClientSession, steady link at 1, 2, 3, 4 and 6 ticks one way, three ack phases with both B parities, and the same with 2 % loss, figures before beside after: tier A and tier B 0 % more than 50 m off and no shown record older than one already received; tier C no more than its 1-tick share plus 0.5 points, and the about 1 % of tier C entries that stay more than 50 m off at every delay explained (one known cause, not yet shown for the canonical scene: the packet cap deferring 120-150 records per C tick, always the highest roster indices). A change of 1 and of 2 ticks that reverts (hp, ai_tag, a 2 m/s twitch; tier C out and back): 0 links wrong. Re-entry of a static unit under the same generation in each tier: hidden in 0 of 300 ticks (records are kept across ROSTER_REMOVE and gated by roster and generation). A straight flyer with no record for 2 s keeps moving (the 3-tick limit counts from the newest frame). hp learned in tier B, then a C-BLIP against an older base: hp unchanged (a field the record's kind does not carry keeps the newest received value); field_unknown(basis) stays true for an entry whose newest record is a C-BLIP, and its kept orientation is not shown. The state at a frame tick is the newest record at or before it dead-reckoned to that tick; no interpolation between two records as such. A reused unit index never shows the earlier occupant, also before its first record. A KEYFRAME and a base-0 SNAPSHOT replace all records. N9, K4, Prediction.reconcile (own ship from the frames) and ReplayReader untouched and green; NetSimView passes TEST-02; a replay file plays back with the same poses. Perf note against the 1.0 ms p95 row (R0 B.22 A-115), no allocation per entity. No change to the wire, the codec, BaselineStore or PROTOCOL_VERSION. The governor's B period of 3 if the period can be held in the test; say so if not. net/client/MODULE.md is at 296 of 300 lines.",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.44 A-216, B.43 A-211",
+      "docs/04-networking-and-backend.md s5.6, s3.4",
+      "godot/src/net/client/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8078422400",
+      "https://github.com/Ville-Mattila/planewar/pull/360#issuecomment-8079209772"
+    ],
+    "status": "todo",
+    "acceptance_append": "; from the review of #347: after a join, nothing possessed: 12 own Darts in tier C, spawned at 30 m/s and left to slow down, NetSimView against the sim on every tick for 900 ticks from the first applied KEYFRAME, on a perfect link, GOOD and TARGET, three client phases each: 0 absent; none more than 50 m off; at most 5 % of ship ticks more than 20 m off; figures before beside after; the test fails when the view reads the frame's entry. The tier C bar gets an absolute limit beside the relative one. Check as a likely part of the unexplained 1 %: a C-BLIP sets the velocity to 0, so a ship at 110 m/s stands still for 15 ticks (55 m); from the review of #352: test_net_ground.gd gets shots across cube face edges (it passes without the face check today), and NetGround rebinds when a map is reloaded into the same Terrain object"
+  },
+  {
+    "id": "NET-73",
+    "title": "net: ENet's own packet throttle stops snapshots for 3 to 6 s around a large KEYFRAME on a slow server",
+    "lane": "net",
+    "tier": "Opus",
+    "size_days": 1,
+    "depends_on": [
+      "NET-70"
+    ],
+    "milestone": "M4",
+    "acceptance": "Found in the review of NET-70 (#347), on main and branch alike: over real ENet at TARGET with 84-118 ms per server tick, ENet's peer throttle falls to 0 around a large KEYFRAME in 2 of 6 runs and unreliable SNAPSHOTs stop for 3.5 to 6 s; ENetTransport never calls throttle_configure. First commit: a probe that shows the throttle and the gap over real ENet with netem or an injected delay, repeatable. Then the smallest cure (throttle_configure, KEYFRAME parts spread over ticks, or both), measured against bufferbloat: no gap above 1 s in 20 runs on the slow server, the bytes and loss of a healthy TARGET link not worse, the governor still reacts to a really full link. WebSocket unchanged. Findings about ENet itself go into the PR, never upstream",
+    "docs": [
+      "docs/04-networking-and-backend.md s4",
+      "godot/src/net/enet/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/347#issuecomment-8080229450"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "NET-74",
+    "title": "server: the match process builds its world before the allocation, so that players join within a second (04 s8), not after about 8 s",
+    "lane": "server",
+    "tier": "Sonnet",
+    "size_days": 1.5,
+    "depends_on": [
+      "NET-30"
+    ],
+    "milestone": "M4",
+    "acceptance": "Measured in NET-30 (#351): the world is built after the allocate ACK and takes about 8 s with no heartbeat, 04 s8 wants under 1 s and FleetManager gives a match up after 15 s, which a loaded host can reach. The warm process prepares what does not depend on the match (content, terrain of each shipped map or of the map FleetManager names in the warm request, pools) before it reports WARM, and finishes the rest after the ACK in at most 1 s p95 here, with heartbeats in between; memory per warm process stated against the host budget of 04; the same sim hash as a cold build; a match on a map that was not prepared still works. If a different match between host and map assignment is needed, that is a contract question",
+    "docs": [
+      "docs/04-networking-and-backend.md s8",
+      "docs/04-networking-and-backend.md s9.3",
+      "godot/src/server/fleet/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/351"
     ],
     "status": "todo"
   },

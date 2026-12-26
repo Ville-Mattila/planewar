@@ -320,7 +320,7 @@ Notes:
 
 - **Roots:** Core and Outposts. **Links:** a Relay Pylon whose centre is inside the build radius of a root or of another linked Pylon. Connectivity is recomputed when any root or Pylon is built or destroyed (graph over at most 30 Pylons + 7 roots per player; trivial cost).
 - A tower or Shield Projector is **supplied** when its footprint centre is inside the build radius of a connected node of its own team (any teammate's network counts).
-- Supplied towers refill `ammo_refill_per_s` for free and receive team power. Unsupplied towers keep firing from their remaining pool, never refill, and fire at 50 % rate; an unsupplied Shield does not recharge. Pools are visible bars (Mindustry lesson, R1 s3 item 12).
+- Supplied towers refill `ammo_refill_per_s` for free and receive team power. A finished tower starts with its full `ammo_pool`, supplied or not; a Shield Projector starts at charge 0 (R0 B.44 A-217, `[planned: GD-65]`). Unsupplied towers keep firing from their remaining pool, never refill, and fire at 50 % rate; an unsupplied Shield does not recharge. Pools are visible bars (Mindustry lesson, R1 s3 item 12).
 - Pylons are 150 HP: one bomb, four Lancer rockets, or about 100 Dart-gun hits (1.5 average after `structure_mult`). The intended "cut the supply line" target (01 s6.2).
 
 ---

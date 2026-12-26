@@ -4,10 +4,10 @@ extends GdUnitTestSuite
 ## that build a second Refinery: the team holds its home fields; the rush / greedy variants hold one and wait for the
 ## depletion trigger) places an Outpost at
 ## the map's pole (the `relay_station` node) as an ExpansionJob pair: none before `pole_after_s` (540 s), one by 12:00 (past
-## 10:00 on foundry_standard, 673 s; bulwark_standard 778 s; vanguard_standard waits for a fuelled unit, lands at 17:42 and is left out of the CI shard), at least the Outpost spacing from its first Outpost and Core. timing: runaway guards only (R0 B.17 A-97)
+## 10:00 on foundry_standard, 673 s; bulwark_standard 778 s; vanguard_standard waits for a fuelled unit, lands at 15:09 and is left out of the CI shard), at least the Outpost spacing from its first Outpost and Core. timing: runaway guards only (R0 B.17 A-97)
 
 const HZ: int = 30
-const RUN_S: int = 720                                                          # 12:00 (the CI shard budget: vanguard_standard's trip waits for a fuelled unit until 17:42, measured locally)
+const RUN_S: int = 720                                                          # 12:00 (the CI shard budget: vanguard_standard's trip waits for a fuelled unit until 15:09, measured locally)
 const TIER: int = 1
 
 
