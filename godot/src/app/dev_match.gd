@@ -2,15 +2,15 @@ class_name DevMatch extends Node
 ## UX-66: the dev offline match entry (`scenes/app/dev_match.tscn`, never exported). Starts a `MatchController` match from
 ## `DevMatchOptions` without the menu flow (boot.tscn and ScreenFlow untouched), mounts `MatchView` with the UX-60
 ## `ChaseCameraDriver` as its camera hook, the ChaseHud (UX-54) and `FlightInstruments` under one HudRoot, and queues the
-## PRODUCE list of `content/ui/dev_match.json`. Dev keys: O possess the entity under the cursor, F1 nearest own Dart,
-## F2 nearest own Siege Crawler, F3 release, F4 Quick Fly (UX-23), F5 Roster (UX-70), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
+## PRODUCE list of `content/ui/dev_match.json`. Dev keys: K possess the entity under the cursor, F1 nearest own Dart,
+## F2 nearest own Siege Crawler, F6 release, F4 Quick Fly (UX-23), F5 Roster (UX-70), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
 
 const CAPTURE_DIR: String = "user://captures"
 const WARMUP_FRAMES: int = 30
-const KEY_POSSESS: Key = KEY_O   ## P is the ROSTER intent (UX-70)
+const KEY_POSSESS: Key = KEY_K   ## P is the ROSTER intent (UX-70), O the order menu (UX-71)
 const KEY_DART: Key = KEY_F1
 const KEY_CRAWLER: Key = KEY_F2
-const KEY_RELEASE: Key = KEY_F3
+const KEY_RELEASE: Key = KEY_F6   ## F3 is the performance overlay (TA-32)
 const KEY_QUICK_FLY: Key = KEY_F4
 const KEY_ROSTER: Key = KEY_F5
 const KEY_CAPTURE: Key = KEY_F9

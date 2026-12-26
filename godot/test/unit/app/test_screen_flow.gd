@@ -176,12 +176,14 @@ func test_joypad_b_pops_exactly_once() -> void:
 	_flow.start(ScreenId.MAIN_MENU)
 	_flow.go(ScreenId.ONLINE)
 	_flow.go(ScreenId.ACCOUNT)
-	# One gamepad B press: Godot's ui_cancel joypad event plus the input lane's BACK intent.
+	# APP-05: on a menu the router is in MENU mode and emits nothing, so ScreenFlow's own handling is the single back.
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_B
 	pad.pressed = true
 	_flow._unhandled_input(pad)
-	_flow.on_intent(Intents.BACK, {})
+	assert_str(String(_flow.current_id)).is_equal("online")
+	pad.pressed = false
+	_flow._unhandled_input(pad)
 	assert_str(String(_flow.current_id)).is_equal("online")
 
 

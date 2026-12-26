@@ -17,6 +17,7 @@ var overlay: CameraOverlay = null
 var quality: QualityManager = null       ## set before `build_view` to share boot's; else one is made
 var ui_host: MatchUiHost = null
 var spectator: SpectatorHost = null     ## UX-42: takes over once there is only watching left
+var command: MatchCommandHost = null     ## APP-05: selection, orders, building, possession
 var hud_root: HudRoot = null
 var flight_hud: DevFlightHud = null
 var mission_ui: MissionUi = null          ## APP-03: set by `build_view` for a mission
@@ -85,6 +86,9 @@ func build_view() -> Error:
 	match_view.camera_hook = rig.step
 	var err: Error = match_view.bind(controller, content, camera)
 	_build_hud(world)
+	command = MatchCommandHost.new()   # APP-05: after the HUD, so it lies on top of what the HUD built
+	add_child(command)
+	command.bind(self)
 	spectator = SpectatorHost.new(self)
 	add_child(spectator)
 	if controller is OnlineMatchController:
@@ -118,6 +122,13 @@ func _build_hud(world: Node3D) -> void:
 		add_child(mission_ui)
 		mission_ui.bind(controller as MissionMatchController, rig, hud_root, ui_host)
 	hud_root.visible = hud_visible
+
+
+## A full-canvas Control of the HUD (viewport coordinates), hidden with the HUD under the loading screen.
+func add_hud_layer(c: Control, below_hud: bool = false) -> void:
+	_layer.add_child(c)
+	if below_hud:
+		_layer.move_child(c, 0)
 
 
 ## The HUD shows while the match screen (or one over it) is up, and is hidden under the loading screen.

@@ -24,7 +24,15 @@ var core_dir: Vector3 = Vector3.RIGHT
 ## UX-67: Callable(target_altitude_m: float) -> void; when valid CAM_TIER_TOGGLE hands the tier switch to it (the `CameraRig`
 ## plays the 06 s5.4 snap) instead of the plain zoom.
 var tier_hook: Callable = Callable()
+## APP-05: an order menu or the focused drawer owns the stick: no pan while true, nor after until the stick is let go.
+var pan_held: bool = false:
+	set(v):
+		pan_held = v
+		if v:
+			_pan_vec = Vector2.ZERO
+			_release_grab()
 
+var _wait_neutral: bool = false
 var _pan_vec: Vector2 = Vector2.ZERO
 var _grabbing: bool = false
 var _since_grab: float = 0.0
@@ -73,7 +81,7 @@ func on_intent(kind: StringName, payload: Dictionary) -> void:
 		Intents.CAM_HOME:
 			controller.home(core_dir)
 		Intents.BUILD_ARM:
-			if not controller.is_tactical():
+			if controller.altitude() > PlacementRules.arm_alt_m():   # placement starts at or below it (06 s7.3)
 				controller.dive_to_build()
 
 
@@ -91,6 +99,11 @@ func toggle_north_up() -> void:
 ## Follow toggle (app passes the followed entity's ground direction each frame while on).
 func follow(dir: Vector3, on: bool = true) -> void:
 	controller.follow(dir, on)
+
+
+## Whether a pan intent moves the camera now.
+func takes_pan() -> bool:
+	return not pan_held and not _wait_neutral
 
 
 func _vec(payload: Dictionary, key: StringName) -> Vector2:
@@ -122,6 +135,8 @@ func _ray(pos: Variant) -> PackedVector3Array:
 
 
 func _pan_grab(payload: Dictionary) -> void:
+	if pan_held:
+		return
 	var on: bool = true
 	var raw_on: Variant = payload.get(Intents.K_ON, true)
 	if raw_on is bool:
@@ -151,6 +166,9 @@ func _release_grab() -> void:
 
 
 func _pan_vel(vel: Vector2) -> void:
+	if pan_held or _wait_neutral:
+		_wait_neutral = vel != Vector2.ZERO
+		return
 	_pan_vec = vel if vel.length() <= 1.0 else Vector2.ZERO
 
 

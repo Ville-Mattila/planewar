@@ -1,28 +1,19 @@
 extends GdUnitTestSuite
 ## UX-42: the save slots: what each file is, the round trip, and which one Continue takes.
 
-var DIR: String = "user://test_match_saves_%d" % OS.get_process_id()   # two checkouts run at once
 
 var _scale: float = 1.0
 
 
 func before_test() -> void:
 	_scale = Engine.time_scale
-	MatchSaves.dir = DIR
-	_wipe()
+	AppSavesBox.open("slots")
 
 
 func after_test() -> void:
-	_wipe()
-	var _d: Error = DirAccess.remove_absolute(DIR)
-	MatchSaves.dir = MatchSaves.DEFAULT_DIR
+	AppSavesBox.close()
 	Engine.time_scale = _scale
 	App.offline_match = false
-
-
-func _wipe() -> void:
-	for f: String in DirAccess.get_files_at(DIR):
-		var _r: Error = DirAccess.remove_absolute(DIR.path_join(f))
 
 
 func _started() -> MatchController:
@@ -36,7 +27,7 @@ func _started() -> MatchController:
 
 ## `bytes` as the slot's only file.
 func _put(id: StringName, bytes: PackedByteArray) -> void:
-	var _m: Error = DirAccess.make_dir_recursive_absolute(DIR)
+	var _m: Error = DirAccess.make_dir_recursive_absolute(MatchSaves.dir)
 	for suffix: String in [SafeFile.TMP_SUFFIX, SafeFile.BAK_SUFFIX]:
 		var _r: Error = DirAccess.remove_absolute(MatchSaves.path(id) + suffix)
 	var f: FileAccess = FileAccess.open(MatchSaves.path(id), FileAccess.WRITE)
@@ -167,7 +158,7 @@ func test_a_slot_that_is_missing_or_damaged_is_read_from_what_is_left_beside_it(
 	var good: PackedByteArray = mc.save_bytes()
 	var tick: int = mc.tick()
 	for suffix: String in [SafeFile.TMP_SUFFIX, SafeFile.BAK_SUFFIX]:
-		_wipe()
+		AppSavesBox.wipe()
 		_put(&"slot1", good)
 		assert_int(DirAccess.rename_absolute(MatchSaves.path(&"slot1"), MatchSaves.path(&"slot1") + suffix)).is_equal(OK)
 		assert_bool(MatchSaves.has(&"slot1")).is_true()

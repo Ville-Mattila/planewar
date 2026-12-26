@@ -21,11 +21,11 @@ func test_compact_matches_the_spec_rectangle() -> void:
 	assert_float(DrawerLayout.top_du(C)).is_equal(52.0)
 
 
-func test_regular_uses_64_tiles_48_tabs_and_a_64_strip() -> void:
+func test_regular_uses_64_tiles_52_tabs_and_a_64_strip() -> void:
 	assert_float(DrawerLayout.tile_du(R)).is_equal(64.0)
-	assert_float(DrawerLayout.tab_w_du(R)).is_equal(48.0)
+	assert_float(DrawerLayout.tab_w_du(R)).is_equal(52.0)
 	assert_vector(DrawerLayout.grid_size(R)).is_equal(Vector2(200.0, 404.0))
-	assert_vector(DrawerLayout.size_du(R)).is_equal(Vector2(252.0, 472.0))      # grid + gap + 64 strip under it
+	assert_vector(DrawerLayout.size_du(R)).is_equal(Vector2(256.0, 472.0))      # grid + gap + 64 strip under it
 
 
 func test_fits_without_scrolling_at_800x360_and_1280x720() -> void:

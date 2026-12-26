@@ -345,7 +345,7 @@ func _bind(s: int, id: int) -> EntityView:
 	var v: EntityView = _views[vi]
 	v.id = id
 	v.group = _s_group[s]
-	v.mesh = PlaceholderMeshes.mesh_for(_classes.group_kind(v.group))
+	v.mesh = _classes.group_mesh(v.group)
 	_apply_material(vi, s)
 	v.visible = true
 	_s_view[s] = vi

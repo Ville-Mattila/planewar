@@ -111,8 +111,13 @@ func on_intent(kind: StringName, _payload: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Gamepad B arrives as Intents.BACK; ui_cancel also maps joypad B, so ignore joypad events here.
-	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	# Gamepad B is back on every screen that wants it (ui_cancel is the keyboard's); in a match the router takes it.
+	var pad: InputEventJoypadButton = event as InputEventJoypadButton
+	if pad != null:
+		if pad.pressed and pad.button_index == JOY_BUTTON_B and current != null and current.takes_pad_back() and back():
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventJoypadMotion:
 		return
 	if event.is_action_pressed(&"ui_cancel") and back():
 		get_viewport().set_input_as_handled()
@@ -141,6 +146,8 @@ func _show(id: StringName, args: Dictionary) -> bool:
 	screen.enter(args)
 	_focus(screen)
 	screen_changed.emit(id, args)
+	if current == screen and is_inside_tree() and get_viewport().gui_get_focus_owner() == null:
+		_focus(screen)   # a host fills some screens (pause items) only on screen_changed: a pad needs a focus to start from
 	return true
 
 

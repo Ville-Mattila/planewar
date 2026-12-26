@@ -154,6 +154,7 @@ func test_running_overlay_reads_unknown_after_every_show() -> void:
 		assert_str(_shown_text(overlay)).starts_with(UNKNOWN_PREFIX)
 		await _frame(100)                                              # first full window
 		assert_str(_shown_text(overlay)).contains("frame avg 100.0 / worst 100.0 ms")
+		assert_str(_shown_text(overlay)).starts_with("fps 10 ")        # APP-05: from its own window, not the engine's
 		assert_str(_shown_text(overlay)).not_contains("fps --")
 		overlay.toggle()
 		await _frames(2, 100)

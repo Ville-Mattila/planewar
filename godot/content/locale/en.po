@@ -625,6 +625,237 @@ msgstr "{s} s"
 msgid "ui.choose.title"
 msgstr "Choose where to go"
 
+msgid "ui.cmd.bar.clear"
+msgstr "Clear (Esc)"
+
+msgid "ui.cmd.bar.clear_pad"
+msgstr "Clear (B)"
+
+msgid "ui.cmd.bar.orders"
+msgstr "Orders (O)"
+
+msgid "ui.cmd.bar.orders_pad"
+msgstr "Orders (hold X)"
+
+msgid "ui.cmd.bar.possess"
+msgstr "Take control (R)"
+
+msgid "ui.cmd.bar.possess_pad"
+msgstr "Take control (Y)"
+
+msgid "ui.cmd.building"
+msgstr "Building {name}"
+
+msgid "ui.cmd.capture"
+msgstr "Click to capture the mouse"
+
+msgid "ui.cmd.drawer.cancel"
+msgstr "Cancel"
+
+msgid "ui.cmd.drawer.close"
+msgstr "Hide (B)"
+
+msgid "ui.cmd.drawer.close_pad"
+msgstr "Hide"
+
+msgid "ui.cmd.drawer.open"
+msgstr "Build (B)"
+
+msgid "ui.cmd.drawer.open_pad"
+msgstr "Build (LB)"
+
+msgid "ui.cmd.flying"
+msgstr "You control {name}. R releases it"
+
+msgid "ui.cmd.flying_pad"
+msgstr "You control {name}. D-pad down releases it"
+
+msgid "ui.cmd.follow_off"
+msgstr "Camera follow off"
+
+msgid "ui.cmd.follow_on"
+msgstr "Camera follows the selection"
+
+msgid "ui.cmd.group_empty"
+msgstr "Group {n} is empty (Ctrl+{n} sets it)"
+
+msgid "ui.cmd.group_empty_pad"
+msgstr "Group {n} is empty (hold the D-pad to set it)"
+
+msgid "ui.cmd.group_set"
+msgstr "Group {n}: {count} units"
+
+msgid "ui.cmd.hint.flying"
+msgstr "R releases the ship"
+
+msgid "ui.cmd.hint.flying_pad"
+msgstr "D-pad down releases the ship"
+
+msgid "ui.cmd.hint.idle"
+msgstr "Click or drag to select  -  B build  -  N units  -  F fly the best ship  -  Esc pause"
+
+msgid "ui.cmd.hint.idle_pad"
+msgstr "A select (hold to paint)  -  Y take control  -  LB build  -  hold Y fly  -  Start pause"
+
+msgid "ui.cmd.hint.menu"
+msgstr "Click an order  -  Esc closes"
+
+msgid "ui.cmd.hint.menu_pad"
+msgstr "Point the left stick at an order and let go of X  -  B closes"
+
+msgid "ui.cmd.hint.place"
+msgstr "Click to place (Shift places more)  -  T rotate  -  right-click or Esc cancel"
+
+msgid "ui.cmd.hint.place_pad"
+msgstr "A place  -  RB rotate  -  B cancel  -  left stick moves the ground"
+
+msgid "ui.cmd.hint.selected"
+msgstr "Right-click to order  -  R take control  -  Ctrl+1..9 group  -  Esc clear"
+
+msgid "ui.cmd.hint.selected_pad"
+msgstr "X order (hold for menu)  -  Y take control  -  hold D-pad group  -  B clear"
+
+msgid "ui.cmd.holding"
+msgstr "Holding position"
+
+msgid "ui.cmd.inspect"
+msgstr "{name} is not yours"
+
+msgid "ui.cmd.no_alerts"
+msgstr "No alerts"
+
+msgid "ui.cmd.no_answer"
+msgstr "No answer from the server"
+
+msgid "ui.cmd.no_ground"
+msgstr "No ground there"
+
+msgid "ui.cmd.not_possessable"
+msgstr "{name} cannot be controlled"
+
+msgid "ui.cmd.order_none"
+msgstr "The selection cannot do that"
+
+msgid "ui.cmd.ping"
+msgstr "Ping"
+
+msgid "ui.cmd.place.how"
+msgstr "Placing: move the mouse, click to build"
+
+msgid "ui.cmd.place.how_pad"
+msgstr "Placing: the left stick moves the ground, A builds"
+
+msgid "ui.cmd.place.how_touch"
+msgstr "Placing by touch comes later: Cancel closes it"
+
+msgid "ui.cmd.place.ok"
+msgstr "Click to build"
+
+msgid "ui.cmd.place.ok_pad"
+msgstr "A builds"
+
+msgid "ui.cmd.place.pending"
+msgstr "Sending"
+
+msgid "ui.cmd.place.too_high"
+msgstr "Zooming in to place"
+
+msgid "ui.cmd.place.try"
+msgstr "Click to send the build order"
+
+msgid "ui.cmd.place.try_pad"
+msgstr "A sends the build order"
+
+msgid "ui.cmd.possess_none"
+msgstr "Point at one of your units, or select one, then take control"
+
+msgid "ui.cmd.queued"
+msgstr "{name} ordered"
+
+msgid "ui.cmd.radial.follow"
+msgstr "Follow (V)"
+
+msgid "ui.cmd.radial.follow_pad"
+msgstr "Follow"
+
+msgid "ui.cmd.radial.hold"
+msgstr "Hold"
+
+msgid "ui.cmd.radial.move"
+msgstr "Move here"
+
+msgid "ui.cmd.radial.return"
+msgstr "Return"
+
+msgid "ui.cmd.rally_set"
+msgstr "Rally point set"
+
+msgid "ui.cmd.reject.already_possessed"
+msgstr "Someone else is flying it"
+
+msgid "ui.cmd.reject.cap"
+msgstr "Limit reached"
+
+msgid "ui.cmd.reject.cost"
+msgstr "Not enough Ore or Ice"
+
+msgid "ui.cmd.reject.dead"
+msgstr "That unit is gone"
+
+msgid "ui.cmd.reject.invalid_order"
+msgstr "The unit cannot take that order"
+
+msgid "ui.cmd.reject.locked"
+msgstr "Your early share is used up"
+
+msgid "ui.cmd.reject.malformed"
+msgstr "That order is not valid"
+
+msgid "ui.cmd.reject.no_rights"
+msgstr "You cannot command now"
+
+msgid "ui.cmd.reject.not_owner"
+msgstr "That is not yours"
+
+msgid "ui.cmd.reject.not_possessable"
+msgstr "That cannot be controlled"
+
+msgid "ui.cmd.reject.phase"
+msgstr "Not possible right now"
+
+msgid "ui.cmd.reject.placement"
+msgstr "Cannot build there"
+
+msgid "ui.cmd.reject.prereq"
+msgstr "A required building is missing"
+
+msgid "ui.cmd.reject.rate"
+msgstr "Too many orders at once"
+
+msgid "ui.cmd.reject.uplink"
+msgstr "No link to the unit"
+
+msgid "ui.cmd.resources"
+msgstr "Ore {ore}   Ice {ice}   Power {power}%   Units {units}/{cap}   {clock}"
+
+msgid "ui.cmd.select_first"
+msgstr "Select a unit first: click it or drag a box"
+
+msgid "ui.cmd.selected_many"
+msgstr "{n} selected"
+
+msgid "ui.cmd.selected_one"
+msgstr "{name}  {hp}%"
+
+msgid "ui.cmd.unit_ready"
+msgstr "{name} is ready: click it and press R to fly it"
+
+msgid "ui.cmd.unit_ready_pad"
+msgstr "{name} is ready: select it and press Y to fly it"
+
+msgid "ui.cmd.unit_ready_touch"
+msgstr "{name} is ready"
+
 msgid "ui.common.leave"
 msgstr "Leave"
 
@@ -1152,6 +1383,9 @@ msgstr "Leave"
 
 msgid "ui.pause.item.load"
 msgstr "Load"
+
+msgid "ui.pause.item.perf"
+msgstr "Performance overlay (F3)"
 
 msgid "ui.pause.item.players"
 msgstr "Players"

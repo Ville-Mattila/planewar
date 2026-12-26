@@ -34,6 +34,8 @@ func _init(mission: MissionDef, sink: CommandSinkBase) -> void:
 	_ctx.tick_hz = ContentDB.rules.tick_hz if ContentDB.rules != null and ContentDB.rules.tick_hz > 0 else _FALLBACK_TICK_HZ
 	_ctx.dt_s = 1.0 / float(_ctx.tick_hz)
 	_ctx.def_resolver = ContentDB.def_index
+	if ContentDB.scoring != null:
+		set_assist_window_s(Def.num(ContentDB.scoring.assist.get("window_s", 0.0)))
 	if not mission.is_valid():
 		_load_error = mission.errors[0]
 		_result = MissionRuntime.Result.LOST
@@ -44,6 +46,11 @@ func _init(mission: MissionDef, sink: CommandSinkBase) -> void:
 		_fails.append(_state_of(f, true))
 	_needs_snapshot = _objectives.any(func(s: ObjectiveState) -> bool: return _SNAPSHOT_OBJECTIVES.has(String(s.kind)) or s.assist == &"pilot") \
 			or _fails.any(func(s: ObjectiveState) -> bool: return _SNAPSHOT_FAILS.has(String(s.kind)))
+
+
+## Overrides the shared-kill window of a `pilot` objective (default `scoring.json` `assist.window_s`).
+func set_assist_window_s(seconds: float) -> void:
+	_ctx.window_ticks = ceili(seconds * float(_ctx.tick_hz))
 
 
 ## Options the player switched on in mission select ("economy", "pilot"); only options the mission offers count.
@@ -77,8 +84,10 @@ func on_tick(view: SimView, events: Array[SimEvent]) -> void:
 	_begin(view, events)
 	for f: ObjectiveState in _fails:
 		MissionFails.step_events(f, _ctx)
+	PilotMarks.read(_objectives, _ctx)
 	for o: ObjectiveState in _objectives:
 		ObjectiveEvents.step(o, _ctx)
+	PilotMarks.drop(_objectives, _ctx)
 	if _needs_snapshot:
 		_ctx.snap.refresh(view, _ctx.teams)
 	for f: ObjectiveState in _fails:

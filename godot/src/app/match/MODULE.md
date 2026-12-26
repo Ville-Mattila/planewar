@@ -52,9 +52,11 @@ var rig: CameraRig; var overlay: CameraOverlay; var quality: QualityManager; var
 var mission_ui: MissionUi; var reduced_motion: bool; var altitude_m: float; var focus_deg: float; var pip_2d: bool; var hud_visible: bool
 func open(request: MatchRequest, p_content: ContentSet) -> Result;  func build_view() -> Error;  func is_built() -> bool
 func set_hud_shown(on: bool) -> void;  func add_autosave(interval_s: float) -> void;  func planet_settled() -> bool;  func core_dir() -> Vector3;  static func tangent(dir: Vector3) -> Vector3
+var command: MatchCommandHost;  func add_hud_layer(c: Control, below_hud: bool = false) -> void   # APP-05
 class_name MatchScreen extends FlowScreen         # the MATCH screen: pause button; back / Esc / Android back = pause
 signal pause_requested
-var button: Button; var back_first: Callable       # () -> bool: an overlay (the Roster) closed instead of pausing
+var button: Button; var back_first: Callable; var pad_back: Callable   # () -> bool: something closed instead of pausing; pad B is this screen's
+func takes_pad_back() -> bool
 func handle_back() -> bool
 class_name MatchResults extends RefCounted        # the Results screen's `result` dictionary
 static func offline(r: MatchResult, reason: int, setup: MatchSetup) -> Dictionary;  static func online(info: MatchEndInfo, setup: MatchSetup) -> Dictionary

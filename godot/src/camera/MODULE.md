@@ -103,8 +103,17 @@ func set_ship(v_cruise: float, v_dive: float, presentation: Dictionary = {}) -> 
 func chase_distance() -> float;  func set_mode(m: Mode) -> void;  func reset() -> void
 func follow(p: Vector3, fwd: Vector3, up: Vector3, v: Vector3, boosting: bool = false) -> void   # render pose
 func set_aim(dir: Vector3) -> void                                              # MOUSE_AIM d* = a; ZERO clears
+func set_structures(base: PackedVector3Array, size: PackedVector2Array) -> void # K24, see StructureClearance
 func set_free_look(yaw01: float, pitch01: float) -> void;  func free_look_offset() -> Vector2
 func update(dt: float) -> void
+
+class_name StructureClearance extends RefCounted   # UX-59; keeps the Chase camera out of structure meshes (K24)
+const SPEC_DEFAULTS: Dictionary                                                 # = camera.json chase.structure
+var clearance_m: float; var blend_ratio: float; var flight_shift_mps: float
+func configure(tuning: CameraTuning) -> void
+func set_structures(base: PackedVector3Array, size: PackedVector2Array) -> void # mesh origin; (circumradius, roof height) m
+func lift(cam: Vector3) -> float                                                # metres out along the radial, 0 away from all
+func dodge(cam: Vector3, v: Vector3) -> Vector3                                 # normal flight: the shortest way out, ahead of v
 
 class_name NearFarPolicy extends RefCounted    # UX-14; 06 s5.5, replaceable (S-WORLD-1 may subclass `planes`)
 enum Kind { DEFAULT, ORBIT_ALT }
@@ -192,6 +201,15 @@ func render_due(dt: float) -> bool;  func schematic_due(dt: float) -> bool
 
 - K14: `ChaseController` never leaves the camera below `clearance_m` above `ground_radius` (the arm is clipped to the
   farthest clear sample, >= `clearance_min_frac`, then lifted along its radial); never NaN, orthonormal basis.
+- K24: obstacles given to `set_structures` (a whole structure mesh, or the tower block of a pad structure, measured by
+  the caller). Under the roof rule (hover view and `frame_hold_s` after it, GROUND, TURRET) the camera over one is above
+  its roof by `clearance_m`, the lift fading over `blend_ratio` x the height still missing. In other flight it moves only
+  as far as the mesh needs (sideways past a wall, else over the roof; nothing outside the wall) and at most
+  `flight_shift_mps`, starting early; a hard turn into a building may put it inside for a moment. The same limit (plus
+  2 x the unit's speed under the roof rule) eases a structure that appears or goes. A moved camera turns with the
+  followed pose, which keeps its place on screen (not necessarily visible past a roof edge; TURRET keeps the aim).
+- K25: in the hover view and for `chase.frame_hold_s` after it, the followed ship is at most `chase.frame_max_deg` off
+  the view centre (take-off: the spring lags the swing from the hover view to the climb). Ordinary flight is unchanged.
 - K15: the `ChaseController` camera up turns at most `up_rate_max * dt` per frame (no flip through a loop, K12);
   `reduced_motion` rolls 0 and fixes the FOV at the clamped user base; TURRET and GROUND never roll.
 - K16: the camera follows only the pose given to `follow()` (the caller passes `Prediction.render_state(alpha)` or
@@ -250,6 +268,7 @@ is the transition share of the rig figure above (same code as the spike, one ext
 - `godot/test/unit/camera/test_chase_controller.gd` (arm, stretch, FOV, roll options, free look, aim, turret, ground, K14)
 - `godot/test/unit/camera/test_chase_acceptance.gd` (UX-11 acceptance, real Dart: terrain-hugging replay on cradle
   with a no-clearance control, scripted loop, reduced-motion variant, K16 displacement with a raw-tick control)
+- `godot/test/unit/camera/test_structure_clearance.gd` (K24: the pad tower blocks and the bays against the measured meshes)
 - `godot/test/unit/camera/test_camera_tuning.gd` (K17, A-43 defaults, fixture def with and without the camera block)
 - `godot/test/unit/camera/test_transition_player.gd` (K18 to K20 on synthetic poses), `test_near_far_policy.gd` (K19),
   `test_death_cam.gd` (K21), `test_transition_rig.gd` (compass tap during a snap, rejected possess, input not gated)

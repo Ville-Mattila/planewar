@@ -5,6 +5,7 @@ class_name ObjectiveEvents extends RefCounted
 const _MANUAL_FLAG: int = 1                ## LANDING extra[2] bit0 (sim/MODULE.md): manual landing
 const _GRADE_CRASH: int = 0
 const _GRADE_AUTO: int = 6
+const _RELEASED_BY_PLAYER: int = 0         ## RELEASED extra[0] (sim ReleaseReason PLAYER; 1 is DEATH)
 
 
 static func step(st: ObjectiveState, ctx: MissionContext) -> void:
@@ -80,16 +81,17 @@ static func _destroyed(st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> 
 		return false
 	if p.has("owner") and ctx.snap.owner_of(e.a) != roundi(ctx.num(p, "owner", -1.0)):
 		return false
-	return _credited(st, ctx, e.b)
+	return _credited(st, ctx, e)
 
 
 ## Kills by anything on the player's team count, except a `pilot`-tagged objective: only a unit the player possessed
-## (or any team unit when the Pilot-assist option is on, C3-10).
-static func _credited(st: ObjectiveState, ctx: MissionContext, killer: int) -> bool:
-	if ctx.snap.team_of(killer) != ctx.team:
+## or a team unit's kill of a victim that unit of the player's hit a moment ago (A-221), or any team unit when the
+## Pilot-assist option is on (C3-10).
+static func _credited(st: ObjectiveState, ctx: MissionContext, death: SimEvent) -> bool:
+	if ctx.snap.team_of(death.b) != ctx.team:
 		return false
 	if st.assist == &"pilot" and not ctx.pilot_assist:
-		return ctx.snap.possessor_of(killer) == ctx.slot
+		return ctx.snap.possessor_of(death.b) == ctx.slot or PilotMarks.covers(ctx, death)
 	return true
 
 
@@ -113,7 +115,7 @@ static func _possessed(st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> 
 
 
 static func _released(_st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> bool:
-	return e.b == ctx.slot
+	return e.b == ctx.slot and (e.extra.is_empty() or e.extra[0] == _RELEASED_BY_PLAYER)
 
 
 static func _salvage(st: ObjectiveState, ctx: MissionContext) -> void:

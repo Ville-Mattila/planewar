@@ -1,0 +1,30 @@
+{
+  "_doc": "02 s16.2 M1 Landfall (GD-30). No enemies, no standard kit: a Core, the survey pad and one Dart docked tail-down (tag trainer: the host possesses it before the first step and again after a respawn). Objective ids, kinds and params are the tutorial acceptance table of content/ui/onboarding.json. Rings are place-only tags: ring 2 is the low dive leg, ring 3 sits inside crater_2_w7 below its rim. Infinite stockpile = large start_ore / start_ice (A-197 brief).",
+  "id": "m01_landfall",
+  "map": "cradle",
+  "player_slot": 0,
+  "teams": [[0]],
+  "rules": {"start_kit": [], "start_ore": 100000, "start_ice": 100000},
+  "objectives": [
+    {"id": "o_take_off", "kind": "TAKE_OFF"},
+    {"id": "o_rings", "kind": "REACH_GATES", "params": {"features": ["ring_1", "ring_2", "ring_3"], "radius_m": 90}},
+    {"id": "o_uplink", "kind": "CLIMB_TO", "params": {"min_alt_m": 1500, "below_m": 1200}},
+    {"id": "o_dock", "kind": "LAND", "params": {"mode": "any", "near_feature": "home_core", "radius_m": 150}},
+    {"id": "o_release", "kind": "RELEASE", "params": {"count": 2}},
+    {"id": "o_camera", "kind": "CAMERA_TIER", "params": {"tier": "commander"}},
+    {"id": "opt_manual_land", "kind": "LAND", "params": {"mode": "manual", "near_feature": "survey_pad", "radius_m": 60}, "optional": true},
+    {"id": "opt_ace_land", "kind": "LAND", "params": {"min_grade": "ACE"}, "optional": true}
+  ],
+  "entities": [
+    {"tag": "home_core", "def": "core", "slot": 0, "place": {"slot": 0}},
+    {"tag": "survey_pad", "def": "pad", "slot": 0, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 250}},
+    {"tag": "trainer", "def": "dart", "slot": 0, "place": {"dock": "tag:home_core"}, "respawn_s": 5},
+    {"tag": "ring_1", "place": {"slot": 0, "bearing_deg": 340, "distance_m": 900, "alt_m": 350}},
+    {"tag": "ring_2", "place": {"slot": 0, "bearing_deg": 340, "distance_m": 1750, "alt_m": 250}},
+    {"tag": "ring_3", "place": {"feature": "crater_2_w7", "bearing_deg": 160, "distance_m": 450, "alt_m": 180}}
+  ],
+  "fail": [
+    {"kind": "CORE_LOST"}
+  ],
+  "medals": {"par_s": 480}
+}

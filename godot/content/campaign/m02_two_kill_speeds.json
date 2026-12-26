@@ -1,0 +1,44 @@
+{
+  "_doc": "02 s16.2 M2 Two Kill Speeds (GD-30). Marrow is two bot slots of one team: slot 2 flies the four claim drones (script m02_marrow_drones: HOLD, so they never shoot) and owns the three claim beacons; slot 4 flies the two armed Darts that come after the beacons (script m02_marrow_strike: attack the Harvester, which the Marrow sensor mast east of the base keeps in sight). DESTROY filters by owner so the two waves count apart. The player's base is placed entry by entry (no kit) so the Harvester has a tag. trainer: the host possesses it before the first step and after a respawn. Objective ids, kinds and params are the table of content/ui/onboarding.json. The training rocket flip is a prompt beat with no script step (R0 A-197).",
+  "id": "m02_two_kill_speeds",
+  "map": "cradle",
+  "player_slot": 0,
+  "teams": [[0], [2, 4]],
+  "rules": {"start_kit": [], "start_ore": 0, "start_ice": 200},
+  "bots": [
+    {"slot": 2, "difficulty": "easy", "script": "m02_marrow_drones"},
+    {"slot": 4, "difficulty": "easy", "script": "m02_marrow_strike"}
+  ],
+  "objectives": [
+    {"id": "o_drones", "kind": "DESTROY", "params": {"def": "dart", "count": 4, "owner": 2}},
+    {"id": "o_beacons", "kind": "DESTROY", "params": {"def": "relay_pylon", "count": 3}},
+    {"id": "o_rearm", "kind": "LAND", "params": {"mode": "any", "near_feature": "home_core", "radius_m": 150}},
+    {"id": "o_intercept", "kind": "DESTROY", "params": {"def": "dart", "count": 2, "owner": 4}},
+    {"id": "o_harvester", "kind": "PROTECT", "params": {"def": "harvester", "min_alive": 1}}
+  ],
+  "entities": [
+    {"tag": "home_core", "def": "core", "slot": 0, "place": {"slot": 0}},
+    {"tag": "home_refinery", "def": "refinery", "slot": 0, "place": {"feature": "home_field_a_s0", "bearing_deg": 270, "distance_m": 180}},
+    {"tag": "harvester_home", "def": "harvester", "slot": 0, "place": {"feature": "home_field_a_s0", "bearing_deg": 270, "distance_m": 100}},
+    {"tag": "trainer", "def": "dart", "slot": 0, "place": {"dock": "tag:home_core"}, "respawn_s": 5},
+    {"tag": "marrow_drone_core", "def": "core", "slot": 2, "place": {"slot": 2}},
+    {"tag": "marrow_strike_core", "def": "core", "slot": 4, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 3200}},
+    {"tag": "marrow_spotter", "def": "sensor_mast", "slot": 4, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 1600}},
+    {"tag": "strike_north", "place": {"slot": 0, "bearing_deg": 62, "distance_m": 2100}},
+    {"tag": "strike_south", "place": {"slot": 0, "bearing_deg": 118, "distance_m": 2100}},
+    {"tag": "drone_area", "place": {"slot": 0, "bearing_deg": 310, "distance_m": 2200}},
+    {"tag": "drone_1", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 304, "distance_m": 2100, "alt_m": 200}, "respawn_s": 30},
+    {"tag": "drone_2", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 312, "distance_m": 2200, "alt_m": 200}, "respawn_s": 30},
+    {"tag": "drone_3", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 320, "distance_m": 2100, "alt_m": 200}, "respawn_s": 30},
+    {"tag": "drone_4", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 312, "distance_m": 2400, "alt_m": 200}, "respawn_s": 30},
+    {"tag": "beacon_1", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 295, "distance_m": 1900}, "respawn_s": 20},
+    {"tag": "beacon_2", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 305, "distance_m": 2600}, "respawn_s": 20},
+    {"tag": "beacon_3", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 330, "distance_m": 2000}, "respawn_s": 20},
+    {"tag": "striker_1", "def": "dart", "slot": 4, "place": {"slot": 0, "bearing_deg": 80, "distance_m": 3400, "alt_m": 200}, "after": "o_beacons", "delay_s": 5, "respawn_s": 30},
+    {"tag": "striker_2", "def": "dart", "slot": 4, "place": {"slot": 0, "bearing_deg": 100, "distance_m": 3400, "alt_m": 200}, "after": "o_beacons", "delay_s": 5, "respawn_s": 30}
+  ],
+  "fail": [
+    {"kind": "CORE_LOST"},
+    {"kind": "ENTITY_LOST", "params": {"def": "harvester"}}
+  ]
+}

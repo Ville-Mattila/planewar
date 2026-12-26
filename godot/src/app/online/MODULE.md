@@ -29,6 +29,7 @@ func is_running() -> bool;  func start(_setup: MatchSetup, _content_set: Content
 func session() -> ServerSession;  func world() -> SimWorld;  func view() -> SimView;  func terrain() -> Terrain;  func events() -> Array[SimEvent]
 func tick() -> int;  func removed_is_death(id: int) -> bool;  func render_pose(a: float) -> Transform3D
 func possess(id: int) -> CommandResult;  func submit(cmd: Command) -> CommandResult      # ACCEPTED = sent
+func sent_seq() -> int                                      # APP-05: wire seq of the last submit(), matched in ClientSession.command_results
 func is_paused() -> bool;  func set_paused(_on: bool) -> void
 func set_overlay(on: bool) -> void                        # a menu over the match: neutral input, the match runs on
 func save_bytes() -> PackedByteArray;  func save_file(_path: String) -> Error
@@ -36,6 +37,13 @@ func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  f
 class_name InterestFeed extends Node                       # UX-42 (A-212): the camera's INTEREST_HINT for every online client
 var match_host: MatchHost
 static func hint(tier: int, focus: Vector3, altitude: float) -> PackedInt32Array
+
+class_name CommandLedger extends RefCounted                 # OnlineMatchController.ledger: one outcome per command sent
+enum Outcome { ACCEPTED, REFUSED, NO_ANSWER }
+signal answered(seq: int, kind: int, outcome: int, code: int, detail: int)   # silence past the round trip = ACCEPTED
+const SETTLE_TICKS: int = 3;  const WAIT_S: float = 3.0
+func sent(seq: int, kind: int, server_tick: int) -> void;  func open_count() -> int;  func drop() -> void
+func observe(results: Array[Vector3i], server_tick: int, rtt_ticks: int, dt: float) -> void
 class_name OnlineSetup extends RefCounted
 static func platform() -> int;  static func from_welcome(w: WelcomeInfo, content: ContentSet) -> MatchSetup
 class_name NetEventAdapter extends RefCounted

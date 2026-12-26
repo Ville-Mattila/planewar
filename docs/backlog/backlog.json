@@ -5354,14 +5354,14 @@
       " 02 GD-30"
     ],
     "status": "todo",
-    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning; from GD-64 (#348): a docked Dart with full service that nobody possesses launches by itself about 0.5 s after the start, so the host possesses it before the first step, and after a respawn between place_due and step; slopes are not checked for placed structures, so the mission places them on ground the map really has flat"
+    "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning; from GD-64 (#348): a docked Dart with full service that nobody possesses launches by itself about 0.5 s after the start, so the host possesses it before the first step, and after a respawn between place_due and step; slopes are not checked for placed structures, so the mission places them on ground the map really has flat; from R0 A-221 (#365): shared `pilot` kill credit per A-221 (1)-(7), contract tests first, MissionStateIo.FORMAT + 1, o_bomber_2 won from the Flak without the Dart fallback on seeds 1, 2, 3, 4, 11, 42 within 600 s"
   },
   {
     "id": "GD-66",
     "title": "campaign: the three tutorial moments today's mission steps cannot do: low fuel in M1, a minimum speed on a gate, and a shooter in M2 that locks but never fires",
-    "lane": "campaign",
-    "tier": "Sonnet",
-    "size_days": 1.5,
+    "lane": "campaign+content+app+sim+sim_ai+tools",
+    "tier": "Opus",
+    "size_days": 2.5,
     "depends_on": [
       "GD-30",
       "PM-02"
@@ -5372,10 +5372,11 @@
       "docs/02-game-design.md",
       "docs/06-platforms-input-ux.md s12",
       "godot/src/campaign/MODULE.md",
-      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
+      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614",
+      "R0 B.45 A-222, A-223, A-224"
     ],
     "status": "todo",
-    "acceptance_append": "; from #361: a gate inside the picture but behind the ground or the horizon shows neither ring nor arrow (presentation/gate_rings.gd): show the arrow then; a mission save of another game version says so instead of \"damaged\""
+    "acceptance_append": "; from #361: a gate inside the picture but behind the ground or the horizon shows neither ring nor arrow (presentation/gate_rings.gd): show the arrow then; a mission save of another game version says so instead of \"damaged\"; from #365: the forms are ruled: A-222 (SimWorld.set_stores, entity `stores`, `set` step), A-223 (`min_speed_mps`), A-224 (`fire: lock_only`, flip measurement or BLOCKED); schema, MissionDef, sim and scripted MODULE.md, 02 s16.3 and 05 s7.10 land with the code; no forced dive"
   },
   {
     "id": "GD-31",
@@ -10579,7 +10580,7 @@
       "docs/spikes TA-25 REPORT.md"
     ],
     "status": "todo",
-    "acceptance_append": "; UX-67 findings (PR #291): ChaseController clearance checks terrain only - the chase camera must also clear structures (bounding radius from defs; test: a ground unit parked beside a production bay keeps its 41 m chase camera outside the structure); ChaseCameraDriver.GROUND_FRAME_K (35/6 x bounding_radius, R0 A-177 / 06 s5) moves to ground_units.json as chase_distance_m like ships.json; camera/MODULE.md replaces the 'CameraRig is a later task' note with a pointer to app CameraRig (UX-67); the structure clearance is built ahead of the device part, as its own PR (from #361: a ship docked at a Core has its chase camera inside the Core mesh, the first picture of mission 1); this task stays open for the device checks and the chase_distance_m move"
+    "acceptance_append": "; UX-67 findings (PR #291): ChaseController clearance checks terrain only - the chase camera must also clear structures (bounding radius from defs; test: a ground unit parked beside a production bay keeps its 41 m chase camera outside the structure); ChaseCameraDriver.GROUND_FRAME_K (35/6 x bounding_radius, R0 A-177 / 06 s5) moves to ground_units.json as chase_distance_m like ships.json; camera/MODULE.md replaces the 'CameraRig is a later task' note with a pointer to app CameraRig (UX-67); the structure clearance is built ahead of the device part, as its own PR (from #361: a ship docked at a Core has its chase camera inside the Core mesh, the first picture of mission 1); this task stays open for the device checks and the chase_distance_m move; structure clearance is done (#364); left from it: a Crawler behind a production bay can be hidden by the roof edge (needs a sideways rule), and a 30-40 deg take-off tilt over the Core's tower block can turn the view up to 26 deg in one frame at climb rates above the Dart's own"
   },
   {
     "id": "UX-60",
@@ -10955,7 +10956,7 @@
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
     "status": "todo",
-    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review); from the review of #362 (APP-05), what touch cannot do today: order to a chosen point (tap to order), attack, harvest, set a rally point, place a building (Place / Rotate / Cancel buttons), Quick Fly, groups, ping, queue orders: the touch column of 06 s3.3 with FLY / FOLLOW / ADD / PING buttons, the order menu at a chosen point, a group bar, and a queue toggle that a gamepad can use too; the hint keys (B, N, R, F, O, Esc; pad LB, X, Y) are taught once on screen"
+    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review); from the review of #362 (APP-05), what touch cannot do today: order to a chosen point (tap to order), attack, harvest, set a rally point, place a building (Place / Rotate / Cancel buttons), Quick Fly, groups, ping, queue orders: the touch column of 06 s3.3 with FLY / FOLLOW / ADD / PING buttons, the order menu at a chosen point, a group bar, and a queue toggle that a gamepad can use too; the hint keys (B, N, R, F, O, Esc; pad LB, X, Y) are taught once on screen; from #362: a full production queue is refused in its own words (today \"The unit cannot take that order\"); HANDOVER_ACCEPT is emitted (input); a rally point set on screen is undone after a late refusal; a sign for order destinations past the eighth; tests for the allowed_defs wiring, the side reserve, Shift placing in the host and the refused rally (its assert never runs)"
   },
   {
     "id": "TA-77",
@@ -11270,7 +11271,10 @@
       "godot/src/ui/hud/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo",
-    "acceptance_append": "; from UX-71 (#357), read both lists in https://github.com/Ville-Mattila/planewar/pull/357#issuecomment-8078170613 : keep rts_actions.placement_armed / drawer_focused / has_selection current and stay in Mode.RTS while placing (never Mode.PLACEMENT); POSSESS and orders carry a screen `pos`, so resolve entity and cell here; the drawer needs a public tab switch, and its build_armed signal must reach the BUILD_ARM camera dive; a press dropped by a mode change, focus loss or arming sends no end event, so the listener closes its own radial, ping wheel, box or paint circle and watches focus itself (write this into I16 of input/MODULE.md); BACK closes the drawer or overlay before it reaches ScreenFlow; with the Roster or the chooser open the router is in MENU mode; only MOUSE_FILTER_STOP blocks world clicks; focused buttons also take Space and Enter. GAMEPAD MENUS do not work on main, against 06 s3.4: ui_accept has no joypad button (grant: the [input] section of project.godot, joypad button 0 beside its three keys), ScreenFlow ignores joypad B and nothing calls flow.on_intent; test: main menu -> skirmish -> pause -> resume -> quit by gamepad events only; from the review of #350: remove MatchFlow's own handling of joypad B once BACK is wired, or one press acts twice"
+    "status": "done",
+    "acceptance_append": "; from UX-71 (#357), read both lists in https://github.com/Ville-Mattila/planewar/pull/357#issuecomment-8078170613 : keep rts_actions.placement_armed / drawer_focused / has_selection current and stay in Mode.RTS while placing (never Mode.PLACEMENT); POSSESS and orders carry a screen `pos`, so resolve entity and cell here; the drawer needs a public tab switch, and its build_armed signal must reach the BUILD_ARM camera dive; a press dropped by a mode change, focus loss or arming sends no end event, so the listener closes its own radial, ping wheel, box or paint circle and watches focus itself (write this into I16 of input/MODULE.md); BACK closes the drawer or overlay before it reaches ScreenFlow; with the Roster or the chooser open the router is in MENU mode; only MOUSE_FILTER_STOP blocks world clicks; focused buttons also take Space and Enter. GAMEPAD MENUS do not work on main, against 06 s3.4: ui_accept has no joypad button (grant: the [input] section of project.godot, joypad button 0 beside its three keys), ScreenFlow ignores joypad B and nothing calls flow.on_intent; test: main menu -> skirmish -> pause -> resume -> quit by gamepad events only; from the review of #350: remove MatchFlow's own handling of joypad B once BACK is wired, or one press acts twice",
+    "merged": "2026-12-26",
+    "pr": 362,
+    "notes": "a whole match playable from the menu with mouse, keyboard and gamepad: select, build, produce, order, possess, release; touch follows in UX-72 and UX-06"
   }
 ]

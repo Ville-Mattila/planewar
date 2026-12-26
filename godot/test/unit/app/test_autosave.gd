@@ -4,27 +4,19 @@ extends GdUnitTestSuite
 
 const MISSIONS: String = "res://test/unit/app/mission/"
 
-var DIR: String = "user://test_autosave_%d" % OS.get_process_id()
 var _scale: float = 1.0
 
 
 func before_test() -> void:
 	_scale = Engine.time_scale
-	MatchSaves.dir = DIR
+	AppSavesBox.open("autosave")
 
 
 func after_test() -> void:
-	_wipe()
-	var _d: Error = DirAccess.remove_absolute(DIR)
-	MatchSaves.dir = MatchSaves.DEFAULT_DIR
+	AppSavesBox.close()
 	MissionCatalog.dir = MissionCatalog.DEFAULT_DIR
 	Engine.time_scale = _scale
 	App.offline_match = false
-
-
-func _wipe() -> void:
-	for f: String in DirAccess.get_files_at(DIR):
-		var _r: Error = DirAccess.remove_absolute(DIR.path_join(f))
 
 
 func _match(setup: MatchSetup) -> MatchController:
@@ -52,7 +44,7 @@ func _stops_after(mc: MatchController, end: Callable) -> void:
 	end.call()
 	for _i: int in 30:
 		mc.tick_once()
-	_wipe()
+	AppSavesBox.wipe()
 	for _i: int in 10:
 		mc.tick_once()
 	assert_bool(MatchSaves.has(MatchSaves.AUTOSAVE)).is_false()

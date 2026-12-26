@@ -86,7 +86,7 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 		ScreenId.PAUSE:
 			wire_pause(flow, boot, inner)
 		ScreenId.SAVE_LOAD:
-			if boot.pause_host == null:   # from the main menu; over a match `MatchFlow` wires it
+			if boot.pause_host == null and inner is SaveLoadScreen:   # from the main menu; over a match `MatchFlow` wires it
 				SaveMenu.wire(flow, inner as SaveLoadScreen, null, ContentDB.content_set(), false)
 		ScreenId.SETUP_SKIRMISH:
 			ScreenKit.on(Signal(inner, &"start_requested"), func(players: int) -> void: var _s: bool = start_skirmish(flow, inner as SetupScreen, players))

@@ -27,6 +27,8 @@ static func make(objectives: Array, fail: Array = [], extra: Dictionary = {}) ->
 			"assist_options": ["economy", "pilot"], "objectives": objs, "fail": fail, "triggers": []}
 	d.merge(extra, true)
 	h.mission = MissionDef.from_dict(d)
+	if ContentDB.scoring == null:
+		var _l: Result = ContentDB.load_all()     # the runtime reads the shared-kill window from scoring.json (A-221)
 	h.runtime = MissionRuntime.new(h.mission, h.sink)
 	h.runtime.set_def_resolver(MissionHarness.resolve)
 	h.runtime.set_features({&"gate_a": Vector3(0.0, 0.0, 6100.0), &"gate_b": Vector3(0.0, 0.0, -6100.0), &"relay_site": Vector3(500.0, 0.0, 0.0)})

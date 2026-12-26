@@ -15,6 +15,7 @@ var unit_cap: int = 0                  ## per player (TeamStateView.unit_cap)
 var structure_cap: int = 0
 var unit_count: int = 0                ## the local player's units
 var lock_left_ore: int = -1
+var allowed_defs: PackedStringArray = []   ## a mission's `rules.allowed_defs`: empty = everything, else only these have tiles
 
 var _others: Dictionary = {}           ## slot -> PackedInt32Array [team, kind, connected, eliminated]
 

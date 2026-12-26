@@ -16,6 +16,7 @@ var _fps: int = 0
 var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
 
 func before_test() -> void:
+	AppSavesBox.open("flow_online")
 	_app_settings = App.settings
 	_scale = Engine.time_scale
 	_fps = Engine.max_fps
@@ -41,6 +42,7 @@ func after_test() -> void:
 	Engine.max_fps = _fps
 	for p: String in [PATH, SETTINGS]:
 		var _e: Error = DirAccess.remove_absolute(p)
+	AppSavesBox.close()
 
 
 func _connect() -> Transport:

@@ -5,7 +5,6 @@ extends GdUnitTestSuite
 
 const PATH: String = "user://test_match_flow.cfg"
 const SETTINGS: String = "user://test_match_flow_settings.cfg"
-var SAVES: String = "user://test_match_flow_saves_%d" % OS.get_process_id()   ## never the player's own slots
 const FRAMES_MAX: int = 3000
 
 var _root: BootRoot
@@ -18,8 +17,7 @@ func before_test() -> void:
 	_app_settings = App.settings
 	_scale = Engine.time_scale
 	_fps = Engine.max_fps
-	MatchSaves.dir = SAVES
-	_wipe_saves()
+	AppSavesBox.open("flow")
 	var _s: Error = BootPrefs.new(PATH).complete_intro(&"18_plus")
 	_root = BootRoot.new()
 	_root.auto_run = false
@@ -41,15 +39,7 @@ func after_test() -> void:
 	App.offline_match = false
 	for p: String in [PATH, SETTINGS]:
 		var _e: Error = DirAccess.remove_absolute(p)
-	_wipe_saves()
-	MatchSaves.dir = MatchSaves.DEFAULT_DIR
-
-
-func _wipe_saves() -> void:
-	for f: String in DirAccess.get_files_at(SAVES):
-		var _f: Error = DirAccess.remove_absolute(SAVES.path_join(f))
-	for d: String in DirAccess.get_directories_at(SAVES):
-		var _d: Error = DirAccess.remove_absolute(SAVES.path_join(d))
+	AppSavesBox.close()
 
 
 ## Pause -> Save / Load -> the screen.
@@ -252,8 +242,8 @@ func test_failures_and_leaving_the_loading_screen_return_to_the_menu() -> void:
 	(_screen() as LoadingScreen).leave_requested.emit()
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MAIN_MENU))
 	assert_object(_root.match_flow.host).is_null()
-	var bad: String = SAVES.path_join("bad.pws")
-	var _m: Error = DirAccess.make_dir_recursive_absolute(SAVES)
+	var bad: String = MatchSaves.dir.path_join("bad.pws")
+	var _m: Error = DirAccess.make_dir_recursive_absolute(MatchSaves.dir)
 	var f: FileAccess = FileAccess.open(bad, FileAccess.WRITE)
 	var _w: bool = f.store_string("junk")
 	f.close()
@@ -329,7 +319,7 @@ func test_back_and_pad_b_close_the_roster_before_they_pause() -> void:
 	var pad: InputEventJoypadButton = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_B
 	pad.pressed = true
-	_root.match_flow._unhandled_input(pad)
+	_root.flow._unhandled_input(pad)
 	assert_bool(ui.roster_panel.is_open).is_false()
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
 	assert_bool(_root.flow.back()).is_true()
@@ -526,9 +516,36 @@ func test_a_continue_that_fails_after_the_probe_says_why() -> void:
 	assert_bool(await _start_tiny()).is_true()
 	var saved: MatchSave = MatchSave.unpack(_controller().save_bytes())
 	saved.world_bytes.encode_u32(4, SimSerialize.FORMAT + 1)                  # another version's world
-	var path: String = SAVES.path_join("other.pws")
+	var _m: Error = DirAccess.make_dir_recursive_absolute(MatchSaves.dir)
+	var path: String = MatchSaves.dir.path_join("other.pws")
 	assert_int(SafeFile.write(path, MatchSave.pack(saved.setup, saved.tick, saved.world_bytes))).is_equal(OK)
 	_root.match_flow.leave()
 	assert_bool(MatchFlow.launch(_root.flow, MatchRequest.saved(path))).is_true()
 	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
 	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.save.incompatible"))
+
+
+func test_a_watcher_sees_no_economy_and_pad_b_closes_only_the_list() -> void:
+	var mc: ReplayMatchController = await _paused_replay()
+	var spec: SpectatorHost = _root.match_flow.host.spectator
+	var bar: CommandBar = _root.match_flow.host.command.bar
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_bool(bar.resources.is_visible_in_tree()).is_false()
+	spec.overlay.players_requested.emit()
+	await get_tree().process_frame
+	_pad(JOY_BUTTON_B)
+	assert_bool(spec.overlay.list_open).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	await get_tree().process_frame
+	_pad(JOY_BUTTON_B)                                        # nothing left to close: the match pauses
+	assert_bool(await _on(ScreenId.PAUSE)).is_true()
+	assert_object(mc).is_not_null()
+	var _r: Error = DirAccess.remove_absolute(AppReplayRig.PATH)
+
+
+func test_the_resource_bar_is_back_in_a_match_that_is_played() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	await get_tree().process_frame
+	assert_bool(_root.match_flow.host.command.bar.resources.is_visible_in_tree()).is_true()

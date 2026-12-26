@@ -10,6 +10,7 @@ const BUDGET_MS: int = 10000
 var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
 
 func before_test() -> void:
+	AppSavesBox.open("boot_root")
 	_app_settings = App.settings
 
 
@@ -19,6 +20,7 @@ func after_test() -> void:
 	Engine.max_fps = 0
 	var _e: Error = DirAccess.remove_absolute(PATH)
 	var _s: Error = DirAccess.remove_absolute(SETTINGS)
+	AppSavesBox.close()
 
 
 func _root(first_run: bool) -> BootRoot:

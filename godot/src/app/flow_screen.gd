@@ -21,3 +21,8 @@ func handle_back() -> bool:
 ## focusable descendant when this is null or FOCUS_NONE.
 func initial_focus() -> Control:
 	return null
+
+
+## True when a gamepad B press on this screen means "back" (MATCH: only while an overlay is up).
+func takes_pad_back() -> bool:
+	return true
