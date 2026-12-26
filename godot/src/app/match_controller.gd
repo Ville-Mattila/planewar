@@ -338,11 +338,7 @@ func save_bytes() -> PackedByteArray:
 
 
 func save_file(path: String) -> Error:
-	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return FileAccess.get_open_error()
-	var _stored: bool = f.store_buffer(save_bytes())
-	return f.get_error()
+	return SafeFile.write(path, save_bytes())
 
 
 func load_file(path: String, content: ContentSet) -> Result:
