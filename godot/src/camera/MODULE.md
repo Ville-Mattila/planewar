@@ -109,10 +109,11 @@ func update(dt: float) -> void
 
 class_name StructureClearance extends RefCounted   # UX-59; keeps the Chase camera out of structure meshes (K24)
 const SPEC_DEFAULTS: Dictionary                                                 # = camera.json chase.structure
-var clearance_m: float; var blend_ratio: float
+var clearance_m: float; var blend_ratio: float; var flight_shift_mps: float
 func configure(tuning: CameraTuning) -> void
 func set_structures(base: PackedVector3Array, size: PackedVector2Array) -> void # mesh origin; (circumradius, roof height) m
 func lift(cam: Vector3) -> float                                                # metres out along the radial, 0 away from all
+func dodge(cam: Vector3, v: Vector3) -> Vector3                                 # normal flight: the shortest way out, ahead of v
 
 class_name NearFarPolicy extends RefCounted    # UX-14; 06 s5.5, replaceable (S-WORLD-1 may subclass `planes`)
 enum Kind { DEFAULT, ORBIT_ALT }
@@ -200,10 +201,13 @@ func render_due(dt: float) -> bool;  func schematic_due(dt: float) -> bool
 
 - K14: `ChaseController` never leaves the camera below `clearance_m` above `ground_radius` (the arm is clipped to the
   farthest clear sample, >= `clearance_min_frac`, then lifted along its radial); never NaN, orthonormal basis.
-- K24: the `ChaseController` camera is never inside an obstacle given to `set_structures` (a whole structure mesh, or the
-  tower block of a pad structure, measured by the caller): over it the camera is above its roof by `clearance_m`; the
-  lift fades over `blend_ratio` x the height still missing, so it never jumps and is zero away from obstacles. A lifted
-  camera turns with the followed pose, which keeps its place on screen (TURRET keeps the aim).
+- K24: obstacles given to `set_structures` (a whole structure mesh, or the tower block of a pad structure, measured by
+  the caller). Under the roof rule (hover view and `frame_hold_s` after it, GROUND, TURRET) the camera over one is above
+  its roof by `clearance_m`, the lift fading over `blend_ratio` x the height still missing. In other flight it moves only
+  as far as the mesh needs (sideways past a wall, else over the roof; nothing outside the wall) and at most
+  `flight_shift_mps`, starting early; a hard turn into a building may put it inside for a moment. The same limit (plus
+  2 x the unit's speed under the roof rule) eases a structure that appears or goes. A moved camera turns with the
+  followed pose, which keeps its place on screen (not necessarily visible past a roof edge; TURRET keeps the aim).
 - K25: in the hover view and for `chase.frame_hold_s` after it, the followed ship is at most `chase.frame_max_deg` off
   the view centre (take-off: the spring lags the swing from the hover view to the climb). Ordinary flight is unchanged.
 - K15: the `ChaseController` camera up turns at most `up_rate_max * dt` per frame (no flip through a loop, K12);

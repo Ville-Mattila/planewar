@@ -32,6 +32,7 @@ var xform: Transform3D = Transform3D.IDENTITY    ## camera pose after update()
 var fov: float = 0.0                              ## vertical FOV (deg) after update(); configure() seeds it
 var hover_w: float = 0.0                          ## 0 flight view .. 1 hover view (FLIGHT only)
 var _framing: float = 0.0                         # K25 weight: hover_w, held for frame_hold_s after it
+var _off: Vector3 = Vector3.ZERO                  # K24: what the structures move the camera by
 var ground_radius: Callable = Callable()          ## (dir: Vector3) -> float: ground distance from the moon centre
 var s_user: float = 1.0                           ## option: chase distance scale, clamped to distance_user_min..max
 var fov_user_deg: float = 0.0                     ## option: base FOV (configure(): fov_deg), clamped to min..max
@@ -166,7 +167,7 @@ func update(dt: float) -> void:
 	if mode == Mode.TURRET:
 		# 06 s5.2 "3 m up" is along the camera up b.y (= n for a level aim), so the pivot stays framed aiming high.
 		var pivot: Vector3 = _p + n * _nt("pivot_m")
-		_set_pose(b, pivot, -_d * _nt("back_m") + b.y * _nt("up_m"))
+		_set_pose(b, pivot, -_d * _nt("back_m") + b.y * _nt("up_m"), dt)
 	else:
 		_place(b, stretch, dt)
 	_update_fov(stretch, dt)
@@ -243,26 +244,39 @@ func _place(b: Basis, stretch: float, dt: float) -> void:
 		var r: PackedVector3Array = CamMath.crit_damp(_o, _o_vel, o_star, _n("spring_omega"), dt)
 		_o = r[0]
 		_o_vel = r[1]
-	_set_pose(b, _p, _o)
+	_set_pose(b, _p, _o, dt)
 
 
 ## Clearance (06 s5.2): shorten the arm to the farthest clear sample of the origin-camera segment (never below
 ## clearance_min_frac), then lift the camera along its radial to clearance_m above the ground, then out of any
 ## structure (K24).
-func _set_pose(b: Basis, origin: Vector3, o: Vector3) -> void:
+func _set_pose(b: Basis, origin: Vector3, o: Vector3, dt: float) -> void:
 	var cam: Vector3 = origin + o * _clear_fraction(origin, o)
 	var floor_r: float = _ground_r(cam) + _n("clearance_m")
 	if cam.length() < floor_r:
 		cam = cam.normalized() * floor_r
 	if _framing > 0.0:
 		b = _keep_in_frame(b, origin - cam)
-	var lift: float = _structures.lift(cam)
-	if lift > 0.0:
-		var up: Vector3 = cam.normalized() * lift
+	_move_off_structures(cam, dt)
+	if _off != Vector3.ZERO:
+		var moved: Vector3 = cam + _off
+		var low: float = _ground_r(moved) + _n("clearance_m")
+		if moved.length() < low:
+			moved = moved.normalized() * low
 		if mode != Mode.TURRET:   # the turret view is the aim; else turn with the unit so it keeps its place on screen
-			b = Basis(Quaternion((origin - cam).normalized(), (origin - cam - up).normalized())) * b
-		cam += up
+			b = Basis(Quaternion((origin - cam).normalized(), (origin - moved).normalized())) * b
+		cam = moved
 	xform = Transform3D(b, cam)
+
+
+## K24: `_off` follows the structure rule (over the roof in the hover view and for frame_hold_s after it, on the ground
+## and in a turret; else the short dodge), never faster than flight_shift_mps, plus twice the unit's own speed under
+## the roof rule. The limit also smooths the change of rule and a structure that appears or goes.
+func _move_off_structures(cam: Vector3, dt: float) -> void:
+	var roof: bool = mode != Mode.FLIGHT or _framing > 0.0
+	var target: Vector3 = cam.normalized() * _structures.lift(cam) if roof else _structures.dodge(cam, _v)
+	var rate: float = _structures.flight_shift_mps + (2.0 * _v.length() if roof else 0.0)
+	_off = _off.move_toward(target, rate * dt) if _primed else target
 
 
 ## Take-off (K25): the spring lags while the look direction swings from the hover view to the climb, which left only
