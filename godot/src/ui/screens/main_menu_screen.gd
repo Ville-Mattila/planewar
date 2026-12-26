@@ -1,13 +1,14 @@
 class_name MainMenuScreen extends ScreenBase
 ## Main menu (06 s8): one button per MenuModel item, the status line and the footer (version, content hash, git SHA, ADR-12).
 ## Thin: MenuModel decides. enter args: signed_in, reachable, continue_available, update_required, native, version,
-## content_hash, git_sha (the host reads them; ui names no autoload). scenes/ui/screens/main_menu.tscn.
+## content_hash, git_sha, notice (APP-04: a locale key shown instead of the status line; the host reads them, ui names no autoload). scenes/ui/screens/main_menu.tscn.
 
 signal item_chosen(id: StringName)
 
 var state: MenuModel.State = MenuModel.State.GUEST
 var native: bool = true
 var _continue_available: bool = false
+var _notice: String = ""
 var _footer_args: Dictionary = MenuModel.footer_params("", "", "")
 var _box: VBoxContainer
 var _status: Label
@@ -34,6 +35,7 @@ func enter(args: Dictionary) -> void:
 	_continue_available = StaticParams.bool_of(args, "continue_available", false)
 	state = MenuModel.state_for(signed_in, reachable, _continue_available, StaticParams.bool_of(args, "update_required", false))
 	native = StaticParams.bool_of(args, "native", true)
+	_notice = str(args.get("notice", ""))
 	_footer_args = MenuModel.footer_params(
 		str(args.get("version", "")), str(args.get("content_hash", "")), str(args.get("git_sha", "")))
 	_rebuild_items()
@@ -69,7 +71,7 @@ func footer_text() -> String:
 func refresh() -> void:
 	if _status == null:
 		return
-	_status.text = tr(MenuModel.status_key(state))
+	_status.text = tr(StringName(_notice)) if not _notice.is_empty() else tr(MenuModel.status_key(state))
 	_footer.text = tr(&"ui.menu.footer").format(_footer_args)
 	for id: StringName in _buttons:
 		_buttons[id].disabled = not MenuModel.enabled(id, state)

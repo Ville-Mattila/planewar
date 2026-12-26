@@ -1,12 +1,22 @@
 class_name SetupScreen extends ScreenBase
 ## Skirmish setup (06 s8 table: EDITING, INVALID (reason), READY) with the Lite caps notice on web and mobile offline.
-## Thin: SetupModel decides. enter args: caps (the match_rules.json profile in use), lite (bool).
+## Thin: SetupModel decides. enter args: caps (the match_rules.json profile in use), lite (bool), maps (ids, the ones
+## this build ships), difficulties (bot tier ids) and difficulty (the preselected one); APP-04. The count steps by two
+## (matches are two equal teams, 02 s9.0). Start reads `map_id` / `difficulty` beside `start_requested`.
 ## scenes/ui/screens/setup_skirmish.tscn.
 
 signal start_requested(players: int)
 signal back_requested
 
+const TEAMS: int = 2
+
 var players: int = 2
+var map_id: StringName = &""
+var difficulty: StringName = &""
+var _maps: PackedStringArray = PackedStringArray()
+var _difficulties: PackedStringArray = PackedStringArray()
+var _map_button: Button
+var _difficulty_button: Button
 var _slots_max: int = 2
 var _lite: bool = false
 var _caps: Dictionary = {}
@@ -37,6 +47,12 @@ func _ready() -> void:
 	row.add_child(_fewer)
 	row.add_child(_count)
 	row.add_child(_more)
+	_map_button = ScreenKit.button("")
+	ScreenKit.on(_map_button.pressed, func() -> void: _cycle_map())
+	_box.add_child(_map_button)
+	_difficulty_button = ScreenKit.button("")
+	ScreenKit.on(_difficulty_button.pressed, func() -> void: _cycle_difficulty())
+	_box.add_child(_difficulty_button)
 	_reason = ScreenKit.label("")
 	_box.add_child(_reason)
 	var foot: HBoxContainer = ScreenKit.gap_row(self, HBoxContainer.new())
@@ -61,7 +77,34 @@ func enter(args: Dictionary) -> void:
 	_lite = StaticParams.bool_of(args, "lite", false)
 	_slots_max = SetupModel.max_slots(_caps)
 	players = SetupModel.default_players(_slots_max)
+	_maps = PackedStringArray(ResultsRow._arr(args, "maps"))
+	_difficulties = PackedStringArray(ResultsRow._arr(args, "difficulties"))
+	map_id = StringName(_maps[0]) if not _maps.is_empty() else &""
+	var wanted: String = str(args.get("difficulty", ""))
+	if not _difficulties.has(wanted):
+		wanted = _difficulties[0] if not _difficulties.is_empty() else ""
+	difficulty = StringName(wanted)
 	refresh()
+
+
+func map_button() -> Button:
+	return _map_button
+
+
+func difficulty_button() -> Button:
+	return _difficulty_button
+
+
+func _cycle_map() -> void:
+	if not _maps.is_empty():
+		map_id = StringName(_maps[(_maps.find(String(map_id)) + 1) % _maps.size()])
+		refresh()
+
+
+func _cycle_difficulty() -> void:
+	if not _difficulties.is_empty():
+		difficulty = StringName(_difficulties[(_difficulties.find(String(difficulty)) + 1) % _difficulties.size()])
+		refresh()
 
 
 func initial_focus() -> Control:
@@ -89,11 +132,15 @@ func refresh() -> void:
 	_fewer.disabled = players <= int(StaticParams.param("min_players"))
 	_more.disabled = players >= _slots_max
 	_start.disabled = not can_start()
+	_map_button.visible = map_id != &""
+	_map_button.text = tr(&"ui.setup.map").format({"name": tr(StringName("ui.setup.map." + String(map_id)))})
+	_difficulty_button.visible = difficulty != &""
+	_difficulty_button.text = tr(&"ui.setup.difficulty").format({"name": tr(StringName("ui.setup.difficulty." + String(difficulty)))})
 
 
 ## Moves the count by one step, clamped to the profile's range.
 func _step(dir: int) -> void:
-	players = SetupModel.clamp_players(players + dir, _slots_max)
+	players = SetupModel.clamp_players(players + dir * TEAMS, _slots_max)
 	refresh()
 
 

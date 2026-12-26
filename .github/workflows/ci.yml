@@ -256,6 +256,13 @@ jobs:
         run: godot --headless --path godot --import
       - name: Export ${{ matrix.preset }}
         run: .github/scripts/export_preset.sh ${{ matrix.preset }} release
+      - name: Skirmish smoke on the exported build (APP-04; 1v1 from the main menu, no script error)
+        if: matrix.preset == 'linux_x64'
+        run: |
+          set -o pipefail
+          timeout 600 build/linux_x64/planewar.x86_64 --headless -- --smoke-skirmish 2>&1 | tee smoke.log
+          grep -q '^planewar: skirmish ok$' smoke.log
+          if grep -q 'SCRIPT ERROR' smoke.log; then echo '::error::script error in the exported build'; exit 1; fi
       - name: Web size gate (Brotli sum)
         if: matrix.preset == 'web' || matrix.preset == 'web_spike_flight' || matrix.preset == 'web_review'
         run: |

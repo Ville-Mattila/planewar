@@ -5,6 +5,7 @@ class_name PauseScreen extends ScreenBase
 signal item_chosen(id: StringName)
 
 var items: Array[PauseItem] = []
+var notice: Label = null   ## made by `show_notice`
 var _box: VBoxContainer
 var _buttons: Dictionary[StringName, Button] = {}
 
@@ -31,6 +32,14 @@ func configure(p_items: Array[PauseItem]) -> void:
 		ScreenKit.on(b.pressed, func() -> void: item_chosen.emit(it.id))
 		_box.add_child(b)
 		_buttons[it.id] = b
+
+
+## A line under the buttons for an action that did not happen (a failed save); the menu stays open.
+func show_notice(key: StringName) -> void:
+	if notice == null:
+		notice = ScreenKit.label("")
+		_box.add_child(notice)
+	notice.text = tr(key)
 
 
 func initial_focus() -> Control:
