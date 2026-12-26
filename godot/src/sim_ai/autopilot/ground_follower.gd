@@ -11,6 +11,7 @@ class_name GroundFollower extends RefCounted
 
 enum Poll { IDLE, PENDING, READY, NO_PATH }
 enum Drive { FOLLOWING, ARRIVED }
+enum Health { OK, ASK, STRIKE }
 
 static var _empty: PackedVector3Array = PackedVector3Array()
 
@@ -76,10 +77,12 @@ static func poll(s: int, st: AiState, sink: CommandSink, view: SimView) -> Poll:
 	return Poll.READY if done else Poll.NO_PATH
 
 
+# The stuck window starts with the route: the time the search took is no lack of progress.
 static func _store(s: int, pa: Pathing, tk: int, st: AiState, view: SimView) -> void:
 	st.path[s] = pa.result(tk)
 	st.guidance_point[s] = Vector3.ZERO   # the next drive scans the new route
 	st.ground.idx[s] = 0
+	st.ground.stuck_tick[s] = view.tick()
 	var mask: int = 0
 	for c: int in pa.result_cells(tk):
 		mask |= 1 << (c >> (PathGrid.SHIFT + PathGrid.SHIFT))
@@ -115,6 +118,21 @@ static func stuck(s: int, p: Vector3, tick: int, st: AiState, prm: GroundParams)
 	var slow: bool = flat(p, st.ground.stuck_pos[s]) < prm.stuck_progress_m
 	restart_window(s, p, tick, st)
 	return slow
+
+
+## Route health of slot `s` at a think (05 s5.7, AI-60), the one rule of the ground brains; `no_path` = `poll` reported
+## NO_PATH since the last think. OK: drive on, or wait: a ticket the sim still queues or searches is no strike however long
+## it takes (`Pathing` answers every ticket, FIFO) and is never asked again. ASK: request a route to `goal` (none held, a
+## face of it changed, the unit is off it). STRIKE: no path (the ladder skips the repath), or a stuck window on a route.
+static func health(s: int, p: Vector3, tick: int, no_path: bool, st: AiState, view: SimView, prm: GroundParams) -> Health:
+	if no_path:
+		st.ground.strikes[s] = maxi(st.ground.strikes[s], 1)
+		return Health.STRIKE
+	if st.path_ticket[s] >= 0:
+		return Health.OK
+	if not has_route(s, st) or changed(s, st, view) or off_route(s, p, st, prm):
+		return Health.ASK
+	return Health.STRIKE if stuck(s, p, tick, st, prm) else Health.OK
 
 
 static func restart_window(s: int, p: Vector3, tick: int, st: AiState) -> void:

@@ -45,6 +45,7 @@ scenario("allocate sends the process a MatchConfig and returns verifiable JoinTo
     assert.equal(v.result, "OK");
     assert.deepEqual([v.claims!.slot, v.claims!.team, v.claims!.inputClass, v.claims!.displayName],
       [p.slot, p.team, p.input_class, p.display_name]);
+    assert.equal(v.claims!.flags, (p.chat_allowed ? 1 : 0) | (p.analytics_opt_out ? 2 : 0)); // 04 s11.1
   }
   // A retry of the same request: same seat, fresh nonces. A different request under the id is refused.
   const retry = await rig.allocate();

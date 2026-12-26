@@ -84,6 +84,57 @@ test("the spool goes before the register, also a result written while another is
   }
 });
 
+test("the upload token is held to the match process's rule at start", () => {
+  const env = {
+    FA_HOST: "gh1", FA_AGENT_SECRET: secret(), FA_FM_URL: "https://fleet.example", FA_CONTENT_HASH: "ab".repeat(32),
+    FA_SERVER_CMD: '["godot"]', FA_VERSION: "1", PW_JOIN_KEY_CURRENT: secret(), FA_S3_ENDPOINT: "https://s3.example",
+    FA_S3_REGION: "eu", FA_S3_BUCKET: "pw", FA_S3_ACCESS_KEY: "a", FA_S3_SECRET_KEY: secret(),
+  };
+  for (const bad of ["two words", "line\r\nX: y", "tab\there", "\u00e4"]) {
+    assert.throws(() => loadAgentConfig({ ...env, PW_REPLAY_UPLOAD_TOKEN: bad }),
+      (e: Error) => e.message === "PW_REPLAY_UPLOAD_TOKEN has whitespace or control characters");
+  }
+  assert.equal(loadAgentConfig({ ...env, PW_REPLAY_UPLOAD_TOKEN: "ok-~!" }).childEnv.PW_REPLAY_UPLOAD_TOKEN, "ok-~!");
+});
+
+test("a replay is put back when its bundle cannot be written, and the next try takes it", async (t) => {
+  const state = tempDir("pw-bundle-");
+  const cfg = { ...shipped(), stateDir: state, journalSettleMs: 0 };
+  const bundles = new CrashBundles(cfg, { wrap: (_t, argv) => ({ argv }), tail: async () => "log" }, () => {});
+  const replayDir = join(state, "replay", "tag");
+  const replay = file(join(replayDir, `${uuid(1)}.pwr.part`), 5);
+  const now = t.mock.method(Date, "now", () => 1);
+  const blocker = file(join(state, "crash", `${"1".padStart(14, "0")}-tag`, "in-the-way"), 1); // the rename fails on it
+  const crash = { tag: "tag", slot: 0, matchId: uuid(1), replayDir, secrets: [], why: "exit 1" };
+  await assert.rejects(bundles.collect(crash));
+  assert.ok(existsSync(replay), "the replay is back where the next try looks");
+  rmSync(join(blocker, ".."), { recursive: true });
+  await bundles.collect(crash);
+  now.mock.restore();
+  assert.ok(existsSync(join(state, "crash", bundles.pending()[0], "replay.pwr.part")));
+  assert.ok(!existsSync(replayDir));
+});
+
+test("a result file its process deletes while the agent posts it counts as delivered", async () => {
+  for (const status of [200, 409]) {
+    const state = tempDir("pw-gone-");
+    const paths = [uuid(1), uuid(2)].map((id) => file(join(state, "spool", `${id}.json`), 2));
+    const fm = await recorder((path) => {
+      rmSync(paths[path.includes(uuid(1)) ? 0 : 1], { force: true });
+      return status;
+    });
+    try {
+      await withRig({ stateDir: state }, fm.url, async (rig) => {
+        await until("both posted", () => fm.seen.filter((p) => p.endsWith("/result")).length === 2);
+        await sleep(3 * rig.cfg.registerMs);
+        assert.deepEqual(rig.logs.filter((l) => l.event === "spool_failed"), [], `status ${status}`);
+      });
+    } finally {
+      fm.server.close();
+    }
+  }
+});
+
 test("a 401 on a spooled result is final only while the agent's secret is accepted", async () => {
   let registerStatus = 401;
   const fm = await recorder(() => 401, () => registerStatus);

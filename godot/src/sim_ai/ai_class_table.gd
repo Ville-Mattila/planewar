@@ -1,9 +1,9 @@
 class_name AiClassTable extends RefCounted
-## def id -> AI class batch (05 s4.3, R0 B.12 A-71): what `AiDriver.on_event` uses to register a spawned unit. A class is
-## the unit def itself: ships in `ships.json` order, then ground units in `ground_units.json` order (7 shipped, at most
+## def id -> AI class batch (05 s4.3, R0 B.12 A-71): what `AiDriver.on_event` uses to register a spawned unit or a
+## finished tower (BUG-8). A class is the unit def itself: ships in `ships.json` order, then ground units in `ground_units.json` order (7 shipped, at most
 ## `AiDriver.MAX_CLASSES`), then ONE class for every tower def (AI-17: the tower brain drives the turret slew and the
 ## trigger; the sim does the firing). Other structures and anything else are `NONE`. Built once from the
-## `ContentSet`, read-only afterwards; one byte read per SPAWN.
+## `ContentSet`, read-only afterwards; one byte read per SPAWN / BUILD_DONE.
 
 const NONE: int = 255
 
@@ -39,6 +39,16 @@ static func tower_class(c: ContentSet) -> int:
 ## Class of `def_id` in `table` (`NONE` when out of range or not AI-driven).
 static func class_of(table: PackedByteArray, def_id: int) -> int:
 	return table[def_id] if def_id >= 0 and def_id < table.size() else NONE
+
+
+## BUG-8: registers with `d` every finished structure of an AI class it does not hold (a save written before BUILD_DONE
+## registered towers). `AiDriver` calls it once, on the first tick after a restore. Always false: the pass is done.
+static func adopt_finished(d: AiDriver, table: PackedByteArray, view: SimView) -> bool:
+	for id: int in view.structures():
+		var c: int = class_of(table, view.def_id(id))
+		if c != NONE and (view.flags(id) & EntityStore.F_BUILDING) == 0:
+			var _r: bool = d.register(id, c)   # false: already registered
+	return false
 
 
 static func _put(t: PackedByteArray, c: ContentSet, id: StringName, cls: int) -> int:

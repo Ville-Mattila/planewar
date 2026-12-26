@@ -1,7 +1,7 @@
 class_name OnlineScreens extends RefCounted
 ## APP-02: where an ended online match sends the screen flow (06 s8), with its reason in the screen's args:
 ## MATCH_END -> RESULTS, a lost connection -> RECONNECTING, a refusal or a bad map -> MAIN_MENU (no edge leads there
-## from a match, so the flow restarts at it).
+## from a match, so the flow restarts at it). GAVE_UP (the reconnect window ran out) goes to MAIN_MENU too.
 
 
 static func route(flow: ScreenFlow, outcome: StringName, reason: int, slot: int, team: int, winner: int = -1) -> bool:
