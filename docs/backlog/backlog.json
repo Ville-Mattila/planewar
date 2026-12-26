@@ -5374,7 +5374,8 @@
       "godot/src/campaign/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from #361: a gate inside the picture but behind the ground or the horizon shows neither ring nor arrow (presentation/gate_rings.gd): show the arrow then; a mission save of another game version says so instead of \"damaged\""
   },
   {
     "id": "GD-31",
@@ -11209,8 +11210,11 @@
       "godot/src/ui/tutorial/MODULE.md",
       "godot/src/app/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md; from APP-04 (#350): `prepare` runs after a save is loaded, but the script must be bound before SimWorld.deserialize; MatchFlow needs a public way to end a match with a mission result; a first run must never end at the menu with \"The match could not be started\"; from GD-30 (#358): possess the mission's `trainer` entity before the first step and each new one between place_due and step, never right after a deliberate release; set_bot_script before add_bot / register_kit_units, team index = the mission's teams index; report on_camera_tier, offer assist_options, show the M1 alert chip; working host loop: test/sim/campaign/mission_run.gd; from the review of #361: the gates of REACH_GATES are drawn in the world (ring at its place and size, the next one highlighted, a direction marker at the screen edge when it is out of view)"
+    "status": "done",
+    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md; from APP-04 (#350): `prepare` runs after a save is loaded, but the script must be bound before SimWorld.deserialize; MatchFlow needs a public way to end a match with a mission result; a first run must never end at the menu with \"The match could not be started\"; from GD-30 (#358): possess the mission's `trainer` entity before the first step and each new one between place_due and step, never right after a deliberate release; set_bot_script before add_bot / register_kit_units, team index = the mission's teams index; report on_camera_tier, offer assist_options, show the M1 alert chip; working host loop: test/sim/campaign/mission_run.gd; from the review of #361: the gates of REACH_GATES are drawn in the world (ring at its place and size, the next one highlighted, a direction marker at the screen edge when it is out of view)",
+    "merged": "2026-12-26",
+    "pr": 361,
+    "notes": "campaign missions in the real match: briefing, goals, prompts, gates, medal, save and Continue"
   },
   {
     "id": "APP-04",
