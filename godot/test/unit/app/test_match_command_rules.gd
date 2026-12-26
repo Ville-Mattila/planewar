@@ -126,6 +126,10 @@ func _touch_player() -> void:
 	assert_int(_router().input_class()).is_equal(InputClass.Kind.TOUCH)
 
 
+func _open_roster() -> void:
+	_router().intent.emit(Intents.ROSTER, {})
+
+
 # --- one owner of Esc, B and the stick ---------------------------------------------------------------------------------
 
 func test_in_flight_nothing_of_the_command_view_is_live() -> void:
@@ -211,7 +215,7 @@ func test_a_mouse_players_drawer_takes_no_focus() -> void:
 
 func test_the_roster_takes_the_match_to_menu_and_back() -> void:
 	var roster: RosterPanel = _root.match_flow.host.ui_host.roster_panel
-	roster.open()
+	_open_roster()
 	await _frames()
 	assert_int(_router().current_mode()).is_equal(InputRouter.Mode.MENU)
 	_cmd().build.arm(&"pad")
@@ -244,7 +248,7 @@ func test_the_cursor_is_free_on_pause_and_overlays_and_captured_again_by_a_click
 	_router().set_match_input_class(-1)
 	await _fly()
 	assert_int(_mode[0]).is_equal(Input.MOUSE_MODE_CAPTURED)
-	_root.match_flow.host.ui_host.roster_panel.open()
+	_open_roster()
 	await _frames(3)
 	assert_int(_mode[0]).is_equal(Input.MOUSE_MODE_VISIBLE)
 	_root.match_flow.host.ui_host.roster_panel.close()
@@ -324,7 +328,7 @@ func test_the_combat_hud_shows_for_the_flown_ship_only() -> void:
 	await get_tree().create_timer(0.6).timeout
 	assert_bool(combat.threat.visible).is_true()
 	assert_bool(combat.sight.visible).is_true()
-	assert_bool(combat.service.has_data()).is_true()
+	assert_object(combat.service.data).is_not_null()
 	var _r: CommandResult = _mc().release()
 	await _ticks()
 	assert_bool(combat.sight.visible or combat.service.visible).is_false()
@@ -354,7 +358,7 @@ func test_a_pad_player_reads_pad_words() -> void:
 	assert_str(_cmd().bar.possess_button.text).is_equal(tr(&"ui.cmd.bar.possess_pad"))
 	assert_str(_cmd().bar.orders_button.text).is_equal(tr(&"ui.cmd.bar.orders_pad"))
 	assert_str(_cmd().bar.clear_button.text).is_equal(tr(&"ui.cmd.bar.clear_pad"))
-	assert_str(_cmd().build.handle.text).contains("LB")
+	assert_str(_cmd().build.handle.text).is_equal(tr(&"ui.cmd.drawer.close_pad" if _cmd().build.drawer.visible else &"ui.cmd.drawer.open_pad"))
 	var dart: int = await _fly()
 	assert_str(_cmd().bar.toast_label.text).is_equal(tr(&"ui.cmd.flying_pad").format({"name": _cmd().selecting.entity_name(dart)}))
 	assert_str(_cmd().bar.hint.text).is_equal(tr(&"ui.cmd.hint.flying_pad"))

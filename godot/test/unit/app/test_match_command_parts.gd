@@ -215,7 +215,7 @@ func test_bar_overlay_cursor_and_combat_hud() -> void:
 	cmd.bar.refresh(cmd)
 	assert_str(cmd.bar.hint_text(cmd)).is_equal(tr(&"ui.cmd.hint.idle"))
 	cmd.bar.set_command_shown(false)
-	assert_bool(cmd.bar.hint.is_visible_in_tree()).is_false()
+	assert_bool(cmd.bar.hint.is_visible_in_tree()).is_true()    # the flight hint stays
 	cmd.bar.set_command_shown(true)
 	assert_bool(cmd.overlay.busy()).is_false()
 	cmd.overlay.ping(_mc().view().pos(_own(&"core")))

@@ -73,7 +73,7 @@ func recall(slot: int, jump: bool) -> void:
 	var v: SimView = picker.controller.view()
 	var ids: PackedInt32Array = groups.recall(slot, v.alive)
 	if ids.is_empty():
-		_say(TranslationServer.translate(&"ui.cmd.group_empty").format({"n": slot + 1}))
+		_say(CommandContext.words(picker.controller, "ui.cmd.group_empty").format({"n": slot + 1}))
 		return
 	selected.set_ids(ids)
 	if jump:

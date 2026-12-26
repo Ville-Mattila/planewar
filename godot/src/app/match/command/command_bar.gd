@@ -136,14 +136,22 @@ func refresh(cmd: MatchCommandHost) -> void:
 	elif selection.size() > 1:
 		text = tr(&"ui.cmd.selected_many").format({"n": selection.size()})
 	set_selection(text if controller.possessed_id == 0 else "", can)
+	possess_button.visible = controller.router.input_class() != InputClass.Kind.TOUCH   # touch cannot fly yet (UX-06)
+	possess_button.text = CommandContext.words(controller, "ui.cmd.bar.possess")
+	orders_button.text = CommandContext.words(controller, "ui.cmd.bar.orders")
+	clear_button.text = CommandContext.words(controller, "ui.cmd.bar.clear")
 	set_hint(hint_text(cmd))
 
 
 ## What can be done now, in one line, in the words of the active device.
 func hint_text(cmd: MatchCommandHost) -> String:
 	var kind: int = cmd.controller.router.input_class()
-	if kind == InputClass.Kind.TOUCH or cmd.controller.possessed_id != 0:
+	if kind == InputClass.Kind.TOUCH:
 		return ""
+	if cmd.controller.possessed_id != 0:
+		if cmd.cursor.want and cmd.cursor.needs_click:
+			return tr(&"ui.cmd.capture")
+		return CommandContext.words(cmd.controller, "ui.cmd.hint.flying")
 	var pad: String = "_pad" if kind == InputClass.Kind.GAMEPAD else ""
 	var state: String = "idle"
 	if cmd.build.is_placing():
@@ -155,9 +163,8 @@ func hint_text(cmd: MatchCommandHost) -> String:
 	return tr(StringName("ui.cmd.hint.%s%s" % [state, pad]))
 
 
-## The command parts (selection, hint) hide while the player flies; the resources and toasts stay.
+## The selection panel hides while the player flies; resources, toasts and the hint line stay.
 func set_command_shown(on: bool) -> void:
-	hint.visible = on
 	if not on:
 		panel.visible = false
 

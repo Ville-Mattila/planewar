@@ -39,7 +39,7 @@ func bind(p_controller: MatchController, p_picker: CommandPicker, p_rig: CameraR
 	handle = ScreenKit.button(tr(&"ui.cmd.drawer.open"))
 	handle.focus_mode = Control.FOCUS_NONE
 	root.add_child(handle)
-	ScreenKit.on(handle.pressed, toggle)
+	ScreenKit.on(handle.pressed, _on_handle)
 	ScreenKit.on(drawer.command_ready, _on_command)
 	ScreenKit.on(drawer.build_armed, arm)
 	placement.setup(controller.local_slot(), _can_place)
@@ -128,7 +128,7 @@ func arm(def_id: StringName) -> void:
 	else:
 		cursor = Vector2.INF
 	controller.router.intent.emit(Intents.BUILD_ARM, {Intents.K_DEF_ID: ContentDB.def_index(def_id)})   # camera dive
-	_tell(TranslationServer.translate(&"ui.cmd.place.how"))
+	_tell(CommandContext.words(controller, "ui.cmd.place.how"))
 
 
 ## BUILD_MOVE / BUILD_CONFIRM positions.
@@ -165,8 +165,11 @@ func _process(delta: float) -> void:
 		_since = REFRESH_S
 		if not shown:
 			release_focus()
-	handle.visible = allowed and not is_placing()
-	handle.text = tr(&"ui.cmd.drawer.close" if drawer.visible else &"ui.cmd.drawer.open")
+	handle.visible = allowed
+	if is_placing():
+		handle.text = tr(&"ui.cmd.drawer.cancel")   # the one way out a touch player can see
+	else:
+		handle.text = CommandContext.words(controller, "ui.cmd.drawer.close" if drawer.visible else "ui.cmd.drawer.open")
 	_set_focusable(controller.router.input_class() == InputClass.Kind.GAMEPAD)
 	_since += delta
 	if _since >= REFRESH_S:
@@ -186,6 +189,23 @@ func _refresh() -> void:
 	if is_placing():
 		placement.set_facts(_facts())
 		placement.revalidate(_ctx)
+
+
+func _on_handle() -> void:
+	if is_placing():
+		cancel()
+	else:
+		toggle()
+
+
+## The line over the ghost. Online only the client's rules are known, so it offers to send, not to build.
+func ghost_text() -> String:
+	if placement.show_pending():
+		return tr(&"ui.cmd.place.pending")
+	if not placement.is_valid():
+		return reason_line()
+	var online: bool = controller is OnlineMatchController
+	return CommandContext.words(controller, "ui.cmd.place.try" if online else "ui.cmd.place.ok")
 
 
 ## The translated reason of the ghost now.

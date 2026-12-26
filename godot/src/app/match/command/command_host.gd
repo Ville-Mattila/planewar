@@ -209,6 +209,7 @@ func _order_menu(pos: Vector2, open: bool) -> void:
 ## The menu keeps the ground under it: the point is remembered and the stick no longer pans.
 func _open_radial(pos: Vector2) -> void:
 	radial.ground = picker.ground_at(pos)
+	radial.pad = controller.router.input_class() == InputClass.Kind.GAMEPAD
 	radial.open(pos)
 	host.orbit.pan_held = true
 
@@ -285,7 +286,7 @@ func _on_possession(id: int) -> void:
 		_flown = id
 		build.release_focus()
 		follow = false
-		say(tr(&"ui.cmd.flying").format({"name": selecting.entity_name(id)}))
+		say(CommandContext.words(controller, "ui.cmd.flying").format({"name": selecting.entity_name(id)}))
 	elif _flown != 0 and controller.view().alive(_flown):
 		selection.set_ids(PackedInt32Array([_flown]))
 		_flown = 0
@@ -370,4 +371,4 @@ func _on_ticked(_tick: int) -> void:
 	for e: SimEvent in controller.events():
 		if e.kind == SimEvent.Kind.SPAWN and controller.view().alive(e.a) and controller.view().owner(e.a) == controller.local_slot() \
 				and DefRanges.kind_of(controller.view().def_id(e.a)) != DefRanges.K_STRUCTURE and e.tick > 1:
-			say(tr(&"ui.cmd.unit_ready").format({"name": selecting.entity_name(e.a)}))
+			say(CommandContext.words(controller, "ui.cmd.unit_ready").format({"name": selecting.entity_name(e.a)}))

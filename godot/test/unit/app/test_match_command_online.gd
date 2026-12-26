@@ -168,3 +168,11 @@ func test_a_silent_server_is_no_answer_and_the_ghost_stays() -> void:
 		await get_tree().process_frame
 	assert_str(_cmd().bar.refusal_label.text).is_equal(tr(&"ui.cmd.no_answer"))
 	assert_int(_cmd().build.placement.machine.state).is_equal(PlacementMachine.State.POSITIONING)
+
+
+func test_the_online_ghost_offers_to_send_not_to_build() -> void:
+	var build: CommandBuild = _cmd().build
+	build.arm(&"pad")
+	build.placement.machine.state = PlacementMachine.State.POSITIONING
+	build.placement.move_to(_rig.free_cell(ContentDB.def_index(&"pad")))
+	assert_str(build.ghost_text()).is_equal(tr(&"ui.cmd.place.try"))

@@ -622,23 +622,47 @@ msgstr ""
 msgid "ui.cmd.bar.clear"
 msgstr "Tyhjennä (Esc)"
 
+msgid "ui.cmd.bar.clear_pad"
+msgstr "Tyhjennä (B)"
+
 msgid "ui.cmd.bar.orders"
 msgstr "Käskyt (O)"
+
+msgid "ui.cmd.bar.orders_pad"
+msgstr "Käskyt (pidä X)"
 
 msgid "ui.cmd.bar.possess"
 msgstr "Ohjaa (R)"
 
+msgid "ui.cmd.bar.possess_pad"
+msgstr "Ohjaa (Y)"
+
 msgid "ui.cmd.building"
 msgstr "Rakennetaan {name}"
+
+msgid "ui.cmd.capture"
+msgstr "Kaappaa hiiri klikkaamalla"
+
+msgid "ui.cmd.drawer.cancel"
+msgstr "Peruuta"
 
 msgid "ui.cmd.drawer.close"
 msgstr "Piilota (B)"
 
+msgid "ui.cmd.drawer.close_pad"
+msgstr "Piilota"
+
 msgid "ui.cmd.drawer.open"
 msgstr "Rakenna (B)"
 
+msgid "ui.cmd.drawer.open_pad"
+msgstr "Rakenna (LB)"
+
 msgid "ui.cmd.flying"
 msgstr "Ohjaat: {name}. R vapauttaa"
+
+msgid "ui.cmd.flying_pad"
+msgstr "Ohjaat: {name}. Ristiohjain alas vapauttaa"
 
 msgid "ui.cmd.follow_off"
 msgstr "Kameran seuranta pois"
@@ -649,8 +673,17 @@ msgstr "Kamera seuraa valintaa"
 msgid "ui.cmd.group_empty"
 msgstr "Ryhmä {n} on tyhjä (Ctrl+{n} asettaa)"
 
+msgid "ui.cmd.group_empty_pad"
+msgstr "Ryhmä {n} on tyhjä (pidä ristiohjainta)"
+
 msgid "ui.cmd.group_set"
 msgstr "Ryhmä {n}: {count} yksikköä"
+
+msgid "ui.cmd.hint.flying"
+msgstr "R vapauttaa aluksen"
+
+msgid "ui.cmd.hint.flying_pad"
+msgstr "Ristiohjain alas vapauttaa aluksen"
 
 msgid "ui.cmd.hint.idle"
 msgstr "Valitse klikkaamalla tai vetämällä  -  B rakenna  -  N yksiköt  -  F lennä parasta alusta  -  Esc tauko"
@@ -703,14 +736,29 @@ msgstr "Merkki"
 msgid "ui.cmd.place.how"
 msgstr "Sijoitus: liikuta hiirtä ja klikkaa"
 
+msgid "ui.cmd.place.how_pad"
+msgstr "Sijoitus: vasen sauva liikuttaa ja A rakentaa"
+
+msgid "ui.cmd.place.how_touch"
+msgstr "Sijoitus kosketuksella tulee myöhemmin: Peruuta sulkee"
+
 msgid "ui.cmd.place.ok"
 msgstr "Klikkaa rakentaaksesi"
+
+msgid "ui.cmd.place.ok_pad"
+msgstr "A rakentaa"
 
 msgid "ui.cmd.place.pending"
 msgstr "Lähetetään"
 
 msgid "ui.cmd.place.too_high"
 msgstr "Zoomataan sijoitusta varten"
+
+msgid "ui.cmd.place.try"
+msgstr "Klikkaa lähettääksesi rakennuskäskyn"
+
+msgid "ui.cmd.place.try_pad"
+msgstr "A lähettää rakennuskäskyn"
 
 msgid "ui.cmd.possess_none"
 msgstr "Osoita omaa yksikköä tai valitse se ja ota ohjaus"
@@ -720,6 +768,9 @@ msgstr "{name} tilattu"
 
 msgid "ui.cmd.radial.follow"
 msgstr "Seuraa (V)"
+
+msgid "ui.cmd.radial.follow_pad"
+msgstr "Seuraa"
 
 msgid "ui.cmd.radial.hold"
 msgstr "Pysy paikalla"
@@ -792,6 +843,12 @@ msgstr "{name}  {hp}%"
 
 msgid "ui.cmd.unit_ready"
 msgstr "{name} on valmis: klikkaa ja paina R"
+
+msgid "ui.cmd.unit_ready_pad"
+msgstr "{name} on valmis: valitse ja paina Y"
+
+msgid "ui.cmd.unit_ready_touch"
+msgstr "{name} on valmis"
 
 msgid "ui.common.leave"
 msgstr ""

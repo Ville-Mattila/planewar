@@ -622,23 +622,47 @@ msgstr "Choose where to go"
 msgid "ui.cmd.bar.clear"
 msgstr "Clear (Esc)"
 
+msgid "ui.cmd.bar.clear_pad"
+msgstr "Clear (B)"
+
 msgid "ui.cmd.bar.orders"
 msgstr "Orders (O)"
+
+msgid "ui.cmd.bar.orders_pad"
+msgstr "Orders (hold X)"
 
 msgid "ui.cmd.bar.possess"
 msgstr "Take control (R)"
 
+msgid "ui.cmd.bar.possess_pad"
+msgstr "Take control (Y)"
+
 msgid "ui.cmd.building"
 msgstr "Building {name}"
+
+msgid "ui.cmd.capture"
+msgstr "Click to capture the mouse"
+
+msgid "ui.cmd.drawer.cancel"
+msgstr "Cancel"
 
 msgid "ui.cmd.drawer.close"
 msgstr "Hide (B)"
 
+msgid "ui.cmd.drawer.close_pad"
+msgstr "Hide"
+
 msgid "ui.cmd.drawer.open"
 msgstr "Build (B)"
 
+msgid "ui.cmd.drawer.open_pad"
+msgstr "Build (LB)"
+
 msgid "ui.cmd.flying"
 msgstr "You control {name}. R releases it"
+
+msgid "ui.cmd.flying_pad"
+msgstr "You control {name}. D-pad down releases it"
 
 msgid "ui.cmd.follow_off"
 msgstr "Camera follow off"
@@ -649,8 +673,17 @@ msgstr "Camera follows the selection"
 msgid "ui.cmd.group_empty"
 msgstr "Group {n} is empty (Ctrl+{n} sets it)"
 
+msgid "ui.cmd.group_empty_pad"
+msgstr "Group {n} is empty (hold the D-pad to set it)"
+
 msgid "ui.cmd.group_set"
 msgstr "Group {n}: {count} units"
+
+msgid "ui.cmd.hint.flying"
+msgstr "R releases the ship"
+
+msgid "ui.cmd.hint.flying_pad"
+msgstr "D-pad down releases the ship"
 
 msgid "ui.cmd.hint.idle"
 msgstr "Click or drag to select  -  B build  -  N units  -  F fly the best ship  -  Esc pause"
@@ -703,14 +736,29 @@ msgstr "Ping"
 msgid "ui.cmd.place.how"
 msgstr "Placing: move the mouse, click to build"
 
+msgid "ui.cmd.place.how_pad"
+msgstr "Placing: the left stick moves the ground, A builds"
+
+msgid "ui.cmd.place.how_touch"
+msgstr "Placing by touch comes later: Cancel closes it"
+
 msgid "ui.cmd.place.ok"
 msgstr "Click to build"
+
+msgid "ui.cmd.place.ok_pad"
+msgstr "A builds"
 
 msgid "ui.cmd.place.pending"
 msgstr "Sending"
 
 msgid "ui.cmd.place.too_high"
 msgstr "Zooming in to place"
+
+msgid "ui.cmd.place.try"
+msgstr "Click to send the build order"
+
+msgid "ui.cmd.place.try_pad"
+msgstr "A sends the build order"
 
 msgid "ui.cmd.possess_none"
 msgstr "Point at one of your units, or select one, then take control"
@@ -720,6 +768,9 @@ msgstr "{name} ordered"
 
 msgid "ui.cmd.radial.follow"
 msgstr "Follow (V)"
+
+msgid "ui.cmd.radial.follow_pad"
+msgstr "Follow"
 
 msgid "ui.cmd.radial.hold"
 msgstr "Hold"
@@ -792,6 +843,12 @@ msgstr "{name}  {hp}%"
 
 msgid "ui.cmd.unit_ready"
 msgstr "{name} is ready: click it and press R to fly it"
+
+msgid "ui.cmd.unit_ready_pad"
+msgstr "{name} is ready: select it and press Y to fly it"
+
+msgid "ui.cmd.unit_ready_touch"
+msgstr "{name} is ready"
 
 msgid "ui.common.leave"
 msgstr "Leave"

@@ -9,6 +9,7 @@ const OFFSETS: Array[Vector2] = [Vector2(0.0, -64.0), Vector2(96.0, 0.0), Vector
 const ITEM_SIZE: Vector2 = Vector2(88.0, 40.0)
 
 var is_open: bool = false
+var pad: bool = false                ## gamepad words
 var at: Vector2 = Vector2.ZERO
 var ground: Vector3 = Vector3.ZERO   ## the world point the menu was opened on (the host)
 
@@ -35,6 +36,7 @@ func open(pos: Vector2) -> void:
 	at = pos
 	is_open = true
 	visible = true
+	_buttons[ITEMS.find(&"follow")].text = tr(&"ui.cmd.radial.follow_pad" if pad else &"ui.cmd.radial.follow")
 	for i: int in _buttons.size():
 		_buttons[i].position = pos + OFFSETS[i] - ITEM_SIZE * 0.5
 		_buttons[i].size = ITEM_SIZE

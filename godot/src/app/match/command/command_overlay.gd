@@ -108,9 +108,7 @@ func _draw_ghost() -> void:
 	var centre: Vector3 = picker.on_terrain(Sphere.cell_center_dir(m.cell, Sphere.GRID_BUILD), sd.height_m)
 	if not picker.on_screen(centre):
 		return
-	var text: String = tr(&"ui.cmd.place.pending")
-	if not build.placement.show_pending():
-		text = tr(&"ui.cmd.place.ok") if build.placement.is_valid() else build.reason_line()
+	var text: String = build.ghost_text()
 	draw_string(ThemeDB.fallback_font, picker.screen_of(centre) + Vector2(-120.0, -12.0), text,
 			HORIZONTAL_ALIGNMENT_CENTER, 240.0, 14, tint)
 

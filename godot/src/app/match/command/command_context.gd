@@ -32,6 +32,15 @@ static func from_view(v: SimView, player: int) -> DrawerContext:
 	return c
 
 
+## `key` in the words of the player's device: `<key>_pad` for a gamepad, `<key>_touch` for touch where one exists.
+static func words(c: MatchController, key: String) -> String:
+	var kind: int = c.router.input_class()
+	var suffix: String = "_pad" if kind == InputClass.Kind.GAMEPAD else ("_touch" if kind == InputClass.Kind.TOUCH else "")
+	var own: StringName = StringName(key + suffix)
+	var text: String = TranslationServer.translate(own)
+	return text if text != String(own) else String(TranslationServer.translate(StringName(key)))
+
+
 ## The mission session of a mission controller, null otherwise. Read by name: that controller is APP-03's.
 static func mission_of(c: Object) -> Object:
 	var mission: Variant = c.get(&"mission")
