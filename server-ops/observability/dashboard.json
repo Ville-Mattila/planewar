@@ -372,6 +372,7 @@
     "type": "prometheus",
     "uid": "planewar-prometheus"
    },
+   "description": "join, stale_ack, request, and team_out: a defeated team's players switching to watch every team (no desync).",
    "fieldConfig": {
     "defaults": {
      "unit": "short"

@@ -50,6 +50,8 @@ func test_a_defeated_team_of_three_watches_in_place_and_the_others_play_on() -> 
 	assert_bool(t.client(0).prediction.flying()).is_false()
 	assert_object(t.peer(0).delayed).is_null()
 	assert_bool(t.peer(0).interest.spectator).is_true()
+	assert_bool(t.peer(0).audience.all_seeing).is_true()          # Spectators.watch: events and shots of every team
+	assert_bool(t.peer(1).audience.all_seeing).is_false()
 	assert_bool(t.run.log[0].has(Protocol.KEYFRAME)).is_true()
 	assert_bool(t.run.log[1].has(Protocol.KEYFRAME)).is_false()
 	assert_bool(t.holds(0, foe) and t.holds(0, third)).is_true()

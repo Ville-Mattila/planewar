@@ -275,15 +275,13 @@ func test_snapshot_bytes_land_in_the_tier_they_were_written_in() -> void:
 func test_the_summary_tells_p50_p95_and_p99_apart() -> void:
 	var rig: ServerRig = _rig()
 	var budget: TickBudget = rig.session.budget
-	for i: int in 100:
-		budget.begin()
-		if i >= 90:
-			OS.delay_usec(30000 if i >= 98 else 5000)
+	for i: int in 100:                         # known sim times in us; `end` without `begin` keeps them
+		budget._acc[TickBudget.Phase.SIM] = 100 if i < 90 else (5000 if i < 98 else 30000)
 		budget.end()
-	var total: Dictionary = MatchSummary.fields(rig.session, Protocol.SessionPhase.ENDED, 0, "").tick_ms.total
-	assert_float(total.p50).is_less(4.0)
-	assert_float(total.p95).is_between(5.0, 29.0)
-	assert_float(total.p99).is_between(30.0, 1000.0)
+	var sim: Dictionary = MatchSummary.fields(rig.session, Protocol.SessionPhase.ENDED, 0, "").tick_ms.sim
+	assert_float(sim.p50).is_equal_approx(0.11, 0.0001)        # the buckets' upper edges, in ms
+	assert_float(sim.p95).is_equal_approx(5.1, 0.0001)
+	assert_float(sim.p99).is_equal_approx(31.0, 0.0001)
 
 
 func test_governor_time_includes_the_critical_level() -> void:
@@ -300,3 +298,34 @@ func test_governor_time_includes_the_critical_level() -> void:
 	assert_int(governed).is_greater(0)
 	var players: Array = MatchSummary.fields(rig.session, Protocol.SessionPhase.ENDED, 0, "").players
 	assert_float(players[0].governor_s).is_equal_approx(float(governed) / 30.0, 0.000001)
+
+
+func test_the_keyframe_of_a_defeated_player_is_its_own_reason_and_no_reset() -> void:
+	var log_: ServerLog = _installed()
+	var t: TeamOutRig = TeamOutRig.new()
+	assert_int(t.run.rig.join_all(200)).is_less(200)
+	t.step(60)
+	var joins: float = _values_by_reason(t.run.rig.session, "join")
+	_lines.clear()
+	t.kill_core(0)
+	t.kill_core(3)
+	t.step(40)
+	assert_bool(t.peer(0).team_out and t.peer(3).team_out).is_true()
+	assert_float(_values_by_reason(t.run.rig.session, "team_out")).is_equal(2.0)
+	assert_float(_values_by_reason(t.run.rig.session, "join")).is_equal(joins)
+	assert_int(_events("keyframe_reset").size()).is_equal(0)
+	for p: Dictionary in MatchSummary.fields(t.run.rig.session, Protocol.SessionPhase.ENDED, 0, "").players:
+		assert_int(p.keyframe_resets).is_equal(0)
+	log_.uninstall()
+
+
+func _values_by_reason(session: ServerSession, reason: String) -> float:
+	var metrics: MatchMetrics = MatchMetrics.new()
+	var samples: Array[Array] = []
+	while samples.is_empty():
+		samples = metrics.step(session, 1000)
+	for s: Array in samples:
+		var labels: Dictionary = s[1]
+		if s[0] == "pw_keyframes_total" and labels.reason == reason:
+			return s[2]
+	return -1.0

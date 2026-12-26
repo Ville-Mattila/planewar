@@ -40,6 +40,7 @@
   ["pw_keyframes_total",{"reason":"join"},4],
   ["pw_keyframes_total",{"reason":"stale_ack"},0],
   ["pw_keyframes_total",{"reason":"request"},1],
+  ["pw_keyframes_total",{"reason":"team_out"},0],
   ["pw_commands_total",{"kind":"release","result":"rejected_dead"},9],
   ["pw_commands_total",{"kind":"set_adjutant","result":"accepted"},9],
   ["pw_bytes_out_per_s",{"slot":"0"},10238],

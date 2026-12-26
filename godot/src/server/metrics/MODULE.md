@@ -37,7 +37,7 @@ static func event(level: int, event_name: StringName, fields: Dictionary) -> voi
 static func scrub(text: String) -> String
 
 class_name SessionStats extends RefCounted            # server/metrics/session_stats.gd: ServerSession.stats
-const SLOTS: int; const TIERS: PackedStringArray; const REASONS: PackedStringArray   # 8; a b c; join stale_ack request
+const SLOTS: int; const TIERS: PackedStringArray; const REASONS: PackedStringArray   # 8; a b c; join stale_ack request team_out
 var commands: Dictionary[int, int]; var tier_bytes: PackedInt64Array; var keyframes: PackedInt64Array; var strikes_total: int
 var bytes_out: PackedInt64Array; var bytes_in: PackedInt64Array; var governor_ticks: PackedInt64Array
 var keyframe_resets: PackedInt64Array; var strikes: PackedInt64Array; var reconnects: PackedInt64Array   # per slot
@@ -84,6 +84,8 @@ a new metric or label is added there and to the fixture in the same PR.
 
 ## What the counts mean
 
+- `pw_keyframes_total{reason="team_out"}`: the KEYFRAME that opens a defeated team's player's view to every team
+  (NET-70). It is not a `join`, logs no `keyframe_reset` and is in no slot's `keyframe_resets`.
 - `reconnects`: counted by `ReconnectFlow.joined` when a seat is taken again (by secret, by a new join token, or a
   seat after its player QUIT), at LOADED.
 - `bytes_out`: every payload byte sent to the slot's links, `ClientLink.bytes_out_direct` (WELCOME, COMMAND_RESULT)

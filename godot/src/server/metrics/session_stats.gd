@@ -5,11 +5,11 @@ class_name SessionStats extends RefCounted
 
 const SLOTS: int = 8
 const TIERS: PackedStringArray = ["a", "b", "c"]                       ## SnapshotCodec.Tier order
-const REASONS: PackedStringArray = ["join", "stale_ack", "request"]    ## why a KEYFRAME was sent
+const REASONS: PackedStringArray = ["join", "stale_ack", "request", "team_out"]    ## why a KEYFRAME was sent
 
 var commands: Dictionary[int, int] = {}                                ## Command.Kind << 8 | CommandResult.Code
 var tier_bytes: PackedInt64Array = PackedInt64Array([0, 0, 0])
-var keyframes: PackedInt64Array = PackedInt64Array([0, 0, 0])          ## by REASONS
+var keyframes: PackedInt64Array = PackedInt64Array([0, 0, 0, 0])       ## by REASONS
 var strikes_total: int = 0
 var bytes_out: PackedInt64Array = PackedInt64Array()                   ## per slot, player links only, as all below
 var bytes_in: PackedInt64Array = PackedInt64Array()
@@ -49,9 +49,10 @@ func snapshot_end() -> void:
 func retire(p: ServerPeer) -> void:
 	var k: KeyframePolicy = p.keyframes
 	var resets: int = k.sent_stale + k.sent_requested
-	keyframes[0] += maxi(k.sent_all + k.sent_repair - resets, 0)
+	keyframes[0] += maxi(k.sent_all + k.sent_repair - resets - p.team_out_keyframes, 0)
 	keyframes[1] += k.sent_stale
 	keyframes[2] += k.sent_requested
+	keyframes[3] += p.team_out_keyframes
 	strikes_total += p.link.strikes
 	var slot: int = p.link.slot
 	if p.spectating or slot < 0 or slot >= SLOTS:
