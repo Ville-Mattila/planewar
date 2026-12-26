@@ -11026,8 +11026,11 @@
       "docs/02-game-design.md s12.1",
       "godot/src/server/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-26 (#340): drop the unused stride 3 and correct its line in R0 A-202; let claim_seat give a newcomer a seat nobody has used before one that is in its grace (test: match without tokens, another seat free); server/MODULE.md is at 299 of 300 lines, so move or shorten text there before adding any (spectator/MODULE.md already exists)"
+    "status": "done",
+    "acceptance_append": "; from NET-26 (#340): drop the unused stride 3 and correct its line in R0 A-202; let claim_seat give a newcomer a seat nobody has used before one that is in its grace (test: match without tokens, another seat free); server/MODULE.md is at 299 of 300 lines, so move or shorten text there before adding any (spectator/MODULE.md already exists)",
+    "merged": "2026-12-26",
+    "pr": 347,
+    "notes": "a knocked-out player keeps watching their team online; delta base after a KEYFRAME per R0 A-210"
   },
   {
     "id": "NET-71",
