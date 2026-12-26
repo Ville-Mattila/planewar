@@ -122,6 +122,13 @@ func test_structure_guard_only_for_guard_classes() -> void:
 func test_economy_targets() -> void:
 	assert_int(_kind(_one(T.ORE_FIELD, &"harvester")[0])).is_equal(OrderSpec.Kind.HARVEST_HERE)
 	assert_int(_one(T.ORE_FIELD, &"hauler").size()).is_equal(0)
+	# APP-05: the order carries the clicked point, so the sim takes the field nearest to it.
+	var here: Command = _one(T.ORE_FIELD, &"harvester")[0]
+	var there: Command = _one(T.GROUND, &"dart")[0]
+	var at: int = OrderSpec.WIRE_HEADER_BYTES + 4   # the first point of a one-unit order
+	assert_float(here.payload.decode_double(at + 8)).is_equal(float(P.y))
+	for axis: int in 3:
+		assert_float(here.payload.decode_double(at + 8 * axis)).is_equal(there.payload.decode_double(at + 8 * axis))
 	var ice: Command = _one(T.ICE_EXTRACTOR, &"hauler")[0]
 	assert_int(_kind(ice)).is_equal(OrderSpec.Kind.HAUL)
 	assert_int(_mode(ice)).is_equal(OrderSpec.HaulMode.FERRY)

@@ -43,7 +43,6 @@ var _tuning: Dictionary = {}               ## UX-62: plain snapshot of `assists.
 func _init() -> void:
 	router.name = "InputRouter"
 	add_child(router)
-	router.set_physics_process(false)
 	var _a: int = bindings.load_file()
 	router.gamepad_mapper.bindings = bindings
 	router.kbm_mapper.bindings = bindings
@@ -51,6 +50,11 @@ func _init() -> void:
 	var _b: int = router.pilot_input.connect(_on_pilot_input)
 	var _c: int = router.intent.connect(_on_intent)
 	var _d: int = router.input_class_changed.connect(_on_class_changed)
+
+
+## Here and not in `_init`: readiness switches physics processing on, and a self-driven router eats BOOST / FLIP / RELEASE.
+func _ready() -> void:
+	router.set_physics_process(false)
 
 
 ## Builds and starts the match; the Result carries the reason on failure (nothing is left half started).
@@ -235,7 +239,10 @@ func _deliver_pilot() -> void:
 	if possessed_id == 0 or _pending == null:
 		return
 	var w: SimWorld = _session.world()
+	var released: bool = (_pending.buttons & PilotInput.RELEASE) != 0   # read first: the sim masks the sample
 	var _r: CommandResult = w.apply_command(Command.pilot(setup.local_slot, w.tick() + 1, _pending))
+	if released:   # offline twin of ClientSession: the sim does not act on the bit (05 C9)
+		var _x: CommandResult = release()
 
 
 ## Possession table of the session -> router mode, assist context, render pose; then this tick's context and pose.

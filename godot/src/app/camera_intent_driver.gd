@@ -73,7 +73,7 @@ func on_intent(kind: StringName, payload: Dictionary) -> void:
 		Intents.CAM_HOME:
 			controller.home(core_dir)
 		Intents.BUILD_ARM:
-			if not controller.is_tactical():
+			if controller.altitude() > PlacementRules.arm_alt_m():   # placement starts at or below it (06 s7.3)
 				controller.dive_to_build()
 
 

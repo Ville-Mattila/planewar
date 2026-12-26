@@ -146,6 +146,15 @@ func test_home_compass_northup_and_build_dive() -> void:
 	_router.intent.emit(Intents.BUILD_ARM, {})
 	_run(1.0)
 	assert_float(_drv.controller.altitude()).is_equal_approx(OrbitController.DIVE_ALTITUDE, 30.0)
+	# APP-05: from the home altitude (Tactical, but above the arm altitude) arming dives too; below it nothing moves.
+	_drv.controller.set_focus(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), OrbitController.HOME_ALTITUDE)
+	_router.intent.emit(Intents.BUILD_ARM, {})
+	_run(1.0)
+	assert_float(_drv.controller.altitude()).is_equal_approx(OrbitController.DIVE_ALTITUDE, 30.0)
+	_drv.controller.set_focus(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), 600.0)
+	_router.intent.emit(Intents.BUILD_ARM, {})
+	_run(1.0)
+	assert_float(_drv.controller.altitude()).is_equal_approx(600.0, 30.0)
 	_drv.follow(Vector3(0.0, 1.0, 0.0))
 	assert_bool(_drv.controller.is_following()).is_true()
 
