@@ -115,6 +115,9 @@ No new line: it runs on the control host of the 04 s12.4 estimate. Crash files a
 | Dashboard | `observability/dashboard.json` | import into Grafana |
 | Alerts | `observability/alerts.json` | copy to Grafana `provisioning/alerting/` |
 
+In a `match_summary`, `reconnects` counts every seat taken again: a return by secret or new join token, a seat
+taken after its player QUIT, and a first join whose WELCOME was lost.
+
 Both files expect a Prometheus data source with uid `planewar-prometheus`. Scrape jobs: every game host's
 `<private ip>:32900`, FleetManager (loopback: Prometheus shares its network namespace), Nakama `:9100`. A scrape
 interval of 10 s (the warm-pool alert looks for 30 s).

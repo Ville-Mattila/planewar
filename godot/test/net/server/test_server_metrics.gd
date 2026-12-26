@@ -241,3 +241,62 @@ func test_a_match_ends_in_one_summary_line_without_a_name_or_an_address() -> voi
 	for line: String in _lines:
 		assert_str(line).not_contains(NAME)
 		assert_str(line).not_contains("Matti")
+
+
+func _values(session: ServerSession) -> Dictionary[String, float]:
+	var metrics: MatchMetrics = MatchMetrics.new()
+	var samples: Array[Array] = []
+	while samples.is_empty():
+		samples = metrics.step(session, 1000)
+	var out: Dictionary[String, float] = {}
+	for s: Array in samples:
+		var labels: Dictionary = s[1]
+		out["%s%s" % [s[0], labels.get("tier", "")]] = s[2]
+	return out
+
+
+func test_snapshot_bytes_land_in_the_tier_they_were_written_in() -> void:
+	var rig: ServerRig = _rig()
+	var writer: SnapshotWriter = SnapshotWriter.new()
+	var packets: Array[PackedByteArray] = []
+	rig.session.stats.snapshot_begin()
+	writer.start(1, 0, null, packets, 4)
+	for tier: int in 3:                        # tier n: n + 1 words of 3 bytes, after a count and a gap byte
+		assert_bool(writer.place(tier + 1, tier, 3 * (tier + 1))).is_true()
+		for _i: int in tier + 1:
+			writer.put_u24(0)
+	var _n: int = writer.finish()
+	rig.session.stats.snapshot_end()
+	var values: Dictionary[String, float] = _values(rig.session)
+	assert_array([values["pw_snapshot_bytesa"], values["pw_snapshot_bytesb"], values["pw_snapshot_bytesc"]]) \
+			.is_equal([5.0, 8.0, 11.0])
+
+
+func test_the_summary_tells_p50_p95_and_p99_apart() -> void:
+	var rig: ServerRig = _rig()
+	var budget: TickBudget = rig.session.budget
+	for i: int in 100:
+		budget.begin()
+		if i >= 90:
+			OS.delay_usec(30000 if i >= 98 else 5000)
+		budget.end()
+	var total: Dictionary = MatchSummary.fields(rig.session, Protocol.SessionPhase.ENDED, 0, "").tick_ms.total
+	assert_float(total.p50).is_less(4.0)
+	assert_float(total.p95).is_between(5.0, 29.0)
+	assert_float(total.p99).is_between(30.0, 1000.0)
+
+
+func test_governor_time_includes_the_critical_level() -> void:
+	var rig: ServerRig = _rig()
+	var _j: int = rig.join_all()
+	var peer: ServerPeer = rig.session.peer_of_slot(0)
+	var governed: int = 0
+	for i: int in 45:
+		if i == 0 or i == 15:                  # two spikes keep every 1 s window over for more than the drop span
+			var _l: int = peer.governor.account(1000000)
+		rig.step()
+		governed += 1 if peer.governor.level != RateGovernor.Level.NORMAL else 0
+	assert_int(peer.governor.level).is_equal(RateGovernor.Level.CRITICAL)
+	assert_int(governed).is_greater(0)
+	var players: Array = MatchSummary.fields(rig.session, Protocol.SessionPhase.ENDED, 0, "").players
+	assert_float(players[0].governor_s).is_equal_approx(float(governed) / 30.0, 0.000001)

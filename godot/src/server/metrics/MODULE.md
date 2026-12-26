@@ -88,7 +88,10 @@ a new metric or label is added there and to the fixture in the same PR.
   seat after its player QUIT), at LOADED.
 - `bytes_out`: every payload byte sent to the slot's links, `ClientLink.bytes_out_direct` (WELCOME, COMMAND_RESULT)
   included; `bytes_in`: every payload byte received from them.
-- `pw_loss_pct` is the sampled tick's unreliable drop share; a WebSocket link reports none, so it is always 0 there.
+- `pw_loss_pct` is, for a real native client, ENet's resend rate for reliable packets (smoothed, updated every 10 s),
+  not lost snapshots: 20 % real loss read 0.04-0.20 %. It is always 0 for WebSocket clients. Nothing may decide or
+  alert on it; use RTT, stale-ack keyframes and the governor level. (`LocalTransport`, in tests, reports the tick's
+  unreliable drop share.)
 - A push that fails is logged (WARN, status only) at most once per `WARN_MS`.
 
 ## Invariants

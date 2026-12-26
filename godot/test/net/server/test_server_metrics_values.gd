@@ -325,6 +325,10 @@ func test_the_replay_writers_encode_is_not_counted() -> void:
 	assert_int(_tier_sum(rig.session)).is_equal(_snap[0] + _snap[1])
 	assert_int(after - before).is_greater(_tier_sum(rig.session))          # the writer did encode
 	assert_int(rig.session.replay.frames_written).is_greater(0)
+	var _file: PackedByteArray = rig.session.replay.finish(PackedByteArray(), rig.world.tick())   # flushes the gzip
+	assert_int(rig.session.replay.bytes_out).is_greater(0)
+	assert_float(_metric_set(MatchMetrics.new(), rig.session, 1000)["pw_replay_bytes"]).is_equal(
+			float(rig.session.replay.bytes_out))
 
 
 func test_a_refused_push_is_logged_once_a_minute() -> void:

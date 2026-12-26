@@ -275,7 +275,7 @@
     "type": "prometheus",
     "uid": "planewar-prometheus"
    },
-   "description": "Share of the unreliable packets of the sampled tick that the transport dropped. Always 0 for WebSocket clients: a WebSocket link loses nothing the transport can see (watch RTT and the governor level there).",
+   "description": "ENet's resend rate for reliable packets, smoothed over tens of seconds. Reads far below the real packet loss; always 0 for WebSocket clients. Do not judge a connection by it: use RTT, stale-ack keyframes and the governor level.",
    "fieldConfig": {
     "defaults": {
      "unit": "percent"
