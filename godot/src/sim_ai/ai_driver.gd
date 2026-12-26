@@ -22,7 +22,8 @@ var _batches: Array[AiBatch] = []
 var _brains: Array[AiBrain] = []
 var _bot_brain: AiBrain = null
 var _adj: Adjutant = null               ## AI-29: the Adjutant / caretaker runner (null: none)
-var _class_table: PackedByteArray = PackedByteArray()   ## def id -> class (AiClassTable); empty: SPAWN registers nothing
+var _class_table: PackedByteArray = PackedByteArray()   ## def id -> class (AiClassTable); empty: events register nothing
+var _adopt: bool = false                ## BUG-8: set by a restore; the next on_tick registers finished structures the bytes lack
 var _dead: PackedInt32Array = PackedInt32Array()
 var _stats_thinks: int = 0
 var _stats_bot_thinks: int = 0
@@ -170,14 +171,14 @@ func wake(id: int, tick: int) -> bool:
 	return true
 
 
-## The def -> class table SPAWN registration reads (`AiClassTable.from_content`), set after `load_map`; empty: rigs `register`.
+## The def -> class table `on_event` registers by (`AiClassTable.from_content`), set after `load_map`; empty: rigs `register`.
 func set_class_table(table: PackedByteArray) -> void: _class_table = table
 
 
-## Feeds one drained sim event: SPAWN registers an AI-driven def (A-71, AI-37); HIT wakes the entity; DEATH unregisters
+## Feeds one drained sim event: SPAWN / BUILD_DONE registers an AI-driven def (A-71, BUG-8); HIT wakes it; DEATH unregisters
 ## and wakes its targeters; BOMB_IMPACT goes to `on_impact` (AI-18); POSSESSED marks it (AI-08); ALERT -> DockedMode (AI-45).
 func on_event(ev: SimEvent) -> void:
-	if ev.kind == SimEvent.Kind.SPAWN:
+	if ev.kind == SimEvent.Kind.SPAWN or ev.kind == SimEvent.Kind.BUILD_DONE:   # both: a = entity, b = def
 		var c: int = AiClassTable.class_of(_class_table, ev.b)
 		if c != AiClassTable.NONE:
 			var _r: bool = register(ev.a, c)
@@ -232,12 +233,8 @@ func set_bot_script(slot: int, script_id: StringName) -> bool: return _bot_brain
 
 ## The `bot_profiles` tier ids `add_bot` resolves (`AiSession.make` binds the session's content).
 func bind_profiles(c: ContentSet) -> void: _bots_t.bind_profiles(c)
-
-
 ## The Commander brain (`set_brain` with `bot`), null without one; read-only use.
 func bot_brain() -> AiBrain: return _bot_brain
-
-
 ## Whether bot `slot` of `tier` thinks on `tick`: (tick + 4 * slot) % P == 0, P = 90 / 30 / 30 / 30.
 func bot_due(slot: int, tier: int, tick: int) -> bool: return _bots_t.due(slot, tier, tick)
 
@@ -246,6 +243,7 @@ func on_tick(tick: int, view: SimView, sink: CommandSinkBase) -> void:
 	var t0: int = Time.get_ticks_usec()
 	_sink.bind(sink)
 	_sink.reset_counters()
+	_adopt = _adopt and AiClassTable.adopt_finished(self, _class_table, view)
 	if _intel != null:
 		_intel.step(tick, view)
 	var p: int = think_period()
@@ -390,6 +388,7 @@ func deserialize(bytes: PackedByteArray) -> void:
 	for s: int in state.capacity:
 		if state.cls[s] != AiState.NO_CLASS:
 			var _ok: bool = _batches[state.cls[s]].add(state.eid[s])
+	_adopt = true
 
 
 # The length-prefixed section at `at` (empty when absent or truncated).
