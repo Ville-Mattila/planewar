@@ -1,7 +1,7 @@
 class_name MatchRequest extends RefCounted
 ## APP-04: the one description of "a match to start", from any source. Build one with `skirmish`, `saved` or `online`
-## and hand it to `MatchFlow.launch`: LOADING and MATCH do the rest. A mission (APP-03) is a `skirmish` request with its
-## own `MatchSetup` and a `prepare` hook; the lobby (UX-26) is an `online` request.
+## and hand it to `MatchFlow.launch`: LOADING and MATCH do the rest. A mission (APP-03, `MissionEntry.request`) is a
+## `skirmish` request with its own `MatchSetup` and `mission`; the lobby (UX-26) is an `online` request.
 
 enum Source { NEW, SAVED, ONLINE }
 
@@ -13,6 +13,7 @@ var connectors: Array[Callable] = []      ## ONLINE: each () -> Transport, the r
 var slot: int = 0                         ## ONLINE: player slot
 var join_token: PackedByteArray = PackedByteArray()   ## ONLINE: sent once, never logged; dropped by `open`
 var debug_commands: bool = false          ## NEW: DEBUG_SPAWN / DEBUG_SET (dev and tests only)
+var mission: MissionSession = null        ## NEW: a campaign mission (APP-03); a save names its own
 var prepare: Callable = Callable()        ## Callable(MatchController) -> Result, after start / load / join, before the view
 
 
@@ -45,13 +46,24 @@ func map_id() -> StringName:
 		Source.NEW:
 			return setup.map_id if setup != null else &""
 		Source.SAVED:
-			var s: MatchSave = MatchSave.unpack(FileAccess.get_file_as_bytes(save_path)) if FileAccess.file_exists(save_path) else null
+			var s: MatchSave = _read_save()
 			return s.setup.map_id if s != null else &""
 	return &""
 
 
 func make_controller() -> MatchController:
-	return OnlineMatchController.new() if source == Source.ONLINE else MatchController.new()
+	if source == Source.ONLINE:
+		return OnlineMatchController.new()
+	var saved_one: MatchSave = _read_save() if source == Source.SAVED else null
+	if mission == null and (saved_one == null or saved_one.mission.is_empty()):
+		return MatchController.new()
+	var mc: MissionMatchController = MissionMatchController.new()
+	mc.mission = mission
+	return mc
+
+
+func _read_save() -> MatchSave:
+	return MatchSave.unpack(FileAccess.get_file_as_bytes(save_path)) if FileAccess.file_exists(save_path) else null
 
 
 ## Starts, loads or joins on `controller` (made by `make_controller`, already in the tree), then runs `prepare`.

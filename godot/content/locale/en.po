@@ -529,6 +529,12 @@ msgstr "Progress will not be saved in this browser mode."
 msgid "ui.boot.title"
 msgstr "PLANEWAR"
 
+msgid "ui.briefing.assist.economy"
+msgstr "Commander assist"
+
+msgid "ui.briefing.assist.pilot"
+msgstr "Pilot assist"
+
 msgid "ui.briefing.back"
 msgstr "Back"
 
@@ -970,6 +976,9 @@ msgstr "Settings"
 msgid "ui.menu.item.skirmish"
 msgstr "Skirmish"
 
+msgid "ui.menu.notice.first_mission_failed"
+msgstr "The first mission could not be loaded. You can start a skirmish."
+
 msgid "ui.menu.notice.load_failed"
 msgstr "The match could not be started."
 
@@ -996,6 +1005,120 @@ msgstr "An update is required to play online"
 
 msgid "ui.menu.title"
 msgstr "PLANEWAR"
+
+msgid "ui.mission.fail.ally_core_lost"
+msgstr "your ally's Core is destroyed"
+
+msgid "ui.mission.fail.core_lost"
+msgstr "your Core is destroyed"
+
+msgid "ui.mission.fail.enemy_delivers"
+msgstr "the enemy delivers {count}: {def}"
+
+msgid "ui.mission.fail.entity_lost"
+msgstr "you lose {count}: {def}"
+
+msgid "ui.mission.fail.match_end"
+msgstr "the match ended"
+
+msgid "ui.mission.fail.power_below"
+msgstr "power stays too low"
+
+msgid "ui.mission.fail.time_up"
+msgstr "{s} s pass"
+
+msgid "ui.mission.fail_line"
+msgstr "Fail if: {text}"
+
+msgid "ui.mission.fly_new"
+msgstr "Fly the new ship (Enter / D-pad up)"
+
+msgid "ui.mission.land.at"
+msgstr "{text} at: {place}"
+
+msgid "ui.mission.land.grade"
+msgstr "Dock with grade {grade} or better"
+
+msgid "ui.mission.land.manual"
+msgstr "Land by hand and dock"
+
+msgid "ui.mission.obj.build"
+msgstr "Build: {def}"
+
+msgid "ui.mission.obj.camera_tier"
+msgstr "Zoom to the {tier} view"
+
+msgid "ui.mission.obj.capture"
+msgstr "Capture the point"
+
+msgid "ui.mission.obj.climb_to"
+msgstr "Climb above {alt} m, then descend"
+
+msgid "ui.mission.obj.destroy"
+msgstr "Destroy: {def}"
+
+msgid "ui.mission.obj.dock_in"
+msgstr "Dock your ship"
+
+msgid "ui.mission.obj.have_units"
+msgstr "Have: {def}"
+
+msgid "ui.mission.obj.hold"
+msgstr "Hold {def} for {s} s"
+
+msgid "ui.mission.obj.income_rate"
+msgstr "Raise your income"
+
+msgid "ui.mission.obj.land"
+msgstr "Land and dock"
+
+msgid "ui.mission.obj.no_event"
+msgstr "Keep it quiet"
+
+msgid "ui.mission.obj.order"
+msgstr "Give the order: {order}"
+
+msgid "ui.mission.obj.possess"
+msgstr "Take control of a unit"
+
+msgid "ui.mission.obj.power_ratio"
+msgstr "Keep the power on"
+
+msgid "ui.mission.obj.produce"
+msgstr "Produce: {def}"
+
+msgid "ui.mission.obj.protect"
+msgstr "Keep {min} alive: {def}"
+
+msgid "ui.mission.obj.reach_gates"
+msgstr "Fly through the rings"
+
+msgid "ui.mission.obj.release"
+msgstr "Release your unit"
+
+msgid "ui.mission.obj.stockpile"
+msgstr "Stockpile {amount} {resource}"
+
+msgid "ui.mission.obj.survive_until"
+msgstr "Survive for {s} s"
+
+msgid "ui.mission.obj.take_off"
+msgstr "Take off"
+
+msgid "ui.mission.obj.tow_salvage"
+msgstr "Tow home {amount} salvage"
+
+msgid "ui.mission.optional"
+msgstr "Optional: {text}"
+
+msgid "ui.mission.status.done"
+msgstr "[x] {text}"
+
+msgid "ui.mission.status.failed"
+msgstr "[!] {text}"
+
+msgid "ui.mission.status.open"
+msgstr "[ ] {text}"
 
 msgid "ui.onboarding.invert_on"
 msgstr "Invert pitch is on. Change it in Settings."
@@ -1638,6 +1761,30 @@ msgstr "Lobby"
 
 msgid "ui.results.menu"
 msgstr "Menu"
+
+msgid "ui.results.mission_complete"
+msgstr "Mission complete"
+
+msgid "ui.results.mission_failed"
+msgstr "Mission failed"
+
+msgid "ui.results.mission_lost_by"
+msgstr "Lost: {why}"
+
+msgid "ui.results.mission_medal.bronze"
+msgstr "Bronze medal"
+
+msgid "ui.results.mission_medal.gold"
+msgstr "Gold medal"
+
+msgid "ui.results.mission_medal.silver"
+msgstr "Silver medal"
+
+msgid "ui.results.mission_par"
+msgstr "Par {t}"
+
+msgid "ui.results.mission_time"
+msgstr "Time {t}"
 
 msgid "ui.results.reason.abandoned"
 msgstr "The match was abandoned."

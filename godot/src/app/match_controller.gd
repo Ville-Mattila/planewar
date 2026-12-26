@@ -103,7 +103,7 @@ func _adopt(p_setup: MatchSetup, content: ContentSet, w: SimWorld, d: AiDriver) 
 	_session = ServerSession.new(w, content, d)
 	_session.map_id = String(p_setup.map_id)
 	for s: MatchSlot in p_setup.slots:
-		if s.kind == PlayerTable.KIND_BOT:
+		if s.kind == PlayerTable.KIND_BOT and s.difficulty != &"":   # a mission's slot without a bot has no commander
 			_session.add_bot(s.slot, s.difficulty)
 		elif s.kind == PlayerTable.KIND_HUMAN:
 			_session.add_human_seat(s.slot, s.team)

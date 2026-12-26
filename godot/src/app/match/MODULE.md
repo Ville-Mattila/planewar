@@ -9,14 +9,14 @@ Contract for the APP-04 match entry: a nested contract so `app/MODULE.md` stays 
 | Lane owner tier | Sonnet (Opus review) |
 | May depend on | everything below `app` (`tools/deps.json`) |
 | Must never touch | sim internals; keys or tokens in logs; `dev_match*` (excluded from every export) |
-| Status | APP-04 implemented |
+| Status | APP-04 and APP-03 implemented |
 
 ## How to start a match (UX-26 lobby, APP-03 missions)
 
 `MatchFlow.launch(flow, request)` from any screen with a LOADING edge (main menu, skirmish setup, lobby, briefing, pause).
-Online: `MatchRequest.online(transport, slot, token, connectors)`. A mission: `MatchRequest.skirmish(setup)` with
-`prepare` set to hook `MissionRuntime` / `set_bot_script` onto the started controller (its `ticked` drives them). Add no
-second path: loading, warm-up, pause, results and teardown are all here.
+Online: `MatchRequest.online(transport, slot, token, connectors)`. A mission: `MissionEntry.request` (`app/mission/`), or
+LOADING entered with `{mission, assists, first_run}`; a save that carries a mission block loads as one. Add no second
+path: loading, warm-up, pause, results and teardown are all here.
 
 ## Public API
 
@@ -25,7 +25,7 @@ second path: loading, warm-up, pause, results and teardown are all here.
 class_name MatchRequest extends RefCounted        # one match from any source
 enum Source { NEW, SAVED, ONLINE }
 var source: Source; var setup: MatchSetup; var save_path: String; var transport: Transport; var connectors: Array[Callable]
-var slot: int; var join_token: PackedByteArray; var debug_commands: bool
+var slot: int; var join_token: PackedByteArray; var debug_commands: bool; var mission: MissionSession
 var prepare: Callable                             # Callable(MatchController) -> Result, after start / load / join, before the view
 static func skirmish(p_setup: MatchSetup) -> MatchRequest;  static func saved(path: String) -> MatchRequest
 static func online(p_transport: Transport, p_slot: int, token: PackedByteArray, p_connectors: Array[Callable] = []) -> MatchRequest
@@ -34,18 +34,19 @@ func make_controller() -> MatchController;  func open(controller: MatchControlle
 class_name MatchFlow extends Node                 # BootRoot.match_flow
 enum Stage { IDLE, SHOWN, VERIFY, OPEN, WAIT, WARM, PLAY }
 const KEEP: Array[StringName]; const NOTICE_FAILED: StringName; const NOTICE_LOST: StringName; const NOTICE_REFUSED: StringName
-const NOTICE_SAVE_FAILED: StringName; const NOTICE_MATCH_OVER: StringName   # shown on the pause menu, which stays open
+const NOTICE_SAVE_FAILED: StringName; const NOTICE_FIRST_RUN: StringName; const NOTICE_MATCH_OVER: StringName   # shown on the pause menu, which stays open
 var flow: ScreenFlow; var boot: BootFlow; var host: MatchHost; var stage: Stage; var request: MatchRequest; var warm_frames: int
 var end_delay_s: float                            # test seam: >= 0 replaces screens.json match_end_delay_s
 static func launch(p_flow: ScreenFlow, p_request: MatchRequest) -> bool   # -> LOADING; false without that edge
 func setup(p_flow: ScreenFlow, p_boot: BootFlow) -> void
+func end_with(mission: Dictionary) -> void        # APP-03: Results with the mission block, after the match-end delay
 func leave(notice: StringName = &"") -> void      # to the main menu, `notice` a locale key shown there
 func close() -> void                              # ends and frees the match (screen changes call it)
 class_name MatchHost extends Node                 # everything one match owns; DevMatch builds on it too
 const MOUNT_SCENE: String; const HUD_SCENE: String
 var controller: MatchController; var content: ContentSet; var match_view: MatchView; var camera: Camera3D; var orbit: CameraIntentDriver
 var rig: CameraRig; var overlay: CameraOverlay; var quality: QualityManager; var ui_host: MatchUiHost; var hud_root: HudRoot; var flight_hud: DevFlightHud
-var reduced_motion: bool; var altitude_m: float; var focus_deg: float; var pip_2d: bool; var hud_visible: bool
+var mission_ui: MissionUi; var reduced_motion: bool; var altitude_m: float; var focus_deg: float; var pip_2d: bool; var hud_visible: bool
 func open(request: MatchRequest, p_content: ContentSet) -> Result;  func build_view() -> Error;  func is_built() -> bool
 func set_hud_shown(on: bool) -> void;  func planet_settled() -> bool;  func core_dir() -> Vector3;  static func tangent(dir: Vector3) -> Vector3
 var command: MatchCommandHost;  func add_hud_layer(c: Control, below_hud: bool = false) -> void   # APP-05
@@ -79,7 +80,7 @@ func begin(p_match_flow: MatchFlow) -> void
 - F3: an offline MATCH_END shows Results after `match_end_delay_s` (Save is refused from that tick on); an online end routes by `OnlineScreens` (lost link =
   RECONNECTING, given up or refused = main menu with a notice).
 - F4: every failure (unreadable save or map, refused join, load timeout, a LOADING entry without a request) returns to
-  the main menu with a notice; LOADING never stays.
+  the main menu with a notice; LOADING never stays. A first run (`first_run`) says instead that the first mission could not be loaded.
 - F5: nothing here is excluded from an export preset, and every shipped preset carries the maps the setup offers
   (`test_export_deps.gd`).
 
