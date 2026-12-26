@@ -4233,7 +4233,8 @@
       "HUM-07",
       "APP-05",
       "UX-72",
-      "BUG-10"
+      "BUG-10",
+      "BUG-11"
     ],
     "milestone": "M3",
     "acceptance": "Report with the 02 s18.4 metrics, top 10 issues filed as tasks; slice judged 'fun to fly, understandable to command' by the owner",
@@ -5339,6 +5340,26 @@
     ],
     "status": "todo",
     "acceptance_append": "; from GD-29 (#314) review: a test loads every shipped mission through MissionDef.from_json (it alone catches duplicate objective ids, a player_slot on no team and assist tags not offered); the schema / MissionDef.REQUIRED agreement test also fails on a deleted kind branch, a dropped branch-level params requirement and a dropped anyOf; mission.schema.json gets minItems 1 on objectives and an enum for owner; the 'New objective kind' recipe in campaign/MODULE.md names the schema step; from UX-36 (#331): 02 s16.2 wins over 06 (M1 starts docked, M2 has 4 drones); M1 needs a take-off beat before the climb prompt; the mission files pass the shared table test in campaign/MODULE.md; from R0 A-197 (#338): the M1 / M2 files carry no objective for the alert jump or the flip (A-197); rings are place-only tags with `alt_m`; M1's fuel at 22 % and scripted dive, M2's hold-fire wave and locking rocket are solved with script steps or reported `BLOCKED`; M1's \"infinite stockpile\" is a large `start_ore` / `start_ice`.; from AI-34 (#334): a script wave's route leg is skipped with one Log warning after its limit (05 s7.10), so a mission run in the tests logs no such warning; from GD-64 (#348): a docked Dart with full service that nobody possesses launches by itself about 0.5 s after the start, so the host possesses it before the first step, and after a respawn between place_due and step; slopes are not checked for placed structures, so the mission places them on ground the map really has flat"
+  },
+  {
+    "id": "GD-66",
+    "title": "campaign: the three tutorial moments today's mission steps cannot do: low fuel in M1, a minimum speed on a gate, and a shooter in M2 that locks but never fires",
+    "lane": "campaign",
+    "tier": "Sonnet",
+    "size_days": 1.5,
+    "depends_on": [
+      "GD-30",
+      "PM-02"
+    ],
+    "milestone": "M5",
+    "acceptance": "The Architect rules the schema and script additions first (R0 row): a step that sets a tagged ship's fuel, an optional minimum speed on a RING gate, and a scripted shooter that locks and holds fire; the forced dive of M1 may be dropped. Then: M1 sends the player home at 22 % fuel; ring 2 of M1 needs boost; M2 teaches the flip against a lock that cannot kill, before the armed Darts come; M2's optional goals (hit count, Harvester undamaged through HARVESTER_ATTACKED of BUG-11) and its medals work. Each with a unit test and in the mission grid test of GD-30 (seeds, start offsets, clumsy pilot). Opus review",
+    "docs": [
+      "docs/02-game-design.md",
+      "docs/06-platforms-input-ux.md s12",
+      "godot/src/campaign/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
+    ],
+    "status": "todo"
   },
   {
     "id": "GD-31",
@@ -9882,6 +9903,27 @@
       "docs/reviews/R0-resolution-register.md A-30",
       "godot/src/sim/combat/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/359"
+    ],
+    "status": "todo",
+    "acceptance_append": "; from the review of #358: a ship that lies on the ground with an empty tank is a dead end today (M1 and M2 have no other ship): after a time from defs it is lost with an own cause, so that a mission or the player can replace it"
+  },
+  {
+    "id": "BUG-11",
+    "title": "sim: alerts nobody sends: Core and base under attack, bombers detected, Harvester attacked, unit lost, low Ice, tower offline and others never reach the player",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "BUG-10"
+    ],
+    "milestone": "M3",
+    "acceptance": "Found in the review of GD-30 (#358): AlertKind has 32 kinds and 06 s7.4 gives each a priority, a lane, a sound and a jump target, but nothing in sim emits CORE_UNDER_ATTACK, CORE_EXPOSURE_WARNING, BASE_UNDER_ATTACK, BOMBERS_DETECTED, HARVESTER_ATTACKED, UNIT_LOST, ICE_LOW, POLE_CONTESTED, FACTORY_IDLE, TOWER_OFFLINE, ORDER_OVERRIDDEN and DUSK_WARN (TEAMMATE_PING, SUPPLY_AWAY, WING_STATE and METEOR_WARN belong to open or later features: name the owner task of each). First commit: a table test over every kind that names its emitter or its open task, failing today. Then each kind of the first list is emitted by the module that knows it, to the owner or team that 06 names, with the subject as jump target and a repeat limit from defs so that a siege is one alert and not one per hit; no alert reveals what the team does not see (BOMBERS_DETECTED only for a Bomber in team vision). A condition 02, 05 or 06 does not give is a contract question, not an invention. One test per kind incl. the repeat limit; the events reach a remote client (EventRouter); sim tick cost measured. Opus review",
+    "docs": [
+      "docs/06-platforms-input-ux.md s7.4",
+      "docs/reviews/R0-resolution-register.md B.3",
+      "docs/07-art-audio-content.md",
+      "godot/src/sim/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
     ],
     "status": "todo"
   },
