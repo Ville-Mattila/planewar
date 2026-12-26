@@ -7,10 +7,10 @@ extends GdUnitTestSuite
 const TICKS: int = 3600
 ## SHA-256 of the inflated stream over the ProjectileRig scene (_projectile_raw). WITHOUT_SHOTS was measured on main
 ## before NET-51 (a null ShotBuffer must change no byte); WITH_SHOTS adds the PROJECTILES frames.
-## NET-63 / NET-65 re-pinned for PROTOCOL_VERSION 3 / 4 / 5, version byte only (the V1 check below). NET-61 re-pinned both (PROTOCOL_VERSION 1 -> 2, R0 B.31 A-152): the scene has no barrel def, so the only changed bytes
+## NET-63 / NET-65 / NET-70 re-pinned for PROTOCOL_VERSION 3 / 4 / 5 / 6, version byte only (the V1 check below). NET-61 re-pinned both (PROTOCOL_VERSION 1 -> 2, R0 B.31 A-152): the scene has no barrel def, so the only changed bytes
 ## are the header's protocol_version u16 at offset 4; with it written back to 1 the stream hashes to the pre-NET-61 pins.
-const SHA_WITHOUT_SHOTS: String = "58862d2b3d0291c5f1a07ba10502b147c470a77139e2ed8d148993be4ea3cbe0"
-const SHA_WITH_SHOTS: String = "9a3194b65e05a34269d21fec49684a5aafa90b5592cd31bade4306041076b1e3"
+const SHA_WITHOUT_SHOTS: String = "21d3b0238fad76837531282e1133c90b1341c5d449ad8e9ed9a4a436a54ad8d4"
+const SHA_WITH_SHOTS: String = "90af6235ab72b5772892deb98c87775cd3e0b86c8c9b9664e58982e1b7ac81ca"
 const SHA_WITHOUT_SHOTS_V1: String = "73d658684c2c272d06cfaf2172ba75ff9a58bf2451d964ab3d95d0e8280ba380"
 const SHA_WITH_SHOTS_V1: String = "9db458329c5c68ea8c129cd3e78368a8a85e703fab42e808a8025431c2eba0dd"
 

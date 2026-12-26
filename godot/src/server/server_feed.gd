@@ -86,7 +86,11 @@ func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 	var own: int = EntityId.slot(own_id) if own_id != EntityId.NULL_ID else InterestClient.NONE
 	cl.possessed = own if own >= 0 and interest.present(own) and interest.gen[own] == EntityId.gen(own_id) else InterestClient.NONE
 	p.audience.possessed_slot = cl.possessed
-	if p.spectating:
+	# A defeated team's player gets the all-seeing view on a tier-C tick (NET-70), where the whole world enters its roster.
+	if p.team_out and not cl.spectator and posmod(t + cl.key, maxi(cl.c_period, 1)) == 0:
+		Spectators.watch(p)
+		p.keyframes.start(t)
+	if p.watches():
 		cl.follow = Spectators.follow_slot(p, interest)
 	interest.assign(cl)
 	var r: Roster = filler.roster
@@ -134,7 +138,7 @@ func send_world(p: ServerPeer, world: SimWorld, t: int, own_id: int, slots: Pack
 	var fresh: PackedInt32Array = _fresh_of(p)
 	if not fresh.is_empty():
 		_send_possessed(p, world, t, fresh)
-	if not p.spectating and p.playing_since != t and t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD:
+	if not p.watches() and p.playing_since != t and t % TEAM_STATE_PERIOD == p.link.slot % TEAM_STATE_PERIOD:
 		p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # the join tick's left in the keyframe block
 	if p.kf_scope == KeyframePolicy.NONE and TeamDetailFeed.due(p.link.team, t):
 		detail.send(p, world, t, slots, false)
@@ -156,15 +160,16 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 	if not p.joined:
 		p.joined = true
 		p.playing_since = t
-		if not p.spectating:                    # TEAM_STATE names no team: a spectator, on none, gets none
+		if not p.watches():                     # TEAM_STATE names no team: a watcher gets none
 			p.send(Protocol.CH_SNAPSHOT, team_state_bytes(world.view(), p.link.team, t))   # R0 B.19 A-101: before MATCH_STATE
 		p.send(Protocol.CH_CONTROL, SessionCodec.encode_match_state(Protocol.SessionPhase.PLAYING, t, 0, 0))
 
 
 func _send_snapshot(p: ServerPeer, world: SimWorld, t: int, own_id: int) -> void:
 	var cl: InterestClient = p.interest
-	if p.delayed != null and not p.delayed.snapshot_due():
-		p.due_b = p.due_b or cl.b_tick          # sent on the next snapshot tick (server/spectator)
+	# A joined link is never sent a SNAPSHOT against nothing (K7): a tick with no base sends none.
+	if (p.delayed != null and not p.delayed.snapshot_due()) or p.store.base_for(t) == 0:
+		p.due_b = p.due_b or cl.b_tick          # sent on the next snapshot tick
 		p.due_c = p.due_c or cl.c_tick
 		return
 	cl.live_c(interest, p.c_live)

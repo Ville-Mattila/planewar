@@ -133,7 +133,10 @@ func test_player_status_round_trip_and_fuzz() -> void:
 	assert_array(Array(out)).is_equal([3, 1, 900, 3])
 	assert_int(PlayerStatusCodec.encode(8, 0, 0, 0).size()).is_equal(0)
 	assert_int(PlayerStatusCodec.encode(0, 6, 0, 0).size()).is_equal(0)
-	assert_int(PlayerStatusCodec.encode(0, 0, 0, 4).size()).is_equal(0)
+	assert_int(PlayerStatusCodec.encode(0, 0, 0, 8).size()).is_equal(0)
+	var all: PackedInt32Array = PackedInt32Array()
+	assert_bool(PlayerStatusCodec.decode(PlayerStatusCodec.encode(2, 0, 0, 7), all)).is_true()
+	assert_int(all[3]).is_equal(Protocol.PSTATUS_AUTO_ECONOMY | Protocol.PSTATUS_ADJUTANT_ON | Protocol.PSTATUS_TEAM_OUT)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 141
 	var broken: int = 0

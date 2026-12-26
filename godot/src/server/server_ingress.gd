@@ -131,6 +131,7 @@ static func _join(s: ServerSession, p: ServerPeer, tick: int) -> void:
 	s.reconnect.joined(s, p)
 	p.begin_play(p.link.slot, p.link.team, tick)
 	p.inputs.begin_epoch(s.epoch_of(p.link.slot))
+	s.team_out.mark(p)
 	p.link.start_playing()
 	ServerLog.event(Log.Level.INFO, &"peer_joined", {"conn": p.link.conn, "slot": p.link.slot})
 
@@ -163,8 +164,8 @@ static func _control(p: ServerPeer, b: PackedByteArray, tick: int) -> void:
 static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, now_ms: int) -> void:
 	var code: int = CommandResult.Code.ACCEPTED
 	var detail: int = 0
-	if p.spectating:
-		code = CommandResult.Code.REJECTED_NO_RIGHTS   # a spectator commands and possesses nothing (04 s13.3)
+	if p.watches():
+		code = CommandResult.Code.REJECTED_NO_RIGHTS   # a watcher commands and possesses nothing (04 s13.3)
 	elif p.link.state != ClientLink.State.PLAYING:
 		code = CommandResult.Code.REJECTED_PHASE
 	else:
@@ -193,8 +194,8 @@ static func _command(s: ServerSession, p: ServerPeer, cmd: Command, seq: int, no
 static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void:
 	var playing: bool = p.link.state == ClientLink.State.PLAYING
 	for b: PackedByteArray in p.link.take_inputs():
-		if not playing or (p.spectating and b[0] != Protocol.PING and b[0] != Protocol.SNAPSHOT_ACK):
-			continue                            # a spectator has no input
+		if not playing or (p.watches() and b[0] != Protocol.PING and b[0] != Protocol.SNAPSHOT_ACK):
+			continue                            # a watcher has no input
 		if b[0] == Protocol.INPUT:
 			if p.inputs.submit(b, sim_tick) >= 0:
 				p.store.ack(p.inputs.ack_tick)

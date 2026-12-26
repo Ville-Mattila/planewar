@@ -32,7 +32,7 @@ func seize(s: ServerSession, p: ServerPeer, slot: int) -> int   # seat index; cl
 func joined(s: ServerSession, p: ServerPeer) -> void   # LOADED
 func gone(s: ServerSession, p: ServerPeer, now_ms: int) -> void   # once, when the peer is dropped
 func update(s: ServerSession, t: int) -> void          # per tick: grace expiry, PLAYER_STATUS
-func message(view: SimView, slot: int, t: int) -> PackedByteArray
+func message(view: SimView, slot: int, t: int, team_out: bool = false) -> PackedByteArray
 
 class_name TeamDetailFeed extends RefCounted          # server/reconnect/team_detail_feed.gd: `ServerFeed.detail`
 const PERIOD_TICKS: int                                # 15 (2 Hz)
@@ -63,7 +63,9 @@ func send(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Array, full:
    `grace_ticks` is `match_rules.reconnect_grace_s` until `MatchLifecycle.allocate` sets the MatchConfig's (M8).
 5. RC5: PLAYER_STATUS (channel 0) goes to every joined peer on change, and the whole table of human seats to a peer
    after its join KEYFRAME. flags: AUTO_ECONOMY = `adjutant_profile` economy; ADJUTANT_ON = a profile set, or the slot is
-   a bot's (BOT_TAKEOVER, LEFT). Flags and elimination are polled one slot per tick.
+   a bot's (BOT_TAKEOVER, LEFT); TEAM_OUT = the slot's team is in `ServerSession.team_out` (NET-70), and such a slot is
+   told even when no human was seated in it, as ELIMINATED_COMMANDER. Flags and elimination are polled one slot per tick
+   and sent when the status byte or the flags change.
 6. RC6: channel-3 order of a reconnect: ENTITY_META, KEYFRAME(ALL), TEAM_DETAIL(FULL); TEAM_STATE is sent before
    MATCH_STATE(PLAYING) (R0 B.19 A-101).
 7. TF1: TEAM_DETAIL is FULL after every KEYFRAME(ALL), else changed rows at 2 Hz on the team's tick; rows are gathered

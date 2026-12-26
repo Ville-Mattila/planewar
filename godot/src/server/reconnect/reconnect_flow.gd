@@ -25,7 +25,7 @@ var _confirmed: Array[PackedByteArray] = []   # per slot: the last secret whose 
 var _pending: Array[PackedByteArray] = []     # per slot: the secret of the latest WELCOME, not yet confirmed by LOADED
 var _ban_until: PackedInt64Array = PackedInt64Array()
 var _sent_status: PackedInt32Array = PackedInt32Array()
-var _sent_flags: PackedInt32Array = PackedInt32Array()
+var _sent_message: PackedInt32Array = PackedInt32Array()     # per slot: the sent status byte << 8 | flags
 var _adjutant_prior: PackedInt32Array = PackedInt32Array()   # NO_HOOK, or the profile before the caretaker (-1 none)
 var _crypto: Crypto = Crypto.new()
 
@@ -35,7 +35,7 @@ func _init(content: ContentSet, ai: AiDriver) -> void:
 	grace_ticks = mini(roundi(content.match_rules.reconnect_grace_s * float(content.rules.tick_hz)), 0xFFFF)
 	var n: int = ServerSession.SLOTS
 	var e: int = status.resize(n) | grace_until.resize(n) | _ids.resize(n) | _ban_until.resize(n)
-	e |= _sent_status.resize(n) | _sent_flags.resize(n) | _adjutant_prior.resize(n)
+	e |= _sent_status.resize(n) | _sent_message.resize(n) | _adjutant_prior.resize(n)
 	assert(e == OK)
 	status.fill(NO_STATUS)
 	_sent_status.fill(NO_STATUS)
@@ -158,20 +158,23 @@ func gone(s: ServerSession, p: ServerPeer, now_ms: int) -> void:
 
 
 ## Once per tick after the world's messages: grace expiry, then PLAYER_STATUS to the joined peers for every change (the
-## adjutant flags and elimination are polled one slot per tick) and the whole table to a peer that just joined.
+## adjutant flags, elimination and TEAM_OUT are polled one slot per tick) and the whole table to a peer that just joined.
+## A slot of a defeated team is told even when no human was ever seated in it (a bot's), as ELIMINATED_COMMANDER.
 func update(s: ServerSession, t: int) -> void:
 	for slot: int in ServerSession.SLOTS:
-		if status[slot] == NO_STATUS:
+		var out: bool = _out(s, slot)
+		if status[slot] == NO_STATUS and not out:
 			continue
 		if status[slot] == Protocol.PlayerStatus.DISCONNECTED_GRACE and t >= grace_until[slot]:
 			status[slot] = Protocol.PlayerStatus.BOT_TAKEOVER
 			_take_over(slot, false)
 		if _sent_status[slot] == status[slot] and t % ServerSession.SLOTS != slot:
 			continue
-		var msg: PackedByteArray = message(s.world().view(), slot, t)
-		if status[slot] != _sent_status[slot] or msg[5] != _sent_flags[slot]:
+		var msg: PackedByteArray = message(s.world().view(), slot, t, out)
+		var said: int = msg[2] << 8 | msg[5]        # ELIMINATED_COMMANDER changes the byte, not `status`
+		if status[slot] != _sent_status[slot] or said != _sent_message[slot]:
 			_sent_status[slot] = status[slot]
-			_sent_flags[slot] = msg[5]
+			_sent_message[slot] = said
 			for p: ServerPeer in s.peers():
 				if p.status_told and p.is_playing():
 					p.send(Protocol.CH_CONTROL, msg)
@@ -181,15 +184,16 @@ func update(s: ServerSession, t: int) -> void:
 			continue
 		p.status_told = true
 		for slot: int in ServerSession.SLOTS:
-			if status[slot] != NO_STATUS:
-				p.send(Protocol.CH_CONTROL, message(s.world().view(), slot, t))
+			var out: bool = _out(s, slot)
+			if status[slot] != NO_STATUS or out:
+				p.send(Protocol.CH_CONTROL, message(s.world().view(), slot, t, out))
 				statuses_sent += 1
 
 
-## PLAYER_STATUS of `slot` as of tick `t`.
-func message(view: SimView, slot: int, t: int) -> PackedByteArray:
-	var value: int = status[slot]
-	var flags: int = 0
+## PLAYER_STATUS of `slot` as of tick `t`; `team_out` = its team is defeated and the match goes on (NET-70).
+func message(view: SimView, slot: int, t: int, team_out: bool = false) -> PackedByteArray:
+	var value: int = status[slot] if status[slot] != NO_STATUS else Protocol.PlayerStatus.ELIMINATED_COMMANDER
+	var flags: int = Protocol.PSTATUS_TEAM_OUT if team_out else 0
 	var ps: PlayerStateView = view.player_state(slot)
 	if ps != null and not ps.unknown:
 		if ps.adjutant_profile == ECONOMY_PROFILE:
@@ -202,6 +206,14 @@ func message(view: SimView, slot: int, t: int) -> PackedByteArray:
 		flags |= Protocol.PSTATUS_ADJUTANT_ON
 	var left: int = maxi(grace_until[slot] - t, 0) if value == Protocol.PlayerStatus.DISCONNECTED_GRACE else 0
 	return PlayerStatusCodec.encode(slot, value, mini(left, 0xFFFF), flags)
+
+
+# Whether `slot` plays for a team in TeamOut's mask.
+func _out(s: ServerSession, slot: int) -> bool:
+	if s.team_out.mask == 0 or not s.match_slots().has(slot):
+		return false
+	var ps: PlayerStateView = s.world().view().player_state(slot)
+	return ps != null and not ps.unknown and s.team_out.has(ps.team)
 
 
 func _take_over(slot: int, at_once: bool) -> void:

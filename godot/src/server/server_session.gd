@@ -30,6 +30,7 @@ var limits: LinkLimits
 var lobby: LobbyPhase = null                ## the matchmade LOBBY (MatchLifecycle sets it, NET-46)
 var reconnect: ReconnectFlow                    ## session secrets, grace timers, PLAYER_STATUS (NET-20, server/reconnect)
 var spectators: Spectators                      ## spectator admission and delay buffers (NET-26, server/spectator)
+var team_out: TeamOut = TeamOut.new()           ## defeated teams whose players watch in place (NET-70)
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
 var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
 var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
@@ -196,6 +197,7 @@ func tick() -> void:
 	var fresh: bool = t > 0 and t != _last_tick
 	last_events = _world.drain_events()
 	_lifecycle(last_events)
+	team_out.track(self)
 	if fresh:
 		_feed(t)
 	else:
@@ -279,14 +281,21 @@ func _govern() -> void:
 					"bytes_per_s": p.governor.rate_bps()})
 
 
-## Seats the peer (first free human seat); NO_SEAT when the match is full. A seat in its reconnect grace is not free once its
-## player has sent LOADED: it is taken back by its secret or its user's token only.
+## Seats the peer at a free human seat, one nobody has used yet before any other; NO_SEAT when the match is full. A seat in
+## its reconnect grace is not free once its player has sent LOADED: it is taken back by its secret or its user's token only.
 func claim_seat(p: ServerPeer) -> int:
+	var seat: int = NO_SEAT
 	for i: int in seat_slot.size():
-		if seat_key[i] == 0 and not reconnect.held(seat_slot[i]):
-			seat_key[i] = p.key
-			return i
-	return NO_SEAT
+		if seat_key[i] != 0 or reconnect.held(seat_slot[i]):
+			continue
+		var unused: bool = reconnect.status[seat_slot[i]] == ReconnectFlow.NO_STATUS
+		if seat == NO_SEAT or unused:
+			seat = i
+		if unused:
+			break
+	if seat != NO_SEAT:
+		seat_key[seat] = p.key
+	return seat
 
 
 ## Seats the peer at the player slot its JoinToken names; NO_SEAT when that is no free human seat.

@@ -99,8 +99,71 @@ func test_encode_resets_the_server_mirror() -> void:
 	var msg: PackedByteArray = _encode()
 	assert_int(msg.size()).is_greater(0)
 	assert_int(_store.acked_tick).is_equal(0)
-	assert_int(_store.base_for(_rig.tick + 1)).is_equal(0)
+	assert_int(_store.base_for(_rig.tick + 1)).is_equal(_rig.tick)   # K7: the keyframe's own tick, not the older ack
 	assert_object(_store.frame_at(_rig.tick - 1)).is_null()
+
+
+## K7 (R0 B.43 A-210): with nothing newer acknowledged the delta base is the keyframe's tick at any age, less the
+## ticks that would overwrite its ring slot; a newer acknowledged tick takes over and ages out as before.
+func test_base_for_is_the_keyframe_tick_until_a_newer_tick_is_acked() -> void:
+	_scene(Vector3i(10, 10, 10), 16)
+	assert_int(_store.key_tick).is_equal(0)
+	var _m: PackedByteArray = _encode()
+	var k: int = _rig.tick
+	assert_int(_store.key_tick).is_equal(k)
+	for acked: int in 2:                                 # nothing acknowledged, then an ack of K itself
+		assert_int(_store.base_for(k)).is_equal(0)
+		for t: int in range(k + 1, k + 101):
+			assert_int(_store.base_for(t)).is_equal(0 if (t - k) % BaselineStore.DEPTH == 0 else k)
+		_store.ack(k)
+		assert_int(_store.acked_tick).is_equal(k)
+	_rig.step()
+	var n: int = _rig.tick
+	var out: Array[PackedByteArray] = []
+	var _n: int = _rig.codec.encode(_store, n, _all(), PackedInt32Array(), PackedInt32Array(), null, out)
+	assert_int(_store.base_for(n + 1)).is_equal(k)                # sent, not yet acknowledged
+	_store.ack(n)
+	assert_int(_store.base_for(n + 1)).is_equal(n)
+	assert_int(_store.base_for(n + BaselineStore.DEPTH - 1)).is_equal(n)
+	assert_int(_store.base_for(n + BaselineStore.DEPTH)).is_equal(0)   # no way back to the keyframe
+	_store.reset()
+	assert_int(_store.key_tick).is_equal(0)
+	assert_int(_store.base_for(k + 1)).is_equal(0)
+
+
+## K7: SNAPSHOTs against a KEYFRAME the client does not hold yet (they overtook it) change nothing.
+func test_snapshots_that_overtake_their_keyframe_are_no_baseline_and_change_nothing() -> void:
+	_scene(Vector3i(10, 10, 10), 17)
+	assert_int(_kc.decode(_encode(), _dec)).is_equal(KeyframeCodec.Status.OK)    # the older stream
+	var held: BaselineFrame = BaselineFrame.new()
+	held.copy_from(_dec.current(), _dec.current().tick)
+	var older: int = _dec.current().tick
+	for t: int in 3:
+		_rig.step()
+	var msg: PackedByteArray = _encode(Protocol.KeyframeScope.ALL, 2)
+	var k: int = _rig.tick
+	var out: Array[PackedByteArray] = []
+	for i: int in 50:                                    # K + 1 .. K + 50, past the 32-frame ring
+		_rig.step()
+		if _store.base_for(_rig.tick) == 0:
+			assert_int(_rig.tick - k).is_equal(BaselineStore.DEPTH)
+			continue
+		out.clear()
+		var _n: int = _rig.codec.encode(_store, _rig.tick, _all(), PackedInt32Array(), PackedInt32Array(), null, out)
+		for p: PackedByteArray in out:
+			assert_int(p.decode_u32(5)).is_equal(k)
+			assert_int(_dec.decode(p)).is_equal(SnapshotDecoder.Status.NO_BASELINE)
+	assert_int(_dec.current().tick).is_equal(older)
+	assert_int(_dec.store.complete_tick).is_equal(older)
+	assert_int(_dec.store.newest_tick).is_equal(older)
+	assert_bool(_dec.current().same_state(held)).is_true()
+	assert_int(_kc.decode(msg, _dec)).is_equal(KeyframeCodec.Status.OK)
+	_rig.step()
+	out.clear()
+	var _o: int = _rig.codec.encode(_store, _rig.tick, _all(), PackedInt32Array(), PackedInt32Array(), null, out)
+	for p: PackedByteArray in out:
+		assert_int(_dec.decode(p)).is_equal(SnapshotDecoder.Status.OK)
+	assert_bool(_dec.current().same_state(_store.frame_at(_rig.tick))).is_true()
 
 
 func test_snapshots_after_an_acked_keyframe_keep_baselines_identical() -> void:
