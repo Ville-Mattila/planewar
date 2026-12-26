@@ -274,26 +274,31 @@ func test_pings_dialogue_and_invert_pitch_reach_their_places() -> void:
 	var _r: bool = App.settings.set_value(&"invert_pitch", false)
 
 
-func test_the_offer_and_the_skip_free_a_captured_cursor() -> void:
+func test_an_offered_ship_and_the_skip_keep_the_pointer_free_in_flight() -> void:
 	assert_bool(await _launch()).is_true()
 	var mc: MissionMatchController = _controller()
 	var ui: MissionUi = _mission_ui()
-	var mouse: Array[int] = [Input.MOUSE_MODE_CAPTURED]
-	ui.mouse_get = func() -> int: return mouse[0]
-	ui.mouse_set = func(m: int) -> void: mouse[0] = m
-	ui._process(91.0)
-	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_VISIBLE)
+	var cursor: CommandCursor = _root.match_flow.host.command.cursor
+	var mouse: Array[Input.MouseMode] = [Input.MOUSE_MODE_VISIBLE]
+	var changes: Array[int] = [0]
+	cursor.set_mode_hook = func(m: Input.MouseMode) -> void:
+		mouse[0] = m
+		changes[0] += 1
+	cursor.get_mode_hook = func() -> Input.MouseMode: return mouse[0]
+	mc.router.set_match_input_class(-1)
+	assert_bool(await _until(func() -> bool: return mouse[0] == Input.MOUSE_MODE_CAPTURED)).is_true()
+	ui._process(91.0)                                  # the card now offers Skip
+	assert_bool(await _until(func() -> bool: return mouse[0] == Input.MOUSE_MODE_VISIBLE)).is_true()
 	mc.mission.prompter.skip()
-	ui._process(0.1)
-	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_CAPTURED)
+	assert_bool(await _until(func() -> bool: return mouse[0] == Input.MOUSE_MODE_CAPTURED)).is_true()
 	mc.mission.offer_id = mc.mission.spawner.entity_id(2)
-	ui._process(0.1)
+	changes[0] = 0
+	for _i: int in 20:
+		await get_tree().process_frame
 	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_VISIBLE)
-	var _r: CommandResult = mc.release()
-	assert_bool(await _until(func() -> bool: return mc.possessed_id == 0)).is_true()
+	assert_int(changes[0]).is_equal(1)                 # one owner: freed once, not fought over
 	mc.mission.offer_id = 0
-	ui._process(0.1)
-	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_VISIBLE)   # released meanwhile: the pointer stays
+	assert_bool(await _until(func() -> bool: return mouse[0] == Input.MOUSE_MODE_CAPTURED)).is_true()
 
 
 func test_the_offered_ship_is_taken_by_pad_and_key() -> void:

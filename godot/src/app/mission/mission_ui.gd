@@ -18,15 +18,12 @@ var hud: MissionHud = null
 var prompt_view: OnboardingPromptView = null
 var funnel_records: Array[Dictionary] = []   ## drained at the end; no sink yet (NET-40)
 var rings: GateRings = null               ## null: no fly-through objective
-var mouse_get: Callable = func() -> int: return Input.mouse_mode                       ## test seam (headless has no pointer)
-var mouse_set: Callable = func(mode: int) -> void: Input.mouse_mode = mode as Input.MouseMode
 var finished: bool = false
 
 var _forward: Callable = Callable()
 var _wheel_dropped: bool = false
 var _hold_left_s: float = -1.0
 var _dialogue_left_s: float = 0.0
-var _cursor_before: int = -1
 var _recorded: bool = false
 var _beats: Array[OnboardingStep] = []
 
@@ -126,8 +123,6 @@ func _process(delta: float) -> void:
 	if session.prompter != null and not finished:
 		session.prompter.advance(delta)
 		_keep_alert_chip()
-	if not finished:
-		_free_cursor()
 	if _dialogue_left_s > 0.0:
 		_dialogue_left_s -= delta
 		if _dialogue_left_s <= 0.0:
@@ -193,23 +188,6 @@ func _keep_alert_chip() -> void:
 		ui_host.feed_view.refresh(ui_host.now_s)
 
 
-## A pointer player with a captured cursor cannot click Skip or "Fly the new ship". The capture comes back only to a
-## player who still flies: after a release the pointer belongs to the command view.
-func _free_cursor() -> void:
-	var offered: bool = session.offer_id != 0 or (session.prompter != null and session.prompter.level() == OnboardingPrompter.Level.SKIP)
-	if offered and mouse_get.call() == Input.MOUSE_MODE_CAPTURED:
-		_cursor_before = mouse_get.call()
-		mouse_set.call(Input.MOUSE_MODE_VISIBLE)
-	elif not offered and _cursor_before >= 0:
-		_restore_cursor()
-
-
-func _restore_cursor() -> void:
-	if _cursor_before >= 0 and controller.possessed_id != 0:
-		mouse_set.call(_cursor_before)
-	_cursor_before = -1
-
-
 ## Before the flight mappers: Enter or D-pad up takes the offered trainer, and nothing else while one is offered.
 func _input(event: InputEvent) -> void:
 	if session == null or session.offer_id == 0 or controller.is_paused():
@@ -245,8 +223,6 @@ func _finish() -> void:
 
 
 func _exit_tree() -> void:
-	if controller != null:
-		_restore_cursor()
 	if session != null and session.prompter != null and not finished:
 		session.prompter.finish("completed" if _recorded else "quit")
 		funnel_records = session.funnel.drain()

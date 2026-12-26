@@ -66,9 +66,12 @@ static func allowed_defs_of(c: Object) -> PackedStringArray:
 	return out
 
 
-## True while the mission's onboarding card offers Skip: a button, so the pointer must be free.
+## True while a mission offers a button (the onboarding card's Skip, "Fly the new ship"): the pointer must be free.
 static func skip_offered(c: Object) -> bool:
 	var session: Object = mission_of(c)
+	var offer: Variant = session.get(&"offer_id") if session != null else null
+	if offer is int and offer != 0:
+		return true
 	var prompter: Variant = session.get(&"prompter") if session != null else null
 	if not (prompter is OnboardingPrompter):
 		return false

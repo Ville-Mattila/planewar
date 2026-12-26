@@ -54,7 +54,7 @@ class_name MissionUi extends Node                 # child of MatchHost
 signal ended(summary: Dictionary)
 const PROMPT_SCENE: String; const ALERT_BEAT: StringName; const TIERS: Array[StringName]
 var controller: MissionMatchController; var session: MissionSession; var rig: CameraRig; var ui_host: MatchUiHost
-var rings: GateRings; var mouse_get: Callable; var mouse_set: Callable; var hud: MissionHud; var prompt_view: OnboardingPromptView; var funnel_records: Array[Dictionary]; var finished: bool
+var rings: GateRings; var hud: MissionHud; var prompt_view: OnboardingPromptView; var funnel_records: Array[Dictionary]; var finished: bool
 func bind(mc: MissionMatchController, p_rig: CameraRig, hud_root: Control, p_ui_host: MatchUiHost) -> void
 class_name MissionHud extends Control             # objectives, fail lines, dialogue, the "fly the new ship" button
 signal fly_requested
@@ -87,7 +87,7 @@ static func record(stem: StringName, medal: StringName) -> Error
 - M6: while the tutorial skip is offered, holding R3 opens no ping wheel.
 - M7: a first run whose mission cannot start returns to the menu with one plain line that says so.
 - M9: the medal and the unlock are recorded the moment the result is WON, whatever the screen does next.
-- M10: an offered trainer is taken by the button, Enter or D-pad up; the offer and the skip free a captured pointer.
+- M10: an offered trainer is taken by the button, Enter or D-pad up; while offered (and while Skip is) `CommandCursor` keeps the pointer free.
 - M8: skirmish and online matches take none of this code.
 
 ## Test entry points

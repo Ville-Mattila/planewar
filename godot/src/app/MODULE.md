@@ -74,6 +74,7 @@ func bind(r: InputRouter) -> void
 func step(dt: float) -> void                 # held pan, controller.update, camera transform; _process calls it
 func on_intent(kind: StringName, payload: Dictionary) -> void
 func compass_tap() -> void;  func toggle_north_up() -> void;  func follow(dir: Vector3, on: bool = true) -> void
+var pan_held: bool;  func takes_pan() -> bool  # APP-05: a menu owns the stick; no pan until it is let go
 class_name QualityProbe extends RefCounted      # TA-31: platform facts for the tier choice (03 s13, 06 s9.3-9.4)
 const DECK_ENV: String; const SOFTWARE_ADAPTERS: PackedStringArray
 var adapter_name: String; var processor_count: int; var is_deck: bool; var is_mobile: bool; var is_web: bool; var is_web_mobile: bool
