@@ -1,11 +1,11 @@
 class_name CommandMarkers extends RefCounted
 ## APP-05: rings, HP bars and order / rally lines of the selection, within the UI frame budget at 200 units: the markers
-## are two multimeshes refreshed `SLICE` a frame in turns; the lines' terrain points are kept and rebuilt at 10 Hz; past
+## are two multimeshes refreshed `SLICE` a frame in turns; the lines' terrain points are kept and rebuilt at 5 Hz; past
 ## `LINE_CAP` selected units there is one line per destination, `LINE_CAP` at most.
 
-const SLICE: int = 80                ## markers placed per frame; a larger selection takes turns
+const SLICE: int = 64                ## markers placed per frame; a larger selection takes turns
 const LINE_CAP: int = 8
-const LINE_REFRESH_S: float = 0.1
+const LINE_REFRESH_S: float = 0.2
 const LINE_SEGMENTS: int = 16
 const LINE_W: float = 1.5
 const LIFT_M: float = 2.0
