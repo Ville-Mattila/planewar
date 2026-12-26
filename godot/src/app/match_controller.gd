@@ -46,7 +46,7 @@ var _tuning: Dictionary = {}               ## UX-62: plain snapshot of `assists.
 func _init() -> void:
 	router.name = "InputRouter"
 	add_child(router)
-	router.ready.connect(router.set_physics_process.bind(false), CONNECT_ONE_SHOT)   # readiness turns it on: it would eat FLIP / RELEASE
+	var _r: int = router.ready.connect(router.set_physics_process.bind(false))   # readiness turns it on: it eats RELEASE
 	var _a: int = bindings.load_file()
 	router.gamepad_mapper.bindings = bindings
 	router.kbm_mapper.bindings = bindings
