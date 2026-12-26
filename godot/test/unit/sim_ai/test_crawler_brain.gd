@@ -53,13 +53,15 @@ func test_move_drives_to_the_point_and_stands() -> void:
 	assert_float(_w.view().vel(c).length()).is_less(0.01)
 
 
-# Vision only (05 s6): with no friendly sensor on the Refinery (2,000 m away, the Crawler's own sensor is 1,000 m) the
-# ATTACK has nothing to aim at: no spot, no route, no shell, HOLD.
-func test_a_target_the_team_never_saw_gets_no_spot_and_no_shell() -> void:
+# Vision only (05 s6): with no friendly sensor on a Harvester (2,000 m away, the Crawler's own sensor is 1,000 m) the ATTACK
+# has nothing to aim at: no spot, no route, no shell, HOLD. A structure is shelled at its place (R0 A-219, test_order_sight.gd).
+func test_a_unit_the_team_never_saw_gets_no_spot_and_no_shell() -> void:
 	var c: int = _world(2000.0, false)
+	_t = Ai16Kit.put(_w, &"harvester", DartKit.FOE, 0.0, 300.0)
 	_attack(c)
 	Ai16Kit.step(_w, 20 * HZ)
 	assert_bool(_w.view().visible_to(0, _t)).is_false()
+	assert_int(_w.view().order_head(c).target).is_equal(_t)
 	assert_int(_tag(c)).is_equal(AiTag.Tag.HOLD)
 	assert_int(_b.stats_spots).is_equal(0)
 	assert_int(_d.state.path_ticket[EntityId.slot(c)]).is_equal(-1)
