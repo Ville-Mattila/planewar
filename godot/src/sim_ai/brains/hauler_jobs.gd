@@ -119,7 +119,7 @@ func _scan_tow(id: int, s: int, view: SimView, st: AiState, sink: CommandSink, t
 ## nothing to carry: the AUTO patrol.
 func ferry_order(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiState, sink: CommandSink, tick: int) -> int:
 	if head.target != 0 and not view.alive(head.target):
-		var _f: bool = sink.fail_head(id, ControlMachine.OrderFail.INVALID_TARGET)
+		var _f: bool = AiBrain.end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET)
 		return _after(id, s, m, view, st, tick)
 	var r: int = ferry(id, s, head.target, view, st, tick)
 	return r if r != AiTag.Tag.NONE else modes.think_patrol(id, s, m, null, -1, view, st, tick)
@@ -318,14 +318,14 @@ func tow(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiState, s
 	if (st.bflags[s] & B_DELIVERED) != 0:
 		if st.sub[s] == S_GO or st.sub[s] == S_FLY:
 			return _takeoff(id, s, view, st)   # delivered in the low layer: the climb-out under the lock first, then the head
-		var _c: bool = sink.complete_head(id)
+		var _c: bool = AiBrain.end_head(id, st, sink)
 		return _after(id, s, m, view, st, tick)
 	var hooked: bool = w != 0 and view.alive(w) and (view.flags(w) & EntityStore.F_TETHERED) != 0
 	if w == 0 or not view.alive(w) or (hooked and view.link(w) != id):
-		var _f: bool = sink.fail_head(id, ControlMachine.OrderFail.INVALID_TARGET)
+		var _f: bool = AiBrain.end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET)
 		return _after(id, s, m, view, st, tick)
 	if not hooked and modes.choice_due(s, tick) and HaulerPicker.wreck_expires(id, w, view, hp, v_cruise):   # R0 A-186.2: it cannot be delivered in time
-		var _x: bool = sink.fail_head(id, ControlMachine.OrderFail.INVALID_TARGET)
+		var _x: bool = AiBrain.end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET)
 		return _after(id, s, m, view, st, tick)
 	if not hooked:
 		if (st.bflags[s] & B_DROP) != 0:   # the tow was lost: hook it again
@@ -382,10 +382,10 @@ func capture(id: int, s: int, m: int, head: OrderSpec, view: SimView, st: AiStat
 	var r: int = head.target
 	var d: int = view.def_id(r) if r != 0 else -1
 	if r == 0 or not view.alive(r) or d < 0 or d >= hp.open_pad.size() or hp.open_pad[d] != 1:
-		var _f: bool = sink.fail_head(id, ControlMachine.OrderFail.INVALID_TARGET)
+		var _f: bool = AiBrain.end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET)
 		return _after(id, s, m, view, st, tick)
 	if view.team(r) == view.team(id):
-		var _c: bool = sink.complete_head(id)
+		var _c: bool = AiBrain.end_head(id, st, sink)
 		return _after(id, s, m, view, st, tick)
 	st.hp_mark[s] = view.hp01(id)   # the stay's hull baseline (the take-off-and-evade rule reads it)
 	if st.sub[s] != S_GO:   # the pad landing starts under the lock, as any descent (HB1)

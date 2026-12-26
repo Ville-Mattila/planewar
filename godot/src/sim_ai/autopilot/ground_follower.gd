@@ -156,9 +156,10 @@ static func book_brake(s: int, buttons: int, st: AiState) -> void:
 
 ## Slot `s` was not driven by the AI this tick (the sim refused the drive: a pilot holds it, or LINK_BRIDGE): the run the
 ## sim counts is unknown, so it is booked as at the hold. Whatever the AI drives next (wait or ground SAFETY) then starts
-## with one tick without BRAKE, which ends any run the pilot left (thrust 0 alone holds a ground unit still).
+## with one tick without BRAKE, which ends any run the pilot left (thrust 0 alone holds a ground unit still). The stuck window stands still for that tick (AI-59).
 static func lose_brake(s: int, st: AiState) -> void:
 	st.ground.brake_run[s] = AiGround.RUN_UNKNOWN
+	st.ground.stuck_tick[s] += 1
 
 
 ## Stand still (no BRAKE: a held BRAKE would reverse the unit).

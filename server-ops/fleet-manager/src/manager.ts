@@ -3,6 +3,7 @@ import { loadConfig, type Config } from "./config.ts";
 import { pump } from "./forwarder.ts";
 import { createHttpServer } from "./http.ts";
 import { sweep } from "./matches.ts";
+import { CERT_EVERY_MS, refreshCerts } from "./ops.ts";
 import { httpNakama, httpRelay } from "./outbound.ts";
 import { reap } from "./reap.ts";
 import { createService } from "./service.ts";
@@ -27,10 +28,14 @@ const timer = setInterval(() => {
     svc.log("error", { message: (e as Error).message });
   }
 }, TICK_MS);
+const certs = (): void => void refreshCerts(svc).catch((e: Error) => svc.log("error", { message: e.message }));
+certs();
+const certTimer = setInterval(certs, CERT_EVERY_MS);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     clearInterval(timer);
+    clearInterval(certTimer);
     server.close(() => process.exit(0));
     server.closeAllConnections();
   });

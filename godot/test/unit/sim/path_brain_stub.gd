@@ -99,7 +99,7 @@ func serialize() -> PackedByteArray:
 	return buf.data_array
 
 
-func deserialize(bytes: PackedByteArray) -> void:
+func deserialize(bytes: PackedByteArray) -> bool:
 	var buf: StreamPeerBuffer = StreamPeerBuffer.new()
 	buf.data_array = bytes
 	a_pts = buf.get_var()
@@ -115,3 +115,4 @@ func deserialize(bytes: PackedByteArray) -> void:
 	rejected = buf.get_var()
 	var st: PackedByteArray = buf.get_var()
 	rng = Rng.from_state(st)
+	return true

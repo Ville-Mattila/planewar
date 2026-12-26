@@ -15,6 +15,7 @@ var window_ticks: int = 0             ## attacked_window_s in ticks
 var attack_r2: float = 0.0            ## tower_attack_radius_m squared
 var off_ratio: float = 0.0            ## economy tower_offline_ratio: below it the tower is offline (02 s8.4)
 var vision_period: int = 1
+var ghost_ticks: int = 0              ## AI-59: order_rules ghost_timeout_s (an ATTACK target unseen this long)
 var slack_m: float = 0.0              ## the farthest a ship moves in one Vision epoch (top speed x period): TeamPicture.near_built's margin
 var env: Array[TowerEnvelope] = []    ## by structure index; null for a non-tower
 var range_m: PackedFloat32Array = PackedFloat32Array()
@@ -28,9 +29,10 @@ static func from_content(ap: Dictionary, c: ContentSet) -> TowerParams:
 		if not ap.has(k):
 			return null
 	var vhz: float = TargetParams.as_num(c.rules.raw.get("vision_hz"), -1.0)
-	if vhz <= 0.0:
+	if vhz <= 0.0 or not GroundParams.has_orders(c):
 		return null
 	var p: TowerParams = TowerParams.new()
+	p.ghost_ticks = roundi(GroundParams.order_num(c, "ghost_timeout_s") * float(c.rules.tick_hz))
 	p.tick_hz = c.rules.tick_hz
 	p.dt = 1.0 / float(p.tick_hz)
 	p.cone_k = TargetParams.num(ap, "fire_cone_k", 0.0)

@@ -13,6 +13,7 @@ class_name TowerBrain extends AiBrain
 ## Missile Tower holds the trigger through the seeker's `lock_time_s` (`lock_tick` = the hold's start). Vision only.
 
 const B_DRIVEN: int = 1   ## bflags: the last drive carried a slew or FIRE1, so a zero drive must follow when it ends
+const B_CLOCK: int = 2    ## bflags: an ATTACK on an entity leads: its ghost clock stands still while a pilot has the tower (OE2)
 
 var prm: TowerParams
 var picture: TeamPicture = TeamPicture.new()
@@ -83,6 +84,8 @@ func act_batch(ids: PackedInt32Array, view: SimView, st: AiState, sink: CommandS
 	var tick: int = view.tick()
 	for id: int in ids:
 		var s: int = EntityId.slot(id)
+		if (st.bflags[s] & B_CLOCK) != 0 and view.control_state(id) == ControlMachine.State.POSSESSED:
+			st.seen_tick[s] = tick
 		if st.mode[s] == AiTag.Tag.TRACK and st.target[s] != 0:
 			_track(id, s, view, st, sink, tick)
 		elif (st.bflags[s] & B_DRIVEN) != 0:
@@ -101,6 +104,11 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	st.aux_id[s] = view.def_id(id) - DefRanges.STRUCTURE_BASE
 	st.sub[s] = team
 	var head: OrderSpec = view.order_head(id)
+	if head != null and head.issue_tick != st.order_tick[s]:
+		st.order_tick[s] = head.issue_tick
+		st.seen_tick[s] = tick                       # the ghost clock of an ATTACK starts with the order
+	if _head_over(id, s, head, team, view, st, sink, tick):
+		head = view.order_head(id)                   # the next head leads in the same think
 	var m: int = _idle_mode(id, head, view, tick, team)
 	var pick: int = 0
 	if m == AiTag.Tag.NONE:
@@ -114,6 +122,26 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	if st.mode[s] != m:
 		sink.set_ai_tag(id, m)
 	st.set_mode(id, m, tick)
+
+
+# AI-59 (05 s3.2, R0 A-199 (4)): ends a head that is over. ATTACK: complete when the target died; INVALID_TARGET when the
+# team has not seen it for `ghost_timeout_s`, it is the own team's now, or the order names a ground point (a tower takes a
+# "manual target"). GUARD: INVALID_TARGET when the guarded structure died. An empty pool refills by itself: no NO_AMMO.
+func _head_over(id: int, s: int, head: OrderSpec, team: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> bool:
+	st.bflags[s] &= ~B_CLOCK
+	if head == null or (head.kind != OrderSpec.Kind.ATTACK and head.kind != OrderSpec.Kind.GUARD):
+		return false
+	var t: int = head.target
+	var v: int = ControlMachine.OrderFail.INVALID_TARGET
+	if head.kind == OrderSpec.Kind.GUARD:
+		return t != 0 and not view.alive(t) and AiBrain.end_head(id, st, sink, v)
+	if t != 0:
+		var seen: bool = view.alive(t) and view.visible_to(team, t)
+		if seen:
+			st.seen_tick[s] = tick
+		st.bflags[s] |= B_CLOCK
+		v = AttackHead.verdict(t, team, seen, st.seen_tick[s], prm.ghost_ticks, view, tick)
+	return v != AttackHead.OPEN and AiBrain.end_head(id, st, sink, v)
 
 
 # The tag a tower holds without a choice point, or NONE when it works: under construction, offline for power, HOLD.

@@ -140,7 +140,53 @@ func test_load_refuses_a_format_20_save_with_a_message() -> void:
 	var other: MatchController = auto_free(MatchController.new()) as MatchController
 	var res: Result = other.load_bytes(MatchSave.pack(s.setup, s.tick, old), _content())
 	assert_bool(res.ok).is_false()
-	assert_str(res.message).contains("world bytes refused: status %d" % SimSerialize.Status.OLD_FORMAT)
+	assert_str(res.message).contains("world bytes refused: OLD_FORMAT")
+	assert_int(res.error).is_equal(ERR_FILE_UNRECOGNIZED)   # the entry shows ui.save.incompatible
+
+
+# AI-59, R0 A-198: a save whose AI section is damaged is refused with the exact status, and the running match goes on untouched.
+func test_load_refuses_a_save_with_a_damaged_ai_section() -> void:
+	_run(_mc, 40)
+	var s: MatchSave = MatchSave.unpack(_mc.save_bytes())
+	var w: SimWorld = SimWorld.deserialize(s.world_bytes, _content(), _HookBytes.new(5))
+	var path: String = "user://ai59_test_save.pwms"
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	var _b: bool = f.store_buffer(MatchSave.pack(s.setup, s.tick, w.serialize()))
+	f.close()
+	var on_disk: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	_run(_mc, 20)
+	var running: SimWorld = _mc.world()
+	var before: PackedByteArray = running.serialize()
+	var res: Result = _mc.load_file(path, _content())
+	assert_bool(res.ok).is_false()
+	assert_str(res.message).contains("HOOK_REFUSED")
+	assert_int(res.error).is_equal(ERR_FILE_UNRECOGNIZED)
+	assert_object(_mc.world()).is_same(running)
+	assert_int(_mc.tick()).is_equal(60)
+	assert_bool(running.serialize() == before).is_true()
+	assert_bool(FileAccess.get_file_as_bytes(path) == on_disk).is_true()   # a refused save is never rewritten or deleted
+	DirAccess.remove_absolute(path)
+	var bad: PackedByteArray = _mc.save_bytes()
+	bad[bad.size() - 1] = bad[bad.size() - 1] ^ 0xFF
+	res = _mc.load_bytes(bad, _content())
+	assert_str(res.message).contains("CORRUPT")
+	assert_int(res.error).is_equal(ERR_FILE_CORRUPT)
+
+
+# Hands a world's own hook bytes back, `cut` bytes shorter.
+class _HookBytes extends SimAiHook:
+	var cut: int
+	var kept: PackedByteArray = PackedByteArray()
+
+	func _init(n: int) -> void:
+		cut = n
+
+	func deserialize(bytes: PackedByteArray) -> bool:
+		kept = bytes
+		return true
+
+	func serialize() -> PackedByteArray:
+		return kept.slice(0, kept.size() - cut)
 
 
 func test_match_save_container_round_trip() -> void:

@@ -52,8 +52,12 @@ func order(spec: OrderSpec, ids: PackedInt32Array) -> void:
 			_echo(id, prev_issuer, prev_tick, spec.issuer)                          # C2
 
 
-## C4: the standing head of `s` is complete: pop, ORDER_DONE (value = the kind), ORDERED or AUTO.
+## C4: the standing head of `s` is complete: pop, ORDER_DONE (value = the kind), ORDERED or AUTO. R0 B.41 A-199: a MOVE
+## head with no standing order behind it stands (false, nothing changes): a unit stays where it was sent.
 func complete_head(s: int) -> bool:
+	var n: int = queue.count(s, OrderQueue.STANDING)
+	if n == 0 or (n == 1 and queue.kind_at(s, OrderQueue.STANDING, 0) == OrderSpec.Kind.MOVE):
+		return false
 	if not queue.read(s, OrderQueue.STANDING, 0, _spec):
 		return false
 	var _p: bool = queue.pop_head(s, OrderQueue.STANDING)

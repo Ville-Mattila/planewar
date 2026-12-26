@@ -195,7 +195,8 @@ func test_a_bot_siege_starts_drives_and_shells() -> void:
 
 
 # Eight players on `cradle` with a Refinery and four mining Harvesters each, and one Siege Crawler on a cell too steep for it,
-# under a MOVE into a pocket walled in by wrecks: it asks again and again, and the Harvesters do not wait for it. (Before the
+# under a MOVE into a pocket walled in by wrecks, given again whenever it fails (AI-59: UNREACHABLE at the third strike): it asks
+# again and again, and the Harvesters do not wait for it. (Before the
 # fix every such search took a minute, and a Harvester's cached request started it over: 29 of 32 never got a route.)
 func test_a_move_that_cannot_be_reached_does_not_hold_up_the_harvesters_of_eight_players() -> void:
 	_world(&"cradle")
@@ -218,13 +219,14 @@ func test_a_move_that_cannot_be_reached_does_not_hold_up_the_harvesters_of_eight
 			var _a: bool = harvesters.push_back(EntityId.slot(IntelKit.spawn(_w, &"harvester", p, team, _w.terrain().surface_point(d))))
 	var from: Vector3 = _w.terrain().surface_point(at)
 	var crawler: int = Ai17Kit.spawn_many(_w, &"siege_crawler", 0, from, Vector3.ZERO, DartKit.heading(from, goal))
-	OverlayKit.ok(_w, Command.order(0, PackedInt32Array([crawler]), OrderSpec.make(OrderSpec.Kind.MOVE, 0, _w.terrain().surface_point(goal))))
 	var wait: PackedInt32Array = PackedInt32Array()
 	var _r: int = wait.resize(harvesters.size())
 	var routed: Dictionary[int, bool] = {}
 	var longest: int = 0
 	var asked: int = 0
 	for _t: int in 90 * HZ:
+		if _w.view().order_head(crawler) == null:
+			OverlayKit.ok(_w, Command.order(0, PackedInt32Array([crawler]), OrderSpec.make(OrderSpec.Kind.MOVE, 0, _w.terrain().surface_point(goal))))
 		Ai16Kit.step(_w)
 		asked += 1 if _d.state.path_ticket[EntityId.slot(crawler)] >= 0 else 0
 		for i: int in harvesters.size():

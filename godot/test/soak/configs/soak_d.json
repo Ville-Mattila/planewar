@@ -1,0 +1,19 @@
+{
+	"_doc": "02 s18.1 SOAK-D: 1v1 tier ladder (Easy-Normal, Normal-Hard, Hard-Brutal), sides swap every round, random Doctrines, all 3 maps, to the end; 3 matches a night.",
+	"name": "soak_d",
+	"map": "cradle",
+	"maps": ["cradle", "anvil", "rimewater"],
+	"mode": "pvp_1v1",
+	"caps_profile": "standard",
+	"seed": 3460,
+	"minutes": 31,
+	"difficulty": "normal",
+	"ladder": [["easy", "normal"], ["normal", "hard"], ["hard", "brutal"]],
+	"doctrines": "random",
+	"slots": [0, 2],
+	"teams": [0, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "match_end",
+	"matches": 3
+}

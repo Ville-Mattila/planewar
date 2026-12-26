@@ -1,0 +1,18 @@
+{
+	"_doc": "02 s18.1 SOAK-B: 1v1 pvp_1v1 rules on slots 0 and 2, Normal mirror, random Doctrines, all 3 maps, to the end (hard end 30:00); 6 matches a night.",
+	"name": "soak_b",
+	"map": "cradle",
+	"maps": ["cradle", "anvil", "rimewater"],
+	"mode": "pvp_1v1",
+	"caps_profile": "standard",
+	"seed": 3420,
+	"minutes": 31,
+	"difficulty": "normal",
+	"doctrines": "random",
+	"slots": [0, 2],
+	"teams": [0, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "match_end",
+	"matches": 6
+}

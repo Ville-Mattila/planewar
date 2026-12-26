@@ -22,8 +22,9 @@ class LogHook extends SimAiHook:
 		b.encode_s64(0, count)
 		return b
 
-	func deserialize(bytes: PackedByteArray) -> void:
+	func deserialize(bytes: PackedByteArray) -> bool:
 		count = bytes.decode_s64(0)
+		return true
 
 
 func _spawn(w: SimWorld, east: float) -> void:
