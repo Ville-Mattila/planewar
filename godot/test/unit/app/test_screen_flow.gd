@@ -154,7 +154,7 @@ func test_edge_table_pinned_to_06_s8() -> void:
 		"online": ["account", "queue", "setup_custom"],
 		"account": ["online"],
 		"queue": ["lobby"], "setup_custom": ["lobby"], "setup_skirmish": ["lobby", "loading"], "setup_coop": ["lobby"],
-		"campaign": ["briefing"], "briefing": ["loading"], "replays": ["replay_viewer"],
+		"campaign": ["briefing"], "briefing": ["loading"], "replays": ["replay_viewer", "loading"],   # UX-42: the viewer is the match screen
 		"replay_viewer": [], "settings": ["account", "profile"], "profile": [],
 		"lobby": ["loading"], "loading": ["match"],
 		"match": ["pause", "reconnecting", "results"],
