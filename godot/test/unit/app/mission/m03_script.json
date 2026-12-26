@@ -1,0 +1,16 @@
+{
+  "_doc": "APP-03 fixture: a scripted bot (AI-34) beside the player's turret, for the load order (script before deserialize).",
+  "id": "app03_script",
+  "map": "tiny_test",
+  "player_slot": 0,
+  "teams": [[0], [1]],
+  "rules": {"start_kit": [], "start_ore": 500, "start_ice": 500},
+  "bots": [{"slot": 1, "difficulty": "normal", "script": "m05_marrow_dusk"}],
+  "objectives": [{"id": "o_long", "kind": "SURVIVE_UNTIL", "params": {"s": 600}}],
+  "entities": [
+    {"tag": "home_core", "def": "core", "slot": 0, "place": {"slot": 0}},
+    {"tag": "enemy_core", "def": "core", "slot": 1, "place": {"slot": 1}},
+    {"tag": "tower", "def": "autocannon_turret", "slot": 0, "place": {"slot": 0, "bearing_deg": 180, "distance_m": 100}}
+  ],
+  "fail": [{"kind": "CORE_LOST"}]
+}

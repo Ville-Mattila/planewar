@@ -32,6 +32,7 @@ func on_pitch(value: float) -> bool                       # true: the host switc
 func objective_progress(id: StringName, ratio: float) -> void;  func objective_done(id: StringName) -> void
 func hold_skip(pressed: bool) -> void;  func skip() -> bool;  func finish(result: String) -> void
 func current() -> OnboardingStep;  func shown() -> OnboardingStep;  func level() -> Level;  func have() -> int
+func to_state() -> Dictionary;  func from_state(d: Dictionary) -> bool   # APP-03: the mission save (JSON-safe, no funnel record)
 class_name OnboardingText extends RefCounted
 static func class_suffix(kind: int) -> String; static func key(mission: StringName, step_id: StringName, kind: int) -> StringName
 static func prompt(mission: StringName, step: OnboardingStep, have: int, kind: int, glyph_set: StringName, store: BindingStore) -> String
@@ -80,14 +81,8 @@ The acceptance table is shared with GD-30: see `campaign/MODULE.md` "Tutorial ac
 `godot/test/unit/ui/tutorial/test_onboarding_prompter.gd`, `godot/test/unit/ui/tutorial/test_onboarding_beats.gd`,
 `godot/test/unit/ui/tutorial/test_onboarding_view.gd`, `godot/test/unit/ui/tutorial/test_onboarding_orders.gd`, `godot/test/unit/campaign/test_onboarding_bridge.gd`
 
-## Open items (host wiring: task APP-03)
+## Host wiring (APP-03, done)
 
-- Create the prompter per tutorial mission with a `FunnelLog` (`permitted` from the age band); call `start`, `advance` each
-  frame, `OnboardingBridge.sync` and `OnboardingSignals.feed` each tick, `on_pitch` (switch invert pitch on when true),
-  `set_input_class`, `notify(&"client:alert_jump")`, and `finish("quit")` when the player leaves; `drain` the log.
-- Set the view's `glyph_set`, `store`, `reduced_motion` and, from the HUD rects, `set_anchor_point`.
-- Suppress `PING_WHEEL` while `level()` is SKIP (O5).
-- Do not call `advance` while paused, and call `hold_skip(false)` on pause (a release missed while paused would skip on
-  resume).
-- Parent the view under `HudRoot` so the card stays in the safe area.
-- A pointer player with a captured cursor cannot click Skip: free the cursor while `level()` is SKIP.
+`app/mission/MODULE.md`: the host makes the prompter and the card per tutorial mission, drives them, saves `to_state` with the
+mission and suppresses `PING_WHEEL` while `level()` is SKIP (O5). No code binds R3 to look back yet (06 s3.1 names it); the
+task that adds it must suppress it the same way.

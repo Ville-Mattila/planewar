@@ -210,6 +210,9 @@ static func configure_build(m: ShaderMaterial, team: int, build_progress: float)
 func size() -> int
 func clear() -> void
 
+class_name GateRings extends Node3D       # APP-03: REACH_GATES rings (next: thick + pointers; passed: hidden), edge arrow; no per-frame allocation
+const THIN: float; const THICK: float; const RINGS: int; const SIDES: int; const POINTER: float; const MARGIN_PX: float; const ARROW_PX: float; const NEXT_COLOUR: Color; const LATER_COLOUR: Color; var marker: Polygon2D
+func set_gates(points: PackedVector3Array, radius_m: float) -> void;  func set_next(i: int) -> void;  func ring(i: int) -> MeshInstance3D;  func update_marker(camera: Camera3D) -> void;  static func edge_point(local: Vector3, size: Vector2) -> Vector2
 class_name EarthClock extends RefCounted   # FEAT-32, 08 I-24: Earth phase + earthshine ramp over core_exposure_s
 const LIT_PARAM: StringName = &"earth_lit"
 const SHINE_PARAM: StringName = &"earth_shine"
@@ -284,17 +287,14 @@ Consumes drained `SimEvent`s through `VfxRouter.drain`. Emits nothing.
 ## Performance budget
 
 Entity sync 2.4 ms at 800 views PC-mid, 0.8 ms on 200 + far pools (03 s10.2); pools 1.0 ms. Measured with `scenes/presentation/entities/entity_demo.tscn` (TA-26, dev laptop with the planet drawn): 800 views sync p50 1.1 ms between ticks, **p95 7.7 ms on tick frames** (the once-per-tick `SimView` read through per-id `pos` / `basis`). TA-52: `sync` now reads poses through `SimView.read_poses` (R0 B.11 A-56, scratch arrays preallocated); same-session re-measure (windowed, 800 views, planet drawn, dev laptop, 3 runs each, machine load varied between runs): before p50 0.97-1.13 ms, p95 3.15-3.38 ms; after p50 1.12-1.62 ms, p95 2.91-3.42 ms, i.e. no measurable change (the per-id calls were not the dominant cost; the 3 ms is the per-view transform writes and slerp on the tick frame). Row still unmet at p95 on this laptop: follow-up to stagger the tick read across two frames. TA-55: the tick read is staggered across two frames (ids and the first half of `read_poses` on the tick frame, the second half next frame; uncommitted entities draw at alpha 1.0 of their old pair, which equals the new pair at alpha 0, so no pop. Known one-frame hold: when `alpha > 0` on the tick frame the tail half is drawn at its old current pose while the head half is already at lerp(old, new, alpha), a one-frame lag of at most one tick of motion that the tail frame removes; a tick arriving before the tail reads everything at once; fewer than `STAGGER_MIN` = 64 entities read in one frame; scratch arrays reused, no per-frame allocation; the split and scratch live in `PoseStager`). Same-session windowed A/B, 800 views, `--all-views --cam=base`, 3 alternating runs, dev laptop: before p95 4.37 / 3.12 / 2.87 ms, after p95 3.00 / 2.75 / 2.55 ms (about -10 to -30 %), p50 unchanged within noise. The 2.4 ms p95 gate is deferred to the pinned runner (TA-42, A-62 measure-first); the remaining cost is the per-view transform writes, which run every frame.
-
 ## Open items
 
 - A-56: done in TA-52 (`sync` reads `SimView.read_poses`).
 - A-58 / HUM-06: `instance uniform` on Adreno / WebGL2 unmeasured; `UnitMaterialCache` is the chosen fallback (07 s4.3), `unit_lit_instanced.gdshader` kept for a v1.x switch. `ml_encode` cost on Android-mid: `planet/MODULE.md` Open items.
 - `content/vfx_prewarm.json` (ART-18, schema `vfx_prewarm.schema.json`) lists every `VfxCatalog` id; `VfxPrewarm.load_list` falls back to `VfxCatalog` only if the file is absent or empty. `test_vfx_prewarm_ids.gd` guards coverage. Real meshes: ART-04 / ART-05; effect looks: ART-13.
-
 ## Test entry points
 
 `godot/test/unit/presentation/test_earth_clock.gd` (FEAT-32 ramp; goldens `feat32_earth_clock_*` in `test/golden/world/goldens.json`), `godot/test/unit/presentation/test_entity_view_pool.gd`, `godot/test/unit/presentation/test_pose_stager.gd`, `godot/test/unit/presentation/test_vfx_router.gd`, `godot/test/unit/presentation/test_vfx_set_b.gd` (ART-17), `godot/test/unit/presentation/test_pools.gd`, `godot/test/unit/presentation/test_unit_material_cache.gd`, `godot/test/unit/presentation/test_shader_library.gd`, `godot/test/unit/presentation/test_audio_runtime.gd` (audio, ART-25), `godot/test/unit/presentation/test_perf_overlay.gd` (TA-32 F3 overlay). Perf history reporter: `tools/perf_report.py` (`tools/tests/test_perf_report.py`, real writer rows in `tools/tests/fixtures/perf/`). Demo: `godot/scenes/presentation/entities/entity_demo.tscn` (`-- --tier=low|medium|high --n=400 --cam=chase|base|wide --frames=N --shot=<png>`).
-
 ## How to add X
 
 - A new effect: see `vfx/MODULE.md`.

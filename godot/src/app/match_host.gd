@@ -18,6 +18,7 @@ var quality: QualityManager = null       ## set before `build_view` to share boo
 var ui_host: MatchUiHost = null
 var hud_root: HudRoot = null
 var flight_hud: DevFlightHud = null
+var mission_ui: MissionUi = null          ## APP-03: set by `build_view` for a mission
 var reduced_motion: bool = false
 var altitude_m: float = OrbitController.HOME_ALTITUDE
 var focus_deg: float = 0.0               ## the orbit camera starts this many degrees of longitude from the Core
@@ -98,6 +99,10 @@ func _build_hud(world: Node3D) -> void:
 	ui_host.quality = quality
 	ui_host.bind(controller, rig, hud_root, world, content)
 	ui_host.apply_prefs({"pip_2d": pip_2d})
+	if controller is MissionMatchController:
+		mission_ui = MissionUi.new()
+		add_child(mission_ui)
+		mission_ui.bind(controller as MissionMatchController, rig, hud_root, ui_host)
 	hud_root.visible = hud_visible
 
 
