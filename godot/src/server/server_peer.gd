@@ -35,6 +35,8 @@ var quit: bool = false                      ## LEAVE(QUIT): no grace (04 NQ5)
 var status_told: bool = false               ## the PLAYER_STATUS table was sent after the join
 var spectating: bool = false                ## a spectator link (NET-26, server/spectator): no seat, sees everything
 var team_out: bool = false                  ## its team is defeated: a seated player that watches (NET-70, TeamOut)
+var team_out_due: bool = false              ## this tick's KEYFRAME is the switch to watching (NET-35 counts it apart)
+var team_out_keyframes: int = 0
 var delayed: DelayedTransport = null        ## its delay buffer (also `link.transport`), null = live
 var nonce: PackedByteArray = PackedByteArray()   ## the spectator token's nonce (empty: tokenless)
 var follow_id: int = EntityId.NULL_ID       ## SPECTATE_FOLLOW target, NULL_ID = free camera

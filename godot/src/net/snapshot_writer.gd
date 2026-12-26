@@ -6,6 +6,10 @@ class_name SnapshotWriter extends RefCounted
 ## carry the packet index within the tick, LAST on the highest (R0 B.10 A-36). The gap
 ## chain runs across sections within a packet (04 s3.5: section B's first gap continues from section A).
 
+## Section bytes emitted per tier since the process started (count byte, gaps and bodies), for the server's
+## pw_snapshot_bytes (NET-35); added once per section, readers take differences.
+static var tier_bytes: PackedInt64Array = PackedInt64Array([0, 0, 0])
+
 var packets: int = 0
 var _buf: PackedByteArray = PackedByteArray()
 var _at: int = 0
@@ -64,6 +68,7 @@ func place(s: int, tier: int, body: int) -> bool:
 			return false
 		_emit(false)
 	if _sec_tier != tier:
+		_count_section()
 		_sec_tier = tier
 		_sec_at = _at
 		_buf[_at] = 0
@@ -89,7 +94,14 @@ func finish() -> int:
 	return packets
 
 
+# The open section ends where the next one, the pilot block or the packet's end starts.
+func _count_section() -> void:
+	if _sec_tier >= 0:
+		tier_bytes[_sec_tier] += _at - _sec_at
+
+
 func _emit(last: bool) -> void:
+	_count_section()
 	if packets == 0 and _pilot != null:
 		_at = _pilot.write(_buf, _at)
 		_flags |= Protocol.SNAP_HAS_PILOT

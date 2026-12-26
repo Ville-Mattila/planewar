@@ -90,6 +90,7 @@ func _assign(p: ServerPeer, t: int, own_id: int) -> void:
 	if p.team_out and not cl.spectator and posmod(t + cl.key, maxi(cl.c_period, 1)) == 0:
 		Spectators.watch(p)
 		p.keyframes.start(t)
+		p.team_out_due = p.joined              # a member back after the defeat gets an ordinary join KEYFRAME
 	if p.watches():
 		cl.follow = Spectators.follow_slot(p, interest)
 	interest.assign(cl)
@@ -150,6 +151,11 @@ func _send_keyframe(p: ServerPeer, world: SimWorld, t: int, slots: PackedInt32Ar
 		Log.error(&"server", "KEYFRAME encode refused (records %d)" % p.kf_indices.size())
 		return
 	p.send(Protocol.CH_EVENTS, msg)
+	if p.team_out_due:                          # no desync: the view opens to every team
+		p.team_out_due = false
+		p.team_out_keyframes += 1
+	elif p.joined:                              # after the join a KEYFRAME means the client's state is reset
+		ServerLog.event(Log.Level.WARN, &"keyframe_reset", {"conn": p.link.conn, "slot": p.link.slot, "scope": p.kf_scope})
 	_self_ack(p, t)
 	p.keyframes_sent += 1
 	p.refresh.note_full(p.kf_indices, t)

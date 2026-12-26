@@ -32,6 +32,8 @@ exits 2 and names the variable, never the value.
 | `FM_CRASH_DIR` | no | where client crash reports are kept; default `crash/` beside `FM_DB_PATH` |
 | `FM_ENDED_KILL_AFTER_S` | no | default 900: a process still listed this long after its result is killed. Must be longer than the result spool window of the match processes (600 s, 04 s9.4); 600 or less is refused |
 | `FM_RETENTION_DAYS` | no | default 14: finished matches, results and report keys are pruned after it |
+| `FM_CERT_DOMAINS` | no | comma list of public names (`fleet.<domain>,gh1.eu.<domain>`) whose certificate expiry is exported; checked hourly on 443. Unset = no certificate is watched (`pw-cert` cannot fire; FleetManager logs `cert_domains_unset` once) |
+| `FM_OPS_DIR` | no | where `log-upload.stamp` and `restore-drill.stamp` are; default beside `FM_DB_PATH` |
 
 One FleetManager signs for one region's keys (v1: `eu-central`).
 
@@ -102,6 +104,47 @@ request). Fields: `build_id`, `platform`, `signal`,
 
 No new line: it runs on the control host of the 04 s12.4 estimate. Crash files add at most about 170 MB of its disk.
 
+## Observability (`observability/`, NET-35; 04 s14)
+
+| Signal | Source | Read it |
+|---|---|---|
+| Match logs | JSON lines on a match process's stdout, filed by journald under its tag | `journalctl -t <tag> -o cat`; one match: `journalctl -u planewar-fleet-agent -o cat \| grep '"match_id":"<id>"'` |
+| How a match went | its `match_summary` line | `... \| grep '"event":"match_summary"'` |
+| Match metrics | process -> FleetAgent `POST /slots/<n>/metrics` -> `GET /metrics` on `FA_BIND:FA_PORT` | Prometheus scrapes the agent over the private network |
+| Fleet metrics | FleetManager `GET /metrics` (loopback only) | Prometheus on the control host |
+| Dashboard | `observability/dashboard.json` | import into Grafana |
+| Alerts | `observability/alerts.json` | copy to Grafana `provisioning/alerting/` |
+
+In a `match_summary`, `reconnects` counts every seat taken again: a return by secret or new join token, a seat
+taken after its player QUIT, and a first join whose WELCOME was lost.
+
+Both files expect a Prometheus data source with uid `planewar-prometheus`. Scrape jobs: every game host's
+`<private ip>:32900`, FleetManager (loopback: Prometheus shares its network namespace), Nakama `:9100`. A scrape
+interval of 10 s (the warm-pool alert looks for 30 s).
+
+Alerts and what to do:
+
+| Alert (uid) | Condition | First look |
+|---|---|---|
+| `pw-no-warm` | `fm_warm` 0 for 30 s (also when FleetManager is silent) | `GET /v1/fleet`; agent log for `spawn_failed`, drain state |
+| `pw-slow-tick` | a match's p95 tick > 25 ms for 2 min | the tick-by-phase panel names the phase; host load |
+| `pw-dead-letter` | `fm_dead_letter` > 0 for 10 min | the dead-letter row under Operations; Nakama's log |
+| `pw-host-down` | a configured host not registered for 1 min | the host, `systemctl status planewar-fleet-agent` |
+| `pw-cert` | a certificate expires within 7 days, or was never readable | Caddy's log on that name |
+| `pw-disk-game` / `pw-disk-control` | disk > 80 % | state directory bounds below; journald size |
+| `pw-log-upload-game` / `-control` | no `log-upload.stamp` touch for 26 h (paused until NET-44) | the upload timer (NET-44) |
+| `pw-restore-drill` | no `restore-drill.stamp` touch for 35 days (paused until NET-44) | run the restore drill (NET-44) |
+
+The stamps are written by jobs NET-44 builds (the upload job touches `log-upload.stamp` in `FA_STATE_DIR` on a game host
+and `FM_OPS_DIR` on the control host, readable by the service; the drill touches `restore-drill.stamp`). Until those jobs
+exist the three alerts ship paused (`isPaused: true` in `alerts.json`): NET-44 switches them on when it adds the jobs.
+
+Local check without Godot: `npm test` (`test/observability_test.ts`). With Godot, a soak behind a real agent:
+`GODOT_BIN=... node --experimental-strip-types --no-warnings test/soak_metrics.ts <out dir>` writes the log lines and both
+scrapes.
+
+Cost: no new line; Prometheus and Grafana run on the control host of the 04 s12.4 estimate (NET-31 deploys them).
+
 ## FleetAgent (`fleet-manager/`, `--role agent`, NET-29)
 
 A systemd service on each game host (`fleet-agent/planewar-fleet-agent.service`). It keeps `FA_MAX_ACTIVE` + 1 match
@@ -159,6 +202,7 @@ only: match processes run as the agent's user, so they can read its state direct
 | Variable | Content |
 |---|---|
 | `PW_PROCESS_TOKEN` | bearer for its FleetManager calls; also what the agent sends it |
+| `PW_METRICS_URL` | where it pushes its metrics every 5 s (the agent's own listener, bearer `PW_PROCESS_TOKEN`) |
 | `PW_FM_URL`, `PW_HOST` | FleetManager base URL, host name |
 | `PW_CONTROL_PORT` | listen here on 127.0.0.1 |
 | `PW_SPOOL_DIR` | undeliverable results |
