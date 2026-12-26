@@ -1,9 +1,9 @@
 class_name AiClassTable extends RefCounted
-## def id -> AI class batch (05 s4.3, R0 B.12 A-71): what `AiDriver.on_event` uses to register a spawned unit. A class is
-## the unit def itself: ships in `ships.json` order, then ground units in `ground_units.json` order (7 shipped, at most
+## def id -> AI class batch (05 s4.3, R0 B.12 A-71): what `AiDriver.on_event` uses to register a spawned unit or a
+## finished tower (BUG-8). A class is the unit def itself: ships in `ships.json` order, then ground units in `ground_units.json` order (7 shipped, at most
 ## `AiDriver.MAX_CLASSES`), then ONE class for every tower def (AI-17: the tower brain drives the turret slew and the
 ## trigger; the sim does the firing). Other structures and anything else are `NONE`. Built once from the
-## `ContentSet`, read-only afterwards; one byte read per SPAWN.
+## `ContentSet`, read-only afterwards; one byte read per SPAWN / BUILD_DONE.
 
 const NONE: int = 255
 
