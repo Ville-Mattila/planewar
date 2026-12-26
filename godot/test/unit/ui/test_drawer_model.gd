@@ -239,3 +239,15 @@ func test_detail_batch_is_disabled_when_the_queue_is_full_or_the_tile_is_not_ava
 	for s: DetailSlot in DrawerDetail.slots(_t(&"dart"), 0, PackedInt32Array()):
 		if s.kind == DetailSlot.Kind.BATCH:
 			assert_bool(s.enabled).is_false()
+
+
+## APP-05: a mission switches parts off; only the allowed defs get a tile.
+func test_allowed_defs_limit_the_tiles() -> void:
+	var ctx: DrawerContext = _c()
+	ctx.allowed_defs = PackedStringArray(["autocannon_turret", "dart"])
+	var built: Array[TileInfo] = DrawerModel.tiles(_v, ctx, false)
+	assert_int(built.size()).is_equal(1)
+	assert_str(String(built[0].id)).is_equal("autocannon_turret")
+	var units: Array[TileInfo] = DrawerModel.tiles(_v, ctx, true)
+	assert_int(units.size()).is_equal(1)
+	assert_str(String(units[0].id)).is_equal("dart")

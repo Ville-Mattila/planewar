@@ -16,7 +16,8 @@ static func disabled_reason(ctx: DrawerContext) -> StringName:
 static func tiles(view: SimView, ctx: DrawerContext, units: bool) -> Array[TileInfo]:
 	var out: Array[TileInfo] = []
 	for id: StringName in (DrawerCatalog.unit_ids() if units else DrawerCatalog.structure_ids()):
-		out.append(tile(view, ctx, id))
+		if ctx.allowed_defs.is_empty() or ctx.allowed_defs.has(String(id)):
+			out.append(tile(view, ctx, id))
 	return out
 
 
