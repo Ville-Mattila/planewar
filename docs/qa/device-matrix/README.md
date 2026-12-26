@@ -64,8 +64,8 @@ Apart from the F3 overlay, none of these needs a change to the build. A PC with 
 ```
 
 - **Perfetto** (X-03, B-07 on Android): System tracing on the phone, opened in ui.perfetto.dev (03 s12.1).
-- **F3 overlay** (TA-32, PR #344), used only for draw calls and triangles. It is hidden until F3 is pressed; while shown it gives one line per second, `fps | frame avg / worst ms | process | sim worst | draw | tri | mem static, video`, and on web prints that line to the browser console as `PERF_OVERLAY ...`. `worst` is the longest frame of the second, a time: `draw` and `tri` are still one sample per second. It gives no p95 and no tier, its static-memory figure reads `n/a` in release builds, and no screen mounts it yet.
-- **NetLimiter** (Windows), for Firefox only: DevTools there has fixed presets and none is 20 Mbit/s (they include Regular 4G / LTE at 4 Mbit/s, DSL at 2 and Wi-Fi at 30). Set DL Limit on `firefox.exe` to 2.5 MB/s.
+- **F3 overlay** (TA-32, PR #344), used only for draw calls and triangles. It is hidden until F3 is pressed, or "Performance overlay (F3)" in the lower left corner of the pause menu is tapped (every build mounts it, APP-05); while shown it gives one line per second, `fps | frame avg / worst ms | process | sim worst | draw | tri | mem static, video`, and on web prints that line to the browser console as `PERF_OVERLAY ...`. `worst` is the longest frame of the second, a time: `draw` and `tri` are still one sample per second. It gives no p95 and no tier, its static-memory figure reads `n/a` in release builds.
+- **NetLimiter** (Windows), for Firefox only: DevTools there has fixed presets and none is 20 Mbit/s (they include Regular 4G / LTE at 4 Mbit/s, DSL at 2 and Wi-Fi at 30). Set DL Limit on `firefox.exe` to 2.5 MB/s. NetLimiter is paid after a trial; a router bandwidth limit is the free way.
 
 Menu paths that a row marks "not confirmed here" were not checked against the tool's documentation: the tester notes the path used.
 
@@ -85,7 +85,7 @@ A row whose task or other item below is not done stays empty (not N-A, not FAIL)
 | Vibration (`M-07`) | `permissions/vibrate` in the Android export preset (UX-33) |
 | Deck keyboard, cap rule, cloud (`D-03`, `D-04`, `D-06`, `V-06`) | UX-34, REL-01 |
 | Store pages and own-site URL (`P0`, `W-01`, `PT`, `B-05`) | REL-01, REL-02, REL-03 |
-| Draw calls and triangles (`B-02`, `B-03`) | TA-32, plus the overlay mounted in the release build (app); on phones also a keyboard-free toggle |
+| Draw calls and triangles (`B-02`, `B-03`) | TA-32 and APP-05 (both merged: the overlay is in every build, with a pause-menu toggle for phones) |
 | Resolved quality tier (`M-02`, `D-01`) | the resolved tier display (UX-33) |
 
 ## Assumptions to confirm
