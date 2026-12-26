@@ -15,7 +15,7 @@ static func briefing_args(mission: StringName) -> Dictionary:
 	return {"mission": String(mission), "assist_options": Array(MissionCatalog.assist_options(mission))}
 
 
-## Null when the mission cannot be run. A first run (BootRoute) fails without a notice.
+## Null when the mission cannot be run. A first run (BootRoute) says so on the main menu.
 static func request(args: Dictionary) -> MatchRequest:
 	var assists: Array = args.get("assists", [])
 	var session: MissionSession = MissionSession.open(StringName(str(args.get("mission", ""))), PackedStringArray(assists))

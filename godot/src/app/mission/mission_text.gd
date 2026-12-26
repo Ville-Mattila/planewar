@@ -8,7 +8,7 @@ const FAIL_PREFIX: String = "ui.mission.fail."
 
 static func objective(o: ObjectiveState) -> String:
 	var total: int = total_of(o)
-	var line: String = _line(OBJ_PREFIX, o)
+	var line: String = _land(o.params) if o.kind == &"LAND" else _line(OBJ_PREFIX, o)
 	if total > 1:
 		var have: int = total if o.status == ObjectiveState.Status.DONE else floori(o.progress * float(total) + 0.001)
 		line = "%s (%d/%d)" % [line, have, total]
@@ -33,6 +33,18 @@ static func total_of(o: ObjectiveState) -> int:
 ## "autocannon_turret" -> "Autocannon Turret".
 static func def_name(id: String) -> String:
 	return id.replace("_", " ").capitalize()
+
+
+# Several landing goals in one mission read apart: the grade or the manual mode, and the place.
+static func _land(p: Dictionary) -> String:
+	var line: String = String(TranslationServer.translate(&"ui.mission.obj.land"))
+	if p.has("min_grade"):
+		line = String(TranslationServer.translate(&"ui.mission.land.grade")).format({"grade": def_name(str(p["min_grade"]).to_lower())})
+	elif str(p.get("mode", "")) == "manual":
+		line = String(TranslationServer.translate(&"ui.mission.land.manual"))
+	if p.has("near_feature"):
+		line = String(TranslationServer.translate(&"ui.mission.land.at")).format({"text": line, "place": def_name(str(p["near_feature"]))})
+	return line
 
 
 static func _line(prefix: String, o: ObjectiveState) -> String:

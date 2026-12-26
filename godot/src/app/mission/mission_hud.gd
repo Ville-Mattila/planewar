@@ -59,7 +59,7 @@ func show_state(states: Array[ObjectiveState], fails: Array) -> void:
 		c.queue_free()
 	for r: Array in rows:
 		var colour: Color = r[1]
-		_lines.add_child(ScreenKit.label(str(r[0]), 0, colour))
+		_lines.add_child(ScreenKit.label(str(r[0]), int(ScreenParams.param("mission_font_du")), colour))
 
 
 ## The rows now drawn, top to bottom.

@@ -745,6 +745,9 @@ msgstr "Settings"
 msgid "ui.menu.item.skirmish"
 msgstr "Skirmish"
 
+msgid "ui.menu.notice.first_mission_failed"
+msgstr "The first mission could not be loaded. You can start a skirmish."
+
 msgid "ui.menu.notice.load_failed"
 msgstr "The match could not be started."
 
@@ -797,7 +800,16 @@ msgid "ui.mission.fail_line"
 msgstr "Fail if: {text}"
 
 msgid "ui.mission.fly_new"
-msgstr "Fly the new ship"
+msgstr "Fly the new ship (Enter / D-pad up)"
+
+msgid "ui.mission.land.at"
+msgstr "{text} at: {place}"
+
+msgid "ui.mission.land.grade"
+msgstr "Dock with grade {grade} or better"
+
+msgid "ui.mission.land.manual"
+msgstr "Land by hand and dock"
 
 msgid "ui.mission.obj.build"
 msgstr "Build: {def}"

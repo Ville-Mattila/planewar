@@ -1,7 +1,8 @@
 class_name MissionUi extends Node
 ## APP-03: the mission's part of the running match on screen: the objective panel, the onboarding card and its host duties
 ## (ui/tutorial MODULE.md), pings and dialogue, the camera tier, the alert chip of the alert beat (R0 A-197) and the end of
-## the mission (`ended`, once, with the Results block). It reads the `MissionSession` of the controller.
+## the mission (`ended`, once, with the Results block). The medal is kept the moment the mission is won; the gates of a
+## fly-through objective are drawn (`GateRings`); a new trainer is taken with Enter or D-pad up. It reads the `MissionSession` of the controller.
 
 signal ended(summary: Dictionary)
 
@@ -16,6 +17,9 @@ var ui_host: MatchUiHost = null
 var hud: MissionHud = null
 var prompt_view: OnboardingPromptView = null
 var funnel_records: Array[Dictionary] = []   ## drained at the end; no sink yet (NET-40)
+var rings: GateRings = null               ## null: no fly-through objective
+var mouse_get: Callable = func() -> int: return Input.mouse_mode                       ## test seam (headless has no pointer)
+var mouse_set: Callable = func(mode: int) -> void: Input.mouse_mode = mode as Input.MouseMode
 var finished: bool = false
 
 var _forward: Callable = Callable()
@@ -23,6 +27,7 @@ var _wheel_dropped: bool = false
 var _hold_left_s: float = -1.0
 var _dialogue_left_s: float = 0.0
 var _cursor_before: int = -1
+var _recorded: bool = false
 var _beats: Array[OnboardingStep] = []
 
 
@@ -39,6 +44,7 @@ func bind(mc: MissionMatchController, p_rig: CameraRig, hud_root: Control, p_ui_
 	var _c: int = rig.tier_changed.connect(_on_tier)
 	if session.prompter != null:
 		_bind_prompter(hud_root)
+	_build_rings()
 	_on_tier(int(rig.tier))
 	_refresh()
 
@@ -58,6 +64,16 @@ func _bind_prompter(hud_root: Control) -> void:
 	ScreenKit.on(ui_host.feed_view.jump_requested, _on_jump)
 	_forward = controller.router.rts_actions.out
 	controller.router.rts_actions.out = _filter_intent
+
+
+func _build_rings() -> void:
+	var o: ObjectiveState = session.gate_objective()
+	if o == null:
+		return
+	rings = GateRings.new()
+	add_child(rings)
+	rings.set_gates(session.gate_points(o), Def.num(o.params.get("radius_m", 0)))
+	rings.set_next(o.index)
 
 
 func _on_class(kind: int) -> void:
@@ -105,10 +121,13 @@ func _on_tier(tier: int) -> void:
 func _process(delta: float) -> void:
 	if controller == null or controller.is_paused():
 		return
+	if rings != null:
+		rings.update_marker(rig.camera)
 	if session.prompter != null and not finished:
 		session.prompter.advance(delta)
-		_free_cursor()
 		_keep_alert_chip()
+	if not finished:
+		_free_cursor()
 	if _dialogue_left_s > 0.0:
 		_dialogue_left_s -= delta
 		if _dialogue_left_s <= 0.0:
@@ -127,6 +146,7 @@ func _on_tick(_tick: int) -> void:
 		hud.show_dialogue(tr(StringName(key)))
 		_dialogue_left_s = ScreenParams.param("mission_dialogue_s")
 	_refresh()
+	_keep_medal()
 	if finished or _hold_left_s > 0.0 or session.result() == MissionRuntime.Result.RUNNING:
 		return
 	# The alert beat follows the last objective of M1: a won mission waits for the tap, or `mission_beat_hold_s`.
@@ -141,6 +161,9 @@ func _refresh() -> void:
 		return
 	hud.show_state(session.runtime.objective_states(), session.def.fail)
 	hud.show_offer(session.offer_id != 0)
+	var o: ObjectiveState = session.gate_objective() if rings != null else null
+	if o != null:
+		rings.set_next(rings.get_child_count() if o.status == ObjectiveState.Status.DONE else o.index)
 
 
 func _at_alert_beat() -> bool:
@@ -170,15 +193,42 @@ func _keep_alert_chip() -> void:
 		ui_host.feed_view.refresh(ui_host.now_s)
 
 
-## A pointer player with a captured cursor cannot click Skip.
+## A pointer player with a captured cursor cannot click Skip or "Fly the new ship". The capture comes back only to a
+## player who still flies: after a release the pointer belongs to the command view.
 func _free_cursor() -> void:
-	var offered: bool = session.prompter.level() == OnboardingPrompter.Level.SKIP
-	if offered and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_cursor_before = Input.mouse_mode
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var offered: bool = session.offer_id != 0 or (session.prompter != null and session.prompter.level() == OnboardingPrompter.Level.SKIP)
+	if offered and mouse_get.call() == Input.MOUSE_MODE_CAPTURED:
+		_cursor_before = mouse_get.call()
+		mouse_set.call(Input.MOUSE_MODE_VISIBLE)
 	elif not offered and _cursor_before >= 0:
-		Input.mouse_mode = _cursor_before as Input.MouseMode
-		_cursor_before = -1
+		_restore_cursor()
+
+
+func _restore_cursor() -> void:
+	if _cursor_before >= 0 and controller.possessed_id != 0:
+		mouse_set.call(_cursor_before)
+	_cursor_before = -1
+
+
+## Before the flight mappers: Enter or D-pad up takes the offered trainer, and nothing else while one is offered.
+func _input(event: InputEvent) -> void:
+	if session == null or session.offer_id == 0 or controller.is_paused():
+		return
+	var key: InputEventKey = event as InputEventKey
+	var pad: InputEventJoypadButton = event as InputEventJoypadButton
+	var take: bool = (key != null and key.pressed and not key.echo and (key.physical_keycode == KEY_ENTER or key.physical_keycode == KEY_KP_ENTER)) \
+			or (pad != null and pad.pressed and pad.button_index == JOY_BUTTON_DPAD_UP)
+	if take and session.take_offer(controller):
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+
+
+## 02 s16.2: a won mission is kept at once, so leaving during the alert beat loses nothing.
+func _keep_medal() -> void:
+	if _recorded or session.result() != MissionRuntime.Result.WON:
+		return
+	_recorded = true
+	var _e: Error = CampaignProgress.record(session.id, StringName(str(MissionOutcome.summary(session)["medal"])))
 
 
 func _finish() -> void:
@@ -189,16 +239,14 @@ func _finish() -> void:
 		OnboardingBridge.sync(session.prompter, session.runtime.objective_states(), session.result())
 		session.prompter.finish("completed" if won else "failed")
 		funnel_records = session.funnel.drain()
-	var summary: Dictionary = MissionOutcome.summary(session)
-	if won:
-		var _e: Error = CampaignProgress.record(session.id, StringName(str(summary["medal"])))
+	_keep_medal()
 	_refresh()
-	ended.emit(summary)
+	ended.emit(MissionOutcome.summary(session))
 
 
 func _exit_tree() -> void:
-	if _cursor_before >= 0:
-		Input.mouse_mode = _cursor_before as Input.MouseMode
+	if controller != null:
+		_restore_cursor()
 	if session != null and session.prompter != null and not finished:
-		session.prompter.finish("quit")
+		session.prompter.finish("completed" if _recorded else "quit")
 		funnel_records = session.funnel.drain()

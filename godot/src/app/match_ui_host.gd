@@ -143,6 +143,8 @@ func _own_core() -> int:
 func _on_possession(id: int) -> void:
 	if id != 0:
 		_last_def = controller.view().def_id(id)
+		chooser_view.chooser.open = false   # a unit is flown, by whatever way: the overlay and its keys go
+		chooser_view.visible = false
 
 
 func _on_death_cam_done(wreck: Vector3) -> void:

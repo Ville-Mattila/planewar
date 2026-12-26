@@ -49,20 +49,14 @@ static func copy_rules(mission: MissionDef, rules: MatchRules) -> void:
 	rules.hard_end_s = mission.hard_end_s if mission.hard_end_s > 0.0 else -1.0
 	rules.start_ore = mission.start_ore
 	rules.start_ice = mission.start_ice
-	rules.adjutant_allowed = _adjutant_of(mission)
-
-
-## `rules.adjutant` ("off" | "economy" | "full" / "allowed"). Absent: full where the mission offers the economy assist
-## (`MissionRuntime` turns it on with the assist profile, which only `full` accepts), else off.
-static func _adjutant_of(mission: MissionDef) -> StringName:
+	# `rules.adjutant` ("off" | "economy" | "full" / "allowed"); absent or unknown: the mode's value stays (02 s14).
 	match str(mission.rules.get("adjutant", "")):
 		"off":
-			return &"off"
+			rules.adjutant_allowed = &"off"
 		"economy":
-			return &"economy"
+			rules.adjutant_allowed = &"economy"
 		"full", "allowed":
-			return &"full"
-	return &"full" if mission.assist_options.has("economy") else &"off"
+			rules.adjutant_allowed = &"full"
 
 
 ## Places every untimed entry in file order, before step 1. False (reason in `last_error`): the mission does not load.

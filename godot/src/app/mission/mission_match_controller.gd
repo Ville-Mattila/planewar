@@ -34,6 +34,8 @@ func load_bytes(bytes: PackedByteArray, content: ContentSet) -> Result:
 	var loaded: MissionSession = MissionSession.open(StringName(str(s.mission.get("id", ""))), PackedStringArray(assists))
 	if loaded == null:
 		return Result.failure(ERR_FILE_NOT_FOUND, "the mission of this save is not installed")
+	if str(s.mission.get("hash", "")) != MissionCatalog.hash_of(loaded.id):
+		return Result.failure(ERR_FILE_UNRECOGNIZED, "the mission changed since this save")
 	var d: AiDriver = AiSession.make(content, _terrain_for(s.setup), MatchWorldBuilder.map_dir(s.setup), Rng.new(s.setup.seed_value), s.setup.teams())
 	if d == null or not loaded.scripts(d):
 		return Result.failure(ERR_CANT_CREATE, AiSession.last_error if d == null else loaded.last_error)

@@ -9,6 +9,7 @@ enum Stage { IDLE, SHOWN, VERIFY, OPEN, WAIT, WARM, PLAY }
 ## Screens that keep the match alive; entering any other frees it.
 const KEEP: Array[StringName] = [ScreenId.LOADING, ScreenId.MATCH, ScreenId.PAUSE, ScreenId.SETTINGS,
 		ScreenId.SAVE_LOAD, ScreenId.RECONNECTING]
+const NOTICE_FIRST_RUN: StringName = &"ui.menu.notice.first_mission_failed"
 const NOTICE_FAILED: StringName = &"ui.menu.notice.load_failed"
 const NOTICE_LOST: StringName = &"ui.menu.notice.lost"
 const NOTICE_REFUSED: StringName = &"ui.menu.notice.refused"
@@ -27,7 +28,7 @@ var _job: LoadingJob = null
 var _waited_s: float = 0.0
 var _ending_s: float = -1.0
 var _result_args: Dictionary = {}
-var _quiet: bool = false                  ## APP-03: a first run that cannot start its mission goes to the menu without a notice
+var _quiet: bool = false                  ## APP-03: a first run that cannot start its mission says so in one plain line
 
 
 ## The one way to start a match: offline, saved, online or a mission. False when the current screen has no LOADING edge.
@@ -122,7 +123,7 @@ func end_with(mission: Dictionary) -> void:
 
 
 func _fail() -> void:
-	leave(&"" if _quiet else NOTICE_FAILED)
+	leave(NOTICE_FIRST_RUN if _quiet else NOTICE_FAILED)
 
 
 ## Back to the main menu, with `notice` (a locale key) on it when something went wrong.

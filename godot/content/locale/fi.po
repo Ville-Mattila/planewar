@@ -745,6 +745,9 @@ msgstr ""
 msgid "ui.menu.item.skirmish"
 msgstr ""
 
+msgid "ui.menu.notice.first_mission_failed"
+msgstr ""
+
 msgid "ui.menu.notice.load_failed"
 msgstr ""
 
@@ -797,6 +800,15 @@ msgid "ui.mission.fail_line"
 msgstr ""
 
 msgid "ui.mission.fly_new"
+msgstr ""
+
+msgid "ui.mission.land.at"
+msgstr ""
+
+msgid "ui.mission.land.grade"
+msgstr ""
+
+msgid "ui.mission.land.manual"
 msgstr ""
 
 msgid "ui.mission.obj.build"

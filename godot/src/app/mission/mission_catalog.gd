@@ -4,6 +4,7 @@ class_name MissionCatalog extends RefCounted
 
 const DEFAULT_DIR: String = "res://content/campaign/"
 const EXT: String = ".json"
+const HIDDEN_ASSISTS: PackedStringArray = ["pilot"]   ## offered again when FEAT-37 places the wingmen
 
 static var dir: String = DEFAULT_DIR   ## test seam: a fixture directory
 
@@ -43,4 +44,18 @@ static func screen_id(stem: StringName) -> StringName:
 ## The assist options the briefing offers for `id` (02 s16.3 `assist_options`).
 static func assist_options(id: StringName) -> PackedStringArray:
 	var def: MissionDef = load_def(id)
-	return def.assist_options if def != null and def.is_valid() else PackedStringArray()
+	var out: PackedStringArray = PackedStringArray()
+	if def == null or not def.is_valid():
+		return out
+	for a: String in def.assist_options:
+		if not HIDDEN_ASSISTS.has(a):
+			var _p: bool = out.append(a)
+	return out
+
+
+## SHA-256 of the mission file's text (line ends aside), "" when no file is there: a save names the file it was made on.
+static func hash_of(id: StringName) -> String:
+	var stem: StringName = stem_of(id)
+	if stem == &"":
+		return ""
+	return FileAccess.get_file_as_string(dir.path_join(String(stem) + EXT)).replace("\r", "").sha256_text()

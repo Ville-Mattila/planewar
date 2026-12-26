@@ -108,7 +108,7 @@ func resume(mc: MatchController, content: ContentSet, block: Dictionary) -> bool
 
 ## The save's `mission` block (A-196 (4)); JSON-safe.
 func save_block() -> Dictionary:
-	var out: Dictionary = {"id": String(id), "assists": Array(assists), "spawner": spawner.save_state(),
+	var out: Dictionary = {"id": String(id), "hash": MissionCatalog.hash_of(id), "assists": Array(assists), "spawner": spawner.save_state(),
 			"runtime": Marshalls.raw_to_base64(runtime.serialize()), "trainer": trainer_id, "offer": offer_id,
 			"released": released, "sim_winner": sim_winner}
 	if prompter != null:
@@ -179,6 +179,29 @@ func take_pings() -> Array[Dictionary]:
 func take_dialogue() -> PackedStringArray:
 	var out: PackedStringArray = _dialogue
 	_dialogue = PackedStringArray()
+	return out
+
+
+## The first fly-through objective, null when the mission has none.
+func gate_objective() -> ObjectiveState:
+	for o: ObjectiveState in runtime.objective_states():
+		if o.kind == &"REACH_GATES":
+			return o
+	return null
+
+
+## Its gates as world points, in order (`features` names or `points`, as `MissionRuntime` reads them).
+func gate_points(o: ObjectiveState) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	var places: Dictionary = spawner.features()
+	var names: Array = o.params.get("features", [])
+	for n: Variant in names:
+		var at: Vector3 = places.get(StringName(str(n)), Vector3.ZERO)
+		var _a: bool = out.append(at)
+	var points: Array = o.params.get("points", [])
+	for p: Variant in points:
+		var a: Array = p
+		var _b: bool = out.append(Vector3(Def.num(a[0]), Def.num(a[1]), Def.num(a[2])))
 	return out
 
 
