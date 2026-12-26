@@ -1939,6 +1939,9 @@ msgstr "Tallennettu toisella peliversiolla; sitä ei voi ladata."
 msgid "ui.save.mission_changed"
 msgstr "Tehtävä on muuttunut tallennuksen jälkeen, eikä sitä voi ladata."
 
+msgid "ui.save.older_copy"
+msgstr "Tämä tallennus oli vaurioitunut. Vanhempi kopio ladataan."
+
 msgid "ui.save.quick"
 msgstr ""
 

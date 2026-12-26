@@ -236,6 +236,27 @@ func test_a_damaged_save_says_so_and_the_running_match_goes_on() -> void:
 	assert_bool(await _until(func() -> bool: return mc.tick() > tick)).is_true()
 
 
+func test_the_menu_says_when_continue_would_load_an_older_copy() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	assert_int(MatchSaves.write(_controller(), &"slot1")).is_equal(OK)
+	assert_int(MatchSaves.write(_controller(), &"slot1")).is_equal(OK)          # leaves a .bak
+	_root.match_flow.leave()
+	_to_menu()
+	var menu: MainMenuScreen = _screen() as MainMenuScreen
+	assert_str(menu.status_text()).is_equal(tr(&"ui.menu.status.continue"))
+	var cut: FileAccess = FileAccess.open(MatchSaves.path(&"slot1"), FileAccess.WRITE)
+	var _w: bool = cut.store_8(0)
+	cut.close()
+	_to_menu()
+	menu = _screen() as MainMenuScreen
+	assert_str(menu.status_text()).is_equal(tr(&"ui.save.older_copy"))
+	menu.item_chosen.emit(MenuModel.LOAD)
+	var shown: Array[Node] = _screen().find_children("*", "Label", true, false).filter(
+			func(n: Node) -> bool: return (n as Label).text == tr(&"ui.save.older_copy"))
+	assert_int(shown.size()).is_equal(1)
+
+
 func test_failures_and_leaving_the_loading_screen_return_to_the_menu() -> void:
 	_to_menu()
 	assert_bool(MatchFlow.launch(_root.flow, _tiny())).is_true()
@@ -541,6 +562,20 @@ func test_a_watcher_sees_no_economy_and_pad_b_closes_only_the_list() -> void:
 	_pad(JOY_BUTTON_B)                                        # nothing left to close: the match pauses
 	assert_bool(await _on(ScreenId.PAUSE)).is_true()
 	assert_object(mc).is_not_null()
+	var _r: Error = DirAccess.remove_absolute(AppReplayRig.PATH)
+
+
+func test_pad_b_closes_the_list_before_it_drops_the_selection() -> void:
+	var _mc: ReplayMatchController = await _paused_replay()
+	var spec: SpectatorHost = _root.match_flow.host.spectator
+	var selection: SelectionSet = _root.match_flow.host.command.selection
+	await get_tree().process_frame
+	selection.set_ids(PackedInt32Array([_controller().view().structures()[0]]))
+	spec.overlay.players_requested.emit()
+	await get_tree().process_frame
+	_pad(JOY_BUTTON_B)
+	assert_bool(spec.overlay.list_open).is_false()
+	assert_int(selection.ids().size()).is_equal(1)
 	var _r: Error = DirAccess.remove_absolute(AppReplayRig.PATH)
 
 

@@ -232,6 +232,23 @@ func test_the_medals_follow_optionals_par_and_assist() -> void:
 	assert_str(String(MissionOutcome.medal(states, true, 10.0, 0.0, true))).is_equal("silver")
 
 
+func test_a_progress_write_that_fails_keeps_the_medals() -> void:
+	CampaignProgress.path = "user://test_app03_progress_safe.cfg"
+	var files: PackedStringArray = [CampaignProgress.path, CampaignProgress.path + SafeFile.BAK_SUFFIX]
+	for p: String in files:
+		var _r: Error = DirAccess.remove_absolute(p)
+	assert_int(CampaignProgress.record(&"m01_fixture", &"silver")).is_equal(OK)
+	SafeFile.store = func(_f: FileAccess, _b: PackedByteArray) -> bool: return false   # a full disk
+	assert_int(CampaignProgress.record(&"m01_fixture", &"gold")).is_not_equal(OK)
+	SafeFile.store = Callable()
+	assert_str(String(CampaignProgress.medal_of(&"m01_fixture"))).is_equal("silver")
+	assert_int(DirAccess.rename_absolute(files[0], files[1])).is_equal(OK)         # killed between the renames
+	assert_str(String(CampaignProgress.medal_of(&"m01_fixture"))).is_equal("silver")
+	for p: String in files:
+		var _r: Error = DirAccess.remove_absolute(p)
+	CampaignProgress.path = CampaignProgress.DEFAULT_PATH
+
+
 func test_progress_keeps_the_best_medal() -> void:
 	CampaignProgress.path = "user://test_app03_progress.cfg"
 	var _r: Error = DirAccess.remove_absolute(CampaignProgress.path)

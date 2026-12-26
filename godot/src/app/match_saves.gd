@@ -9,6 +9,7 @@ enum State { EMPTY, OK, INCOMPATIBLE, DAMAGED }
 const DEFAULT_DIR: String = "user://saves"
 const EXT: String = ".pws"
 const AUTOSAVE: StringName = &"autosave"
+const OLDER_COPY: StringName = &"ui.save.older_copy"
 const QUICK: StringName = &"quick"                 ## APP-04's one save, listed only while it exists
 const MANUAL: Array[StringName] = [&"slot1", &"slot2", &"slot3"]
 
@@ -65,9 +66,19 @@ static func write(controller: MatchController, id: StringName) -> Error:
 	return controller.save_file(path(id)) if made.ok else ERR_CANT_CREATE
 
 
-## {state, map, players, tick, unix} of a slot (`reason`: its own line for a changed mission); only `state` when the file is missing, foreign or damaged.
+## {state, map, players, tick, unix} of a slot (`reason`: its own line for a changed mission or an older copy); only `state` when the file is missing, foreign or damaged.
 static func probe(id: StringName, content: ContentSet) -> Dictionary:
-	return probe_file(file(id), content)
+	var from: String = file(id)
+	var out: Dictionary = probe_file(from, content)
+	if out["state"] == State.OK and older_copy(from):
+		out["reason"] = OLDER_COPY
+	return out
+
+
+## `p` is the backup of a file that is there but damaged: the save before the latest one. A missing file is not: that
+## write was never reported as done.
+static func older_copy(p: String) -> bool:
+	return p.ends_with(SafeFile.BAK_SUFFIX) and FileAccess.file_exists(p.trim_suffix(SafeFile.BAK_SUFFIX))
 
 
 static func probe_file(p: String, content: ContentSet) -> Dictionary:

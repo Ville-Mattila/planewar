@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 
 const ROOT: String = "res://test"
 const EXEMPT: PackedStringArray = ["saves_box.gd", "test_saves_isolation.gd"]
-const SAVING: PackedStringArray = ["BootRoot.new(", "MatchSaves.write(", "MatchSaves.path(", "Autosave.make("]
+const SAVING: PackedStringArray = ["BootRoot.new(", "MatchSaves.write(", "MatchSaves.path(", "Autosave.make(", "SaveMenu.save(", ".save_file("]
 const FORBIDDEN: PackedStringArray = ["MatchSaves.dir =", "MatchSaves.DEFAULT_DIR", "MatchSaves.QUICK]", "user://saves"]
 
 

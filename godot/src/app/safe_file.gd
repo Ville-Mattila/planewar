@@ -34,16 +34,18 @@ static func pick(path: String, whole: Callable = Callable()) -> String:
 
 static func write(path: String, bytes: PackedByteArray, whole: Callable = Callable()) -> Error:
 	var tmp: String = path + TMP_SUFFIX
-	if pick(path, whole) == tmp and _whole(tmp, whole):   # the only whole copy is where the new bytes would go
+	var sound: bool = _whole(path, whole)
+	if not sound and _whole(tmp, whole):   # the only whole copy is where the new bytes would go
 		var kept: Error = _rename(tmp, path)
 		if kept != OK:
 			return kept
+		sound = true
 	var written: Error = _write_tmp(tmp, bytes)
 	if written != OK:
 		var _r: Error = DirAccess.remove_absolute(tmp)
 		return written
 	var bak: String = path + BAK_SUFFIX
-	if _whole(path, whole):
+	if sound:
 		var aside: Error = _rename(path, bak)
 		if aside != OK:
 			return aside

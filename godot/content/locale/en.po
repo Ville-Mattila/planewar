@@ -1939,6 +1939,9 @@ msgstr "Saved by another game version; it cannot be loaded."
 msgid "ui.save.mission_changed"
 msgstr "The mission has changed since this save; it cannot be loaded."
 
+msgid "ui.save.older_copy"
+msgstr "This save was damaged. An older copy will be loaded."
+
 msgid "ui.save.quick"
 msgstr "Quick save"
 

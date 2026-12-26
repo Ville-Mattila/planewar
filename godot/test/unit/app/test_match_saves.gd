@@ -163,6 +163,7 @@ func test_a_slot_that_is_missing_or_damaged_is_read_from_what_is_left_beside_it(
 		assert_int(DirAccess.rename_absolute(MatchSaves.path(&"slot1"), MatchSaves.path(&"slot1") + suffix)).is_equal(OK)
 		assert_bool(MatchSaves.has(&"slot1")).is_true()
 		assert_int(_state(&"slot1")).is_equal(MatchSaves.State.OK)
+		assert_bool(MatchSaves.probe(&"slot1", Ai16Kit.content()).has("reason")).is_false()   # nothing was lost
 		assert_int(MatchSaves.trial(&"slot1", Ai16Kit.content())).is_equal(MatchSaves.State.OK)
 		var other: MatchController = auto_free(MatchController.new()) as MatchController
 		assert_bool(other.load_file(MatchSaves.newest_loadable(Ai16Kit.content()), Ai16Kit.content()).ok).is_true()
@@ -174,7 +175,10 @@ func test_a_slot_that_is_missing_or_damaged_is_read_from_what_is_left_beside_it(
 	var _w: bool = cut.store_buffer(good.slice(0, good.size() - 20))
 	cut.close()
 	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.OK)
-	assert_int(MatchSaves.probe(&"slot1", Ai16Kit.content())["tick"]).is_equal(tick)
+	var info: Dictionary = MatchSaves.probe(&"slot1", Ai16Kit.content())
+	assert_int(info["tick"]).is_equal(tick)
+	assert_str(String(info["reason"])).is_equal("ui.save.older_copy")
+	assert_bool(MatchSaves.older_copy(MatchSaves.newest_loadable(Ai16Kit.content()))).is_true()
 
 
 func test_continue_takes_the_newest_save() -> void:

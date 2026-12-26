@@ -1,7 +1,7 @@
 class_name MainMenuScreen extends ScreenBase
 ## Main menu (06 s8): one button per MenuModel item, the status line and the footer (version, content hash, git SHA, ADR-12).
 ## Thin: MenuModel decides. enter args: signed_in, reachable, continue_available, update_required, native, version,
-## content_hash, git_sha, saves_available (UX-42: Load game), notice (APP-04: a locale key shown instead of the status line; the host reads them, ui names no autoload). scenes/ui/screens/main_menu.tscn.
+## content_hash, git_sha, saves_available (UX-42: Load game), notice (APP-04: a locale key shown instead of the status line), continue_note (UX-42: a locale key shown in place of "a saved match is available"; the host reads them, ui names no autoload). scenes/ui/screens/main_menu.tscn.
 
 signal item_chosen(id: StringName)
 
@@ -10,6 +10,7 @@ var native: bool = true
 var _continue_available: bool = false
 var _saves_available: bool = false
 var _notice: String = ""
+var _continue_note: String = ""
 var _footer_args: Dictionary = MenuModel.footer_params("", "", "")
 var _box: VBoxContainer
 var _status: Label
@@ -40,6 +41,7 @@ func enter(args: Dictionary) -> void:
 	_saves_available = StaticParams.bool_of(args, "saves_available", false)
 	native = StaticParams.bool_of(args, "native", true)
 	_notice = str(args.get("notice", ""))
+	_continue_note = str(args.get("continue_note", ""))
 	_footer_args = MenuModel.footer_params(
 		str(args.get("version", "")), str(args.get("content_hash", "")), str(args.get("git_sha", "")))
 	_rebuild_items()
@@ -79,7 +81,10 @@ func footer_text() -> String:
 func refresh() -> void:
 	if _status == null:
 		return
-	_status.text = tr(StringName(_notice)) if not _notice.is_empty() else tr(MenuModel.status_key(state))
+	var line: String = _notice
+	if line.is_empty() and state == MenuModel.State.CONTINUE_AVAILABLE:
+		line = _continue_note
+	_status.text = tr(StringName(line)) if not line.is_empty() else tr(MenuModel.status_key(state))
 	_footer.text = tr(&"ui.menu.footer").format(_footer_args)
 	for id: StringName in _buttons:
 		_buttons[id].disabled = not MenuModel.enabled(id, state)

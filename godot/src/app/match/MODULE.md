@@ -67,7 +67,8 @@ static var dir: String                             # tests point it elsewhere
 static func path(id: StringName) -> String;  static func has(id: StringName) -> bool;  static func ids() -> Array[StringName];  static func any() -> bool
 static func file(id: StringName) -> String;  static func whole(bytes: PackedByteArray) -> bool;  static func probe_file(p: String, content: ContentSet) -> Dictionary   # the slot or its .tmp / .bak
 static func write(controller: MatchController, id: StringName) -> Error
-static func probe(id: StringName, content: ContentSet) -> Dictionary        # {state, map, players, tick, unix}
+static func probe(id: StringName, content: ContentSet) -> Dictionary        # {state, map, players, tick, unix, reason?}
+static func older_copy(p: String) -> bool;  const OLDER_COPY: StringName    # p is the .bak of a damaged file: the Load row and Continue say so
 static func newest_loadable(content: ContentSet) -> String                   # "" none: Continue is off
 static func trial(id: StringName, content: ContentSet) -> State              # deserializes into a throwaway world
 class_name SafeFile extends RefCounted             # .tmp, read back, old file to .bak, then into place: no failure or kill costs the last whole copy
