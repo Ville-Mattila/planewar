@@ -67,3 +67,6 @@ hud.pip.home,HOME,KOTI,12,"Picture-in-picture label: the own Core is shown (UX-1
 hud.pip.alert,ALERT,HÄLYTYS,12,"Picture-in-picture label: the tapped alert is shown for 10 s, followed by the seconds left (UX-15)",Haiku draft for owner review (06 s11).
 hud.pip.pinned,PINNED,KIINNITETTY,12,"Picture-in-picture label: the target pinned from the selection bar is shown (UX-15)",Haiku draft for owner review (06 s11).
 ui.save.incompatible,Saved by another game version; it cannot be loaded.,Tallennettu toisella peliversiolla; sitä ei voi ladata.,70,"Save/Load list: the save was refused as OLD_FORMAT, NEWER_FORMAT, CONTENT_MISMATCH or HOOK_REFUSED (AI-59, R0 A-198; screen: UX-42)",Draft for owner review (06 s11).
+ui.settings.key.crash_reports,Send anonymous crash reports (includes the last lines of the game log),Lähetä nimettömät kaatumisraportit (sisältävät pelilokin viimeiset rivit),110,"Settings, Account tab: opt-in switch (NET-41)","Finnish is a draft for owner review (06 s11)."
+ui.settings.locked_age,Needs an age of 13 or more,Vaatii vähintään 13 vuoden iän,60,Settings: why a switch is disabled (NET-41),"Finnish is a draft for owner review (06 s11)."
+ui.settings.locked_age_unknown,Your age is not set yet,Ikääsi ei ole vielä asetettu,60,Settings: why a switch is disabled (NET-41),"Finnish is a draft for owner review (06 s11)."
