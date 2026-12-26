@@ -51,6 +51,7 @@ func on_tick(view: SimView, events: Array[SimEvent]) -> void:
 				possessions += 1
 	flight.on_tick()
 	economy.on_tick()
+	combat.end_tick()
 
 
 ## The probe's fields of this match; `winner` is the winning team, -1 for a draw or an unended match.
@@ -210,7 +211,7 @@ func _ladder(winner: int, one_v_one: bool) -> void:
 func _economy_fields() -> void:
 	var eco: BalanceEconomy = economy
 	var total: int = 0
-	for v: int in eco.delivered():
+	for v: int in eco.gross_income():
 		total += v
 	_put(11, eco.ship_ore.duplicate())
 	_put(12, eco.tower_ore.duplicate())
@@ -265,7 +266,11 @@ func _combat_fields() -> void:
 		var v: float = combat.structure_damage[k]
 		dmg[k] = roundi(v)
 	_put(14, dmg)
-	_put(29, {"absorbed": roundi(combat.absorbed), "dealt": roundi(combat.dome_dealt)})
+	var shields: Dictionary = combat.shield_damage()
+	if shields.is_empty():
+		_put(29, null, "no bomb or rocket met a shield dome or a structure under one")
+	else:
+		_put(29, shields)
 	_put(30, combat.wrecks_near_refinery())
 	if combat.core_lost_early or _ran_to(BalanceCombat.CORE_LOSS_S) or _ended():
 		_put(31, combat.core_lost_early)
@@ -277,9 +282,11 @@ func _flight_fields() -> void:
 	_put(15, flight.docks.duplicate())
 	_put(16, {"sortie_s": Array(flight.sorties_s), "returns": flight.returns.duplicate()})
 	_put(25, flight.band_s.duplicate())
-	_put(26, {"died_s": Array(flight.harvester_lives_s), "alive_at_end": flight.harvesters_alive()})
+	var ages: PackedFloat64Array = flight.harvester_ages_s()
+	_put(26, {"died_s": Array(flight.harvester_lives_s), "alive_age_s": Array(ages), "alive_at_end": ages.size()})
 	var transit: PackedFloat64Array = flight.transit_s()
 	if transit.is_empty():
-		_put(32, null, "Core-to-Core transit is defined for 1v1 only")
+		_put(32, null, "Core-to-Core transit is defined for 1v1 only" if ctx.setup.slots.size() != 2
+				else "the match did not start with two Cores")
 	else:
 		_put(32, Array(transit))

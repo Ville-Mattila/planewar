@@ -9,6 +9,7 @@ var setup: MatchSetup
 var ai: AiDriver
 var hz: int = 30
 var tick: int = 0
+var defs: WorldDefs             ## the probe's own, resolved per slot: the world keeps its private
 
 var _names: Dictionary = {}     ## def_id -> StringName
 var _entities: Dictionary = {}  ## EntityId -> BalanceEntity
@@ -20,6 +21,9 @@ func _init(p_world: SimWorld, p_content: ContentSet, p_setup: MatchSetup, p_ai: 
 	setup = p_setup
 	ai = p_ai
 	hz = maxi(p_content.rules.tick_hz, 1)
+	defs = WorldDefs.new(content)
+	for m: MatchSlot in setup.slots:
+		var _ok: bool = defs.resolve(m.slot, m.doctrine)
 	for name_key: StringName in content.entity_index:
 		var def: int = content.entity_index[name_key]
 		_names[def] = name_key
@@ -71,7 +75,7 @@ func entity(id: int) -> BalanceEntity:
 ## Doctrine-resolved weapon `weapon_id` of player `owner`; null for none.
 func weapon(owner: int, weapon_id: StringName) -> WeaponDef:
 	var i: int = content.weapon_index.get(weapon_id, -1)
-	return world._defs.resolved(owner).weapon(i) if i >= 0 else null
+	return defs.resolved(owner).weapon(i) if i >= 0 else null
 
 
 func seconds(t: int) -> float:

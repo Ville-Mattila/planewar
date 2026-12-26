@@ -5,7 +5,8 @@ A log fails when it has no `SOAK_END ... ok=1`, has a `SOAK_FAIL`, a `SOAK_CONFI
 engine `ERROR:` line or a GDScript script / parse error (Godot carries on after those and still exits 0), has no `run`
 row, lacks a `SOAK_MINUTE` line, or covers fewer than --min-minutes sim-minutes (a `stop: match_end` run needs an ended
 match instead). A balance run (`matches_planned` > 0, GD-24) needs that many `match` rows, each ended or cut at the
-config's match length. Every `match` row needs `bal` with exactly BAL-01..BAL-34 and a `bal_null` reason for each null.
+config's match length. A `match` row written after a bad line is stored with `ok` false (and so is its run row).
+Every `match` row needs `bal` with exactly BAL-01..BAL-34 and a `bal_null` reason for each null.
 `SOAK_FAIL` / `SOAK_CONFIG_ERROR` are reported first; repeated errors are cut to SHOWN with a count. Wall-clock figures
 are reported, never gated (R0 B.17 A-97: hosted runners). --out also gets one perf row per passing run in the 03 s12.1
 shape {ts, sha, runner, scenario, row, p50, p95, p99} (milliseconds) for tools/perf_report.py.
@@ -34,12 +35,14 @@ def check_log(path: str, min_minutes: int) -> tuple[list[dict], list[str]]:
     noisy: list[str] = []
     minutes = 0
     end = None
+    dirty = False   # a bad line since the last match row
     with open(path, encoding="utf-8", errors="replace") as fh:
         lines = fh.read().splitlines()
     for n, line in enumerate(lines, 1):
         if HEADLINE.search(line):
             headline.append(f"{path}:{n}: {line.strip()}")
         elif BAD_LINE.search(line):
+            dirty = True
             noisy.append(f"{path}:{n}: {line.strip()}")
         elif line.startswith("SOAK_MINUTE "):
             minutes += 1
@@ -49,6 +52,11 @@ def check_log(path: str, min_minutes: int) -> tuple[list[dict], list[str]]:
             except json.JSONDecodeError as exc:
                 errors.append(f"{path}:{n}: SOAK_ROW is not JSON ({exc.msg})")
             else:
+                if rows[-1].get("type") == "match" and dirty:
+                    rows[-1]["ok"] = False
+                    dirty = False
+                elif rows[-1].get("type") == "run" and noisy:
+                    rows[-1]["ok"] = False
                 bal_errors += [f"{path}:{n}: {e}" for e in check_bal(rows[-1])]
         elif END.match(line):
             end = (n, END.match(line))
@@ -124,7 +132,7 @@ def perf_rows(rows: list[dict]) -> list[dict]:
             continue
         t = r["tick_us"]
         out.append({"type": "perf", "ts": r["ts"], "sha": r["sha"], "runner": r["runner"], "seed": r["seed"],
-                    "scenario": r["config"], "row": "total",
+                    "match": r.get("match"), "scenario": r["config"], "row": "total",
                     "p50": t["p50"] / 1000.0, "p95": t["p95"] / 1000.0, "p99": t["p99"] / 1000.0})
     return out
 

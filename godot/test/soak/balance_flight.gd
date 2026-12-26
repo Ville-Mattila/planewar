@@ -19,6 +19,7 @@ var band_s: Dictionary = {"deck": 0, "low": 0, "high": 0, "fade": 0}
 var harvester_lives_s: PackedFloat64Array = PackedFloat64Array()
 
 var _ctx: BalanceCtx
+var _transit: PackedFloat64Array = PackedFloat64Array()
 var _rtb: Dictionary = {}            ## ship def name -> autopilots.json `rtb` block
 
 
@@ -28,6 +29,7 @@ func _init(ctx: BalanceCtx) -> void:
 		var block: Variant = ap.raw.get("rtb")
 		if block is Dictionary:
 			_rtb[StringName(String(ap.id).trim_prefix("ap_"))] = block
+	_measure_transit()   # at the start: a match that ends by a Core kill has one Core left
 
 
 func on_event(ev: SimEvent) -> void:
@@ -63,34 +65,36 @@ func on_tick() -> void:
 		_watch_returns()
 
 
-## Harvesters that are still alive (BAL-26 is censored by the match end).
-func harvesters_alive() -> int:
+## The ages, seconds, of the Harvesters still alive (BAL-26's censored lifetimes).
+func harvester_ages_s() -> PackedFloat64Array:
 	var st: EntityStore = _ctx.world.store()
-	var n: int = 0
+	var out: PackedFloat64Array = PackedFloat64Array()
 	for s: int in st.ground:
 		if _ctx.def_name(st.def_id[s]) == &"harvester":
-			n += 1
-	return n
+			var _a: bool = out.push_back(_ctx.seconds(_ctx.tick - st.spawn_tick[s]))
+	return out
 
 
 ## BAL-32: each side's Core-to-Core great circle at its own Dart's cruise speed, seconds; empty unless 1v1.
 func transit_s() -> PackedFloat64Array:
-	var out: PackedFloat64Array = PackedFloat64Array()
+	return _transit
+
+
+func _measure_transit() -> void:
 	var st: EntityStore = _ctx.world.store()
 	var cores: Dictionary = {}
 	for s: int in st.structures:
 		if _ctx.def_name(st.def_id[s]) == &"core":
 			cores[int(st.owner[s])] = st.pos[s]
 	if _ctx.setup.slots.size() != 2 or cores.size() != 2:
-		return out
+		return
 	var dart: int = _ctx.content.entity_index.get(&"dart", -1)
 	for m: MatchSlot in _ctx.setup.slots:
 		var a: Vector3 = cores[_ctx.setup.slots[0].slot]
 		var b: Vector3 = cores[_ctx.setup.slots[1].slot]
-		var sd: ShipDef = _ctx.world._defs.ship(m.slot, dart)
+		var sd: ShipDef = _ctx.defs.ship(m.slot, dart)
 		if sd != null and sd.v_cruise > 0.0:
-			var _a: bool = out.push_back(snappedf(a.angle_to(b) * Sphere.PLANET_RADIUS / sd.v_cruise, 0.1))
-	return out
+			var _a: bool = _transit.push_back(snappedf(a.angle_to(b) * Sphere.PLANET_RADIUS / sd.v_cruise, 0.1))
 
 
 func _sample() -> void:
@@ -132,7 +136,7 @@ func _watch_returns() -> void:
 
 
 # The 05 s6 RTB rule's terms in its order (fuel, hull, gun empty with no bombs) at the tick the RETURN is first seen;
-# a bomb carrier with no bombs left is the s6.2 "run done" return and counts as ammunition too.
+# a Bomber with no bombs left is the s6.2 "run done" return and counts as ammunition too (a Dart keeps its gun).
 func _trigger(e: BalanceEntity, s: int) -> String:
 	var rule: Dictionary = _rtb.get(e.def_name, {})
 	if rule.is_empty():
@@ -146,12 +150,10 @@ func _trigger(e: BalanceEntity, s: int) -> String:
 		return "fuel"
 	if view.hp01(e.id) < hp_floor:
 		return "hp"
-	var sd: ShipDef = _ctx.world._defs.ship(e.owner, e.def_id)
+	var sd: ShipDef = _ctx.defs.ship(e.owner, e.def_id)
 	var rounds: float = rule.get("ammo", 0.0)
 	var gun_empty: bool = sd == null or sd.primary_weapon == &"" or view.ammo(e.id) <= roundi(rounds)
-	var second: WeaponDef = _ctx.weapon(e.owner, sd.secondary_weapon) if sd != null else null
-	var carries_bombs: bool = second != null and second.kind == &"bomb"
-	return "ammo" if view.bombs(e.id) == 0 and (gun_empty or carries_bombs) else "other"
+	return "ammo" if view.bombs(e.id) == 0 and (gun_empty or e.def_name == &"bomber") else "other"
 
 
 static func _count(d: Dictionary, key: String) -> void:

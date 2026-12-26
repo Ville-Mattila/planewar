@@ -235,7 +235,7 @@ func _minute() -> bool:
 func _match_row(ended: bool) -> void:
 	var w: SimWorld = world()
 	var row: Dictionary = _row("match", _seed)
-	row.merge({"match": match_rows.size() + 1, "ticks": _match_ticks if w != null else 0, "ended": ended,
+	row.merge({"match": first_match + match_rows.size() + 1, "ticks": _match_ticks if w != null else 0, "ended": ended,
 		"ok": failure == "", "fail": failure, "winner_team": w.judge().winner() if ended else -1,
 		"end_reason": w.judge().end_reason() if ended else -1})
 	var p: BalanceProbe = probe if probe != null else BalanceProbe.new(StringName(config.name), _seed)
@@ -262,7 +262,7 @@ func _row(type: String, row_seed: int) -> Dictionary:
 
 func _finish() -> void:
 	done = true
-	var row: Dictionary = _row("run", config.seed_value)
+	var row: Dictionary = _row("run", config.seed_value + first_match)
 	var cap: Dictionary = {}
 	var reached: Dictionary = {}
 	var peak: Dictionary = {"ships": monitor.peak_ships, "ground": monitor.peak_ground,
@@ -274,7 +274,7 @@ func _finish() -> void:
 		reached = {"units": monitor.peak_player_units >= _caps.units,
 			"structures": monitor.peak_player_structures >= _caps.structures,
 			"projectiles": monitor.peak_projectiles >= _caps.projectiles, "wrecks": monitor.peak_wrecks >= _caps.wrecks}
-	row.merge({"stop": config.stop, "matches_planned": config.matches, "match_limit_ticks": _limit_ticks,
+	row.merge({"match": first_match + 1, "stop": config.stop, "matches_planned": config.matches, "match_limit_ticks": _limit_ticks,
 		"probe_us": {"mean": _mean(_probe_us), "p95": SoakMonitor.percentile(_probe_us, 0.95),
 			"max": SoakMonitor.percentile(_probe_us, 1.0)},
 		"sim_ticks": sim_ticks, "matches": match_rows.size(), "ok": failure == "",
@@ -296,7 +296,7 @@ static func _mean(values: PackedInt32Array) -> int:
 
 func _fail(why: String) -> void:
 	failure = why
-	var _a: bool = lines.push_back("SOAK_FAIL config=%s match=%d seed=%d: %s" % [config.name, match_rows.size() + 1,
+	var _a: bool = lines.push_back("SOAK_FAIL config=%s match=%d seed=%d: %s" % [config.name, first_match + match_rows.size() + 1,
 		_seed, why])
 	_match_row(false)
 	_session = null

@@ -1,9 +1,11 @@
 class_name BalanceEconomy
 extends RefCounted
-## GD-24: spending, stockpiles, power and checkpoints of one match (BAL-03, 07, 08, 11, 12, 17-23, 28, 33). Stockpiles are
-## read once a sim-second through `SimView` (pure reads: `Economy.power_ratio` would refresh the sim's cache).
+## GD-24: spending, income, stockpiles, power and checkpoints of one match (BAL-03, 07, 08, 11, 12, 17-23, 28, 33).
+## Stockpiles are read once a sim-second through `SimView` (pure reads: `Economy.power_ratio` would refresh the sim's
+## cache). Income is gross, before the storage clamp: what Harvesters unload, Cores trickle and salvage brings.
 
 const SAMPLE_TICKS: int = 30
+const CARGO_TICKS: int = 3                    ## an unloaded Harvester cannot mine again this fast
 const ICE_LOW: int = 40                       ## BAL-17
 const POLE_Z: float = 0.95                    ## |dir.z| above this is a pole node (the maps' poles are +-Z)
 const POLE_BY_S: float = 960.0                ## BAL-07: 16:00
@@ -37,12 +39,16 @@ var spent_at_5: PackedInt32Array = PackedInt32Array()
 
 var _ctx: BalanceCtx
 var _flight: BalanceFlight
-var _delivered_before: Dictionary = {}   ## seconds -> delivered ore per slot one minute earlier
+var _income_before: Dictionary = {}      ## seconds -> gross income per slot one minute earlier
+var _gross: PackedFloat64Array = PackedFloat64Array()   ## per player slot
+var _cargo: Dictionary = {}              ## Harvester id -> cargo at the last look
 
 
 func _init(ctx: BalanceCtx, flight: BalanceFlight) -> void:
 	_ctx = ctx
 	_flight = flight
+	var _e: int = _gross.resize(PlayerTable.SLOTS)
+	_gross.fill(0.0)
 	for k: StringName in SHIPS:
 		ship_ore[String(k)] = 0
 	for k: StringName in TOWERS:
@@ -62,6 +68,9 @@ func on_event(ev: SimEvent) -> void:
 				_pole(ev.tick)
 		SimEvent.Kind.SALVAGE_DELIVERED:
 			salvage_ore += ev.value
+			var by: BalanceEntity = _ctx.entity(ev.a)
+			if by != null and by.owner >= 0:
+				_gross[by.owner] += ev.value
 		SimEvent.Kind.CORE_EXPOSURE:
 			exposure = true
 		SimEvent.Kind.MATCH_END:
@@ -69,8 +78,11 @@ func on_event(ev: SimEvent) -> void:
 
 
 func on_tick() -> void:
+	if _ctx.tick % CARGO_TICKS == 0:
+		_watch_cargo()
 	if _ctx.tick % SAMPLE_TICKS != 0:
 		return
+	_trickle()
 	samples += 1
 	var teams: PackedInt32Array = _ctx.setup.teams()
 	var view: SimView = _ctx.world.view()
@@ -98,22 +110,46 @@ func on_tick() -> void:
 	_marks(teams)
 
 
-## Ore actually stored as deliveries (Harvesters, Core trickle, salvage), per slot of the setup.
-func delivered() -> Array[int]:
+## Gross Ore income so far, per slot of the setup.
+func gross_income() -> Array[int]:
 	var out: Array[int] = []
 	for m: MatchSlot in _ctx.setup.slots:
-		out.append(_ctx.world.economy().build.delivered_ore[m.slot])
+		out.append(roundi(_gross[m.slot]))
 	return out
+
+
+# A Harvester's cargo only shrinks when it unloads, whatever the pool then takes.
+func _watch_cargo() -> void:
+	var st: EntityStore = _ctx.world.store()
+	for s: int in st.ground:
+		if _ctx.def_name(st.def_id[s]) != &"harvester":
+			continue
+		var id: int = st.id_of(s)
+		var had: float = _cargo.get(id, 0.0)
+		var has: float = st.cargo[s]
+		if has < had and st.owner[s] < PlayerTable.SLOTS:
+			_gross[st.owner[s]] += float(roundi(had - has))
+		_cargo[id] = has
+
+
+# The Core trickle of the sim-second that ends at this sample, per finished Core.
+func _trickle() -> void:
+	var st: EntityStore = _ctx.world.store()
+	var rate: float = _ctx.content.economy.core_trickle_ore_per_s * float(SAMPLE_TICKS) / float(_ctx.hz)
+	for s: int in st.structures:
+		if (st.flags[s] & EntityStore.F_BUILDING) == 0 and st.owner[s] < PlayerTable.SLOTS \
+				and _ctx.def_name(st.def_id[s]) == &"core":
+			_gross[st.owner[s]] += rate
 
 
 func _marks(teams: PackedInt32Array) -> void:
 	var now: int = floori(float(_ctx.tick) / float(_ctx.hz))
 	for at: int in INCOME_AT_S:
 		if now == at - 60:
-			_delivered_before[at] = delivered()
-		elif now == at and _delivered_before.has(at):
-			var before: Array[int] = _delivered_before[at]
-			var after: Array[int] = delivered()
+			_income_before[at] = gross_income()
+		elif now == at and _income_before.has(at):
+			var before: Array[int] = _income_before[at]
+			var after: Array[int] = gross_income()
 			var rate: Array[int] = []
 			for i: int in after.size():
 				rate.append(after[i] - before[i])
@@ -154,7 +190,7 @@ func _pay(id: int, into: Dictionary) -> void:
 	if e == null or not into.has(String(e.def_name)):
 		return
 	var sum: int = into[String(e.def_name)]
-	into[String(e.def_name)] = sum + maxi(_ctx.world._defs.cost(e.owner, e.def_id).x, 0)
+	into[String(e.def_name)] = sum + maxi(_ctx.defs.cost(e.owner, e.def_id).x, 0)
 
 
 func _built(ev: SimEvent) -> void:

@@ -25,10 +25,13 @@ var _salvaged: int = 0
 var _expired: int = 0
 var _charge: Dictionary = {}     ## dome slot -> charge at the end of the previous tick
 var _absorbed_count: int = 0
+var _hp: Dictionary = {}         ## structure id -> HP left, as of the end of the previous step (BAL-14 applied damage)
+var _dome: bool = false          ## a projectile met a dome or a structure under one (BAL-29 has a denominator)
 
 
 func _init(ctx: BalanceCtx) -> void:
 	_ctx = ctx
+	end_tick()
 
 
 ## Before the tick's events: the RAM contacts and what the domes absorbed in this step.
@@ -68,6 +71,19 @@ func wrecks_near_refinery() -> Dictionary:
 	return {"salvaged": _salvaged, "expired": _expired, "open_at_end": _wrecks.size()}
 
 
+## After the step's events: the structures' HP, what the next step's hits can take at most.
+func end_tick() -> void:
+	var st: EntityStore = _ctx.world.store()
+	_hp.clear()
+	for s: int in st.structures:
+		_hp[st.id_of(s)] = st.hp[s]
+
+
+## BAL-29's two sides; empty when no bomb or rocket met a shield dome or a structure under one.
+func shield_damage() -> Dictionary:
+	return {"absorbed": roundi(absorbed), "dealt": roundi(dome_dealt)} if _dome else {}
+
+
 ## `guns`, `rockets`, `bombs`, `towers`, `rail_lance`, `siege_crawler` or `other`: what `source` hit a `target_kind`
 ## with for `value` damage. A ship with a gun and a heavier weapon is told apart by the gun's maximum roll.
 func source_of(source: BalanceEntity, target_kind: int, value: float) -> StringName:
@@ -75,7 +91,7 @@ func source_of(source: BalanceEntity, target_kind: int, value: float) -> StringN
 		return &"rail_lance" if source.def_name == &"rail_lance" else &"towers"
 	if source.kind == EntityStore.K_GROUND:
 		return &"siege_crawler" if source.def_name == &"siege_crawler" else &"other"
-	var sd: ShipDef = _ctx.world._defs.ship(source.owner, source.def_id)
+	var sd: ShipDef = _ctx.defs.ship(source.owner, source.def_id)
 	if sd == null:
 		return &"other"
 	var gun: WeaponDef = _ctx.weapon(source.owner, sd.primary_weapon)
@@ -104,10 +120,22 @@ func _hit(ev: SimEvent) -> void:
 		if by.kind == EntityStore.K_SHIP and _rammed.has(ev.a) and _rammed.has(ev.b):
 			src = &"other"
 		var key: String = String(src) if structure_damage.has(String(src)) else "other"
+		var applied: float = _applied(ev.a, ev.value)
 		var had: float = structure_damage[key]
-		structure_damage[key] = had + ev.value
+		structure_damage[key] = had + applied
 		if (src == &"bombs" or src == &"rockets") and _under_dome(ev.pos, t.team):
-			dome_dealt += ev.value
+			dome_dealt += applied
+			_dome = true
+
+
+# HIT.value is what was asked for; a structure loses no more than it has left.
+func _applied(id: int, value: float) -> float:
+	if not _hp.has(id):
+		return value
+	var left: float = _hp[id]
+	var applied: float = minf(value, left)
+	_hp[id] = left - applied
+	return applied
 
 
 func _death(ev: SimEvent) -> void:
@@ -121,6 +149,9 @@ func _death(ev: SimEvent) -> void:
 		return
 	if cause != SimEvent.DeathCause.KILLED:
 		return
+	var killer: BalanceEntity = _ctx.entity(ev.b)   # a ram or a bomb kill of a ship has no HIT (DamageSink.destroy)
+	if first_contact < 0 and killer != null and killer.team >= 0 and killer.team != t.team:
+		first_contact = ev.tick
 	if t.kind == EntityStore.K_SHIP:
 		var why: String = _ship_cause(ev, t)
 		var n: int = deaths[why]
@@ -166,19 +197,22 @@ func _track_domes() -> void:
 	var d: ShieldDomes = _ctx.world.shields()
 	var took: bool = d.absorbed_total > _absorbed_count
 	_absorbed_count = d.absorbed_total
-	for s: int in d._list:
-		var now: float = d._charge[s]
+	for s: int in _ctx.world.store().structures:
+		if d.dome_radius(s) <= 0.0:
+			continue
+		var now: float = d.charge_of(s)
 		var before: float = _charge.get(s, now)
-		if took and d._down_until[s] == 0 and before > now:
+		if took and d.collapse_left(s, _ctx.tick) == 0 and before > now:
 			absorbed += before - now
+			_dome = true
 		_charge[s] = now
 
 
 func _under_dome(at: Vector3, team: int) -> bool:
 	var d: ShieldDomes = _ctx.world.shields()
 	var st: EntityStore = _ctx.world.store()
-	for s: int in d._list:
-		if st.team[s] == team and d._down_until[s] != ShieldDomes.REMOVED \
-				and st.pos[s].distance_to(at) <= d._radius[st.def_id[s]]:
+	for s: int in st.structures:   # a removed Core shield has neither charge nor a running collapse
+		if st.team[s] == team and st.pos[s].distance_to(at) <= d.dome_radius(s) \
+				and (d.charge_of(s) > 0.0 or d.collapse_left(s, _ctx.tick) > 0):
 			return true
 	return false

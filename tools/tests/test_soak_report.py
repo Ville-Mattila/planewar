@@ -86,6 +86,24 @@ class SoakReport(unittest.TestCase):
         self.assertEqual(len(errors), 1 + soak_report.SHOWN + 1)
         self.assertIn("35 more error lines", errors[-1])
 
+    def test_the_rows_of_a_match_with_errors_are_not_ok(self) -> None:
+        match = "SOAK_ROW " + json.dumps(dict(END_ROW, ok=True))
+        lines = good_log()
+        lines[3:3] = [match, "SCRIPT ERROR: in match 2", match.replace('"match": 1', '"match": 2'), match.replace(
+            '"match": 1', '"match": 3')]
+        code, _, out = self.run_report(lines)
+        self.assertEqual(code, 1)
+        rows = [json.loads(x) for x in out]
+        self.assertEqual([r["ok"] for r in rows if r["type"] == "match"], [True, False, True])
+        self.assertEqual([r["ok"] for r in rows if r["type"] == "run"], [False])
+        self.assertEqual([r for r in rows if r["type"] == "perf"], [])
+
+    def test_a_perf_row_names_its_seed_and_match(self) -> None:
+        lines = [x.replace('"seed": 3401', '"seed": 3406, "match": 3') for x in good_log()]
+        _, _, out = self.run_report(lines)
+        perf = [json.loads(x) for x in out if '"type": "perf"' in x]
+        self.assertEqual([(r["seed"], r["match"]) for r in perf], [(3406, 3)])
+
     def test_a_match_end_run_needs_an_ended_match_not_the_minutes(self) -> None:
         run = "SOAK_ROW " + json.dumps(dict(RUN_ROW, stop="match_end"))
         lines = [run if x.startswith("SOAK_ROW") else x for x in good_log()]

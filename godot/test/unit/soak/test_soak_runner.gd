@@ -164,8 +164,15 @@ func test_a_balance_config_plays_its_matches_on_cycling_maps_and_seeds() -> void
 	assert_str(str(r.match_rows[1]["map"])).is_equal("rimewater")
 	assert_int(r.match_rows[0]["seed"]).is_equal(c.seed_value + 1)
 	assert_int(r.match_rows[1]["seed"]).is_equal(c.seed_value + 2)
+	assert_int(r.match_rows[0]["match"]).is_equal(2)   # run-wide numbers, not the shard's
+	assert_int(r.match_rows[1]["match"]).is_equal(3)
 	var text: String = "\n".join(r.lines)
 	assert_str(text).contains("\"matches_planned\":2")
+	var last: String = r.lines[r.lines.size() - 2]
+	var run_row: Dictionary = JSON.parse_string(last.trim_prefix("SOAK_ROW "))
+	assert_str(str(run_row["type"])).is_equal("run")
+	assert_int(floori(run_row["seed"])).is_equal(c.seed_value + 1)
+	assert_int(floori(run_row["match"])).is_equal(2)
 	assert_str(text).contains("\"probe_us\"")
 
 
