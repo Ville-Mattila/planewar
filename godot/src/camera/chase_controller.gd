@@ -23,6 +23,7 @@ const SPEC_DEFAULTS: Dictionary = {
 	"hover_depression_deg": 20.0, "hover_speed_lo_mps": 25.0, "hover_speed_hi_mps": 45.0,
 	"turret": {"pivot_m": 8.0, "back_m": 12.0, "up_m": 3.0, "tau_dir_s": 0.05},
 	"ground": {"distance_m": 18.0, "height_m": 6.0, "k_roll": 0.0},
+	"structure": StructureClearance.SPEC_DEFAULTS,
 }
 const _EPS2: float = 1e-6
 
@@ -43,6 +44,7 @@ var _c: Dictionary = {}
 var _tur: Dictionary = {}
 var _gnd: Dictionary = {}
 var _presentation: Dictionary = {}
+var _structures: StructureClearance = StructureClearance.new()
 var _d0: float = 0.0
 var _v_cruise: float = INF                       # INF until set_ship(): no dive stretch
 var _v_dive: float = INF
@@ -74,6 +76,7 @@ func configure(tuning: CameraTuning) -> void:
 	var spec_gnd: Dictionary = SPEC_DEFAULTS["ground"]
 	_tur = _merge(tuning.section("chase/turret"), spec_tur)
 	_gnd = _merge(tuning.section("chase/ground"), spec_gnd)
+	_structures.configure(tuning)
 	fov_user_deg = _n("fov_deg")
 	fov = fov_user_deg
 	up_rate_max = deg_to_rad(_n("up_rate_max_dps"))
@@ -116,6 +119,11 @@ func follow(p: Vector3, fwd: Vector3, up: Vector3, v: Vector3, boosting: bool = 
 		_up = up.normalized()
 	_v = v
 	_boost = boosting
+
+
+## The drawn structures to stay outside of (`StructureClearance.set_structures`); kept by reference until the next call.
+func set_structures(base: PackedVector3Array, size: PackedVector2Array) -> void:
+	_structures.set_structures(base, size)
 
 
 ## MOUSE_AIM: d* = the aim direction (06 s5.2). Vector3.ZERO returns to the flight look target.
@@ -237,13 +245,29 @@ func _place(b: Basis, stretch: float, dt: float) -> void:
 
 
 ## Clearance (06 s5.2): shorten the arm to the farthest clear sample of the origin-camera segment (never below
-## clearance_min_frac), then lift the camera along its radial to clearance_m above the ground.
+## clearance_min_frac), then lift the camera along its radial to clearance_m above the ground, then out of any
+## structure (K24). Over a structure the arm is not shortened (the camera goes up anyway, and the sampled steps
+## would show as jumps during take-off).
 func _set_pose(b: Basis, origin: Vector3, o: Vector3) -> void:
-	var cam: Vector3 = origin + o * _clear_fraction(origin, o)
-	var floor_r: float = _ground_r(cam) + _n("clearance_m")
-	if cam.length() < floor_r:
-		cam = cam.normalized() * floor_r
+	var over: float = smoothstep(0.0, _structures.aim_full_lift_m, _structures.lift(_above_ground(origin + o)))
+	var cam: Vector3 = _above_ground(origin + o * lerpf(_clear_fraction(origin, o), 1.0, over))
+	var lift: float = _structures.lift(cam)
+	if lift > 0.0:
+		cam += cam.normalized() * lift
+		if mode != Mode.TURRET:   # the turret view is the aim
+			b = _aim_at(b, origin - cam, smoothstep(0.0, _structures.aim_full_lift_m, lift))
 	xform = Transform3D(b, cam)
+
+
+func _above_ground(cam: Vector3) -> Vector3:
+	var floor_r: float = _ground_r(cam) + _n("clearance_m")
+	return cam.normalized() * floor_r if cam.length() < floor_r else cam
+
+
+## `b` turned by the shortest arc toward `to` by the fraction `w` (the lifted camera still looks at the unit).
+func _aim_at(b: Basis, to: Vector3, w: float) -> Basis:
+	var fwd: Vector3 = -b.z
+	return Basis(Quaternion(fwd, fwd.slerp(to.normalized(), w))) * b
 
 
 func _clear_fraction(origin: Vector3, o: Vector3) -> float:

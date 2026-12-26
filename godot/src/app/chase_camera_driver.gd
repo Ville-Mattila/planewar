@@ -3,7 +3,8 @@ class_name ChaseCameraDriver extends Node
 ## (`ChaseController`) is fed that entity's render pose every frame and writes the Camera3D; on release (or when the
 ## possessed entity is gone) the OrbitController of the `CameraIntentDriver` takes the camera back. A hard cut both ways
 ## on its own; UX-67's `CameraRig` hosts it and plays the UX-14 transitions on top (`prepare`, `hold_released`, `drop`,
-## `follow_now`). Ground units are framed from their def size (`GROUND_FRAME_K`). The pose is `MatchController.render_pose(alpha())` (two-tick interpolation until
+## `follow_now`). Ground units are framed from their def size (`GROUND_FRAME_K`). UX-59: the visible
+## structures go to the chase controller as plain data (mesh origin and size), so the camera stays outside them. The pose is `MatchController.render_pose(alpha())` (two-tick interpolation until
 ## `Prediction.render_state` exists, NET-18); velocity and boost come from the SimView. Tuning: camera.json through
 ## `CameraTuning`. Not an autoload; `app` owns one per match. It turns the orbit driver's own `_process` off and steps it.
 
@@ -20,6 +21,9 @@ var match_ctl: MatchController
 
 var _content: ContentSet
 var _id: int = 0                      ## the entity the Chase tier follows, 0 = Tactical / Commander (orbit)
+var _unit_mesh: Vector2 = Vector2.ZERO   ## (circumradius, roof height) of the drawn structure mesh at radius 1
+var _seen_view: SimView = null        ## K24: the structure list is re-read once per sim tick and world
+var _seen_tick: int = -1
 
 
 ## Wires the match, the orbit driver (its camera stays the output) and the content that holds the unit defs.
@@ -32,6 +36,9 @@ func bind(mc: MatchController, orbit_driver: CameraIntentDriver, cam: Camera3D, 
 	_content = content
 	orbit.set_process(false)
 	chase.ground_radius = _ground_radius
+	var box: AABB = PlaceholderMeshes.mesh_for(DefRanges.K_STRUCTURE).get_aabb()
+	_unit_mesh = Vector2(maxf(absf(box.position.x), absf(box.end.x)), box.end.y)
+	_seen_view = null
 	var _e: int = mc.possession_changed.connect(_on_possession_changed)
 	_on_possession_changed(mc.possessed_id)
 
@@ -65,9 +72,27 @@ func follow_now(dt: float) -> bool:
 	var pose: Transform3D = Transform3D(v.basis(_id), v.pos(_id))
 	if _id == match_ctl.possessed_id:
 		pose = match_ctl.render_pose(match_ctl.alpha())
+	_feed_structures(v)
 	chase.follow(pose.origin, -pose.basis.z, pose.basis.y, v.vel(_id), v.boost_state(_id) == 1)
 	chase.update(dt)
 	return true
+
+
+## UX-59: every structure (and structure wreck) the local team sees, as the camera's plain data; sized like its view.
+func _feed_structures(v: SimView) -> void:
+	if v == _seen_view and v.tick() == _seen_tick:
+		return
+	_seen_view = v
+	_seen_tick = v.tick()
+	var team: int = match_ctl.setup.slot_of(match_ctl.local_slot()).team
+	var base: PackedVector3Array = PackedVector3Array()
+	var size: PackedVector2Array = PackedVector2Array()
+	for ids: PackedInt32Array in [v.structures(), v.wrecks()]:
+		for id: int in ids:
+			if DefRanges.kind_of(v.def_id(id)) == DefRanges.K_STRUCTURE and v.visible_to(team, id):
+				var _b: bool = base.push_back(v.pos(id))
+				var _s: bool = size.push_back(_unit_mesh * maxf(v.radius(id), 1.0))
+	chase.set_structures(base, size)
 
 
 ## The entity the Chase tier follows (possessed, requested or held after a release), 0 = none.

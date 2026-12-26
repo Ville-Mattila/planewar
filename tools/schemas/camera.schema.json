@@ -64,6 +64,7 @@
         "hover_speed_hi_mps",
         "turret",
         "ground",
+        "structure",
         "death"
       ],
       "properties": {
@@ -195,6 +196,29 @@
               "type": "number"
             },
             "tau_dir_s": {
+              "type": "number"
+            }
+          }
+        },
+        "structure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "clearance_m",
+            "blend_ratio",
+            "aim_full_lift_m"
+          ],
+          "properties": {
+            "_doc": {
+              "type": "string"
+            },
+            "clearance_m": {
+              "type": "number"
+            },
+            "blend_ratio": {
+              "type": "number"
+            },
+            "aim_full_lift_m": {
               "type": "number"
             }
           }
