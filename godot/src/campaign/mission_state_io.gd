@@ -5,11 +5,11 @@ class_name MissionStateIo extends RefCounted
 ## the body (32 bytes), body = `var_to_bytes` of one Array that opens with the mission id and the objective and fail counts.
 ## No migration: other FORMATs, other missions and any altered byte are refused.
 
-const FORMAT: int = 1
+const FORMAT: int = 2
 const _HEAD: int = 33
 const _STATE: PackedStringArray = ["status", "progress", "done_at_s", "count", "index", "acc_s", "phase", "seen"]
 const _CTX: PackedStringArray = ["t_s", "team", "teams", "camera_tier", "tiers_seen", "stock", "prev_stock", "has_prev"]
-const _SNAP: PackedStringArray = ["info", "poss", "cargo", "prev_cargo", "ids"]
+const _SNAP: PackedStringArray = ["info", "poss", "cargo", "prev_cargo", "ids", "gone"]
 const _RUN: PackedStringArray = ["_result", "_lost_by", "_started", "_fired", "_dialogue", "_assists"]
 
 

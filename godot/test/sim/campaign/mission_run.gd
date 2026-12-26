@@ -20,9 +20,15 @@ var slot: int = 0
 var assists: PackedStringArray = PackedStringArray()
 var auto_possess: bool = true             ## false: the script has the player elsewhere (a tower), so no re-possess
 var debug: bool = false                   ## set before start(): allows kill() (DEBUG_SET), for the fail conditions
+var lag_ticks: int = 0                    ## a slow player: the trigger and the bomb release come this many ticks late
+var pause_s: float = 0.0                  ## a slow player: seconds of reading before each beat
+var crash_at: StringName = &""            ## the beat at which the player loses the ship once (needs `debug`)
+var ground_hits: int = 0                  ## times the possessed Dart met the ground at speed (BUG-10 will make it hurt)
 var events: Array[SimEvent] = []          ## the last tick's
 var log: PackedInt32Array = PackedInt32Array()   ## per SimEvent.Kind: how often it happened
 var _trainer_seen: int = NONE
+var _buttons: PackedInt32Array = PackedInt32Array()
+var _hit_tick: int = -HZ
 
 
 static func load_mission(id: String) -> MissionDef:
@@ -30,7 +36,7 @@ static func load_mission(id: String) -> MissionDef:
 
 
 ## "" on success, else why the mission did not start.
-func start(id: String, enabled_assists: PackedStringArray = PackedStringArray()) -> String:
+func start(id: String, enabled_assists: PackedStringArray = PackedStringArray(), seed_no: int = 1) -> String:
 	mission = load_mission(id)
 	if not mission.is_valid():
 		return str(mission.errors)
@@ -38,6 +44,7 @@ func start(id: String, enabled_assists: PackedStringArray = PackedStringArray())
 	slot = mission.player_slot
 	setup.map_id = mission.map
 	setup.mode = &"campaign"
+	setup.seed_value = seed_no
 	for i: int in mission.teams.size():
 		for s: Variant in mission.teams[i] as Array:
 			var n: int = roundi(Def.num(s))
@@ -79,6 +86,12 @@ func director() -> ScriptedDirector:
 func tick(input: PilotInput = null) -> void:
 	sp.place_due(w)
 	_possess_trainer()
+	if lag_ticks > 0 and input != null:
+		var _q: bool = _buttons.push_back(input.buttons)
+		input.buttons = 0
+		if _buttons.size() > lag_ticks:
+			input.buttons = _buttons[0]
+			_buttons.remove_at(0)
 	if input != null:
 		var _p: CommandResult = w.apply_command(Command.pilot(slot, w.tick() + 1, input))
 	w.step()
@@ -89,6 +102,7 @@ func tick(input: PilotInput = null) -> void:
 		log[e.kind] += 1
 	rt.on_tick(w.view(), events)
 	sp.after_tick(w, rt.objective_states())
+	_watch_ground()
 
 
 ## Kills `id` at the next tick (`debug` runs only); false when the sim refused.
@@ -161,6 +175,17 @@ func possessed() -> int:
 		if v.alive(id) and v.possessor(id) == slot:
 			return id
 	return NONE
+
+
+func _watch_ground() -> void:
+	var id: int = possessed()
+	var v: SimView = view()
+	if id == NONE or v.def_id(id) != def_id(&"dart") or v.dock_state(id) != 0 or v.vel(id).length() < 25.0:
+		return
+	var p: Vector3 = v.pos(id)
+	if p.length() - Sphere.PLANET_RADIUS - w.terrain().height_at(p.normalized()) < v.radius(id):
+		ground_hits += 1 if w.tick() - _hit_tick > HZ else 0
+		_hit_tick = w.tick()
 
 
 func _ground() -> PackedInt32Array:

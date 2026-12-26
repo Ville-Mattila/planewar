@@ -5,6 +5,7 @@ class_name ObjectiveEvents extends RefCounted
 const _MANUAL_FLAG: int = 1                ## LANDING extra[2] bit0 (sim/MODULE.md): manual landing
 const _GRADE_CRASH: int = 0
 const _GRADE_AUTO: int = 6
+const _RELEASED_BY_PLAYER: int = 0         ## RELEASED extra[0] (sim ReleaseReason PLAYER; 1 is DEATH)
 
 
 static func step(st: ObjectiveState, ctx: MissionContext) -> void:
@@ -113,7 +114,7 @@ static func _possessed(st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> 
 
 
 static func _released(_st: ObjectiveState, ctx: MissionContext, e: SimEvent) -> bool:
-	return e.b == ctx.slot
+	return e.b == ctx.slot and (e.extra.is_empty() or e.extra[0] == _RELEASED_BY_PLAYER)
 
 
 static func _salvage(st: ObjectiveState, ctx: MissionContext) -> void:

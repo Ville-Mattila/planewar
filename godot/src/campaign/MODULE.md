@@ -58,8 +58,8 @@ func def_id_of(name: Variant) -> int;  func def_param(p: Dictionary, key: String
 func near(p: Dictionary, at: Vector3) -> bool;  func num(p: Dictionary, key: String, fallback: float) -> float
 func count_param(p: Dictionary) -> int;  func altitude(at: Vector3) -> float
 func owner_of(id: int) -> int;  func def_of_id(id: int) -> int;  func possessed_ships() -> PackedInt32Array
-class_name MissionSnapshot extends RefCounted                                # def / owner / team of live entities as of the previous tick (a dead id is unknown to the view)
-var info: Dictionary; var poss: Dictionary; var cargo: Dictionary; var prev_cargo: Dictionary; var ids: PackedInt32Array
+class_name MissionSnapshot extends RefCounted                                # def / owner / team of live entities as of the previous tick, and `gone` for the dead
+var info: Dictionary; var poss: Dictionary; var cargo: Dictionary; var prev_cargo: Dictionary; var ids: PackedInt32Array; var gone: Dictionary
 func refresh(view: SimView, teams: PackedInt32Array) -> void
 func has(id: int) -> bool;  func def_of(id: int) -> int;  func owner_of(id: int) -> int;  func team_of(id: int) -> int
 func possessor_of(id: int) -> int;  func count(def_id: int, team: int, owner: int) -> int
@@ -99,9 +99,12 @@ from the pre-launch seeker while the shooter holds its trigger, so script the tr
 
 Shipped tutorial files (GD-30). The host contract they rely on: the entry tagged `trainer` is the player's ship, possessed
 before the first step and after each respawn (between `place_due` and `step`); `bots[].script` is set before `add_bot` and
-`register_kit_units`. Repeated `order` steps in a script (`build_orders.json`, mode `replace`) are how a Dart placed again
-after a death, or back from rearming, gets its order. M2's armed Darts attack after `o_beacons`; M3's Flak Battery is an
-entity `after: o_escort`.
+`register_kit_units`. Repeated steps in a script (`build_orders.json`, mode `replace`) are how a unit placed again after a
+death, or back from rearming, gets its order; ask for one unit per step, or a lone replacement is never taken. A `wave`
+step's `route` is the warning a player gets: M2's armed Darts (after `o_beacons`) fly three legs in view, about 100 s to the
+first bomb; M3's Bombers fly a loop far east, and the harvesters they aim at mine apart. M3's wing Darts come after
+`o_raiders`, so the autopilot wing takes no raid kill (`pilot` counts only the player's own). M3's Flak Battery is an entity
+`after: o_escort`. No target stays gone before its objective is done (`respawn_s`).
 
 ## Invariants
 
@@ -118,7 +121,9 @@ entity `after: o_escort`.
   `core_exposure_s`, `hard_end_s`) are `MissionDef` fields named as the `MatchRules` fields of GD-33; the host copies them.
 - C7: DEATH events are judged against the previous tick's `MissionSnapshot` (the view no longer knows a dead id). The snapshot is the
   union of every mission team's `visible_ids` plus `ships()` and `structures()`, so a victim or hauler an enemy team cannot be seen
-  by is still known through its own team's list.
+  by is still known through its own team's list. What was last known of a dead id stays in `gone`, so a shot that outlives
+  its shooter is still credited (owner, team and possessing slot as of the shooter's last live tick).
+- C12: RELEASE counts only the player's own release (`ReleaseReason` PLAYER), never one by death, ceiling or handover.
 - C8: INCOME_RATE is a lower bound (positive stock increments per window; same-tick spending nets against income).
 - C9: ENEMY_DELIVERS needs `def` and never counts a structure (an Ice Extractor emptying its buffer is not a delivery).
 
@@ -150,7 +155,9 @@ Not on a hot path: one call per tick on the host; O(live entities) for the snaps
 (helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
 `godot/test/unit/campaign/test_shipped_missions.gd` (every shipped file loads; bot scripts exist)
 `godot/test/sim/campaign/test_missions.gd` (M1-M3 on the real sim with a scripted player, the fail conditions, flat ground
-under placed structures; helpers `mission_run.gd` host loop, `mission_pilot.gd` input-only pilot)
+under placed structures; helpers `mission_run.gd` host loop, `mission_pilot.gd` input-only pilot, `mission_plays.gd` beats)
+`godot/test/soak/campaign/test_mission_grid.gd` (nightly: each mission over 5 seeds x 3 start times, and a clumsy pilot).
+A change to a mission file or its script is tuned against the grid, not one run.
 
 ## How to add X (recipes for the cheapest tier)
 

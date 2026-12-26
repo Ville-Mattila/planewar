@@ -42,18 +42,49 @@ func steer(to: Vector3, speed: float, low: bool = false, buttons: int = 0) -> vo
 		run.tick()
 		return
 	var v: SimView = run.view()
+	if v.dock_state(id) != 0:
+		var lift: PilotInput = PilotInput.new()
+		lift.thrust = 1.0
+		run.tick(lift)
+		return
 	var p: Vector3 = v.pos(id)
 	var vel: Vector3 = v.vel(id)
 	var up: Vector3 = p.normalized()
 	var cmd: Vector3 = (to - p).normalized() * speed
-	var floor_m: float = 25.0 if low else 60.0
-	var near: float = minf(agl(p), minf(agl(p + vel * 2.0), agl(p + vel * 4.0)))
+	var floor_m: float = 45.0 if low else 90.0
+	var near: float = agl(p)
+	for ahead_s: float in [1.0, 2.0, 3.0, 4.5, 6.0]:
+		near = minf(near, agl(p + vel * ahead_s))
 	if near < floor_m:
 		cmd = (cmd - up * minf(cmd.dot(up), 0.0) + up * speed * clampf((floor_m - near) / floor_m, 0.2, 1.0)).normalized() * speed
 	var inp: PilotInput = PilotInput.new()
 	_integ = FlightController.track_velocity(v.basis(id), vel, cmd, up, _flight(v.def_id(id)), _integ, inp)
 	inp.buttons |= buttons
 	run.tick(inp)
+
+
+## Flies towards `to`, then straight on, for `seconds`; without a flying Dart the ticks just pass.
+func loiter(to: Vector3, seconds: float) -> void:
+	for _i: int in roundi(seconds * HZ):
+		var id: int = run.possessed()
+		if id == MissionRun.NONE or run.view().def_id(id) != run.def_id(&"dart") or run.view().dock_state(id) != 0:
+			run.tick()
+		else:
+			steer(to if pos().distance_to(to) > 500.0 else pos() + run.view().vel(id) * 3.0, 80.0)
+
+
+## A new beat: a slow player reads the prompt first, and the clumsy one loses the ship once.
+func beat(name: StringName) -> void:
+	var id: int = run.possessed()
+	if run.crash_at == name and id != MissionRun.NONE:
+		run.crash_at = &""
+		var _k: bool = run.kill(id)
+		run.idle(6.0)
+	if run.pause_s > 0.0:
+		var home: int = run.tagged(&"home_core")
+		var mine: int = run.possessed()
+		var at: Vector3 = world_point(run.view().pos(home if home != MissionRun.NONE else mine), 250.0) if mine != MissionRun.NONE else Vector3.ZERO
+		loiter(at, run.pause_s)
 
 
 ## Thrust off the pad until the ship is airborne above `clear_m`.
@@ -83,8 +114,11 @@ func fly_to(to: Vector3, radius: float, limit_s: float = 90.0, speed: float = -1
 
 ## Climbs (or dives) on a heading until the altitude above the datum passes `alt_m`.
 func to_altitude(alt_m: float, limit_s: float = 120.0) -> bool:
-	var rising: bool = pos().length() - R < alt_m
+	var rising: bool = run.possessed() == MissionRun.NONE or pos().length() - R < alt_m
 	for _i: int in roundi(limit_s * HZ):
+		if run.possessed() == MissionRun.NONE:
+			run.tick()
+			continue
 		var p: Vector3 = pos()
 		if (p.length() - R >= alt_m) == rising:
 			return true

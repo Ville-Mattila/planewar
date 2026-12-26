@@ -24,18 +24,21 @@
     {"tag": "marrow_drone_core", "def": "core", "slot": 2, "place": {"slot": 2}},
     {"tag": "marrow_strike_core", "def": "core", "slot": 4, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 3200}},
     {"tag": "marrow_spotter", "def": "sensor_mast", "slot": 4, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 1600}},
+    {"tag": "strike_north", "place": {"slot": 0, "bearing_deg": 62, "distance_m": 2100}},
+    {"tag": "strike_south", "place": {"slot": 0, "bearing_deg": 118, "distance_m": 2100}},
     {"tag": "drone_area", "place": {"slot": 0, "bearing_deg": 310, "distance_m": 2200}},
     {"tag": "drone_1", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 304, "distance_m": 2100, "alt_m": 200}, "respawn_s": 30},
     {"tag": "drone_2", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 312, "distance_m": 2200, "alt_m": 200}, "respawn_s": 30},
     {"tag": "drone_3", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 320, "distance_m": 2100, "alt_m": 200}, "respawn_s": 30},
     {"tag": "drone_4", "def": "dart", "slot": 2, "place": {"slot": 0, "bearing_deg": 312, "distance_m": 2400, "alt_m": 200}, "respawn_s": 30},
-    {"tag": "beacon_1", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 295, "distance_m": 1900}},
-    {"tag": "beacon_2", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 305, "distance_m": 2600}},
-    {"tag": "beacon_3", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 330, "distance_m": 2000}},
-    {"tag": "striker_1", "def": "dart", "slot": 4, "place": {"slot": 0, "bearing_deg": 80, "distance_m": 3400, "alt_m": 200}, "after": "o_beacons", "delay_s": 25, "respawn_s": 30},
-    {"tag": "striker_2", "def": "dart", "slot": 4, "place": {"slot": 0, "bearing_deg": 100, "distance_m": 3400, "alt_m": 200}, "after": "o_beacons", "delay_s": 25, "respawn_s": 30}
+    {"tag": "beacon_1", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 295, "distance_m": 1900}, "respawn_s": 20},
+    {"tag": "beacon_2", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 305, "distance_m": 2600}, "respawn_s": 20},
+    {"tag": "beacon_3", "def": "relay_pylon", "slot": 2, "place": {"slot": 0, "bearing_deg": 330, "distance_m": 2000}, "respawn_s": 20},
+    {"tag": "striker_1", "def": "dart", "slot": 4, "place": {"slot": 0, "bearing_deg": 80, "distance_m": 3400, "alt_m": 200}, "after": "o_beacons", "delay_s": 5, "respawn_s": 30},
+    {"tag": "striker_2", "def": "dart", "slot": 4, "place": {"slot": 0, "bearing_deg": 100, "distance_m": 3400, "alt_m": 200}, "after": "o_beacons", "delay_s": 5, "respawn_s": 30}
   ],
   "fail": [
+    {"kind": "CORE_LOST"},
     {"kind": "ENTITY_LOST", "params": {"def": "harvester"}}
   ]
 }
