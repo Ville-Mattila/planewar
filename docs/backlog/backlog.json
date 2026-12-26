@@ -4764,7 +4764,7 @@
       " 04 NET-31"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job; R0 A-215 and #351 / #355: a match_result that arrives after a match_aborted for the same match must win in Nakama; from #351: Nakama sends chat_allowed and analytics_opt_out per player in the allocation; the build time of the world on the real host is measured (NET-74)"
+    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job; R0 A-215 and #351 / #355: a match_result that arrives after a match_aborted for the same match must win in Nakama; from #351: Nakama sends chat_allowed and analytics_opt_out per player in the allocation; the build time of the world on the real host is measured (NET-74); from #356: Prometheus and Grafana get the board and the alerts of NET-35, the contact point for alerts is the owner's choice, Nakama's metric names are checked against the real server; the cost of the telemetry push tick (2.7 ms here, max 4.4) is measured on the real host; without a replay upload URL match_summary.replay names a key that is never uploaded: send \"\" as the result does"
   },
   {
     "id": "NET-32",
@@ -4802,7 +4802,10 @@
       "04 s14",
       " 04 NET-35"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 356,
+    "notes": "server metrics, JSON log, dashboard and ten alerts (three paused until NET-44)"
   },
   {
     "id": "NET-36",
@@ -4880,7 +4883,7 @@
       " 04 NET-40"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-41 (#345): the scrub shared with crash reports also drops `dbPassword=`, `nicknames:`, `session = x` (with spaces), `android_id=` and `api_key=`, and keeps script lines in ui_tokens.gd and token_bucket.gd; CrashReporter._drop_request gets a null check; one CI test on Linux runs crash_probe.gd --mode=fault and scrubs its real output"
+    "acceptance_append": "; from NET-41 (#345): the scrub shared with crash reports also drops `dbPassword=`, `nicknames:`, `session = x` (with spaces), `android_id=` and `api_key=`, and keeps script lines in ui_tokens.gd and token_bucket.gd; CrashReporter._drop_request gets a null check; one CI test on Linux runs crash_probe.gd --mode=fault and scrubs its real output; from #356: fills the client telemetry panel, and gives a real figure for lost snapshots (from the client's acks): pw_loss_pct counts ENet's resent reliable packets only"
   },
   {
     "id": "NET-41",
@@ -4958,7 +4961,8 @@
       " 04 s9.4",
       " 04 NET-44"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from #356: switches on the three paused alerts (game and control log upload, restore drill) once their stamp files are written"
   },
   {
     "id": "NET-45",
