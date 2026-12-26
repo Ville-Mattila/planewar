@@ -11,6 +11,7 @@ const REFRESH_S: float = 0.25
 const BOTTOM_DU: float = 12.0
 const HINT_DU: float = 56.0
 const TOAST_Y_DU: float = 72.0        ## under the compass tape, clear of the reticle
+const FLIGHT_HINT_DU: float = 120.0    ## in flight the hint sits under the news: the bottom is the instruments'
 const PERCENT: float = 100.0
 
 var resources: Label = null
@@ -28,6 +29,7 @@ var refusals: int = 0                 ## refusals told
 var _refusal: String = ""
 var _refusal_n: int = 0
 var _refusal_left: float = 0.0
+var _flying: bool = false
 var _top: PanelContainer = null
 var _toast_left: float = 0.0
 
@@ -165,6 +167,7 @@ func hint_text(cmd: MatchCommandHost) -> String:
 
 ## The selection panel hides while the player flies; resources, toasts and the hint line stay.
 func set_command_shown(on: bool) -> void:
+	_flying = not on
 	if not on:
 		panel.visible = false
 
@@ -176,7 +179,7 @@ func _process(delta: float) -> void:
 	panel.reset_size()
 	panel.position = Vector2((size.x - panel.size.x) * 0.5, size.y - panel.size.y - BOTTOM_DU - HINT_DU)
 	hint.size = Vector2(size.x, hint.get_minimum_size().y)
-	hint.position = Vector2(0.0, size.y - HINT_DU)
+	hint.position = Vector2(0.0, FLIGHT_HINT_DU if _flying else size.y - HINT_DU)
 	toast_label.size = Vector2(size.x, toast_label.get_minimum_size().y)
 	toast_label.position = Vector2(0.0, TOAST_Y_DU)
 	if _refusal_left > 0.0:

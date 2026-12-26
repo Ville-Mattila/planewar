@@ -25,7 +25,7 @@ signal possess_pressed
 signal orders_pressed
 signal clear_pressed
 const TOAST_S: float = 4.0;  const REFRESH_S: float = 0.25;  const BOTTOM_DU: float = 12.0;  const HINT_DU: float = 56.0
-const TOAST_Y_DU: float = 72.0;  const PERCENT: float = 100.0
+const TOAST_Y_DU: float = 72.0;  const FLIGHT_HINT_DU: float = 120.0;  const PERCENT: float = 100.0
 var resources: Label = null
 var info: Label = null
 var hint: Label = null
