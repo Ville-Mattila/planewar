@@ -3764,7 +3764,7 @@
       " 07 ART-06"
     ],
     "status": "todo",
-    "acceptance_append": "; the PR posts five renders (Dart at Chase, Tactical and landing pose; Core at Chase and Tactical) and stays in review until HUM-09 is written on it; a change list is fixed in the same PR; the rim-fade taste check (07 s2, R0 A-58) rides along"
+    "acceptance_append": "; the PR posts five renders (Dart at Chase, Tactical and landing pose; Core at Chase and Tactical) and stays in review until HUM-09 is written on it; a change list is fixed in the same PR; the rim-fade taste check (07 s2, R0 A-58) rides along; the sim docks a ship at the structure's own position, so the Core's pad (free circle of pad_radius_m 12) is in the middle of the slab and the tiered tower stands behind or around it, never on it and never between the chase camera and the docked ship: correct 07 s4.5's \"central tiered hex tower\" in the same PR and add a sixth render, a docked Dart seen from the chase camera (UX-59, #364)"
   },
   {
     "id": "ART-07",
@@ -3820,7 +3820,8 @@
       " R0 C2-31",
       " 07 ART-09"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; every pad-bearing structure keeps the circle of pad_radius_m at its centre free and open from above, with walls and masts outside it, so that the chase camera sees a docked ship (UX-59, #364); correct 07 s4.5's Outpost row in the same PR"
   },
   {
     "id": "ART-10",
@@ -5373,7 +5374,8 @@
       "godot/src/campaign/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/358#issuecomment-8080299614"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from #361: a gate inside the picture but behind the ground or the horizon shows neither ring nor arrow (presentation/gate_rings.gd): show the arrow then; a mission save of another game version says so instead of \"damaged\""
   },
   {
     "id": "GD-31",
@@ -10953,7 +10955,7 @@
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
     "status": "todo",
-    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review)"
+    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review); from the review of #362 (APP-05), what touch cannot do today: order to a chosen point (tap to order), attack, harvest, set a rally point, place a building (Place / Rotate / Cancel buttons), Quick Fly, groups, ping, queue orders: the touch column of 06 s3.3 with FLY / FOLLOW / ADD / PING buttons, the order menu at a chosen point, a group bar, and a queue toggle that a gamepad can use too; the hint keys (B, N, R, F, O, Esc; pad LB, X, Y) are taught once on screen"
   },
   {
     "id": "TA-77",
@@ -11208,8 +11210,11 @@
       "godot/src/ui/tutorial/MODULE.md",
       "godot/src/app/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md; from APP-04 (#350): `prepare` runs after a save is loaded, but the script must be bound before SimWorld.deserialize; MatchFlow needs a public way to end a match with a mission result; a first run must never end at the menu with \"The match could not be started\"; from GD-30 (#358): possess the mission's `trainer` entity before the first step and each new one between place_due and step, never right after a deliberate release; set_bot_script before add_bot / register_kit_units, team index = the mission's teams index; report on_camera_tier, offer assist_options, show the M1 alert chip; working host loop: test/sim/campaign/mission_run.gd; from the review of #361: the gates of REACH_GATES are drawn in the world (ring at its place and size, the next one highlighted, a direction marker at the screen edge when it is out of view)"
+    "status": "done",
+    "acceptance_append": "; from UX-36 (#331): while the tutorial skip is offered, holding R3 does not also open the ping wheel (PING_WHEEL suppressed) or look back, with a test; from R0 A-195..A-197 (#338): wires `MissionSpawner`, `ScriptedDirector.set_tag`, the `set_features` merge and the `MatchSave` `mission` block per A-196; a load calls neither `spawn_placed` nor `set_tag`; binds the script before `SimWorld.deserialize` with a test that units are registered after the load; provides the M1 alert chip (A-197).; from AI-34 (#334): the call is AiDriver.set_bot_script (set_script is taken by Object); the host relays the director's drain_pings to the HUD; the mission id is in the save so that the script can be bound before SimWorld.deserialize; from GD-64 (#348): wire MissionSpawner into the match loop and the save header in the order its file header gives; map `rules.adjutant`; app/MODULE.md and match_controller.gd are near their line limits, so the new code gets its own files and sub-MODULE.md; from APP-04 (#350): `prepare` runs after a save is loaded, but the script must be bound before SimWorld.deserialize; MatchFlow needs a public way to end a match with a mission result; a first run must never end at the menu with \"The match could not be started\"; from GD-30 (#358): possess the mission's `trainer` entity before the first step and each new one between place_due and step, never right after a deliberate release; set_bot_script before add_bot / register_kit_units, team index = the mission's teams index; report on_camera_tier, offer assist_options, show the M1 alert chip; working host loop: test/sim/campaign/mission_run.gd; from the review of #361: the gates of REACH_GATES are drawn in the world (ring at its place and size, the next one highlighted, a direction marker at the screen edge when it is out of view)",
+    "merged": "2026-12-26",
+    "pr": 361,
+    "notes": "campaign missions in the real match: briefing, goals, prompts, gates, medal, save and Continue"
   },
   {
     "id": "APP-04",

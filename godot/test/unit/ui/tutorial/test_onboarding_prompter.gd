@@ -285,3 +285,22 @@ class KindView extends SimView:
 
 	func owner(id: int) -> int:
 		return inner.owner(id)
+
+
+func test_the_state_survives_a_json_round_trip_without_a_funnel_record() -> void:
+	var a: OnboardingPrompter = OnboardingPrompter.new(&"m01_landfall", FunnelSink.new(), InputClass.Kind.POINTER)
+	a.start()
+	a.advance(50.0)
+	a.objective_progress(&"o_rings", 0.34)
+	a.notify(&"client:alert_jump")
+	var log: FunnelLog = FunnelLog.new()
+	log.permitted = true
+	var b: OnboardingPrompter = OnboardingPrompter.new(&"m01_landfall", log, InputClass.Kind.POINTER)
+	var state: Dictionary = JSON.parse_string(JSON.stringify(a.to_state()))
+	assert_bool(b.from_state(state)).is_true()
+	assert_array(log.events()).is_empty()
+	assert_str(String(b.current().id)).is_equal(String(a.current().id))
+	assert_int(b.level()).is_equal(OnboardingPrompter.Level.ARROW)
+	b.advance(41.0)
+	assert_int(b.level()).is_equal(OnboardingPrompter.Level.SKIP)
+	assert_bool(b.from_state({})).is_false()
