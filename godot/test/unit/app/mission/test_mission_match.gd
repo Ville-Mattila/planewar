@@ -151,8 +151,9 @@ func test_a_load_binds_the_bot_script_and_registers_the_units() -> void:
 	var res: Result = b.load_bytes(a.save_bytes(), _content)
 	assert_bool(res.ok).override_failure_message(res.message).is_true()
 	assert_bool((b.ai().bot_brain() as CommanderBrain).director.has_scripts()).is_true()
-	assert_bool(b.ai().unregister(turret)).is_true()   # the turret has its brain again
-	assert_bool(a.ai().unregister(turret)).is_true()
+	assert_bool(b.ai().register(turret, 0)).is_false()   # already registered: the turret has its brain again
+	for m: MissionMatchController in [a, b]:
+		var _k: CommandResult = m.world().apply_command(CommandPayload.debug_set(0, turret, CommandPayload.SET_KILL, 0.0))
 	_run(a, 90)
 	_run(b, 90)
 	assert_bool(b.world().serialize() == a.world().serialize()).is_true()
