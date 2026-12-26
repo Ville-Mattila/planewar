@@ -241,6 +241,10 @@ func _layout_row(k: StringName) -> Control:
 
 
 func _account_rows() -> void:
+	for k: StringName in SettingsDefs.keys_of(&"account"):   # NET-41: the crash-report consent, guests included
+		var row: Control = SettingsRows.build(self, store, k)
+		row.set_meta(&"key", k)
+		_rows.add_child(row)
 	_rows.add_child(ScreenKit.label(tr(&"ui.settings.account.signed_in" if signed_in else &"ui.settings.account.guest")))
 	_rows.add_child(ScreenKit.label(tr(&"ui.settings.account.synced" if signed_in else &"ui.settings.account.local_only")))
 	var sign: Button = ScreenKit.button(tr(&"ui.settings.account.sign_out" if signed_in else &"ui.settings.account.sign_in"))

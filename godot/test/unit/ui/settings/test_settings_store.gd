@@ -186,3 +186,15 @@ func test_every_runtime_composed_key_resolves_in_every_shipped_locale() -> void:
 		for key: StringName in keys:
 			assert_str(tr(key)).override_failure_message("%s missing in %s" % [key, loc]).is_not_equal(String(key))
 	var _b: String = LocaleSelect.apply("en")
+
+
+func test_a_blocked_key_refuses_writes_with_its_own_reason_until_unblocked() -> void:
+	var s: SettingsStore = _store()
+	s.set_blocked(&"crash_reports", &"ui.settings.locked_age")
+	assert_bool(s.is_locked(&"crash_reports")).is_true()
+	assert_str(s.lock_reason(&"crash_reports")).is_equal("ui.settings.locked_age")
+	assert_bool(s.set_value(&"crash_reports", true)).is_false()
+	assert_bool(s.get_bool(&"crash_reports")).is_false()
+	s.set_blocked(&"crash_reports", &"")
+	assert_bool(s.is_locked(&"crash_reports")).is_false()
+	assert_bool(s.set_value(&"crash_reports", true)).is_true()

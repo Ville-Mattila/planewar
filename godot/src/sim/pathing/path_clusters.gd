@@ -76,6 +76,11 @@ func run(budget: int) -> int:
 	return used
 
 
+## True when the last search closed region `r`: after an exhausted search, that `r` and its start region are connected.
+func reached(r: int) -> bool:
+	return _tag[r] == _sid + _sid + 1
+
+
 ## Stamps the region route (goal back to start along parents) and every region adjacent to it into the corridor.
 func mark_corridor() -> void:
 	grid.new_corridor(slot)

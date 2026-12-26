@@ -1,7 +1,7 @@
 class_name ScreenRoutes extends RefCounted
 ## Registers the screens `ScreenFlow` shows and wires their signals to flow moves (06 s8). UX-25's six static screens
 ## (main_menu, setup_skirmish, campaign, briefing, replays, about) are ui scenes hosted by `ScreenHost`; boot, the web
-## start gate and the age prompt are app screens. Later screens (lobby, loading, match, settings) register the same
+## start gate and the age prompt are app screens; MATCH is `MatchFlow`'s. Later screens (lobby) register the same
 ## way from their own tasks. `ctx` supplies the menu footer args and the version string.
 
 const SCENE_DIR: String = "res://scenes/ui/screens/"
@@ -9,7 +9,8 @@ const STATIC_SCENES: Dictionary[StringName, String] = {
 	ScreenId.MAIN_MENU: "main_menu.tscn", ScreenId.SETUP_SKIRMISH: "setup_skirmish.tscn",
 	ScreenId.CAMPAIGN: "campaign.tscn", ScreenId.BRIEFING: "briefing.tscn",
 	ScreenId.REPLAYS: "replays.tscn", ScreenId.ABOUT: "about.tscn", ScreenId.SETTINGS: "settings.tscn",
-	ScreenId.PAUSE: "pause.tscn",
+	ScreenId.PAUSE: "pause.tscn", ScreenId.LOADING: "loading.tscn", ScreenId.RESULTS: "results.tscn",
+	ScreenId.RECONNECTING: "reconnecting.tscn",
 }
 ## Main menu item id (MenuModel) -> screen it opens; items with no screen yet (online, quit...) are not listed.
 const MENU_TARGETS: Dictionary[StringName, StringName] = {
@@ -40,7 +41,9 @@ static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
 			var caps: CapsDef = ContentDB.caps(Config.default_offline_caps_profile())
 			var lite: bool = Config.default_offline_caps_profile() == &"lite"
 			return {"caps": {"slots": caps.slots, "units": caps.units, "structures": caps.structures,
-				"projectiles": caps.projectiles, "wrecks": caps.wrecks}, "lite": lite}
+				"projectiles": caps.projectiles, "wrecks": caps.wrecks}, "lite": lite, "maps": Array(SkirmishSetup.maps()),
+				"difficulties": Array(SkirmishSetup.difficulties(ContentDB.content_set())),
+				"difficulty": StaticParams.text("default_difficulty")}
 		ScreenId.CAMPAIGN:
 			var missions: Array[Dictionary] = []
 			for m: String in StaticParams.id_list("mission_ids"):
@@ -51,6 +54,10 @@ static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
 		ScreenId.ABOUT:
 			return {"version": str(boot.menu_args().get("version", ""))}
 		ScreenId.SETTINGS:
+			if boot.settings != null:   # NET-41: no crash reports without an age of 13 or more, and the switch says why
+				var band: StringName = boot.prefs.age_band()
+				var why: StringName = &"ui.settings.locked_age_unknown" if band.is_empty() else &"ui.settings.locked_age"
+				boot.settings.set_blocked(CrashReporter.SETTING, &"" if CrashReporter.allowed(true, band) else why)
 			return {"store": boot.settings, "signed_in": boot.settings != null and boot.settings.signed_in,
 				"version": str(boot.menu_args().get("version", ""))}
 	return {}
@@ -79,6 +86,10 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 			wire_settings(flow, boot, inner)
 		ScreenId.PAUSE:
 			wire_pause(flow, boot, inner)
+		ScreenId.SETUP_SKIRMISH:
+			ScreenKit.on(Signal(inner, &"start_requested"), func(players: int) -> void: var _s: bool = start_skirmish(flow, inner as SetupScreen, players))
+		ScreenId.RESULTS:
+			ScreenKit.on(Signal(inner, &"menu_requested"), func() -> void: var _r: bool = flow.go(ScreenId.MAIN_MENU, args_for(ScreenId.MAIN_MENU, boot)))
 		ScreenId.CAMPAIGN:
 			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, {"mission": String(m)}))
 		ScreenId.BRIEFING:
@@ -94,11 +105,22 @@ static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> v
 	ScreenKit.on(Signal(inner, &"sign_out_requested"), func() -> void: boot.settings.set_signed_in(false))
 
 
-## UX-70 (06 s8 Pause): offline pause items (Save / Load stay with their own task). Resume pops to the match; Players
+## The setup screen's Start (APP-04): map and difficulty are the screen's, the seed is the clock's.
+static func start_skirmish(flow: ScreenFlow, screen: SetupScreen, players: int) -> bool:
+	var setup: MatchSetup = SkirmishSetup.build(ContentDB.content_set(), players, screen.map_id, screen.difficulty,
+			Time.get_ticks_usec(), Config.default_offline_caps_profile())
+	return MatchFlow.launch(flow, MatchRequest.skirmish(setup))
+
+
+## UX-70 (06 s8 Pause): the pause items, offline or online (`boot.match_online`). Resume pops to the match; Players
 ## pops and opens the Roster over the match through `boot.pause_host`; Settings and Leave follow the flow edges.
 static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void:
 	if inner.has_method(&"configure"):
-		var items: Array[PauseItem] = PauseModel.items(false, true, PauseModel.SCOPE_IN_PROCESS, false)
+		var items: Array[PauseItem] = PauseModel.items(boot.match_online, true, PauseModel.SCOPE_IN_PROCESS, false)
+		for it: PauseItem in items:
+			if it.id == &"load" and it.enabled and not MatchSaves.has():
+				it.enabled = false
+				it.reason_key = &"ui.pause.reason.no_save_yet"
 		inner.call(&"configure", items)
 	ScreenKit.on(Signal(inner, &"item_chosen"), func(item: StringName) -> void: var _p: bool = on_pause_item(flow, boot, item))
 
@@ -130,6 +152,8 @@ static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> 
 	if item == MenuModel.QUIT:
 		flow.quit_requested.emit()
 		return true
+	if item == MenuModel.CONTINUE:
+		return MatchFlow.launch(flow, MatchRequest.saved(MatchSaves.QUICK))
 	if not MENU_TARGETS.has(item):
 		return false
 	var target: StringName = MENU_TARGETS[item]
