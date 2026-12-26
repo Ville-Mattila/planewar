@@ -33,8 +33,9 @@ class SinkHook extends SimAiHook:
 		b.encode_s64(0, state)
 		return b
 
-	func deserialize(bytes: PackedByteArray) -> void:
+	func deserialize(bytes: PackedByteArray) -> bool:
 		state = bytes.decode_s64(0) if bytes.size() == 8 else -1
+		return true
 
 
 func _dart(w: SimWorld) -> int:

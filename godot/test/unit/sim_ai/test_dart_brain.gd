@@ -212,7 +212,7 @@ func test_a_replaced_return_releases_the_pad_claim() -> void:
 
 
 # Brains read only what the team sees (05 s6, 02 s15): an enemy Bomber outside every team-0 sensor is never a target,
-# and an ATTACK on a never-seen structure flies no run (no aim point); once seen, both proceed.
+# and an ATTACK on a never-seen unit flies no run (no aim point). A never-seen structure is attacked at its place (R0 A-219).
 func test_vision_fairness() -> void:
 	var w: SimWorld = DartKit.world(6)
 	var d: AiDriver = DartKit.driver(w)
@@ -221,15 +221,23 @@ func test_vision_fairness() -> void:
 	var far: Vector3 = DartKit.above(w, DartKit.offset(home, 0.0, 1900.0), 50.0)    # inside the 2 km radius, beyond the Dart's 1.4 km sensor
 	var bomber: int = DartKit.spawn(w, &"bomber", DartKit.FOE, far, Vector3.ZERO, Vector3(0, 1, 0))
 	var ref: int = DartKit.spawn(w, &"refinery", DartKit.FOE, DartKit.above(w, DartKit.offset(home, 3000.0, 0.0), 0.0), Vector3.ZERO, Vector3(0, 1, 0))
-	DartKit.order(w, dart, OrderSpec.make(OrderSpec.Kind.ATTACK, ref))
+	var unit: int = DartKit.spawn(w, &"harvester", DartKit.FOE, DartKit.above(w, DartKit.offset(home, 3000.0, 300.0), 0.0), Vector3.ZERO, Vector3(0, 1, 0))
+	DartKit.order(w, dart, OrderSpec.make(OrderSpec.Kind.ATTACK, unit))
 	var s: int = EntityId.slot(dart)
 	for _k: int in 90:
 		w.step()
-		if w.view().visible_to(0, bomber) or w.view().visible_to(0, ref):
+		if w.view().visible_to(0, bomber) or w.view().visible_to(0, unit):
 			break
 		assert_int(d.state.target[s]).is_not_equal(bomber)
 		assert_int(d.state.mode[s]).is_not_equal(AiTag.Tag.BOMB)
+	assert_bool(w.view().visible_to(0, unit)).is_false()
+	assert_int(w.view().order_head(dart).target).is_equal(unit)
+	DartKit.order(w, dart, OrderSpec.make(OrderSpec.Kind.ATTACK, ref))
+	for _k: int in 2 * d.think_period():
+		w.step()
 	assert_bool(w.view().visible_to(0, ref)).is_false()
+	assert_int(d.state.mode[s]).is_equal(AiTag.Tag.BOMB)
+	assert_int(d.state.target[s]).is_equal(ref)
 
 
 func test_launch_only_off_a_pad_not_in_low_flight() -> void:

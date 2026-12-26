@@ -148,13 +148,13 @@ func _think_docked(id: int, s: int, view: SimView, st: AiState, sink: CommandSin
 	var head: OrderSpec = view.order_head(id)
 	if head != null and head.kind == OrderSpec.Kind.HAUL and head.haul_mode == OrderSpec.HaulMode.CAPTURE:
 		if view.team(head.target) == view.team(id):
-			var _c: bool = sink.complete_head(id)   # captured: the next think is a service stay on its own pad
+			var _c: bool = AiBrain.end_head(id, st, sink)   # captured: the next think is a service stay on its own pad
 			_mode(id, s, AiTag.Tag.DOCKED, st, sink, tick)
 			return
 		if st.hp_mark[s] - view.hp01(id) <= hp.capture_hp_drop:
 			_mode(id, s, AiTag.Tag.DOCKED, st, sink, tick)
 			return
-		var _f: bool = sink.fail_head(id, ControlMachine.OrderFail.INVALID_TARGET)   # under fire: off the pad, evade
+		var _f: bool = AiBrain.end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET)   # under fire: off the pad, evade
 	st.home[s] = view.pos(id)
 	st.ground_h[s] = st.home[s].length() - Sphere.PLANET_RADIUS
 	_mode(id, s, AiTag.Tag.LAUNCH, st, sink, tick)
