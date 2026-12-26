@@ -1,8 +1,8 @@
 extends GdUnitTestSuite
-## K24 (UX-59 structure part): the chase camera stays outside the drawn structure mesh (measured from
-## PlaceholderMeshes, scaled by the sim radius like EntityViewPool) for a ship docked, taking off and landing on
-## every structure with a pad, and for a ground unit parked beside a production bay; it never jumps on the way
-## in or out, looks at the followed unit when lifted, and changes nothing far from structures.
+## K24 (UX-59 structure part): the chase camera stays outside the drawn meshes (PlaceholderMeshes scaled by the sim
+## radius like EntityViewPool). On a pad structure only the tower block counts: a placed ship is framed as in open
+## space and the block never hides a docked or hovering ship. Other structures: the camera goes over the roof (ground
+## unit beside a bay, tower), without jumps, and nothing changes far from structures.
 
 const DT: float = 1.0 / 60.0
 const DART_RADIUS: float = 6.0
@@ -53,50 +53,70 @@ func _assert_outside(cam: Vector3, size: Vector2, what: String) -> void:
 			"%s: camera inside the mesh (rho %.1f / %.1f, h %.1f / %.1f)" % [what, l.x, size.x, l.y, size.y]).is_true()
 
 
-func _aim_error_deg(c: ChaseController, p: Vector3) -> float:
-	return rad_to_deg((-c.xform.basis.z).angle_to(p - c.xform.origin))
+## The obstacle the driver passes for pad structure `id` at heading `fwd`: its tower block only.
+func _block(id: StringName, fwd: Vector3) -> Array:
+	var r: float = maxf(_defs.radius_of(int(_content.entity_index[id])), 1.0)
+	var at: Vector3 = _base - fwd * (PlaceholderMeshes.PAD_BLOCK_Z * r)
+	return [at, Vector2(PlaceholderMeshes.PAD_BLOCK_HALF.length(),
+			PlaceholderMeshes.PAD_DECK_TOP + PlaceholderMeshes.PAD_BLOCK_HEIGHT) * r]
 
 
-## Nose-up Dart standing at `h` m over the pad, climbing at `vs`.
-func _hover(c: ChaseController, h: float, vs: float) -> Vector3:
-	var p: Vector3 = _base + _up * h
-	c.follow(p, _up, _side, _up * vs)
-	c.update(DT)
-	return p
+## A nose-up ship at `h` m over the pad with body up `body_up` for `frames`; the controller with the block and one without.
+func _on_pad(id: StringName, body_up: Vector3, h: float, frames: int = 60) -> Array[ChaseController]:
+	var block: Array = _block(id, _side)
+	var c: ChaseController = _controller(Vector2.ZERO)
+	var at: Vector3 = block[0]
+	var size: Vector2 = block[1]
+	c.set_structures(PackedVector3Array([at]), PackedVector2Array([size]))
+	var free: ChaseController = _controller(Vector2.ZERO)
+	for i: int in frames:
+		for k: ChaseController in [c, free]:
+			k.follow(_base + _up * h, _up, body_up, Vector3.ZERO)
+			k.update(DT)
+	return [c, free]
 
 
-func test_docked_dart_is_seen_from_outside_every_pad_structure() -> void:
+## True when the straight line from `from` to `to` passes through the block.
+func _blocked(id: StringName, from: Vector3, to: Vector3) -> bool:
+	var block: Array = _block(id, _side)
+	var at: Vector3 = block[0]
+	var size: Vector2 = block[1]
+	for i: int in 200:
+		var rel: Vector3 = from.lerp(to, float(i) / 200.0) - at
+		var h: float = rel.dot(at.normalized())
+		if h < size.y and (rel - at.normalized() * h).length() < size.x * 0.7:
+			return true
+	return false
+
+
+## A placed ship (mission start, production) has its body up along the structure's nose: the view is the open one.
+func test_a_placed_docked_dart_is_framed_exactly_as_in_open_space() -> void:
 	for id: StringName in PAD_IDS:
-		var size: Vector2 = _size(id)
-		var c: ChaseController = _controller(size)
-		var p: Vector3 = Vector3.ZERO
-		for i: int in 60:
-			p = _hover(c, DART_RADIUS, 0.0)
-		_assert_outside(c.xform.origin, size, String(id))
-		assert_float(_aim_error_deg(c, p)).override_failure_message(String(id)).is_less(1.0)
-		assert_float(c.xform.basis.determinant()).is_equal_approx(1.0, 0.001)
+		var pair: Array[ChaseController] = _on_pad(id, _side, DART_RADIUS)
+		assert_bool(pair[0].xform.is_equal_approx(pair[1].xform)).override_failure_message(String(id)).is_true()
+		assert_bool(_blocked(id, _base + _up * DART_RADIUS, pair[0].xform.origin)).is_false()
 
 
-func test_take_off_and_landing_by_hand_stay_outside_and_never_jump() -> void:
+## Landing by hand leaves any heading; at every one the camera is outside the block and sees the ship past it.
+func test_the_tower_block_never_stands_between_camera_and_ship() -> void:
 	for id: StringName in PAD_IDS:
-		var size: Vector2 = _size(id)
-		var c: ChaseController = _controller(size)
-		var prev: Vector3 = Vector3.ZERO
-		var speed: float = 40.0
-		var frames: int = ceili(200.0 / (speed * DT))
-		for i: int in frames * 2:
-			var up_leg: bool = i < frames
-			var h: float = DART_RADIUS + speed * DT * float(i if up_leg else frames * 2 - i)
-			var _p: Vector3 = _hover(c, h, speed if up_leg else -speed)
-			_assert_outside(c.xform.origin, size, "%s frame %d" % [id, i])
-			if i > 0:
-				assert_float(c.xform.origin.distance_to(prev)).override_failure_message(
-						"%s frame %d jumps" % [id, i]).is_less(speed * DT * 2.0)
-			prev = c.xform.origin
+		var size: Vector2 = _block(id, _side)[1]
+		for yaw: int in 16:
+			for h: float in [DART_RADIUS, 15.0, 30.0]:
+				var body_up: Vector3 = _side.rotated(_up, TAU * float(yaw) / 16.0)
+				var c: ChaseController = _on_pad(id, body_up, h)[0]
+				var what: String = "%s yaw %d h %.0f" % [id, yaw, h]
+				var at: Vector3 = _block(id, _side)[0]
+				var rel: Vector3 = c.xform.origin - at
+				var up_b: float = rel.dot(at.normalized())
+				assert_bool(up_b > size.y or (rel - at.normalized() * up_b).length() > size.x).override_failure_message(
+						what + " inside").is_true()
+				assert_bool(_blocked(id, _base + _up * h, c.xform.origin)).override_failure_message(what + " hidden").is_false()
+				assert_float(c.xform.origin.dot(_up) - Sphere.PLANET_RADIUS).is_greater(size.y * 0.05)
 
 
-func test_flying_out_of_the_structure_is_continuous_and_ends_as_without_it() -> void:
-	for id: StringName in PAD_IDS:
+func test_flying_across_a_roof_is_continuous_and_ends_as_without_it() -> void:
+	for id: StringName in BAY_IDS:
 		var size: Vector2 = _size(id)
 		var c: ChaseController = _controller(size)
 		var free: ChaseController = _controller(Vector2.ZERO)
@@ -104,11 +124,12 @@ func test_flying_out_of_the_structure_is_continuous_and_ends_as_without_it() -> 
 		var prev: Vector3 = Vector3.ZERO
 		var prev_fwd: Vector3 = Vector3.ZERO
 		for i: int in 400:
-			var x: float = maxf(0.0, speed * DT * float(i - 60))
-			var p: Vector3 = (_base + _up * 20.0 + _side * x).normalized() * (Sphere.PLANET_RADIUS + 20.0)
+			var x: float = speed * DT * float(i - 200)
+			var p: Vector3 = (_base + _up * 40.0 + _side * x).normalized() * (Sphere.PLANET_RADIUS + 40.0)
 			for k: ChaseController in [c, free]:
-				k.follow(p, _side, _up, _side * (speed if x > 0.0 else 0.0))
+				k.follow(p, _side, _up, _side * speed)
 				k.update(DT)
+			_assert_outside(c.xform.origin, size, "%s frame %d" % [id, i])
 			if i > 0:
 				assert_float(c.xform.origin.distance_to(prev)).override_failure_message(
 						"%s frame %d jumps" % [id, i]).is_less(speed * DT * 3.0)
@@ -117,6 +138,36 @@ func test_flying_out_of_the_structure_is_continuous_and_ends_as_without_it() -> 
 			prev = c.xform.origin
 			prev_fwd = -c.xform.basis.z
 		assert_bool(c.xform.is_equal_approx(free.xform)).override_failure_message(String(id)).is_true()
+
+
+## Take-off: the ship accelerates straight up and the view swings from the hover view to the climb; it stays in frame.
+func test_a_vertical_take_off_keeps_the_ship_in_frame() -> void:
+	var c: ChaseController = _controller(Vector2.ZERO)
+	var h: float = DART_RADIUS
+	var limit: float = CameraTuning.load_file().num("chase", "frame_max_deg", 0.0)
+	for i: int in 150:
+		var vs: float = minf(20.0 * DT * float(i), 80.0)
+		h += vs * DT
+		var p: Vector3 = _base + _up * h
+		c.follow(p, _up, _side, _up * vs)
+		c.update(DT)
+		var off: float = rad_to_deg((-c.xform.basis.z).angle_to(p - c.xform.origin))
+		assert_float(off).override_failure_message("frame %d" % i).is_less(limit + 0.5)
+
+
+## Lifted, the camera turns by the same angle as the direction to the unit: the unit keeps its place on screen.
+func test_a_lifted_camera_keeps_the_unit_where_it_was_on_screen() -> void:
+	var size: Vector2 = _size(&"shipyard")
+	var c: ChaseController = _controller(size)
+	var free: ChaseController = _controller(Vector2.ZERO)
+	var p: Vector3 = _base + _up * 20.0
+	for k: ChaseController in [c, free]:
+		k.follow(p, _side, _up, _side * 30.0)
+		k.update(DT)
+	assert_float(c.xform.origin.distance_to(free.xform.origin)).is_greater(20.0)
+	var lifted: Vector3 = c.xform.basis.inverse() * (p - c.xform.origin).normalized()
+	var open: Vector3 = free.xform.basis.inverse() * (p - free.xform.origin).normalized()
+	assert_float(rad_to_deg(lifted.angle_to(open))).is_less(3.0)
 
 
 func test_a_crawler_parked_beside_a_bay_keeps_its_camera_outside() -> void:

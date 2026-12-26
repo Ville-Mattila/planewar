@@ -24,6 +24,8 @@
     "clearance_m": 2.5,
     "clearance_samples": 4,
     "clearance_min_frac": 0.4,
+    "frame_max_deg": 20.0,
+    "frame_hold_s": 2.0,
     "fov_deg": 70.0,
     "fov_user_min_deg": 60.0,
     "fov_user_max_deg": 90.0,
@@ -40,7 +42,7 @@
     "hover_speed_hi_mps": 45.0,
     "turret": {"pivot_m": 8.0, "back_m": 12.0, "up_m": 3.0, "tau_dir_s": 0.05},
     "ground": {"distance_m": 18.0, "height_m": 6.0, "k_roll": 0.0},
-    "structure": {"_doc": "06 s5.2 clearance for structures (StructureClearance, UX-59, camera MODULE K24).", "clearance_m": 2.5, "blend_ratio": 1.0, "aim_full_lift_m": 10.0},
+    "structure": {"_doc": "06 s5.2 clearance for structures (StructureClearance, UX-59, camera MODULE K24).", "clearance_m": 2.5, "blend_ratio": 1.0},
     "death": {"_doc": "06 s5.2 death cam (DeathCam, UX-14): freeze on the wreck, orbit at orbit_m (40) at orbit_dps (10) for hold_s (1.5), then the chooser (06 s7.6).", "orbit_m": 40.0, "orbit_dps": 10.0, "hold_s": 1.5}
   },
   "orbit": {

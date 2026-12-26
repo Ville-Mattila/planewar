@@ -109,7 +109,7 @@ func update(dt: float) -> void
 
 class_name StructureClearance extends RefCounted   # UX-59; keeps the Chase camera out of structure meshes (K24)
 const SPEC_DEFAULTS: Dictionary                                                 # = camera.json chase.structure
-var clearance_m: float; var blend_ratio: float; var aim_full_lift_m: float
+var clearance_m: float; var blend_ratio: float
 func configure(tuning: CameraTuning) -> void
 func set_structures(base: PackedVector3Array, size: PackedVector2Array) -> void # mesh origin; (circumradius, roof height) m
 func lift(cam: Vector3) -> float                                                # metres out along the radial, 0 away from all
@@ -200,10 +200,12 @@ func render_due(dt: float) -> bool;  func schematic_due(dt: float) -> bool
 
 - K14: `ChaseController` never leaves the camera below `clearance_m` above `ground_radius` (the arm is clipped to the
   farthest clear sample, >= `clearance_min_frac`, then lifted along its radial); never NaN, orthonormal basis.
-- K24: the `ChaseController` camera is never inside a structure mesh given to `set_structures` (the caller measures the
-  drawn mesh): over the footprint it is above the roof by `clearance_m`; the lift fades over `blend_ratio` x roof height,
-  so it never jumps and is zero away from structures. A lifted camera looks at the followed pose (fully from
-  `aim_full_lift_m` on; TURRET keeps the aim), and the terrain arm clip is released over a structure (no sample steps).
+- K24: the `ChaseController` camera is never inside an obstacle given to `set_structures` (a whole structure mesh, or the
+  tower block of a pad structure, measured by the caller): over it the camera is above its roof by `clearance_m`; the
+  lift fades over `blend_ratio` x the height still missing, so it never jumps and is zero away from obstacles. A lifted
+  camera turns with the followed pose, which keeps its place on screen (TURRET keeps the aim).
+- K25: in the hover view and for `chase.frame_hold_s` after it, the followed ship is at most `chase.frame_max_deg` off
+  the view centre (take-off: the spring lags the swing from the hover view to the climb). Ordinary flight is unchanged.
 - K15: the `ChaseController` camera up turns at most `up_rate_max * dt` per frame (no flip through a loop, K12);
   `reduced_motion` rolls 0 and fixes the FOV at the clamped user base; TURRET and GROUND never roll.
 - K16: the camera follows only the pose given to `follow()` (the caller passes `Prediction.render_state(alpha)` or
@@ -262,7 +264,7 @@ is the transition share of the rig figure above (same code as the spike, one ext
 - `godot/test/unit/camera/test_chase_controller.gd` (arm, stretch, FOV, roll options, free look, aim, turret, ground, K14)
 - `godot/test/unit/camera/test_chase_acceptance.gd` (UX-11 acceptance, real Dart: terrain-hugging replay on cradle
   with a no-clearance control, scripted loop, reduced-motion variant, K16 displacement with a raw-tick control)
-- `godot/test/unit/camera/test_structure_clearance.gd` (K24: every pad structure and the bays against the measured mesh)
+- `godot/test/unit/camera/test_structure_clearance.gd` (K24: the pad tower blocks and the bays against the measured meshes)
 - `godot/test/unit/camera/test_camera_tuning.gd` (K17, A-43 defaults, fixture def with and without the camera block)
 - `godot/test/unit/camera/test_transition_player.gd` (K18 to K20 on synthetic poses), `test_near_far_policy.gd` (K19),
   `test_death_cam.gd` (K21), `test_transition_rig.gd` (compass tap during a snap, rejected possess, input not gated)

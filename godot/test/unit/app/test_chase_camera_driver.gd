@@ -164,7 +164,7 @@ func test_rebinding_does_not_double_connect_possession_changed() -> void:
 	assert_int(_mc.possession_changed.get_connections().size()).is_equal(before)
 
 
-func test_a_dart_docked_at_the_core_is_seen_from_above_the_core_mesh() -> void:
+func test_a_dart_docked_at_the_core_is_framed_as_in_open_space() -> void:
 	var v: SimView = _mc.view()
 	var core: int = 0
 	for id: int in v.structures():
@@ -177,6 +177,7 @@ func test_a_dart_docked_at_the_core_is_seen_from_above_the_core_mesh() -> void:
 	_mc.tick_once()
 	for i: int in 30:
 		_frame()
-	var roof: float = PlaceholderMeshes.mesh_for(DefRanges.K_STRUCTURE).get_aabb().end.y * _mc.view().radius(core)
-	var rel: Vector3 = _cam.global_position - _mc.view().pos(core)
-	assert_float(rel.dot(up)).is_greater(roof)
+	var ship: Vector3 = _mc.view().pos(dart)
+	# 35 m chase distance plus the 7 m height: nowhere near the lift the old 73 m Core tower needed.
+	assert_float(_cam.global_position.distance_to(ship)).is_less(_drv.chase.chase_distance() * 1.1)
+	assert_float(rad_to_deg((-_cam.global_transform.basis.z).angle_to(ship - _cam.global_position))).is_less(20.0)

@@ -11,6 +11,8 @@ class_name ChaseCameraDriver extends Node
 ## UX-67: 06:456's rule for a def with no `presentation.camera.chase_distance_m` of its own, as D0 = K x bounding_radius
 ## (35 x bounding / 6 for ships, the Dart's 35 m at 6 m): a Siege Crawler (bounding 7) is framed from 41 m, outside the hull.
 const GROUND_FRAME_K: float = 35.0 / 6.0
+## UX-59: a structure farther than this from the followed unit cannot reach the camera and is not passed on.
+const STRUCTURE_SKIP_M: float = 500.0
 
 var chase: ChaseController = ChaseController.new(CameraTuning.load_file())
 var hold_released: bool = false       ## UX-67: keep following a released entity until `drop()` (the RELEASE transition's endpoint)
@@ -72,14 +74,15 @@ func follow_now(dt: float) -> bool:
 	var pose: Transform3D = Transform3D(v.basis(_id), v.pos(_id))
 	if _id == match_ctl.possessed_id:
 		pose = match_ctl.render_pose(match_ctl.alpha())
-	_feed_structures(v)
+	_feed_structures(v, pose.origin)
 	chase.follow(pose.origin, -pose.basis.z, pose.basis.y, v.vel(_id), v.boost_state(_id) == 1)
 	chase.update(dt)
 	return true
 
 
-## UX-59: every structure (and structure wreck) the local team sees, as the camera's plain data; sized like its view.
-func _feed_structures(v: SimView) -> void:
+## UX-59: what the camera must stay out of near the followed unit, as plain data: the whole drawn mesh of a structure
+## (and structure wreck) the local team sees, or only the tower block of a pad structure (its deck is the floor).
+func _feed_structures(v: SimView, at: Vector3) -> void:
 	if v == _seen_view and v.tick() == _seen_tick:
 		return
 	_seen_view = v
@@ -89,9 +92,19 @@ func _feed_structures(v: SimView) -> void:
 	var size: PackedVector2Array = PackedVector2Array()
 	for ids: PackedInt32Array in [v.structures(), v.wrecks()]:
 		for id: int in ids:
-			if DefRanges.kind_of(v.def_id(id)) == DefRanges.K_STRUCTURE and v.visible_to(team, id):
-				var _b: bool = base.push_back(v.pos(id))
-				var _s: bool = size.push_back(_unit_mesh * maxf(v.radius(id), 1.0))
+			var p: Vector3 = v.pos(id)
+			var did: int = v.def_id(id)
+			if p.distance_squared_to(at) > STRUCTURE_SKIP_M * STRUCTURE_SKIP_M or DefRanges.kind_of(did) != DefRanges.K_STRUCTURE \
+					or not v.visible_to(team, id):
+				continue
+			var r: float = maxf(v.radius(id), 1.0)
+			if _content.structures[did - DefRanges.STRUCTURE_BASE].pad_radius_m > 0.0:
+				var _b: bool = base.push_back(p + v.basis(id) * Vector3(0.0, 0.0, PlaceholderMeshes.PAD_BLOCK_Z * r))
+				var _s: bool = size.push_back(Vector2(PlaceholderMeshes.PAD_BLOCK_HALF.length(),
+						PlaceholderMeshes.PAD_DECK_TOP + PlaceholderMeshes.PAD_BLOCK_HEIGHT) * r)
+			else:
+				var _b: bool = base.push_back(p)
+				var _s: bool = size.push_back(_unit_mesh * r)
 	chase.set_structures(base, size)
 
 

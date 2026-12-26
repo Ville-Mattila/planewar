@@ -48,6 +48,8 @@
         "clearance_m",
         "clearance_samples",
         "clearance_min_frac",
+        "frame_max_deg",
+        "frame_hold_s",
         "fov_deg",
         "fov_user_min_deg",
         "fov_user_max_deg",
@@ -134,6 +136,12 @@
         "clearance_min_frac": {
           "type": "number"
         },
+        "frame_max_deg": {
+          "type": "number"
+        },
+        "frame_hold_s": {
+          "type": "number"
+        },
         "fov_deg": {
           "type": "number"
         },
@@ -205,8 +213,7 @@
           "additionalProperties": false,
           "required": [
             "clearance_m",
-            "blend_ratio",
-            "aim_full_lift_m"
+            "blend_ratio"
           ],
           "properties": {
             "_doc": {
@@ -216,9 +223,6 @@
               "type": "number"
             },
             "blend_ratio": {
-              "type": "number"
-            },
-            "aim_full_lift_m": {
               "type": "number"
             }
           }

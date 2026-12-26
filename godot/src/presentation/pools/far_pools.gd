@@ -12,7 +12,7 @@ func setup(classes: EntityClassTable, capacity: int) -> void:
 	for g: int in classes.group_count():
 		var p: MultiMeshPool = MultiMeshPool.new()
 		p.name = String(classes.group_name(g))
-		p.setup(PlaceholderMeshes.mesh_for(classes.group_kind(g)), mat, capacity)
+		p.setup(classes.group_mesh(g), mat, capacity)
 		add_child(p)
 		pools.append(p)
 
