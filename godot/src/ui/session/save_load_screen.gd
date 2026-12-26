@@ -100,8 +100,15 @@ func row_text(row: Dictionary) -> String:
 	var minutes: int = Time.get_time_zone_from_system()["bias"]
 	var unix: int = StaticParams.int_of(row, "unix", 0) + minutes * 60
 	var when: String = Time.get_datetime_string_from_unix_time(unix, true).left(16)
-	return tr(&"ui.save.detail").format({"slot": name_text, "map": tr(StringName("ui.setup.map." + str(row["map"]))),
+	return tr(&"ui.save.detail").format({"slot": name_text, "map": _map_name(str(row["map"])),
 			"players": row["players"], "time": Fmt.duration(SaveLoadModel.match_seconds(row)), "when": when})
+
+
+## The setup screen's map name; a map it does not offer (tests, later packs) reads as its id.
+func _map_name(map: String) -> String:
+	var key: String = "ui.setup.map." + map
+	var named: String = tr(StringName(key))
+	return map.capitalize() if named == key else named
 
 
 func _press(id: StringName, state: int) -> void:
