@@ -185,7 +185,7 @@ func test_relocates_after_a_near_bomb() -> void:
 		assert_float(d).is_between(1000.0, 1150.0)
 
 
-# AI-18 acceptance 3: after its 20 shells the Crawler decides NO_AMMO and holds: no more shells, it stands, HOLD.
+# AI-18 acceptance 3: after its 20 shells the Crawler decides NO_AMMO, the order fails (AI-59) and it holds: no more shells.
 func test_no_ammo_after_20_shells() -> void:
 	var c: int = _setup(1075.0)
 	_attack(c)
@@ -204,6 +204,6 @@ func test_no_ammo_after_20_shells() -> void:
 	assert_int(_tag(c)).is_equal(AiTag.Tag.HOLD)
 	assert_float(_w.view().pos(c).distance_to(p)).is_less(0.01)
 	assert_int(_b.stats_no_ammo).is_equal(1)                                  # decided once per empty magazine
-	assert_int(_w.view().order_head(c).kind).is_equal(OrderSpec.Kind.ATTACK)  # ORDER_FAILED(NO_AMMO) needs a sink call
+	assert_object(_w.view().order_head(c)).is_null()                          # AI-59: ORDER_FAILED(NO_AMMO), AUTO = HOLD
 	print("AI-18 SC no_ammo: 20 shells in %.1f s; impacts %s m from the target (spread 1.5 deg)" % [float(empty) / float(HZ),
 		str(_miss.slice(0, 5))])

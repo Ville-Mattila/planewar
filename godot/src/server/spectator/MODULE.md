@@ -6,7 +6,7 @@ contract tests first, same PR (ADR-11); `tools/gen_module_api.py --check` must p
 
 | Field | Value |
 |---|---|
-| Responsibility | The spectator role: admission (token role, `delayed` flag, cap), the join, camera hints, the 10 s delay buffer. Not here: the spectator overlay (06, UX-42), eliminated players watching in place (A-209, NET-70). |
+| Responsibility | The spectator role: admission (token role, `delayed` flag, cap), the join, camera hints, the 10 s delay buffer. Not here: the spectator overlay (06, UX-42), the client half of A-209 (UX-42). Also here: `TeamOut`, eliminated players watching in place (NET-70). |
 | Lane owner tier | Sonnet (Opus review) |
 | May depend on | as `server` |
 | Must never touch | as `server`; no Nodes, `await`, `Thread`; a token in a log or error string |
@@ -30,9 +30,16 @@ func advance(s: ServerSession) -> void                  # once per session tick,
 static func is_own_control(id: int) -> bool             # INTEREST_HINT, LEAVE, SPECTATE_FOLLOW
 static func follow(p: ServerPeer, b: PackedByteArray) -> void
 static func follow_slot(p: ServerPeer, it: Interest) -> int
+static func watch(p: ServerPeer) -> void                # the all-seeing view of p's interest and audience (also NET-70)
+
+class_name TeamOut extends RefCounted                 # server/spectator/team_out.gd: `ServerSession.team_out`
+var mask: int                                           # bit per team defeated while the match went on
+func has(team: int) -> bool
+func track(s: ServerSession) -> void                    # once per tick after the drained events
+func mark(p: ServerPeer) -> void                        # `ServerPeer.team_out` for a seated peer of such a team (also at LOADED)
 
 class_name DelayedTransport extends Transport         # server/spectator/delayed_transport.gd: `ServerPeer.delayed`
-const SHOTS_OFF_PERCENT: int; const SHOTS_ON_PERCENT: int; const MIN_STRIDE: int; const MAX_STRIDE: int      # 75, 50, 2, 3
+const SHOTS_OFF_PERCENT: int; const SHOTS_ON_PERCENT: int; const CAP_STRIDE: int      # 75, 50, 2
 const STRIDE_PERIOD: int; const PAUSE_FACTOR: int; const MAX_SKIP_TICKS: int   # InterestClient.C_PERIOD, 2, 8
 const IMMEDIATE: PackedByteArray                        # WELCOME, REFUSE, ADMIN_NOTICE, PONG
 var inner: Transport; var delay_ticks: int; var cap_bytes: int; var tick: int; var buffered_bytes: int; var peak_bytes: int
@@ -45,7 +52,7 @@ func close(conn: int, reason: int) -> void;  func stats(conn: int) -> TransportS
 func kind() -> StringName;  func platform_hint(conn: int) -> int
 ```
 
-`ServerPeer` carries `spectating`, `delayed`, `nonce`, `follow_id`, the late-tier flags and `wire()` (what the rate
+`ServerPeer` carries `spectating`, `team_out`, `delayed`, `nonce`, `follow_id`, the late-tier flags and `wire()` (what the rate
 governor observes: the transport under the buffer).
 
 ## Invariants
@@ -72,15 +79,23 @@ governor observes: the transport under the buffer).
 8. SP8: a delayed stream sends SNAPSHOT on CH_EVENTS, without duplicate shots, and the server takes each queued one as
    acked (client acks are 300 ticks old): reliable and ordered, so every delta base is held by the client.
 9. SP9 (A-202): `cap_bytes` paces and never closes. Over 75 % no shots until under 50 %; over the cap snapshots on an even
-   stride clamp(ceil(bytes / cap), 2, 3), changed every 15 ticks only, a skipped tier B / C sent on the next one; over 2 x
+   stride of 2, changed every 15 ticks only, a skipped tier B / C sent on the next one; over 2 x
    the cap no snapshots and no stale-keyframe rule, then a KEYFRAME(ALL). Reliable messages are never dropped.
 10. SP10 (A-203): a link, on any transport, with more than `cap_bytes` released since its last acknowledged
     snapshot is closed (Godot exposes no unsent ENet backlog).
 
+11. SP11 (A-209, NET-70; `test_team_out.gd`): a team is defeated (`TeamStateView.eliminated`: last Core lost or
+    surrender) while the match goes on: each member's own link gets `team_out`, not `spectating` (not counted in
+    `max_count`; seat, session id, secret and `BaselineStore.team` stay). From that tick commands answer
+    REJECTED_NO_RIGHTS, INPUT is dropped, no TEAM_STATE, TEAM_DETAIL is the players[] rows; INTEREST_HINT, SPECTATE_FOLLOW
+    and the other controls are read. On its next tier-C tick it gets `watch` and a KEYFRAME(ALL), never delayed; a member
+    away at the defeat gets both at its next join. A defeat in the match's last tick switches nobody.
+    `PLAYER_STATUS.flags` TEAM_OUT: `reconnect/MODULE.md`.
+
 ## Test entry points
 
 `godot/test/net/server/test_spectators.gd` (delay, cap, roles, rights), `test_delayed_transport.gd` (pacing) and
-`godot/test/net/test_spectator_load.gd` (the 04 s4.5 load on `spectator_load.gd`), on `spectator_rig.gd` and `delayed_probe.gd`; `test_first_join.gd` (A-194 for seats).
+`godot/test/net/test_spectator_load.gd` (the 04 s4.5 load on `spectator_load.gd`), on `spectator_rig.gd` and `delayed_probe.gd`; `test_first_join.gd` (A-194 for seats); `test_team_out.gd` on `team_out_rig.gd` (NET-70).
 
 ## Open items
 

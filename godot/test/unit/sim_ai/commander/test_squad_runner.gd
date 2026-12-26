@@ -15,6 +15,10 @@ class StubView extends SimView:
 	var at: Dictionary[int, Vector3] = {}
 	var heads: Dictionary[int, OrderSpec] = {}
 	var dart: int = 0
+	var ground: PackedInt32Array = PackedInt32Array()
+
+	func def_kind(id: int) -> int:
+		return EntityStore.K_GROUND if ground.has(id) else EntityStore.K_SHIP
 
 	func alive(_id: int) -> bool:
 		return true
@@ -157,6 +161,18 @@ func test_members_with_no_order_do_not_keep_form_alive() -> void:
 	assert_int(_host.kinds[sent]).is_equal(OrderSpec.Kind.MOVE)
 	assert_bool(_host.ids[sent] == PackedInt32Array([3])).is_true()           # only it rejoins
 	assert_int(r.state).is_equal(Squad.State.INGRESS)                         # and the ready check still ran
+
+
+# AI-59: a ground member without an order could not get to the rally point (its MOVE failed): not ordered there again.
+func test_a_ground_member_whose_move_failed_is_not_ordered_again() -> void:
+	var q: Squad = _squad([2500.0, 2550.0, 9000.0], [100.0, 100.0, 100.0])
+	_v.ground = PackedInt32Array([3])
+	var _a: bool = _step(q, 0)
+	_v.heads.clear()
+	var sent: int = _host.kinds.size()
+	var _b: bool = _step(q, HZ)
+	for k: int in range(sent, _host.kinds.size()):
+		assert_bool(_host.kinds[k] == OrderSpec.Kind.MOVE and _host.ids[k] == PackedInt32Array([3])).is_false()
 
 
 func test_a_leader_behind_the_rally_point_does_not_abort_but_a_risk_rise_does() -> void:

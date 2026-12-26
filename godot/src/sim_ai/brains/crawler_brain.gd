@@ -6,20 +6,21 @@ class_name CrawlerBrain extends AiBrain
 ## lofted solve (`SiegeAim.loft`, A-74; AI-18b: dead-beat `pitch`, R0 B.31 A-153), and hold FIRE1 (the sim fires per def
 ## cadence) only on a tick whose slew ends on the solved elevation. An enemy bomb landing within 60 m
 ## (BOMB_IMPACT through `on_impact`, which the driver turns into a wake) moves it `relocate_step_m` along the ring away
-## from the impact (mode RELOCATE), then SIEGE again. Ammo 0 = NO_AMMO: it holds (05 s6.7; the order failure itself
-## needs a sink call, brains/MODULE.md Open; so does UNREACHABLE). Vision only: the target is read only while the team sees it; never seen
-## under this order = no spot, HOLD; a ground-unit target out of sight is not fired at. State is AiState only: mode,
+## from the impact (mode RELOCATE), then SIEGE again. The order ends here (AI-59, 05 s3.2): complete when the target died or a
+## ground point was under fire for `gun_ticks`; failed with NO_AMMO (05 s6.7), INVALID_TARGET (a unit unseen for
+## `ghost_ticks`), UNREACHABLE (no spot, no route) or STUCK; then it holds or takes the next head. A structure or site is shelled at
+## its place, seen or not (R0 A-219); a unit is read only while seen: never seen = HOLD, out of sight = not fired at. AiState only: mode,
 ## `order_tick`, `target`, `home` = target's last seen position, `seen_tick`, `goal` = the spot, `aux_id` = spot search
 ## index, `bflags`, `fire_mask` (1 = solved), `tti` = the solved elevation, `aim_lead` = own position at the last act,
-## `sub` = team + 1, `land_mark` = the last near impact, `path`, `ground`.
+## `sub` = team + 1, `land_mark` = the last near impact, `timer` = the order's first tick or the last one a pilot drove, `burst_tick` = its first shot since.
 
 const B_ARRIVED: int = 1   ## bflags: the act reached the goal
 const B_NOPATH: int = 2    ## bflags: the sim proved the last request has no route
 const B_BLAST: int = 4     ## bflags: an enemy bomb landed within relocate_m (set by on_impact, taken by the think)
-const B_EMPTY: int = 8     ## bflags: NO_AMMO already counted for this empty magazine
-const B_GAVE_UP: int = 16  ## bflags: no spot / route on this order: hold until a new order (cleared by it)
+const B_GAVE_UP: int = 16  ## bflags: no spot for this order: the next think fails it
 const B_AIMED: int = 32    ## bflags: the act found the heading on the bearing: hold it without a view read (cleared by every think)
 const B_LAID: int = 64     ## bflags: AI-18b: the barrel ends this act's tick on `tti`: hold it without a view read (cleared by every think)
+const B_REACHED: int = 128 ## bflags: AI-59: a MOVE came within `arrival_m` of its point (kept until the order ends)
 
 var prm: CrawlerParams
 var terrain: Terrain
@@ -27,7 +28,7 @@ var stats_thinks: int = 0
 var stats_spots: int = 0         ## spot searches
 var stats_solves: int = 0        ## lofted solves (SiegeAim.loft calls)
 var stats_relocations: int = 0
-var stats_no_ammo: int = 0       ## NO_AMMO decisions (05 s6.7; ORDER_FAILED(NO_AMMO) has no sink call yet)
+var stats_no_ammo: int = 0       ## NO_AMMO decisions (05 s6.7)
 var stats_gave_up: int = 0
 var stats_strikes: int = 0
 var _inp: PilotInput = PilotInput.new()
@@ -109,8 +110,12 @@ func _act(id: int, s: int, view: SimView, st: AiState, sink: CommandSink, tick: 
 			GroundFollower.wait(s, tick, st, prm.ground, _inp)
 	if not sink.drive(id, _inp):
 		GroundFollower.lose_brake(s, st)        # refused: the pilot drives, its BRAKE run is unknown to the AI
+		st.timer[s] = float(tick)               # OE2: the clocks of the order start at the release
+		st.burst_tick[s] = 0
 	elif st.overlay[s] == Overlays.NONE:        # an overlay overrides this drive and books its own
 		GroundFollower.book_brake(s, _inp.buttons, st)
+		if (_inp.buttons & PilotInput.FIRE1) != 0 and st.burst_tick[s] == 0:
+			st.burst_tick[s] = tick
 
 
 # At the spot: turn in place onto the target's bearing, dead-beat (`yaw` = error / (turn rate x dt), clamped: the tick whose
@@ -175,13 +180,17 @@ func think_one(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int
 		_reset(s, st, sink)
 		st.bflags[s] = 0
 		st.seen_tick[s] = 0
+		st.burst_tick[s] = 0
+		st.timer[s] = float(tick)
 		st.mode[s] = AiTag.Tag.NONE
 	if kind == OrderSpec.Kind.MOVE:
 		_move(id, s, head.point, p, view, st, sink, tick)
 	elif kind == OrderSpec.Kind.ATTACK:
-		_siege(id, s, head.target, team, p, view, st, sink, tick)
+		_siege(id, s, head.target, head.point, team, p, view, st, sink, tick)
 	else:
 		_hold(id, s, st, sink, tick)             # AUTO = HOLD (01 s4.3); HOLD; PATROL / GUARD hold in v1
+		if kind == OrderSpec.Kind.GUARD and head.target != 0 and not view.alive(head.target):
+			var _g: bool = end_head(id, st, sink, ControlMachine.OrderFail.INVALID_TARGET)   # the guarded structure died
 
 
 func _mode(id: int, s: int, m: int, st: AiState, sink: CommandSink, tick: int) -> void:
@@ -205,6 +214,10 @@ func _hold(id: int, s: int, st: AiState, sink: CommandSink, tick: int) -> void:
 
 
 func _move(id: int, s: int, point: Vector3, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+	if GroundFollower.flat(p, point) <= prm.arrival_m:
+		st.bflags[s] |= B_REACHED
+	if (st.bflags[s] & B_REACHED) != 0 and end_head(id, st, sink):
+		return   # an order is queued behind it; false: a lone MOVE drives on to its point and stands
 	if st.mode[s] != AiTag.Tag.MOVE:
 		_mode(id, s, AiTag.Tag.MOVE, st, sink, tick)
 		_start(s, p, point, st, sink, tick)
@@ -221,21 +234,20 @@ func _start(s: int, p: Vector3, goal: Vector3, st: AiState, sink: CommandSink, t
 
 # --- siege -----------------------------------------------------------------------------------------------------------
 
-func _siege(id: int, s: int, t: int, team: int, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
+func _siege(id: int, s: int, t: int, point: Vector3, team: int, p: Vector3, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
 	if st.target[s] != t:
 		st.set_target(s, t)
-	if view.ammo(id) <= 0:
-		_no_ammo(id, s, st, sink, tick)
-		return
-	st.bflags[s] &= ~B_EMPTY
-	if (st.bflags[s] & B_GAVE_UP) != 0:
+	var seen: bool = t != 0 and view.alive(t) and view.visible_to(team, t)
+	var v: int = _verdict(id, s, t, team, seen, view, st, tick)
+	if v != AttackHead.OPEN:
 		_hold(id, s, st, sink, tick)
+		var _e: bool = end_head(id, st, sink, v)
 		return
-	if t == 0 or not view.alive(t):
-		_hold(id, s, st, sink, tick)             # gone (the order's end is the sim's C4, brains/MODULE.md Open)
-		return
-	var seen: bool = view.visible_to(team, t)
-	if seen:
+	if t == 0:
+		var d: Vector3 = point.normalized()
+		st.home[s] = d * (Sphere.PLANET_RADIUS + terrain.height_at(d))
+		st.wp[s] = 0
+	elif seen or AttackHead.fixed(t, view):     # a structure stands where the order was given, seen or not (R0 A-219)
 		var moved: bool = st.seen_tick[s] != 0 and st.home[s].distance_to(view.pos(t)) > prm.loft_tol_m
 		st.home[s] = view.pos(t)
 		st.seen_tick[s] = tick
@@ -285,13 +297,19 @@ static func path_left(s: int, st: AiState) -> bool:
 	return GroundFollower.has_route(s, st) or st.path_ticket[s] >= 0
 
 
-func _no_ammo(id: int, s: int, st: AiState, sink: CommandSink, tick: int) -> void:
-	if (st.bflags[s] & B_EMPTY) == 0:
+# Is the ATTACK over (AI-59)? `AttackHead.verdict`; a ground point has had `gun_ticks` of fire; no ammo; no spot or route.
+func _verdict(id: int, s: int, t: int, team: int, seen: bool, view: SimView, st: AiState, tick: int) -> int:
+	var v: int = AttackHead.OPEN
+	if t != 0:
+		v = AttackHead.verdict(t, team, seen, maxi(st.seen_tick[s], roundi(st.timer[s])), prm.ghost_ticks, view, tick, true)
+	elif st.burst_tick[s] != 0 and tick - st.burst_tick[s] >= prm.gun_ticks:
+		v = AttackHead.DONE
+	if v == AttackHead.OPEN and view.ammo(id) <= 0:
 		stats_no_ammo += 1
-		_hold(id, s, st, sink, tick)
-		st.bflags[s] |= B_EMPTY
-	else:
-		_mode(id, s, AiTag.Tag.HOLD, st, sink, tick)
+		return ControlMachine.OrderFail.NO_AMMO
+	if v == AttackHead.OPEN and (st.bflags[s] & B_GAVE_UP) != 0:
+		return ControlMachine.OrderFail.UNREACHABLE
+	return v
 
 
 # A firing spot for the target at `home`: `p` itself when in the band on flat enough ground and no candidate is being
@@ -307,9 +325,7 @@ func _spot(s: int, p: Vector3, from: Vector3, sink: CommandSink, st: AiState, ti
 		st.fire_mask[s] = 0
 		return
 	var tn: Vector3 = t.normalized()
-	var bearing: Vector3 = SiegeAim.tangent_to(t, from)
-	if bearing == Vector3.ZERO:
-		bearing = Sphere.tangent_frame(tn).y
+	var bearing: Vector3 = SiegeAim.bearing_to(t, from)
 	var step: float = TAU / float(prm.samples)
 	for k: int in range(st.aux_id[s], prm.samples):
 		var turn: float = float((k + 1) >> 1) * step * (1.0 if (k & 1) == 0 else -1.0)
@@ -318,7 +334,7 @@ func _spot(s: int, p: Vector3, from: Vector3, sink: CommandSink, st: AiState, ti
 			st.aux_id[s] = k
 			_start(s, p, d * (Sphere.PLANET_RADIUS + terrain.height_at(d)), st, sink, tick)
 			return
-	st.bflags[s] |= B_GAVE_UP                    # no spot: the next think holds (UNREACHABLE needs the sim's C5 call)
+	st.bflags[s] |= B_GAVE_UP                    # no spot: the next think fails the order (UNREACHABLE)
 	stats_gave_up += 1
 
 
@@ -338,9 +354,7 @@ func _relocate(id: int, s: int, p: Vector3, st: AiState, sink: CommandSink, tick
 	_mode(id, s, AiTag.Tag.RELOCATE, st, sink, tick)
 	var t: Vector3 = st.home[s]
 	var tn: Vector3 = t.normalized()
-	var bearing: Vector3 = SiegeAim.tangent_to(t, p)
-	if bearing == Vector3.ZERO:
-		bearing = Sphere.tangent_frame(tn).y
+	var bearing: Vector3 = SiegeAim.bearing_to(t, p)
 	var away: float = -1.0 if SiegeAim.heading_error(t, bearing, st.land_mark[s]) > 0.0 else 1.0
 	var step: float = prm.relocate_step_m / prm.spot_mid_m
 	for k: int in prm.relocate_tries:
@@ -362,11 +376,12 @@ func _route_health(id: int, s: int, p: Vector3, view: SimView, st: AiState, sink
 	if h == GroundFollower.Health.ASK:
 		_start(s, p, st.goal[s], st, sink, tick)
 	elif h == GroundFollower.Health.STRIKE:
-		_strike(id, s, p, st, sink, tick)
+		_strike(id, s, p, no_path, st, sink, tick)
 
 
-# Strike 1: repath. Strike 2: the next ring candidate (MOVE: repath). Strike 3: give the destination up and hold.
-func _strike(id: int, s: int, p: Vector3, st: AiState, sink: CommandSink, tick: int) -> void:
+# Strike 1: repath. Strike 2: the next ring candidate (MOVE: repath). Strike 3: the order fails (05 s5.7), UNREACHABLE without a
+# path, else STUCK; only a lone MOVE that came within `arrival_m` stands where it is (it has arrived, OE1).
+func _strike(id: int, s: int, p: Vector3, no_path: bool, st: AiState, sink: CommandSink, tick: int) -> void:
 	stats_strikes += 1
 	var n: int = st.ground.strikes[s] + 1
 	st.ground.strikes[s] = n
@@ -376,7 +391,10 @@ func _strike(id: int, s: int, p: Vector3, st: AiState, sink: CommandSink, tick: 
 	elif n == 2:
 		st.aux_id[s] += 1
 		_spot(s, p, st.goal[s], sink, st, tick)
+	elif m == AiTag.Tag.MOVE and (st.bflags[s] & B_REACHED) != 0:
+		GroundFollower.clear(s, st, sink)
+		st.bflags[s] |= B_ARRIVED
 	else:
 		stats_gave_up += 1
 		_hold(id, s, st, sink, tick)
-		st.bflags[s] |= B_GAVE_UP if m != AiTag.Tag.MOVE else 0
+		var _e: bool = end_head(id, st, sink, ControlMachine.OrderFail.UNREACHABLE if no_path else ControlMachine.OrderFail.STUCK)

@@ -20,7 +20,7 @@ Anything not listed is private (prefix `_`).
 
 ```gdscript
 class_name Protocol                                   # net/protocol.gd; all static (04 s2)
-const PROTOCOL_VERSION: int                           # 4 (NET-65 pilot block TOWING bit, R0 A-178; 3 = NET-63 tow events + flags bit 6; 2 = NET-61 barrel byte, R0 B.31 A-152); bump on any layout change (04 s2.2)
+const PROTOCOL_VERSION: int                           # 6 (NET-70 PSTATUS_TEAM_OUT, R0 A-209; 5 = NET-66 dome byte; 4 = NET-65 pilot block TOWING bit, R0 A-178; 3 = NET-63 tow events + flags bit 6; 2 = NET-61 barrel byte, R0 B.31 A-152); bump on any layout change (04 s2.2)
 const HELLO: int .. const DOCTRINE_PICK: int          # client -> server ids 0x01-0x0D (04 s2.3)
 const WELCOME: int .. const LOBBY_STATE: int          # server -> client ids 0x80-0x93
 const INVALID_ID: int; const SERVER_TO_CLIENT_MIN: int
@@ -43,7 +43,7 @@ static func channel_allows(channel: int, id: int) -> bool;  static func name_of(
 # Wire mirrors of R0 B.3 sim enums: CommandKind, ResultCode, BuildReject, EventKind, ReleaseReason,
 #   ControlState, DockState, PlayerKind, QuickPingKind.
 # Flag bits: SNAP_HAS_A/B/C, SNAP_HAS_PILOT, SNAP_CONTINUED, SNAP_LAST, SNAP_INDEX_SHIFT (6); TEAM_CORE_EXPOSURE, TEAM_LOW_POWER,
-#   TEAM_CORE_SHIELD_UP, TEAM_SPEND_LOCK_ACTIVE; PSTATUS_AUTO_ECONOMY, PSTATUS_ADJUTANT_ON; LOBBY_REVEALED,
+#   TEAM_CORE_SHIELD_UP, TEAM_SPEND_LOCK_ACTIVE; PSTATUS_AUTO_ECONOMY, PSTATUS_ADJUTANT_ON, PSTATUS_TEAM_OUT; LOBBY_REVEALED,
 #   LOBBY_SLOT_LOCKED/AUTO_ECONOMY/CONNECTED/BOT; TEAM_DETAIL_FULL; PROJ_HAS_FUSE.
 
 class_name Codec                                      # net/codec.gd; all static, allocation-free (04 s3.2-s3.3)
@@ -157,6 +157,7 @@ static func pos_mask(res: Vector3i) -> int;  static func wire_residual(mask: int
 class_name SnapshotMasks extends RefCounted         # net/snapshot_masks.gd: DELTA mask consts + pos_mask / wire_residual / applied_residual / delta_body_bytes statics (SnapshotCodec forwards them; NET-60 line-cap split)
 static func pos_mask(res: Vector3i) -> int;  static func wire_residual(mask: int, res: Vector3i) -> Vector3i;  static func applied_residual(mask: int, res: Vector3i) -> Vector3i;  static func delta_body_bytes(mask: int, tier_b: bool, own: bool) -> int
 class_name SnapshotWriter extends RefCounted          # net/snapshot_writer.gd: packet assembly for encode()
+static var tier_bytes: PackedInt64Array               # NET-35: section bytes emitted per tier A, B, C since process start
 var packets: int;  func start(tick: int, base_tick: int, pilot: PilotBlock, out: Array[PackedByteArray], limit: int) -> void
 func place(s: int, tier: int, body: int) -> bool;  func finish() -> int;  func put_u24(v: int) -> void;  func put_full(pos_q: int, ori: int, vel: int, hp: int, flags: int, ai_tag: int, barrel: int = 0) -> void;  func put_full_words(w0: int, w1: int, w2: int, own: bool, barrel: int = 0) -> void
 func put_delta(mask: int, res: Vector3i, ori: int, tier_b: bool, vel: int, hp: int, flags: int, ai_tag: int, barrel: int = 0) -> void   # barrel: 0 or BARREL_KNOWN | byte
@@ -169,7 +170,7 @@ var pilot: PilotBlock;  var pilot_tick: int;  var missing: PackedInt32Array;  va
 func _init(gravity_mps2: float, tick_hz: int, team_id: int, roster_ref: Roster) -> void;  func current() -> BaselineFrame;  func decode(bytes: PackedByteArray) -> int;  func forget_tick(tick: int) -> void;  func reset() -> void; func accept_keyframe(tick: int) -> BaselineFrame   # NET-25 replay chunks / seek; NET-07 keyframe reset (net/keyframe/MODULE.md)
 
 class_name BaselineStore extends RefCounted           # net/baseline_store.gd: ring of DEPTH (32) frames per client
-const DEPTH: int;  var team: int;  var acked_tick: int;  var newest_tick: int;  var complete_tick: int;  func _init(team_id: int = 0) -> void
+const DEPTH: int;  var team: int;  var acked_tick: int;  var newest_tick: int;  var complete_tick: int;  var key_tick: int;  func _init(team_id: int = 0) -> void
 func frame_at(t: int) -> BaselineFrame;  func begin(t: int, base_tick: int) -> BaselineFrame;  func ack(t: int) -> void;  func base_for(t: int) -> int;  func reset() -> void
 
 class_name BaselineFrame extends RefCounted           # net/baseline_frame.gd: what one client holds per roster index after a tick

@@ -48,6 +48,7 @@ export const sha256Hex = (s: string): string => createHash("sha256").update(s).d
 export class Pool {
   readonly size: number;
   draining = false;
+  metricsBase = ""; // where the processes push metrics (NET-35): the agent's own listener
   procs = new Map<number, Proc>();
   onChange: () => void = () => {}; // the register loop sends at once
   private cfg: AgentConfig;
@@ -114,6 +115,7 @@ export class Pool {
       PW_CONTROL_PORT: String(this.cfg.controlPortBase + slot),
       PW_SPOOL_DIR: join(this.cfg.stateDir, "spool"),
       PW_REPLAY_DIR: replayDir,
+      ...(this.metricsBase ? { PW_METRICS_URL: `${this.metricsBase}/slots/${slot}/metrics` } : {}),
     };
     let wrapped: ReturnType<Journal["wrap"]>;
     try {

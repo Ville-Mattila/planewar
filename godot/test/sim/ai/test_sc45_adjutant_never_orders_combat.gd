@@ -155,10 +155,12 @@ func test_sc45_expand_leaves_a_worker_with_the_players_standing_order() -> void:
 	var mine: PackedInt32Array = _workers(w)
 	assert_int(mine.size()).is_greater(0)
 	var spec: OrderSpec = OrderSpec.make(OrderSpec.Kind.MOVE)
-	spec.point = w.view().pos(mine[0]).rotated(Vector3.UP, 0.5)
+	spec.point = w.view().pos(mine[0]).rotated(Vector3.UP, 0.3)   # a route leads there (0.5 is a walled pocket: UNREACHABLE, AI-59)
 	assert_int(w.apply_command(Command.order(0, mine, spec)).code).is_equal(CommandResult.Code.ACCEPTED)
 	var _on: CommandResult = w.apply_command(Command.set_adjutant(0, true, AdjutantParams.ASSIST, AdjutantParams.TOGGLES_ALL))
 	var _a: int = Ai29Kit.run(w, 15 * HZ)
 	assert_int(hook.driver.adjutant().economy.expansion.st_started[0]).is_greater(0)
+	for id: int in mine:
+		assert_object(w.view().order_head(id)).override_failure_message("the player's order does not stand").is_not_null()
 	for id: int in _ordered(hook.rec):
 		assert_bool(mine.has(id)).override_failure_message("the Adjutant took a unit under the player's order").is_false()

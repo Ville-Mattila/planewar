@@ -5,7 +5,7 @@ class_name Protocol
 ## (04 s2.2: bump PROTOCOL_VERSION on any layout change). Enumerations are append-only (R0 B.3).
 
 ## 04 s2.2. A mismatch is REFUSE(VERSION); there is no negotiation in v1.
-const PROTOCOL_VERSION: int = 5             # 5: NET-66 dome charge byte (the def-gated tier-A byte of a dome def); 4: NET-65 pilot block TOWING bit, dock_state byte bit 7 (R0 A-178); 3: NET-63 TETHERED / UNTETHERED events + flags bit 6 on Hauler / wreck (R0 B.34 A-165); 2: NET-61 barrel u8 (R0 B.31 A-152)
+const PROTOCOL_VERSION: int = 6             # 6: NET-70 PLAYER_STATUS.flags bit 2 TEAM_OUT (R0 B.42 A-209); 5: NET-66 dome charge byte (the def-gated tier-A byte of a dome def); 4: NET-65 pilot block TOWING bit, dock_state byte bit 7 (R0 A-178); 3: NET-63 TETHERED / UNTETHERED events + flags bit 6 on Hauler / wreck (R0 B.34 A-165); 2: NET-61 barrel u8 (R0 B.31 A-152)
 
 # region message ids (04 s2.3). < 0x80 client -> server, >= 0x80 server -> client.
 const HELLO: int = 0x01
@@ -192,6 +192,7 @@ const TEAM_CORE_SHIELD_UP: int = 4
 const TEAM_SPEND_LOCK_ACTIVE: int = 8
 const PSTATUS_AUTO_ECONOMY: int = 1         # PLAYER_STATUS.flags
 const PSTATUS_ADJUTANT_ON: int = 2
+const PSTATUS_TEAM_OUT: int = 4             # NET-70: the slot's team is defeated and the match goes on
 const LOBBY_REVEALED: int = 1               # LOBBY_STATE.flags
 const LOBBY_SLOT_LOCKED: int = 1            # LOBBY_STATE.slots[].flags
 const LOBBY_SLOT_AUTO_ECONOMY: int = 2

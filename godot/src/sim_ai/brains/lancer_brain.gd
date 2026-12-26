@@ -95,6 +95,8 @@ func _weapons(id: int, s: int, m: int, view: SimView, st: AiState, out: PilotInp
 		return
 	var t: int = st.target[s]
 	stats_weapon_acts += 1
+	if t == 0 and release:
+		_strafe(id, s, view, st, out, tick)
 	if t == 0 or not _visible(view, view.team(id), t):
 		st.lock_tick[s] = 0
 		return
@@ -115,6 +117,29 @@ func _weapons(id: int, s: int, m: int, view: SimView, st: AiState, out: PilotInp
 	if release and d > 0.0 and d < prm.fire_range and view.ammo(id) > 0 \
 			and AimSolver.in_fire_cone(nose, rel / d, prm.fire_cone_k, view.radius(t), d):
 		out.buttons |= PilotInput.FIRE1
+
+
+# AI-59: R3 of an ATTACK on a ground point (05 s3.2 "20 s of fire (guns)"): the gun while the nose is on it, as on a target of
+# the ship's own size; `burst_tick` = the first shot (`AttackHead` ends the order `gun_ticks` later). It leaves the velocity
+# command of the next act: the nose, not the velocity, on the lead (`DartCombat.nose_on`), shaped as ENGAGE's.
+func _strafe(id: int, s: int, view: SimView, st: AiState, out: PilotInput, tick: int) -> void:
+	var p: Vector3 = view.pos(id)
+	var v: Vector3 = view.vel(id)
+	var b: Basis = view.basis(id)
+	var up: Vector3 = p.normalized()
+	var rel: Vector3 = st.goal[s] - p
+	var d: float = rel.length()
+	var dir: Vector3 = (AimSolver.lead_point(p, v, st.goal[s], Vector3.ZERO, prm.slug_speed) - p).normalized()
+	var steer: Vector3 = DartCombat.lag_lead(dir, rel, -v, gains.kp_att)
+	var v_cmd: Vector3 = DartCombat.nose_on(steer, v, b, st.integ[s].x, up, gains.kp_path, prm.aoa_comp_cos) * prm.cruise_speed
+	var agl: float = p.length() - Sphere.PLANET_RADIUS - st.ground_h[s]
+	st.guidance_vel[s] = Guidance.floored(Guidance.cleared(v_cmd, v, up, st.lift[s]), up, agl, prm.deck_agl, prm.kp_alt, prm.vz_max)
+	if d >= prm.fire_range or view.ammo(id) <= 0 \
+			or not AimSolver.in_fire_cone(-b.z, dir, prm.fire_cone_k, modes.escort.def.bounding_radius, d):
+		return
+	out.buttons |= PilotInput.FIRE1
+	if st.burst_tick[s] == 0:
+		st.burst_tick[s] = tick
 
 
 # Every visibility read of the weapons act goes through here (stats_weapon_visible counts the calls themselves).

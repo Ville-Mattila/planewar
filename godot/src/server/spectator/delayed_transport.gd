@@ -17,8 +17,7 @@ class_name DelayedTransport extends Transport
 
 const SHOTS_OFF_PERCENT: int = 75                       ## A-202 (3c): off above, ...
 const SHOTS_ON_PERCENT: int = 50                        ## ... and on again under
-const MIN_STRIDE: int = 2                               ## A-202 (3d): clamp(ceil(bytes / cap), 2, 3) above the cap
-const MAX_STRIDE: int = 3
+const CAP_STRIDE: int = 2                               ## A-202 (3d): above the cap; past PAUSE_FACTOR x the cap it pauses
 const STRIDE_PERIOD: int = InterestClient.C_PERIOD      ## A-202 (3d): the stride changes on these ticks only
 const PAUSE_FACTOR: int = 2                             ## A-202 (5)
 const MAX_SKIP_TICKS: int = 8                           ## A-202: no snapshot gap passes this while not paused
@@ -158,8 +157,7 @@ func _release(i: int) -> void:
 
 func _pace() -> void:
 	if tick % STRIDE_PERIOD == 0:
-		stride = 1 if buffered_bytes <= cap_bytes else \
-				clampi(ceili(float(buffered_bytes) / float(cap_bytes)), MIN_STRIDE, MAX_STRIDE)
+		stride = 1 if buffered_bytes <= cap_bytes else CAP_STRIDE
 	if buffered_bytes > cap_bytes * PAUSE_FACTOR:
 		paused = true
 	elif paused and buffered_bytes <= cap_bytes:

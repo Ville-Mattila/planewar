@@ -11,6 +11,7 @@ var team: int = 0
 var acked_tick: int = 0                     # server: newest acked usable tick; 0 = none
 var newest_tick: int = 0                    # client: newest tick with at least one packet decoded
 var complete_tick: int = 0                  # client: newest complete tick (the ack it sends, A-36)
+var key_tick: int = 0                       # server: the last KEYFRAME's tick, the base until a newer ack (K7); 0 = none
 var _frames: Array[BaselineFrame] = []
 
 
@@ -46,11 +47,14 @@ func ack(t: int) -> void:
 		acked_tick = t
 
 
-## Server: the baseline to encode tick `t` against; 0 when none is acked within DEPTH ticks.
+## Server: the baseline to encode tick `t` against (K7). The newest acked tick when it is newer than the last
+## KEYFRAME's and still within DEPTH ticks; while nothing newer is acked, the KEYFRAME's tick at any age, except on the
+## ticks that would overwrite its ring slot; else 0.
 func base_for(t: int) -> int:
-	if acked_tick <= 0 or t - acked_tick >= DEPTH or t <= acked_tick or frame_at(acked_tick) == null:
-		return 0
-	return acked_tick
+	if acked_tick > key_tick:
+		return acked_tick if t > acked_tick and t - acked_tick < DEPTH and frame_at(acked_tick) != null else 0
+	var holds_key: bool = key_tick > 0 and t > key_tick and (t - key_tick) % DEPTH != 0 and frame_at(key_tick) != null
+	return key_tick if holds_key else 0
 
 
 ## Forget everything (keyframe reset, NET-07).
@@ -58,6 +62,7 @@ func reset() -> void:
 	acked_tick = 0
 	newest_tick = 0
 	complete_tick = 0
+	key_tick = 0
 	for f: BaselineFrame in _frames:
 		f.tick = 0
 		f.usable = false

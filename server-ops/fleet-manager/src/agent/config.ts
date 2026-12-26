@@ -99,6 +99,10 @@ export function loadAgentConfig(env: Env): AgentConfig {
     if (env[name]) childEnv[name] = env[name];
   }
   if (env.PW_REPLAY_UPLOAD_URL) url("PW_REPLAY_UPLOAD_URL", env.PW_REPLAY_UPLOAD_URL);
+  // The match process's rule (FleetEnv): the token goes into a header. Caught here, or every process would refuse it.
+  if (env.PW_REPLAY_UPLOAD_TOKEN && !/^[\x21-\x7e]+$/.test(env.PW_REPLAY_UPLOAD_TOKEN)) {
+    throw new Error("PW_REPLAY_UPLOAD_TOKEN has whitespace or control characters");
+  }
   return {
     host,
     agentSecret,

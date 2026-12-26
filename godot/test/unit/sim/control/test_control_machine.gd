@@ -73,6 +73,38 @@ func test_c4_head_complete_pops_and_falls_back_to_auto() -> void:
 	assert_bool(ControlTestKit.control(w).orders.complete_head(s)).is_false()
 
 
+# C4, R0 B.41 A-199 (2): a MOVE head with no standing order behind it stands: false, no event, no state change, no byte
+# moved; an order queued behind it makes the same call complete it. Every other kind completes alone.
+func test_c4_a_lone_move_stands_until_an_order_is_queued_behind_it() -> void:
+	var w: SimWorld = ControlTestKit.world()
+	var id: int = ControlTestKit.dart(w)
+	var s: int = EntityId.slot(id)
+	var _a: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(0, id, OrderSpec.Kind.MOVE))
+	var before: PackedByteArray = w.serialize()
+	assert_bool(ControlTestKit.control(w).orders.complete_head(s)).is_false()
+	assert_int(w.drain_events().size()).is_equal(0)
+	assert_int(ControlTestKit.state(w, id)).is_equal(S.ORDERED)
+	assert_int(w.view().order_head(id).kind).is_equal(OrderSpec.Kind.MOVE)
+	assert_bool(w.serialize() == before).is_true()
+	var _b: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(0, id, OrderSpec.Kind.MOVE, 0, OrderSpec.FLAG_QUEUE))
+	assert_bool(ControlTestKit.control(w).orders.complete_head(s)).is_true()
+	assert_int(w.drain_events().size()).is_equal(1)
+	assert_bool(ControlTestKit.control(w).orders.complete_head(s)).is_false()   # the second MOVE is the lone one now
+	assert_int(ControlTestKit.standing(w, id)).is_equal(1)
+	assert_bool(ControlTestKit.control(w).orders.fail_head(s, F.UNREACHABLE)).is_true()   # C5 is not held back
+
+
+# A pending order of the possessing pilot is not "behind" the saved MOVE (C7: another queue).
+func test_c4_a_pending_order_does_not_complete_a_lone_move() -> void:
+	var w: SimWorld = ControlTestKit.world()
+	var id: int = ControlTestKit.dart(w)
+	var _a: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(0, id, OrderSpec.Kind.MOVE))
+	var _p: Array[SimEvent] = ControlTestKit.run(w, Command.possess(0, id))
+	var _o: Array[SimEvent] = ControlTestKit.run(w, ControlTestKit.order(ControlTestKit.MATE, id, OrderSpec.Kind.HOLD))
+	assert_bool(ControlTestKit.control(w).orders.complete_head(EntityId.slot(id))).is_false()
+	assert_int(ControlTestKit.standing(w, id)).is_equal(1)
+
+
 func test_c5_head_impossible_pops_with_reason_and_skips_invalid_heads() -> void:
 	var w: SimWorld = ControlTestKit.world()
 	var id: int = ControlTestKit.dart(w)

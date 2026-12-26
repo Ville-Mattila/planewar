@@ -41,16 +41,6 @@ static func class_of(table: PackedByteArray, def_id: int) -> int:
 	return table[def_id] if def_id >= 0 and def_id < table.size() else NONE
 
 
-## BUG-8: registers with `d` every finished structure of an AI class it does not hold (a save written before BUILD_DONE
-## registered towers). `AiDriver` calls it once, on the first tick after a restore. Always false: the pass is done.
-static func adopt_finished(d: AiDriver, table: PackedByteArray, view: SimView) -> bool:
-	for id: int in view.structures():
-		var c: int = class_of(table, view.def_id(id))
-		if c != NONE and (view.flags(id) & EntityStore.F_BUILDING) == 0:
-			var _r: bool = d.register(id, c)   # false: already registered
-	return false
-
-
 static func _put(t: PackedByteArray, c: ContentSet, id: StringName, cls: int) -> int:
 	var d: int = c.entity_index.get(id, -1)
 	if d < 0 or d >= t.size() or cls >= AiDriver.MAX_CLASSES:

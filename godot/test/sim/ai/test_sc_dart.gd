@@ -182,11 +182,13 @@ func test_sc29_dart_avoids_flak_band() -> void:
 	var band: int = -1
 	var bombs0: int = w.view().bombs(dart)
 	var impacts: int = 0
+	var over: bool = false
 	var steps: PackedInt32Array = PackedInt32Array()
 	for _k: int in 150 * HZ:
 		w.step()
 		for e: SimEvent in w.drain_events():
 			impacts += 1 if e.kind == SimEvent.Kind.BOMB_IMPACT else 0
+			over = over or (e.a == dart and (e.kind == SimEvent.Kind.ORDER_DONE or e.kind == SimEvent.Kind.ORDER_FAILED))
 		var v: SimView = w.view()
 		var step: int = AttackRun.step_of(d.state, s)
 		if steps.is_empty() or steps[steps.size() - 1] != step:
@@ -196,7 +198,7 @@ func test_sc29_dart_avoids_flak_band() -> void:
 		if v.pos(dart).distance_to(v.pos(flak)) <= flak_range:
 			inside += 1
 			low += 1 if DartKit.agl(w, dart) < 150.0 else 0
-		if (d.state.bflags[s] & DartBrain.B_RUN_DONE) != 0:
+		if over:   # AI-59: the ATTACK head ended (the target died, or no bombs are left)
 			break
 	for _k: int in 12:   # the run's RETURN request (05 s6.2 BOMB row: bombs = 0) is applied in the next ticks
 		w.step()

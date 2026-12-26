@@ -45,8 +45,8 @@ func test_driver_refreshes_tracked_teams_before_the_brains() -> void:
 	assert_int(intel.stats_updates).is_between(1, 2)
 
 
-func test_driver_format_2_refuses_format_1_bytes() -> void:
-	assert_int(AiDriver.FORMAT).is_equal(3)
+func test_driver_refuses_bytes_of_another_format() -> void:
+	assert_int(AiDriver.FORMAT).is_equal(4)
 	var w: SimWorld = DartKit.world(5)
 	var d: AiDriver = DartKit.driver(w)
 	var intel: TeamIntel = IntelKit.intel()
@@ -57,9 +57,10 @@ func test_driver_format_2_refuses_format_1_bytes() -> void:
 	var bytes: PackedByteArray = d.serialize()
 	assert_int(d.state.registered_count()).is_equal(1)
 	bytes[0] = 1
-	d.deserialize(bytes)
+	assert_bool(d.deserialize(bytes)).is_false()
 	assert_int(d.state.registered_count()).is_equal(0)
-	assert_bool(intel.tracked(0)).is_false()
+	assert_bool(intel.tracked(0)).is_true()   # A-198: as the session configured it, with nothing known
+	assert_int(intel.perception(0).n_known).is_equal(0)
 	var bad: PackedByteArray = intel.serialize()
 	bad[0] = TeamIntel.FORMAT + 1
 	assert_bool(intel.deserialize(bad)).is_false()

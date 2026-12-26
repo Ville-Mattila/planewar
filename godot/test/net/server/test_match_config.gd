@@ -111,3 +111,15 @@ func test_the_schema_tier_enum_is_the_bot_profiles_tier_ids() -> void:
 	assert_array(ids).contains_exactly(rows.filter(func(s: String) -> bool: return not s.begins_with("adjutant_")))
 	var maps: Dictionary = props["map_id"]
 	assert_array(maps["enum"] as Array).contains_exactly(Array(MatchConfig.MAP_IDS))
+
+
+func test_a_pvp_match_of_three_teams_is_refused_until_the_delay_is_ruled() -> void:
+	var content: ContentSet = WorldTestKit.content()
+	for mode: StringName in [&"pvp_team", &"custom"]:
+		var c: MatchConfig = MatchConfig.for_mode(mode, "cradle", 6, content)
+		c.team_count = 3
+		for i: int in c.player_slot.size():
+			c.player_team[i] = i % 3
+		var refused: bool = str(c.validate(content)).contains("teams needs a ruling")
+		assert_bool(refused).is_equal(mode == &"pvp_team")
+

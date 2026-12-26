@@ -73,6 +73,7 @@ func shell(pos: Vector3, owner_team: int, attacker: int, w: WeaponDef, p: Projec
 func hangar_docked(s: int) -> bool;  func bomb_mult(s: int, tick: int) -> float;  func edge_distance(pos: Vector3, s: int) -> float
 static func rect_distance(rel: Vector3, fwd: Vector3, up: Vector3, hw: float, hh: float) -> float
 class_name DamageSink extends RefCounted                                     # the one place HP changes
+var projectile_seed: int                                                   # NET-67: the seed of the projectile being applied, -1 none
 var judge: MatchJudge                                                         # GD-20: finished enemy structures report the damage dealt per team (hard-end tie-break)
 func standing(s: int) -> bool;  func damage(s: int, amount: float, attacker: int, tick: int) -> bool;  func destroy(s: int, attacker: int, tick: int) -> bool
 ```
@@ -86,7 +87,7 @@ func standing(s: int) -> bool;  func damage(s: int, amount: float, attacker: int
 - CB5: nothing hostile is spared and nothing friendly is hurt: a projectile or blast never damages an entity of the shooter's team unless `MatchRules.friendly_fire`; ramming ignores teams. Wrecks take no damage.
 - CB6: a projectile with a HIT contact acts only once armed (`lifetime_s - ttl >= arm_s` or `F_ARMED`); an unarmed one flies on. A GROUND contact always detonates (terrain cannot be passed). A consumed projectile is freed in the same step.
 - CB7: a ship-ship RAM destroys both; a ship-structure RAM destroys the ship and deals its remaining HP to the structure; either already at 0 HP this tick is skipped. Invulnerable structures take nothing.
-- CB8: `DamageSink` is idempotent on a 0-HP entity (two blasts in one tick never double-kill); HIT carries the rolled value (overkill included), a lethal hit or outright kill calls `CommandApplier.kill` for the end-of-step free.
+- CB8: `DamageSink` is idempotent on a 0-HP entity (two blasts in one tick never double-kill); HIT carries the rolled value (overkill included), a lethal hit or outright kill calls `CommandApplier.kill` for the end-of-step free. `Combat` sets `DamageSink.projectile_seed` around a projectile's effect (every kind, blasts included), so each of its HITs carries `extra` = [1, index & 0xFF]; ram and touchdown HITs carry none (`test_hit_seed.gd`).
 - CB9: allocation-free per entity: no Dictionary / Array built in a per-entity loop; area queries allocate one `PackedInt32Array` per detonation (rare); the fire pass swaps the cooldown / ammo / dirty arrays out of the store for its writes, reads defs through `FireTables` rows and spawns through `ProjectileStore.spawn`, so no pool array is copied per shot.
 - CB10 (rate): a weapon is due when its cooldown is within half a tick of 0; firing adds `1 / rof` (or `reload_s` after a `salvo`), keeping the remainder, so a Dart fires every 3 ticks (10 rps) and `gun_turret` shots fall 2-3 ticks apart with exactly 10 ticks per 4 spacings; a weapon at rest (cooldown 0) fires at once and a released or blocked trigger banks nothing. At most one shot (or salvo) per weapon per tick.
 - CB11 (ammo): each projectile spends `ammo_per_shot` from `ammo` (ship primary, tower pool, ground unit) or `bombs` / `rockets` (ship secondary, by the weapon's kind); with too few rounds, or a full pool (rung 3), nothing spawns, nothing is spent and nothing is drawn. Spawn loads the doctrine-resolved counts (`CommandApplier` load-out). DOCKED ships and BUILDING structures never fire.
@@ -119,7 +120,7 @@ func standing(s: int) -> bool;  func damage(s: int, amount: float, attacker: int
 
 ## Events emitted / consumed
 
-Emits SHIELD_COLLAPSE (structure, -, position, collapse seconds as value, structure team) and ALERT CORE_SHIELD_DOWN (subject = the Core; GD-10). Emits HIT (target, attacker, damage as value, target team), BOMB_IMPACT (attacker, -, position, kill radius as value, shooter team), LOCK_ACQUIRED and LOCK_BROKEN (shooter, target, target position, 0, shooter team); DEATH is `CommandApplier.resolve_deaths`'s. Reads the FIRE1 / FIRE2 bits of the input slots. Consumes Collision contacts C_HIT, C_GROUND, C_RAM; C_TERRAIN and C_PAD are Docking's / GD-15's.
+Emits SHIELD_COLLAPSE (structure, -, position, collapse seconds as value, structure team) and ALERT CORE_SHIELD_DOWN (subject = the Core; GD-10). Emits HIT (target, attacker, damage as value, target team; `extra` = [1, projectile pool index & 0xFF] from a projectile, else empty: NET-67), BOMB_IMPACT (attacker, -, position, kill radius as value, shooter team), LOCK_ACQUIRED and LOCK_BROKEN (shooter, target, target position, 0, shooter team); DEATH is `CommandApplier.resolve_deaths`'s. Reads the FIRE1 / FIRE2 bits of the input slots. Consumes Collision contacts C_HIT, C_GROUND, C_RAM; C_TERRAIN and C_PAD are Docking's / GD-15's.
 
 ## Performance budget
 
