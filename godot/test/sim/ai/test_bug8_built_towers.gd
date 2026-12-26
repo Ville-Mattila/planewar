@@ -203,6 +203,41 @@ func test_a_site_that_finishes_after_a_load_runs_on_byte_identical() -> void:
 	assert_int(d3.state.cls[EntityId.slot(tw2)]).is_equal(_tower_cls())
 
 
+# Saved, loaded into a fresh world with a fresh driver, a built tower aims and fires (AI-59: no pass over the structures is needed
+# after a restore). `lead`: the save is taken this many ticks before BUILD_DONE (0: on its tick, the event still waits for the
+# hook; negative: after it, the tower has its autopilot).
+func test_a_built_tower_fires_after_a_load_whenever_it_was_saved() -> void:
+	for id: StringName in TOWERS:
+		for lead: int in [-60, -1, 0, 1, 2]:
+			var what: String = "%s saved %d ticks before BUILD_DONE" % [id, lead]
+			var w: SimWorld = Bug8Kit.world()
+			var _d: AiDriver = Bug8Kit.driver(w)
+			var tw: int = Bug8Kit.place(w, id)
+			var bytes: Array[PackedByteArray] = []
+			var done: int = -1
+			for _k: int in 90 * HZ:
+				var ended: bool = false
+				for e: SimEvent in Bug8Kit.step(w):
+					ended = ended or (e.kind == SimEvent.Kind.BUILD_DONE and e.a == tw)
+				if done < 0 and lead >= 0:
+					bytes.append(w.serialize())
+					if bytes.size() > lead + 1:
+						bytes.remove_at(0)
+				done = 0 if ended else (done + 1 if done >= 0 else -1)
+				if done >= maxi(-lead, 0):
+					break
+			assert_int(done).override_failure_message(what + ": never finished").is_equal(maxi(-lead, 0))
+			var d2: AiDriver = Bug8Kit.driver(w, false)
+			var w2: SimWorld = _restore(bytes[0] if lead >= 0 else w.serialize(), d2)
+			var s: int = EntityId.slot(tw)
+			assert_bool((w2.view().flags(tw) & EntityStore.F_BUILDING) != 0).override_failure_message(what).is_equal(lead > 0)
+			assert_bool(d2.state.cls[s] == _tower_cls()).override_failure_message(what).is_equal(lead < 0)
+			var foe: int = Bug8Kit.raider(w2, tw, 400.0, Bug8Kit.height_in(id))
+			assert_int(Bug8Kit.shoot(w2, tw, foe, 30 * HZ)).override_failure_message(what + ": no hit in 30 s").is_greater(0)
+			assert_int(d2.state.cls[s]).override_failure_message(what).is_equal(_tower_cls())
+			assert_int(d2.state.target[s]).override_failure_message(what).is_equal(foe)
+
+
 # The Commander bot's own tower: a 1v1 of bots on cradle built the shipped way; the first tower a bot finishes hits a raider.
 func test_a_tower_built_by_a_commander_bot_hits_a_raider() -> void:
 	var slots: PackedInt32Array = PackedInt32Array([0, 2])
