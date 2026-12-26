@@ -180,7 +180,7 @@ var data: ResultsData
 var vote: RematchVote
 var local_team: int
 var local_slot: int
-var medal_order: PackedStringArray
+var medal_order: PackedStringArray;  var mission: Dictionary   # APP-03: a mission block shows instead of the table
 func outcome() -> ResultsMath.Outcome
 func outcome_key() -> StringName
 func refresh() -> void
@@ -252,9 +252,9 @@ func mission_button(index: int) -> Button
 func assist_button(id: StringName) -> Button
 func toggle_assist(id: StringName) -> void
 func refresh() -> void
-class_name BriefingScreen extends ScreenBase  # scenes/ui/screens/briefing.tscn; enter({mission})
-signal launch_requested(mission: StringName)
-signal back_requested
+class_name BriefingScreen extends ScreenBase  # scenes/ui/screens/briefing.tscn; enter({mission, assist_options})
+signal launch_requested(mission: StringName);  var assists_on: PackedStringArray   # APP-03: the toggles switched on
+signal back_requested;  func assist_button(id: String) -> Button                  # null: not offered
 func title_text() -> String
 func refresh() -> void
 class_name ReplaysScreen extends ScreenBase  # scenes/ui/screens/replays.tscn; enter({entries, protocol_version, content_hash})

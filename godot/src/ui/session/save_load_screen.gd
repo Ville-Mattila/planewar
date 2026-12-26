@@ -74,7 +74,7 @@ func _add_row(row: Dictionary) -> void:
 	ScreenKit.on(b.pressed, _press.bind(id, state))
 	_list.add_child(b)
 	_buttons[id] = b
-	var reason: StringName = SaveLoadModel.reason_key(state)
+	var reason: StringName = row.get("reason", SaveLoadModel.reason_key(state))
 	if reason != &"":
 		var l: Label = ScreenKit.label(tr(reason), 0, UiTokens.UI_WARN)
 		_list.add_child(l)

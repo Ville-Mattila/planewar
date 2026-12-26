@@ -65,3 +65,15 @@ func test_back_and_button_sizes() -> void:
 	for b: Node in s.find_children("*", "Button", true, false):
 		assert_float((b as Button).custom_minimum_size.y).is_greater_equal(ScreenParams.param("button_h_du"))
 		assert_int((b as Button).focus_mode).is_equal(Control.FOCUS_ALL)
+
+
+func test_a_row_with_its_own_reason_shows_that_line() -> void:
+	var s: SaveLoadScreen = _screen("load")
+	var rows: Array[Dictionary] = [{"id": &"slot1", "state": SaveLoadModel.RowState.INCOMPATIBLE, "reason": &"ui.save.mission_changed"}]
+	s.set_rows(rows)
+	var lines: PackedStringArray = PackedStringArray()
+	for l: Node in s.find_children("*", "Label", true, false):
+		var _a: bool = lines.append((l as Label).text)
+	assert_array(Array(lines)).contains([tr(&"ui.save.mission_changed")])
+	assert_array(Array(lines)).not_contains([tr(&"ui.save.incompatible")])
+	assert_bool(s.button_of(&"slot1").disabled).is_true()

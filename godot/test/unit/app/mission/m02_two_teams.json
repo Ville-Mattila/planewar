@@ -1,0 +1,14 @@
+{
+  "_doc": "APP-03 fixture: two teams and no objective the player can finish, so only the sim's MATCH_END ends it.",
+  "id": "app03_two_teams",
+  "map": "tiny_test",
+  "player_slot": 0,
+  "teams": [[0], [1]],
+  "rules": {"start_kit": []},
+  "objectives": [{"id": "o_long", "kind": "SURVIVE_UNTIL", "params": {"s": 600}}],
+  "entities": [
+    {"tag": "home_core", "def": "core", "slot": 0, "place": {"slot": 0}},
+    {"tag": "enemy_core", "def": "core", "slot": 1, "place": {"slot": 1}}
+  ],
+  "fail": []
+}

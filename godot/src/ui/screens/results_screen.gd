@@ -12,6 +12,7 @@ var vote: RematchVote = RematchVote.new()
 var local_team: int = 0
 var local_slot: int = 0
 var medal_order: PackedStringArray = PackedStringArray()   ## medals.json ids, wire order
+var mission: Dictionary = {}   ## APP-03, empty for every other match
 var _box: VBoxContainer
 var _body: VBoxContainer
 var _vote_label: Label
@@ -47,7 +48,8 @@ func _ready() -> void:
 
 
 ## args: result (Dictionary, ResultsData.from_dict keys), local_team, local_slot, medal_order (Array of ids), rematch_allowed, eligible (Array of slots),
-## offline_only (APP-04: hides Lobby and Report, which have nowhere to go yet).
+## offline_only (APP-04: hides Lobby and Report, which have nowhere to go yet), mission (APP-03: {title_key, won, lost_by,
+## objectives[{text, status, optional}], time_s, par_s, medal}; shown instead of the player table).
 func enter(args: Dictionary) -> void:
 	data = ResultsData.from_dict(ResultsRow._dict(args, "result"))
 	local_team = ResultsRow._int(args, "local_team")
@@ -55,6 +57,7 @@ func enter(args: Dictionary) -> void:
 	medal_order = PackedStringArray(ResultsRow._arr(args, "medal_order"))
 	var eligible: PackedInt32Array = PackedInt32Array(ResultsRow._arr(args, "eligible"))
 	vote.open(eligible, ResultsRow._flag(args, "rematch_allowed"))
+	mission = ResultsRow._dict(args, "mission")
 	for b: Button in _online_only:
 		b.visible = not ResultsRow._flag(args, "offline_only")
 	refresh()
@@ -80,6 +83,8 @@ func outcome() -> ResultsMath.Outcome:
 
 
 func outcome_key() -> StringName:
+	if not mission.is_empty():
+		return &"ui.results.mission_complete" if mission.get("won") == true else &"ui.results.mission_failed"
 	match outcome():
 		ResultsMath.Outcome.VICTORY:
 			return &"ui.results.victory"
@@ -120,6 +125,9 @@ func refresh() -> void:
 		return
 	for c: Node in _body.get_children():
 		c.queue_free()
+	if not mission.is_empty():
+		_show_mission()
+		return
 	var colour: Color = UiTokens.UI_OK if ResultsMath.local_won(data.winner_team, local_team) else UiTokens.UI_DANGER
 	_body.add_child(ScreenKit.label(tr(outcome_key()), int(ScreenParams.param("title_font_du")), colour))
 	_body.add_child(ScreenKit.label(tr(ResultsMath.reason_key(data.end_reason))))
@@ -130,6 +138,31 @@ func refresh() -> void:
 	scroll.add_child(_table())
 	_body.add_child(scroll)
 	_refresh_vote()
+
+
+## APP-03: title, outcome, what lost it or the medal and time, then the objectives.
+func _show_mission() -> void:
+	var won: bool = mission.get("won") == true
+	_body.add_child(ScreenKit.label(tr(outcome_key()), int(ScreenParams.param("title_font_du")), UiTokens.UI_OK if won else UiTokens.UI_DANGER))
+	_body.add_child(ScreenKit.label(tr(StringName(str(mission.get("title_key", ""))))))
+	if won:
+		var medal: String = str(mission.get("medal", ""))
+		_body.add_child(ScreenKit.label(tr(StringName("ui.results.mission_medal." + medal)), 0, UiTokens.UI_ACCENT))
+		var par: int = roundi(ResultsRow._float(mission, "par_s"))
+		var time: String = tr(&"ui.results.mission_time").format({"t": Fmt.duration(roundi(ResultsRow._float(mission, "time_s")))})
+		if par > 0:
+			time += "   " + tr(&"ui.results.mission_par").format({"t": Fmt.duration(par)})
+		_body.add_child(ScreenKit.label(time))
+	else:
+		_body.add_child(ScreenKit.label(tr(&"ui.results.mission_lost_by").format({"why": str(mission.get("lost_by", ""))})))
+	for row: Variant in ResultsRow._arr(mission, "objectives"):
+		var d: Dictionary = row
+		var status: String = str(d.get("status", "open"))
+		var text: String = tr(StringName("ui.mission.status." + status)).format({"text": str(d.get("text", ""))})
+		if d.get("optional") == true:
+			text = tr(&"ui.mission.optional").format({"text": text})
+		var colour: Color = UiTokens.UI_OK if status == "done" else (UiTokens.UI_DANGER if status == "failed" else UiTokens.UI_TEXT_DIM)
+		_body.add_child(ScreenKit.label(text, 0, colour))
 
 
 func _values_text() -> String:

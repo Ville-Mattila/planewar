@@ -191,6 +191,7 @@ func _on_possession_changed(id: int) -> void:
 	if _sync_world():
 		if id != 0:
 			_own = id
+			var _f: bool = driver.prepare(id) and driver.follow_now(0.0)   # the swap dropped the follow (APP-03)
 			_set_tier(Tier.CHASE)
 		return
 	if id != 0:

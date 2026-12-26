@@ -23,5 +23,10 @@
   "spectate_follow_altitude_m": 180,
   "spectate_seek_s": 10,
   "spectate_list_w_du": 420,
-  "spectate_list_h_du": 220
+  "spectate_list_h_du": 220,
+  "mission_panel_w_du": 220,
+  "mission_panel_y_du": 56,
+  "mission_font_du": 11,
+  "mission_dialogue_s": 8,
+  "mission_beat_hold_s": 15
 }

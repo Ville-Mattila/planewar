@@ -45,10 +45,7 @@ static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
 				"difficulties": Array(SkirmishSetup.difficulties(ContentDB.content_set())),
 				"difficulty": StaticParams.text("default_difficulty")}
 		ScreenId.CAMPAIGN:
-			var missions: Array[Dictionary] = []
-			for m: String in StaticParams.id_list("mission_ids"):
-				missions.append({"id": m, "complete": false})
-			return {"missions": missions}
+			return MissionEntry.campaign_args(StaticParams.id_list("mission_ids"))
 		ScreenId.REPLAYS:
 			return {"entries": [], "protocol_version": Protocol.PROTOCOL_VERSION, "content_hash": ContentDB.content_hash_hex()}
 		ScreenId.ABOUT:
@@ -91,11 +88,12 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 		ScreenId.RESULTS:
 			ScreenKit.on(Signal(inner, &"menu_requested"), func() -> void: var _r: bool = flow.go(ScreenId.MAIN_MENU, args_for(ScreenId.MAIN_MENU, boot)))
 		ScreenId.CAMPAIGN:
-			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, {"mission": String(m)}))
+			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, MissionEntry.briefing_args(m)))
 		ScreenId.REPLAYS:
 			ScreenKit.on(Signal(inner, &"replay_chosen"), func(index: int) -> void: var _v: bool = watch_replay(flow, inner as ReplaysScreen, index))
 		ScreenId.BRIEFING:
-			ScreenKit.on(Signal(inner, &"launch_requested"), func(m: StringName) -> void: var _l: bool = flow.go(ScreenId.LOADING, {"mission": String(m), "mode": "campaign"}))
+			ScreenKit.on(Signal(inner, &"launch_requested"), func(m: StringName) -> void: var _l: bool = flow.go(ScreenId.LOADING,
+					{"mission": String(m), "mode": "campaign", "assists": Array((inner as BriefingScreen).assists_on)}))
 
 
 ## The five signals of the settings screen: remap (the host owns the BindingStore: `BootFlow.remap_requested`), sign-in

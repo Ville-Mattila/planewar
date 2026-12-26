@@ -260,7 +260,7 @@ func test_failures_and_leaving_the_loading_screen_return_to_the_menu() -> void:
 	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.menu.notice.load_failed"))
 	var _d: Error = DirAccess.remove_absolute("user://test_match_flow_bad.pws")
 	# a LOADING entry without a request (a mission briefing before APP-03) does not hang
-	var _b: bool = _root.flow.start(ScreenId.LOADING, {"mission": "m1"})
+	var _b: bool = _root.flow.start(ScreenId.LOADING, {"mission": "m9"})
 	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
 
 

@@ -9,6 +9,7 @@ enum Stage { IDLE, SHOWN, VERIFY, OPEN, WAIT, WARM, PLAY }
 ## Screens that keep the match alive; entering any other frees it.
 const KEEP: Array[StringName] = [ScreenId.LOADING, ScreenId.MATCH, ScreenId.PAUSE, ScreenId.SETTINGS,
 		ScreenId.SAVE_LOAD, ScreenId.RECONNECTING]
+const NOTICE_FIRST_RUN: StringName = &"ui.menu.notice.first_mission_failed"
 const NOTICE_FAILED: StringName = &"ui.menu.notice.load_failed"
 const NOTICE_LOST: StringName = &"ui.menu.notice.lost"
 const NOTICE_REFUSED: StringName = &"ui.menu.notice.refused"
@@ -29,6 +30,7 @@ var _job: LoadingJob = null
 var _waited_s: float = 0.0
 var _ending_s: float = -1.0
 var _result_args: Dictionary = {}
+var _quiet: bool = false                  ## APP-03: a first run that cannot start its mission says so in one plain line
 
 
 ## The one way to start a match: offline, saved, online or a mission. False when the current screen has no LOADING edge.
@@ -88,6 +90,9 @@ func _begin(args: Dictionary) -> void:
 	var given: Variant = args.get("request")
 	if given is MatchRequest:
 		request = given
+	elif args.has("mission"):
+		request = MissionEntry.request(args)
+	_quiet = args.get("first_run") == true
 	_cover_loading()
 	stage = Stage.SHOWN
 	warm_frames = 0
@@ -109,6 +114,22 @@ func _cover_loading() -> void:
 		ScreenKit.on(loading.leave_requested, leave)
 
 
+## APP-03: a mission is over. Shows Results with its `mission` block after the usual match-end delay.
+func end_with(mission: Dictionary) -> void:
+	if host == null or _ending_s >= 0.0:
+		return
+	var c: MatchController = host.controller
+	var won: bool = mission.get("won") == true
+	var team: int = c.setup.slot_of(c.local_slot()).team
+	_result_args = _results_args({"winner_team": team if won else -1, "end_reason": 0, "tick": c.tick()})
+	_result_args["mission"] = mission
+	_ending_s = end_delay_s if end_delay_s >= 0.0 else ScreenParams.param("match_end_delay_s")
+
+
+func _fail() -> void:
+	leave(NOTICE_FIRST_RUN if _quiet else NOTICE_FAILED)
+
+
 ## Back to the main menu, with `notice` (a locale key) on it when something went wrong.
 func leave(notice: StringName = &"") -> void:
 	var args: Dictionary = ScreenRoutes.args_for(ScreenId.MAIN_MENU, boot)
@@ -120,8 +141,8 @@ func leave(notice: StringName = &"") -> void:
 func _process(delta: float) -> void:
 	match stage:
 		Stage.SHOWN:
-			if request == null:   # a mission briefing before APP-03: nothing to run
-				leave(NOTICE_FAILED)
+			if request == null:   # a mission with no file, or a LOADING entry without a request
+				_fail()
 				return
 			stage = Stage.VERIFY   # one frame drawn before anything that blocks
 		Stage.VERIFY:
@@ -143,7 +164,7 @@ func _verify() -> void:
 			if request.source == MatchRequest.Source.ONLINE or request.source == MatchRequest.Source.REPLAY:   # open says why
 				stage = Stage.OPEN
 			else:
-				leave(NOTICE_FAILED)
+				_fail()
 			return
 		_job = LoadingJob.new()
 		var _b: Error = _job.begin(MatchWorldBuilder.MAPS_ROOT + String(map))
@@ -151,7 +172,7 @@ func _verify() -> void:
 	_progress(_job.progress(), 0.0)
 	if done:
 		if _job.error() != OK:
-			leave(NOTICE_FAILED)
+			_fail()
 		else:
 			stage = Stage.OPEN
 
@@ -170,7 +191,10 @@ func _open() -> void:
 		var notice: StringName = NOTICE_FAILED
 		if request.source == MatchRequest.Source.REPLAY:
 			notice = NOTICE_REPLAY_VERSION if res.error == ERR_FILE_UNRECOGNIZED else NOTICE_REPLAY_DAMAGED
-		leave(notice)
+		if request.source == MatchRequest.Source.REPLAY:
+			leave(notice)
+		else:
+			_fail()
 		return
 	boot.match_online = host.controller is OnlineMatchController
 	boot.match_replay = host.controller is ReplayMatchController
@@ -193,12 +217,12 @@ func _wait(delta: float) -> void:
 		_waited_s += delta
 		var limit: float = ContentDB.match_rules.load_timeout_s
 		if _waited_s > limit:
-			leave(NOTICE_FAILED)
+			_fail()
 		return
 	if not boot.match_online:
 		host.controller.tick_once()   # tick 1: poses and vision exist for the first frames
 	if host.build_view() != OK:
-		leave(NOTICE_FAILED)
+		_fail()
 		return
 	host.process_mode = Node.PROCESS_MODE_INHERIT
 	host.controller.process_mode = Node.PROCESS_MODE_INHERIT if boot.match_online else Node.PROCESS_MODE_DISABLED
@@ -216,7 +240,7 @@ func _warm() -> void:
 	if warm_frames >= least and (shown and host.planet_settled() or warm_frames >= int(ScreenParams.param("warm_frames_max"))):
 		stage = Stage.PLAY
 		if not flow.go(ScreenId.MATCH):
-			leave(NOTICE_FAILED)
+			_fail()
 
 
 func _progress(map01: float, warm01: float) -> void:
@@ -252,6 +276,8 @@ func _enter_match() -> void:
 	ScreenKit.on(screen.pause_requested, _pause)
 	if not host.controller.ticked.is_connected(_on_ticked):
 		var _a: int = host.controller.ticked.connect(_on_ticked)
+	if host.mission_ui != null and not host.mission_ui.ended.is_connected(end_with):
+		var _b: int = host.mission_ui.ended.connect(end_with)
 
 
 ## PAUSE: an offline sim stops; an online match runs on with neutral input.
@@ -294,7 +320,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_ticked(_tick: int) -> void:
-	if boot.match_online or _ending_s >= 0.0 or host.controller is ReplayMatchController:
+	if boot.match_online or _ending_s >= 0.0 or host.mission_ui != null or host.controller is ReplayMatchController:   # a mission ends through `end_with`
 		return
 	for e: SimEvent in host.controller.events():
 		if e.kind == SimEvent.Kind.MATCH_END:

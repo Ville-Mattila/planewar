@@ -45,7 +45,7 @@ static func write(controller: MatchController, id: StringName) -> Error:
 	return controller.save_file(path(id)) if made.ok else ERR_CANT_CREATE
 
 
-## {state, map, players, tick, unix} of a slot; only `state` when the file is missing, foreign or damaged.
+## {state, map, players, tick, unix} of a slot (`reason`: its own line for a changed mission); only `state` when the file is missing, foreign or damaged.
 static func probe(id: StringName, content: ContentSet) -> Dictionary:
 	var p: String = path(id)
 	if not FileAccess.file_exists(p):
@@ -60,6 +60,8 @@ static func probe(id: StringName, content: ContentSet) -> Dictionary:
 		return {"state": State.DAMAGED}
 	var out: Dictionary = {"state": _world_state(s, content), "map": s.setup.map_id, "players": s.setup.slots.size(),
 			"tick": s.tick, "unix": FileAccess.get_modified_time(p)}
+	if out["state"] == State.INCOMPATIBLE and _mission_changed(s):
+		out["reason"] = &"ui.save.mission_changed"
 	return out
 
 
@@ -71,7 +73,23 @@ static func _world_state(s: MatchSave, content: ContentSet) -> State:
 		return State.DAMAGED
 	if not DirAccess.dir_exists_absolute(MatchWorldBuilder.map_dir(s.setup)):
 		return State.INCOMPATIBLE                        # a map this build does not carry
+	if not s.mission.is_empty() and _mission_of(s) == null:
+		return State.INCOMPATIBLE                        # a mission this build does not carry
 	return State.OK
+
+
+static func _mission_changed(s: MatchSave) -> bool:
+	if s.mission.is_empty():
+		return false
+	var found: MissionSession = MissionSession.open(StringName(str(s.mission.get("id", ""))))
+	return found != null and str(s.mission.get("hash", "")) != MissionCatalog.hash_of(found.id)
+
+
+static func _mission_of(s: MatchSave) -> MissionSession:
+	var found: MissionSession = MissionSession.open(StringName(str(s.mission.get("id", ""))))
+	if found == null or str(s.mission.get("hash", "")) != MissionCatalog.hash_of(found.id):
+		return null   # not installed, or changed since this save
+	return found
 
 
 ## The path of the most recently written slot that can be loaded, "" when there is none (the main menu's Continue).
@@ -98,6 +116,10 @@ static func trial(id: StringName, content: ContentSet) -> State:
 	var driver: AiDriver = AiSession.make(content, ground, MatchWorldBuilder.map_dir(s.setup), Rng.new(s.setup.seed_value), s.setup.teams())
 	if driver == null:
 		return State.DAMAGED
+	if not s.mission.is_empty():   # its bot scripts must be bound before the world deserializes (AI-34)
+		var mission: MissionSession = _mission_of(s)
+		if mission == null or not mission.scripts(driver):
+			return State.INCOMPATIBLE
 	if SimWorld.deserialize(s.world_bytes, content, driver) == null:   # AI-59: a refused AI section is another version
 		return State.INCOMPATIBLE if SimSerialize.last_status in MatchController.OTHER_VERSION else State.DAMAGED
 	return State.OK

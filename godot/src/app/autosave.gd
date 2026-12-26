@@ -23,6 +23,9 @@ static func make(p_controller: MatchController, interval_s: float, tick_hz: int)
 func _on_ticked(tick: int) -> void:
 	for e: SimEvent in controller.events():
 		_over = _over or e.kind == SimEvent.Kind.MATCH_END
+	var played: MissionMatchController = controller as MissionMatchController
+	if played != null:   # a decided mission is not saved: Continue would lead into it
+		_over = _over or played.mission.result() != MissionRuntime.Result.RUNNING
 	if tick - _last_tick >= interval_ticks:
 		var _a: bool = save_now()
 

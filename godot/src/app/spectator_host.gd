@@ -26,6 +26,8 @@ func _init(p_host: MatchHost) -> void:
 static func should_spectate(mc: MatchController) -> bool:
 	if mc is ReplayMatchController:
 		return true
+	if mc is MissionMatchController:   # the mission decides what losing means
+		return false
 	var online: OnlineMatchController = mc as OnlineMatchController
 	if online != null:
 		return online.client.welcome.slot == Protocol.SLOT_SPECTATOR or online.client.team_out()
