@@ -5,7 +5,7 @@
   "player_slot": 0,
   "teams": [[0]],
   "rules": {"start_kit": [], "start_ore": 500, "start_ice": 500},
-  "assist_options": ["pilot"],
+  "assist_options": ["pilot", "economy"],
   "objectives": [
     {"id": "o_release", "kind": "RELEASE"},
     {"id": "o_camera", "kind": "CAMERA_TIER", "params": {"tier": "commander"}},

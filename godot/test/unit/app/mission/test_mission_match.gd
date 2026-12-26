@@ -62,7 +62,7 @@ func test_the_screen_ids_name_the_files() -> void:
 	assert_str(String(MissionCatalog.stem_of(&"m01_fixture"))).is_equal("m01_fixture")
 	assert_str(String(MissionCatalog.screen_id(&"m01_fixture"))).is_equal("m1")
 	assert_str(String(MissionCatalog.stem_of(&"m7"))).is_empty()
-	assert_array(Array(MissionCatalog.assist_options(&"m1"))).is_equal(["pilot"])
+	assert_array(Array(MissionCatalog.assist_options(&"m1"))).is_equal(["economy"])   # "pilot" is hidden
 	assert_object(MissionSession.open(&"m7")).is_null()
 	var setup: MatchSetup = MissionSetup.build(MissionCatalog.load_def(&"m2"))
 	assert_int(setup.slot_of(0).kind).is_equal(PlayerTable.KIND_HUMAN)

@@ -34,7 +34,7 @@ func make_controller() -> MatchController;  func open(controller: MatchControlle
 class_name MatchFlow extends Node                 # BootRoot.match_flow
 enum Stage { IDLE, SHOWN, VERIFY, OPEN, WAIT, WARM, PLAY }
 const KEEP: Array[StringName]; const NOTICE_FAILED: StringName; const NOTICE_LOST: StringName; const NOTICE_REFUSED: StringName
-const NOTICE_SAVE_FAILED: StringName; const NOTICE_MATCH_OVER: StringName   # shown on the pause menu, which stays open
+const NOTICE_SAVE_FAILED: StringName; const NOTICE_FIRST_RUN: StringName; const NOTICE_MATCH_OVER: StringName   # shown on the pause menu, which stays open
 var flow: ScreenFlow; var boot: BootFlow; var host: MatchHost; var stage: Stage; var request: MatchRequest; var warm_frames: int
 var end_delay_s: float                            # test seam: >= 0 replaces screens.json match_end_delay_s
 static func launch(p_flow: ScreenFlow, p_request: MatchRequest) -> bool   # -> LOADING; false without that edge
@@ -78,7 +78,7 @@ func begin(p_match_flow: MatchFlow) -> void
 - F3: an offline MATCH_END shows Results after `match_end_delay_s` (Save is refused from that tick on); an online end routes by `OnlineScreens` (lost link =
   RECONNECTING, given up or refused = main menu with a notice).
 - F4: every failure (unreadable save or map, refused join, load timeout, a LOADING entry without a request) returns to
-  the main menu with a notice; LOADING never stays. A first run (`first_run`) goes there without the notice.
+  the main menu with a notice; LOADING never stays. A first run (`first_run`) says instead that the first mission could not be loaded.
 - F5: nothing here is excluded from an export preset, and every shipped preset carries the maps the setup offers
   (`test_export_deps.gd`).
 

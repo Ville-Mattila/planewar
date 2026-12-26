@@ -21,9 +21,9 @@ step, drain, `on_tick`, `after_tick`; a load `set_bot_script` before `SimWorld.d
 
 ```gdscript
 class_name MissionCatalog extends RefCounted      # screen id "m1" <-> content/campaign/m01_*.json (a file stem works too)
-const DEFAULT_DIR: String;  static var dir: String    # test seam
+const DEFAULT_DIR: String;  const EXT: String;  const HIDDEN_ASSISTS: PackedStringArray;  static var dir: String    # test seam
 static func stem_of(id: StringName) -> StringName;  static func screen_id(stem: StringName) -> StringName
-static func load_def(id: StringName) -> MissionDef;  static func assist_options(id: StringName) -> PackedStringArray
+static func load_def(id: StringName) -> MissionDef;  static func assist_options(id: StringName) -> PackedStringArray;  static func hash_of(id: StringName) -> String   # "pilot" hidden until FEAT-37
 class_name MissionSetup extends RefCounted
 static func build(def: MissionDef, caps_profile: StringName = &"") -> MatchSetup   # slot's team = its `teams` index; no `bots` row, no commander
 static func bot_row(def: MissionDef, slot: int) -> Dictionary                    # {} when the slot has none
@@ -40,6 +40,7 @@ func register(d: AiDriver) -> bool;  func scripts(d: AiDriver) -> bool
 func begin(mc: MatchController, content: ContentSet) -> void;  func resume(mc: MatchController, content: ContentSet, block: Dictionary) -> bool
 func save_block() -> Dictionary;  func before_step(mc: MatchController) -> void;  func after_step(mc: MatchController) -> void
 func result() -> MissionRuntime.Result;  func on_possess() -> void;  func on_release() -> void;  func take_offer(mc: MatchController) -> bool
+func gate_objective() -> ObjectiveState;  func gate_points(o: ObjectiveState) -> PackedVector3Array
 func take_pings() -> Array[Dictionary];  func take_dialogue() -> PackedStringArray;  func trainer_entity(view: SimView) -> int
 class_name MissionMatchController extends MatchController   # picked by `MatchRequest` for a mission or a mission save
 var mission: MissionSession
@@ -53,7 +54,7 @@ class_name MissionUi extends Node                 # child of MatchHost
 signal ended(summary: Dictionary)
 const PROMPT_SCENE: String; const ALERT_BEAT: StringName; const TIERS: Array[StringName]
 var controller: MissionMatchController; var session: MissionSession; var rig: CameraRig; var ui_host: MatchUiHost
-var hud: MissionHud; var prompt_view: OnboardingPromptView; var funnel_records: Array[Dictionary]; var finished: bool
+var rings: GateRings; var mouse_get: Callable; var mouse_set: Callable; var hud: MissionHud; var prompt_view: OnboardingPromptView; var funnel_records: Array[Dictionary]; var finished: bool
 func bind(mc: MissionMatchController, p_rig: CameraRig, hud_root: Control, p_ui_host: MatchUiHost) -> void
 class_name MissionHud extends Control             # objectives, fail lines, dialogue, the "fly the new ship" button
 signal fly_requested
@@ -81,9 +82,12 @@ static func record(stem: StringName, medal: StringName) -> Error
 - M3: the `trainer` is possessed before the first step and when a new one replaces a lost one, unless the player flies
   something else or released on purpose: then it is offered. A load never re-deals the saved one.
 - M4: the mission ends once: by the runtime, else by the sim's MATCH_END (winning team = the player's is a win).
-- M5: the save block is `{id, assists, spawner, runtime (base64), trainer, offer, released, sim_winner, prompts}`.
+- M5: the save block is `{id, hash, assists, spawner, runtime (base64), trainer, offer, released, sim_winner, prompts}`;
+  a save whose `hash` is not the mission file's is refused.
 - M6: while the tutorial skip is offered, holding R3 opens no ping wheel.
-- M7: a first run whose mission cannot start returns to the menu without an error notice.
+- M7: a first run whose mission cannot start returns to the menu with one plain line that says so.
+- M9: the medal and the unlock are recorded the moment the result is WON, whatever the screen does next.
+- M10: an offered trainer is taken by the button, Enter or D-pad up; the offer and the skip free a captured pointer.
 - M8: skirmish and online matches take none of this code.
 
 ## Test entry points
@@ -94,6 +98,5 @@ static func record(stem: StringName, medal: StringName) -> Error
 
 ## Open items
 
-- needs campaign / content: pilot-assist wingmen (02 s16.2) are not placed by any host; a mission offering "pilot" only
-  caps the medal until the mission data or `MissionSpawner` places them.
+- needs FEAT-37: pilot-assist wingmen (02 s16.2) are not placed by any host, so the "pilot" toggle is hidden.
 - needs net (NET-40): the drained funnel records (`MissionUi.funnel_records`) have no sink.

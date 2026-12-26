@@ -89,7 +89,7 @@ func _win() -> void:
 	var mc: MissionMatchController = _controller()
 	var _r: CommandResult = mc.release()
 	assert_bool(await _until(func() -> bool: return mc.mission.runtime.objective_states()[0].is_pending() == false)).is_true()
-	mc.mission.runtime.on_camera_tier(&"commander")
+	_root.match_flow.host.rig.tier_changed.emit(CameraRig.Tier.COMMANDER)
 
 
 func test_campaign_to_results_with_prompts_skip_and_alert_beat() -> void:
@@ -97,10 +97,10 @@ func test_campaign_to_results_with_prompts_skip_and_alert_beat() -> void:
 	_root.flow.start(ScreenId.MAIN_MENU, ScreenRoutes.args_for(ScreenId.MAIN_MENU, _root.boot))
 	_to_campaign().mission_chosen.emit(&"m1")
 	var briefing: BriefingScreen = _screen() as BriefingScreen
-	var toggle: Button = briefing.assist_button("pilot")
+	var toggle: Button = briefing.assist_button("economy")
 	assert_object(toggle).is_not_null()
 	toggle.button_pressed = true
-	assert_array(Array(briefing.assists_on)).is_equal(["pilot"])
+	assert_array(Array(briefing.assists_on)).is_equal(["economy"])
 	briefing.launch_requested.emit(&"m1")
 	assert_bool(await _on(ScreenId.MATCH)).is_true()
 	var mc: MissionMatchController = _controller()
@@ -135,12 +135,7 @@ func test_campaign_to_results_with_prompts_skip_and_alert_beat() -> void:
 	mc.router.input_class_changed.emit(InputClass.Kind.TOUCH)
 	assert_int(p.input_kind).is_equal(InputClass.Kind.TOUCH)
 	# A-197: from the beat before it, the alert beat has a chip to tap; a won mission waits there for the tap.
-	var state: Dictionary = p.to_state()
-	var beats: Array[OnboardingStep] = OnboardingBeats.steps(&"m01_landfall")
-	for i: int in beats.size():
-		if beats[i].id == &"camera":
-			state.merge({"index": i, "have": 0, "level": 0, "idle_s": 0.0}, true)
-	assert_bool(p.from_state(state)).is_true()
+	_to_beat(p, &"camera")
 	ui._process(0.1)
 	var chips: Array[AlertItem] = ui.ui_host.feed_view.feed.items.filter(
 			func(i: AlertItem) -> bool: return i.kind == AlertKind.Kind.HARVESTER_ATTACKED)
@@ -151,6 +146,7 @@ func test_campaign_to_results_with_prompts_skip_and_alert_beat() -> void:
 		await get_tree().process_frame
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
 	assert_str(String(p.current().id)).is_equal("alert_jump")
+	assert_str(String(CampaignProgress.medal_of(&"m01_fixture"))).is_equal("bronze")   # kept from the moment it was won
 	ui.ui_host.feed_view.jump_requested.emit(chips[0])
 	assert_bool(await _on(ScreenId.RESULTS)).is_true()
 	var results: ResultsScreen = _screen() as ResultsScreen
@@ -204,7 +200,141 @@ func test_pause_save_menu_continue_keeps_the_mission() -> void:
 func test_a_mission_that_cannot_start_returns_quietly_on_a_first_run() -> void:
 	var _a: bool = _root.flow.start(ScreenId.LOADING, {"mission": "m9", "mode": "campaign", "first_run": true})
 	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
-	assert_str((_screen() as MainMenuScreen).status_text()).is_not_equal(tr(&"ui.menu.notice.load_failed"))
+	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.menu.notice.first_mission_failed"))
 	var _b: bool = _root.flow.start(ScreenId.LOADING, {"mission": "m9", "mode": "campaign"})
 	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
 	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.menu.notice.load_failed"))
+
+
+func test_leaving_during_the_alert_beat_keeps_the_medal() -> void:
+	assert_bool(await _launch()).is_true()
+	var mc: MissionMatchController = _controller()
+	_to_beat(mc.mission.prompter, &"camera")
+	await _win()
+	assert_bool(await _until(func() -> bool: return mc.mission.result() == MissionRuntime.Result.WON)).is_true()
+	var _p: bool = _root.flow.back()
+	var _l: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"leave")
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MAIN_MENU))
+	assert_str(String(CampaignProgress.medal_of(&"m01_fixture"))).is_equal("bronze")
+	assert_bool((_to_campaign().mission_button(1)).disabled).is_false()
+
+
+func test_the_next_unit_overlay_closes_when_a_unit_is_possessed() -> void:
+	assert_bool(await _launch()).is_true()
+	var mc: MissionMatchController = _controller()
+	var ui: MatchUiHost = _root.match_flow.host.ui_host
+	var turret: int = mc.mission.spawner.entity_id(2)
+	# The host has to have seen a unit flown: the first trainer is possessed before it is bound.
+	for id: int in [0, turret, 0]:
+		var _r: CommandResult = mc.release() if id == 0 else mc.possess(id)
+		assert_bool(await _until(func() -> bool: return mc.possessed_id == id)).is_true()
+	ui._on_death_cam_done(mc.view().pos(turret))
+	assert_bool(ui.chooser_view.visible).is_true()
+	assert_int(mc.possess(turret).code).is_equal(CommandResult.Code.ACCEPTED)
+	assert_bool(await _until(func() -> bool: return mc.possessed_id == turret)).is_true()
+	assert_bool(ui.chooser_view.visible).is_false()
+	assert_bool(ui.chooser_view.chooser.open).is_false()   # its keys and pad buttons are free again
+
+
+func test_pause_stops_the_prompt_time_and_drops_a_held_skip() -> void:
+	assert_bool(await _launch()).is_true()
+	var mc: MissionMatchController = _controller()
+	var p: OnboardingPrompter = mc.mission.prompter
+	var ui: MissionUi = _mission_ui()
+	mc.set_paused(true)
+	ui._process(100.0)
+	assert_int(p.level()).is_equal(OnboardingPrompter.Level.NONE)
+	mc.set_paused(false)
+	ui._process(91.0)
+	assert_int(p.level()).is_equal(OnboardingPrompter.Level.SKIP)
+	var step: StringName = p.current().id
+	p.hold_skip(true)
+	mc.set_paused(true)
+	mc.set_paused(false)
+	p.advance(2.0)
+	assert_str(String(p.current().id)).is_equal(String(step))
+
+
+func test_pings_dialogue_and_invert_pitch_reach_their_places() -> void:
+	assert_bool(await _launch()).is_true()
+	var mc: MissionMatchController = _controller()
+	var ui: MissionUi = _mission_ui()
+	mc.mission._pings.append({"slot": 0, "ping": 0, "dir": Vector3.UP})
+	var _d: bool = mc.mission._dialogue.append("ui.mission.fly_new")
+	assert_bool(await _until(func() -> bool: return ui.hud.dialogue_text() == tr(&"ui.mission.fly_new"))).is_true()
+	var pings: Array[AlertItem] = ui.ui_host.feed_view.feed.items.filter(
+			func(i: AlertItem) -> bool: return i.kind == AlertKind.Kind.TEAMMATE_PING)
+	assert_int(pings.size()).is_equal(1)
+	_to_beat(mc.mission.prompter, &"climb")
+	assert_bool(App.settings.snapshot()["invert_pitch"]).is_false()
+	var input: PilotInput = PilotInput.new()
+	input.pitch = -1.0
+	mc.router.pilot_input.emit(input)
+	assert_bool(App.settings.snapshot()["invert_pitch"]).is_true()
+	var _r: bool = App.settings.set_value(&"invert_pitch", false)
+
+
+func test_the_offer_and_the_skip_free_a_captured_cursor() -> void:
+	assert_bool(await _launch()).is_true()
+	var mc: MissionMatchController = _controller()
+	var ui: MissionUi = _mission_ui()
+	var mouse: Array[int] = [Input.MOUSE_MODE_CAPTURED]
+	ui.mouse_get = func() -> int: return mouse[0]
+	ui.mouse_set = func(m: int) -> void: mouse[0] = m
+	ui._process(91.0)
+	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_VISIBLE)
+	mc.mission.prompter.skip()
+	ui._process(0.1)
+	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_CAPTURED)
+	mc.mission.offer_id = mc.mission.spawner.entity_id(2)
+	ui._process(0.1)
+	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_VISIBLE)
+	var _r: CommandResult = mc.release()
+	assert_bool(await _until(func() -> bool: return mc.possessed_id == 0)).is_true()
+	mc.mission.offer_id = 0
+	ui._process(0.1)
+	assert_int(mouse[0]).is_equal(Input.MOUSE_MODE_VISIBLE)   # released meanwhile: the pointer stays
+
+
+func test_the_offered_ship_is_taken_by_pad_and_key() -> void:
+	assert_bool(await _launch()).is_true()
+	var mc: MissionMatchController = _controller()
+	var ui: MissionUi = _mission_ui()
+	var turret: int = mc.mission.spawner.entity_id(2)
+	var pad: InputEventJoypadButton = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_UP
+	pad.pressed = true
+	var key: InputEventKey = InputEventKey.new()
+	key.physical_keycode = KEY_ENTER
+	key.pressed = true
+	for e: InputEvent in [pad, key]:
+		var _r: CommandResult = mc.release()
+		assert_bool(await _until(func() -> bool: return mc.possessed_id == 0)).is_true()
+		ui._input(e)
+		assert_int(mc.possessed_id).is_equal(0)   # nothing offered: the button is not ours
+		mc.mission.offer_id = turret
+		ui._input(e)
+		assert_bool(await _until(func() -> bool: return mc.possessed_id == turret)).is_true()
+		assert_int(mc.mission.offer_id).is_equal(0)
+
+
+func test_the_gates_are_drawn_and_advance() -> void:
+	_to_campaign().mission_chosen.emit(&"m1")
+	var request: MatchRequest = MissionEntry.request({"mission": "m4"})
+	_root.flow.start(ScreenId.MAIN_MENU, ScreenRoutes.args_for(ScreenId.MAIN_MENU, _root.boot))
+	assert_bool(MatchFlow.launch(_root.flow, request)).is_true()
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+	var ui: MissionUi = _mission_ui()
+	assert_bool(ui.rings.ring(0).visible and ui.rings.ring(1).visible).is_true()
+	_controller().mission.gate_objective().index = 1
+	assert_bool(await _until(func() -> bool: return not ui.rings.ring(0).visible)).is_true()
+	assert_bool(ui.rings.ring(1).visible).is_true()
+
+
+func _to_beat(p: OnboardingPrompter, id: StringName) -> void:
+	var state: Dictionary = p.to_state()
+	var beats: Array[OnboardingStep] = OnboardingBeats.steps(&"m01_landfall")
+	for i: int in beats.size():
+		if beats[i].id == id:
+			state.merge({"index": i, "have": 0, "level": 0, "idle_s": 0.0}, true)
+	assert_bool(p.from_state(state)).is_true()

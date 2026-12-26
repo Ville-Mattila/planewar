@@ -278,10 +278,11 @@ func test_copy_rules_maps_the_mission_fields() -> void:
 
 func test_copy_rules_maps_the_adjutant() -> void:
 	var r: MatchRules = WorldTestKit.rules(5.0, 9.0)
-	for row: Array in [[{}, [], &"off"], [{}, ["pilot"], &"off"], [{}, ["economy"], &"full"],
+	for row: Array in [[{}, [], &"economy"], [{}, ["economy"], &"economy"],
 			[{"adjutant": "off"}, ["economy"], &"off"], [{"adjutant": "economy"}, [], &"economy"], [{"adjutant": "allowed"}, [], &"full"]]:
 		var rules: Dictionary = row[0]
 		var block: Dictionary = {"rules": rules.merged({"start_kit": []}), "assist_options": row[1]}
+		r.adjutant_allowed = &"economy"   # the mode's value: an absent `rules.adjutant` keeps it
 		MissionSpawner.copy_rules(_mission(block), r)
 		assert_str(String(r.adjutant_allowed)).override_failure_message(str(row)).is_equal(String(row[2] as StringName))
 
