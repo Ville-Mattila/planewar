@@ -363,6 +363,7 @@ func test_a_pad_player_reads_pad_words() -> void:
 	assert_str(_cmd().bar.toast_label.text).is_equal(tr(&"ui.cmd.flying_pad").format({"name": _cmd().selecting.entity_name(dart)}))
 	assert_str(_cmd().bar.hint.text).is_equal(tr(&"ui.cmd.hint.flying_pad"))
 	assert_bool(_cmd().bar.hint.is_visible_in_tree()).is_true()
+	await _frames()
 	assert_float(_cmd().bar.hint.position.y).is_equal(CommandBar.FLIGHT_HINT_DU)   # clear of the flight instruments
 
 

@@ -32,8 +32,11 @@ func class_key(id: int) -> StringName:
 
 
 static func def_name(def: int) -> StringName:
-	for k: StringName in ContentDB.content_set().entity_index:
-		if ContentDB.content_set().entity_index[k] == def:
+	var content: ContentSet = ContentDB.content_set()
+	if content == null:
+		return &""   # a host opened with its own content (tests, tools)
+	for k: StringName in content.entity_index:
+		if content.entity_index[k] == def:
 			return k
 	return &""
 
