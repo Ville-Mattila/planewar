@@ -12,6 +12,7 @@ var flow: ScreenFlow = null
 var built: bool = false
 
 var _waited: int = 0
+var _address: String = ""
 
 
 func _ready() -> void:
@@ -35,21 +36,25 @@ func connect_dev(o: DevMatchOptions, args: PackedStringArray, keys: JoinKeys, co
 			floori(Time.get_unix_time_from_system()))
 	if token.is_empty():
 		return Result.failure(ERR_UNCONFIGURED, keys.error if not keys.ok() else "bad --slot or --team")
-	var address: String = arg_of(args, "connect", "")
-	var transport: Transport = open_transport(address)
+	_address = arg_of(args, "connect", "")
+	var transport: Transport = open_transport(_address)
 	if transport == null:
-		return Result.failure(ERR_CANT_CONNECT, "cannot connect to '%s' (host:port or ws://...)" % address)
+		return Result.failure(ERR_CANT_CONNECT, "cannot connect to '%s' (host:port or ws://...)" % _address)
 	return join_match(transport, slot, token)
 
 
 ## The controller joins over `transport`; the screen flow starts on an empty MATCH screen.
 func join_match(transport: Transport, slot: int, token: PackedByteArray) -> Result:
-	online = OnlineMatchController.new()
+	_make_host()
+	var address: String = _address
+	var connectors: Array[Callable] = []
+	if not address.is_empty():
+		connectors.append(func() -> Transport: return open_transport(address))
+	var res: Result = host.open(MatchRequest.online(transport, slot, token, connectors), _content)
+	online = host.controller as OnlineMatchController
 	controller = online
-	add_child(online)
 	var _a: int = online.match_ended.connect(_on_ended)
 	var _b: int = online.match_resumed.connect(func() -> void: var _r: bool = OnlineScreens.resume(flow))
-	var res: Result = online.join(_content, transport, slot, token)
 	if res.ok:
 		_pending_possess = opts.possess
 		_build_flow()
@@ -107,7 +112,6 @@ func _process(delta: float) -> void:
 	if core != 0 or _waited >= BUILD_WAIT_FRAMES:
 		built = true
 		_build_view()
-		_build_hud()
 
 
 ## `--possess` waits for the view's warm-up frames: the first draws stall the client long enough for a LINK_WEAK.

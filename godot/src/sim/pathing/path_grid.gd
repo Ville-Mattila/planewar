@@ -121,6 +121,12 @@ func set_terrain(t: Terrain) -> void:
 	baked_slope_hash = ""
 
 
+## Neighbour `k` of `cell` in `neighbours` order (0-3 orthogonal), -1 when missing at a cube corner.
+func neighbour_cell(cell: int, k: int) -> int:
+	neighbours(cell)
+	return nb[k]
+
+
 func version_of(face: int) -> int:
 	return face_version[face]
 

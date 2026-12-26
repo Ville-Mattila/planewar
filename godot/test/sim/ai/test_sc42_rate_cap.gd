@@ -1,13 +1,18 @@
 extends GdUnitTestSuite
 ## AI-28 (05 s11.2): SC-42 commander_rate_cap. An Easy bot on cradle, the real AiSession driver (CommandGovernor on the tier row:
 ## 20 commands per minute, cap 2 per think), 10 minutes: no 60 s sliding window ever holds more than 20 of its commands
-## (02 s15 promise), counted at the CommandSink (every submit of the tick, whatever the sim answered). The control run
-## (the stand-in cap, no governor) shows the window would otherwise be broken, so the assertion is the governor's doing.
+## (02 s15 promise), counted at the CommandSink (every submit of the tick, whatever the sim answered). The control pair shows
+## that the governor is what holds a window of 20: a Normal bot whose rate row is set to the promised 20 stays at or under it,
+## and without a governor (the stand-in cap per think) goes far past it. The Easy bot is no control: ungoverned it sends about
+## one command per think, 20 thinks a minute, so its own peak is about 20 (BUG-8).
 ## The same run at Normal / Hard / Brutal (3 minutes each) holds 40 / 80 / 150.
 
 const HZ: int = Ai23Kit.HZ
 const MAP: String = "res://content/maps/cradle"
 const MIN: int = 60 * HZ
+const PROMISED: int = 20       ## Easy's commands per minute (02 s15), the control pair's rate row
+const SHIPPED: int = -1        ## `_run` rate: the tier row as shipped
+const NO_GOVERNOR: int = 0
 
 
 static func _content() -> ContentSet:
@@ -15,13 +20,16 @@ static func _content() -> ContentSet:
 
 
 # A world with one bot (slot 0, `tier`; its team topped up every 10 s) and an idle slot 2; returns the per-tick submit counts of `ticks` ticks.
-func _run(tier: int, ticks: int, governed: bool) -> PackedInt32Array:
+# `rate`: SHIPPED, NO_GOVERNOR, or the commands per minute that replace the tier's row.
+func _run(tier: int, ticks: int, rate: int) -> PackedInt32Array:
 	var w: SimWorld = Ai23Kit.world(42, &"cradle", true, &"vanguard", &"vanguard", true, _content())
 	var d: AiDriver = AiSession.make(_content(), w.terrain(), MAP, Rng.new(42), PackedInt32Array([0, 1]))
 	assert_object(d).is_not_null()
-	if not governed:
-		var cb: CommanderBrain = d.bot_brain() as CommanderBrain
+	var cb: CommanderBrain = d.bot_brain() as CommanderBrain
+	if rate == NO_GOVERNOR:
 		cb.set_governor(null)
+	elif rate != SHIPPED:
+		cb.governor._p.rate_per_min[tier] = rate
 	w.set_ai_hook(d)
 	var table: PackedByteArray = AiClassTable.from_content(_content())
 	for s: int in w.store().ground:
@@ -52,7 +60,7 @@ static func _peak(per_tick: PackedInt32Array) -> int:
 
 
 func test_sc42_easy_bot_never_exceeds_twenty_commands_a_minute_in_ten_minutes() -> void:
-	var counts: PackedInt32Array = _run(0, 10 * MIN, true)
+	var counts: PackedInt32Array = _run(0, 10 * MIN, SHIPPED)
 	var peak: int = _peak(counts)
 	var total: int = 0
 	for c: int in counts:
@@ -63,15 +71,18 @@ func test_sc42_easy_bot_never_exceeds_twenty_commands_a_minute_in_ten_minutes() 
 	assert_int(total).is_greater(40)
 
 
-func test_sc42_control_without_the_governor_breaks_the_window() -> void:
-	var peak: int = _peak(_run(0, 10 * MIN, false))
-	print("SC-42 control (stand-in cap): peak %d per 60 s window" % peak)
-	assert_int(peak).override_failure_message("the control never exceeded 20: the scenario does not exercise the cap").is_greater(20)
+func test_sc42_control_the_governor_is_what_holds_the_window() -> void:
+	var free: int = _peak(_run(1, 10 * MIN, NO_GOVERNOR))
+	var held: int = _peak(_run(1, 10 * MIN, PROMISED))
+	print("SC-42 control (Normal bot): peak %d per 60 s window without a governor, %d with the row at %d" % [free, held, PROMISED])
+	assert_int(free).override_failure_message("the bot never asked for more than %d: the control proves nothing" % PROMISED).is_greater(PROMISED)
+	assert_int(held).is_less_equal(PROMISED)
+	assert_int(held).override_failure_message("the bot never came near the row").is_greater_equal(PROMISED - 2)
 
 
 func test_sc42_every_tier_holds_its_promised_rate() -> void:
 	var cap: PackedInt32Array = PackedInt32Array([20, 40, 80, 150])
 	for t: int in [1, 2, 3]:
-		var peak: int = _peak(_run(t, 3 * MIN, true))
+		var peak: int = _peak(_run(t, 3 * MIN, SHIPPED))
 		print("SC-42 tier %d: peak %d (cap %d)" % [t, peak, cap[t]])
 		assert_int(peak).override_failure_message("tier %d peaked at %d" % [t, peak]).is_less_equal(cap[t])

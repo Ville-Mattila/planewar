@@ -1,7 +1,7 @@
 # app - MODULE.md
 
 Contract for `godot/src/app/**` (01 s9.3, 06 s8). UX-24 lands the screen state machine; boot flow,
-`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`, the online source (APP-02) in `app/online/MODULE.md`. A change to "Public API" or
+`match_controller` and `offline_host` arrive with their own tasks; `SettingsModel` (UX-28) is in `app/settings/MODULE.md`, boot (APP-01) in `app/boot/MODULE.md`, the online source (APP-02) in `app/online/MODULE.md`, starting a match (APP-04) in `app/match/MODULE.md`, the crash hook (NET-41) in `app/crash/MODULE.md`. A change to "Public API" or
 "Invariants" is a contract change: update the contract tests first, in the same PR; `tools/gen_module_api.py --check`
 must pass; <= 300 lines.
 
@@ -224,7 +224,7 @@ class_name DevFlightHud extends Node            # UX-66: FlightInstruments under
 var instruments: FlightInstruments; var controller: MatchController; var home_dir: Vector3
 func attach(root: HudRoot, mc: MatchController) -> void;  func refresh() -> void
 class_name DevMatch extends Node                # UX-66: the dev match; MatchController + MatchView (camera_hook = ChaseCameraDriver.step) + ChaseHud + DevFlightHud; keys P possess under cursor, F1 Dart, F2 Siege Crawler, F3 release, F4 Quick Fly, F9 ai_capture (user://captures/<tick>_<id>.json), F10 HUD switch
-var auto_start: bool; var quality: QualityManager; var ui_host: MatchUiHost; var controller: MatchController; var match_view: MatchView; var rig: CameraRig; var chase: ChaseCameraDriver; var overlay: CameraOverlay; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
+var auto_start: bool; var host: MatchHost; var quality: QualityManager; var ui_host: MatchUiHost; var controller: MatchController; var match_view: MatchView; var rig: CameraRig; var chase: ChaseCameraDriver; var overlay: CameraOverlay; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
 func start(o: DevMatchOptions, content: ContentSet = null) -> Result;  func on_key(code: Key) -> void;  func possess_nearest(def: StringName) -> int;  func nearest_own_of(def: StringName) -> int;  func entity_under_cursor() -> int;  func ai_capture(id: int) -> String
 class_name MatchSun extends RefCounted          # UX-69: the moving sun (MatchRules.sun_period_s / sun_phase_deg)
 static func dir_at(rules: MatchRules, tick: int) -> Vector3;  static func economy_of(driver: AiDriver) -> EconomyManager;  static func tell_bots(driver: AiDriver, rules: MatchRules) -> bool;  static func apply_earth_clock(rules: MatchRules, tick: int) -> void   # EconomyManager.set_sun; FEAT-32 EarthClock.apply (MatchView per frame, reset in _exit_tree)
@@ -253,7 +253,7 @@ static func match_id() -> PackedByteArray;  static func sign(keys: JoinKeys, slo
 
 ## Invariants
 
-- `go` only follows `ScreenId.targets` edges; going to the stack top pops instead (Pause -> Match).
+- `go` only follows `ScreenId.targets` edges; going to the stack top pops instead (Pause -> Match). APP-04 adds SETUP_SKIRMISH / MAIN_MENU / PAUSE -> LOADING.
 - `BOOT`, `START_GATE`, `AGE_GATE`, `LOADING`, `RESULTS` are never pushed; entering `MAIN_MENU`, `LOADING` or `RESULTS` clears the stack (no back from a match into Lobby/Briefing; Save/Load cycles stay bounded).
 - `back()` pops only when the reverse edge exists in `ScreenId.targets`; `go`/`back` change the stack only after the new screen showed.
 - `back()` asks `handle_back()` first, then pops; at an empty stack on `MAIN_MENU` it emits `quit_requested` (native only).

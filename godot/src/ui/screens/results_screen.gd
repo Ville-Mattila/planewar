@@ -18,6 +18,7 @@ var _vote_label: Label
 var _yes: Button
 var _no: Button
 var _menu: Button
+var _online_only: Array[Button] = []   ## Lobby and Report
 
 
 func _ready() -> void:
@@ -40,11 +41,13 @@ func _ready() -> void:
 	for b: Button in [_yes, _no, lobby, _menu, report]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(b)
+	_online_only = [lobby, report]
 	_box.add_child(row)
 	refresh()
 
 
-## args: result (Dictionary, ResultsData.from_dict keys), local_team, local_slot, medal_order (Array of ids), rematch_allowed, eligible (Array of slots).
+## args: result (Dictionary, ResultsData.from_dict keys), local_team, local_slot, medal_order (Array of ids), rematch_allowed, eligible (Array of slots),
+## offline_only (APP-04: hides Lobby and Report, which have nowhere to go yet).
 func enter(args: Dictionary) -> void:
 	data = ResultsData.from_dict(ResultsRow._dict(args, "result"))
 	local_team = ResultsRow._int(args, "local_team")
@@ -52,6 +55,8 @@ func enter(args: Dictionary) -> void:
 	medal_order = PackedStringArray(ResultsRow._arr(args, "medal_order"))
 	var eligible: PackedInt32Array = PackedInt32Array(ResultsRow._arr(args, "eligible"))
 	vote.open(eligible, ResultsRow._flag(args, "rematch_allowed"))
+	for b: Button in _online_only:
+		b.visible = not ResultsRow._flag(args, "offline_only")
 	refresh()
 
 

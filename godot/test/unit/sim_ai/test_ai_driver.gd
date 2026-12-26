@@ -363,3 +363,20 @@ func test_spawn_registration_survives_save_and_restore() -> void:
 	assert_int(a.state.registered_count()).is_equal(ids.size())
 	assert_int(b.state.registered_count()).is_equal(ids.size())
 	assert_bool(a.serialize() == b.serialize()).is_true()
+
+
+# BUG-8: a construction site emits no SPAWN; its BUILD_DONE registers a tower def once, and nothing for another structure.
+func test_build_done_registers_a_tower_once_and_no_other_structure() -> void:
+	var d: AiDriver = AiDriver.new(Rng.new(5))
+	d.set_class_table(AiClassTable.from_content(WorldTestKit.content()))
+	var ev: SimEvent = SimEvent.new()
+	ev.kind = SimEvent.Kind.BUILD_DONE
+	ev.a = EntityId.make(3, 1)
+	ev.b = WorldTestKit.def_id(&"refinery")
+	d.on_event(ev)
+	assert_int(d.state.registered_count()).is_equal(0)
+	ev.b = WorldTestKit.def_id(&"autocannon_turret")
+	d.on_event(ev)
+	d.on_event(ev)
+	assert_int(d.state.registered_count()).is_equal(1)
+	assert_int(d.state.cls[3]).is_equal(AiClassTable.tower_class(WorldTestKit.content()))

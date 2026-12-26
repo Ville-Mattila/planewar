@@ -19,13 +19,13 @@ signal progress(state: StringName, fraction: float); signal finished(next: Strin
 const LOADING_CORE: StringName; const LOADING_MAP_PACK: StringName; const PREWARM: StringName; const ERROR_NO_WEBGL2: StringName; const WARN_STORAGE: StringName
 const MENU_MARKER: String                  # "planewar: main_menu ready": the web smoke --ready-marker line
 var prefs: BootPrefs; var probe: QualityProbe; var quality: QualityManager; var benchmark_enabled: bool; var prewarmed: int; var prewarm_ids: PackedStringArray
-var pause_host: MatchUiHost; var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
+var pause_host: MatchUiHost; var match_online: bool; var storage_warning: bool; var user_activated_override: int   # -1 detect (test seam: 0 / 1 force)
 func run(window: Node) -> void              # prefs -> defs (ContentDB.load_all_async) -> quality manager -> pre-warm + benchmark -> `finished(next, args)`
 var settings: SettingsModel; var settings_path: String   # loaded + bound to `quality` at boot, `SettingsApplier.apply` on every write; signal remap_requested
 func first_run() -> bool; func args_for(id: StringName) -> Dictionary; func menu_args() -> Dictionary; func diagnose_content(root: String = ContentDB.DEFS_ROOT) -> PackedStringArray
 class_name BootLauncher extends Node       # the only script on boot.tscn; loads BootRoot at run time (autoloads do not compile under validate_scenes -s); var root: Node
 class_name BootRoot extends Node           # ScreenFlow + BootFlow on a CanvasLayer; logs MENU_MARKER (web) on MAIN_MENU
-signal main_menu_shown(ms_since_start: int);  var flow: ScreenFlow; var boot: BootFlow; var marker_sink: Callable; var auto_run: bool
+signal main_menu_shown(ms_since_start: int);  var flow: ScreenFlow; var boot: BootFlow; var marker_sink: Callable; var auto_run: bool; var match_flow: MatchFlow; var crash: CrashReporter   # NET-41 (app/crash/MODULE.md)
 class_name BootRoute extends RefCounted    # pure hand-off rules
 static func after_boot(web: bool, user_activated: bool, first_run: bool) -> StringName; static func after_start_gate(first_run: bool) -> StringName
 static func after_age(mission_id: StringName) -> StringName; static func mission_one(dir: String = CAMPAIGN_DIR) -> StringName; static func mission_args(mission_id: StringName) -> Dictionary
@@ -49,6 +49,7 @@ static func make(scene: PackedScene) -> ScreenHost;  func pop_via(flow: ScreenFl
 func enter(args: Dictionary) -> void; func exit() -> void; func handle_back() -> bool; func initial_focus() -> Control
 class_name ScreenRoutes extends RefCounted    # UX-25's six static screens + boot / gates registered on a ScreenFlow
 static func register_all(flow: ScreenFlow, boot: BootFlow) -> void; static func args_for(id: StringName, boot: BootFlow) -> Dictionary; static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void
+static func start_skirmish(flow: ScreenFlow, screen: SetupScreen, players: int) -> bool
 static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func on_pause_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
 ```
 
