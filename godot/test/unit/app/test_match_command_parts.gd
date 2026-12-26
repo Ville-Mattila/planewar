@@ -13,6 +13,7 @@ var _fps: int = 0
 
 
 func before_test() -> void:
+	AppSavesBox.open("command_parts")
 	_scale = Engine.time_scale
 	_fps = Engine.max_fps
 	_said.clear()
@@ -42,8 +43,9 @@ func after_test() -> void:
 	Engine.time_scale = _scale
 	Engine.max_fps = _fps
 	App.offline_match = false
-	for p: String in [PATH, SETTINGS, MatchSaves.QUICK]:
+	for p: String in [PATH, SETTINGS]:
 		var _e: Error = DirAccess.remove_absolute(p)
+	AppSavesBox.close()
 
 
 func _cmd() -> MatchCommandHost:

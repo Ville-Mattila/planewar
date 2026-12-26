@@ -35,7 +35,12 @@ func _run(mc: MatchController, n: int) -> void:
 
 
 func before_test() -> void:
+	AppSavesBox.open("controller")
 	_mc = _make()
+
+
+func after_test() -> void:
+	AppSavesBox.close()
 
 
 func test_start_builds_world_session_and_bots() -> void:

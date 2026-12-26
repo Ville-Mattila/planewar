@@ -16,6 +16,7 @@ var rig: CameraRig = null
 var overlay: CameraOverlay = null
 var quality: QualityManager = null       ## set before `build_view` to share boot's; else one is made
 var ui_host: MatchUiHost = null
+var spectator: SpectatorHost = null     ## UX-42: takes over once there is only watching left
 var command: MatchCommandHost = null     ## APP-05: selection, orders, building, possession
 var hud_root: HudRoot = null
 var flight_hud: DevFlightHud = null
@@ -37,6 +38,15 @@ func open(request: MatchRequest, p_content: ContentSet) -> Result:
 	controller = request.make_controller()
 	add_child(controller)
 	return request.open(controller, content)
+
+
+## UX-42: an offline match keeps its autosave slot; the toast says when.
+func add_autosave(interval_s: float) -> void:
+	var saver: Autosave = Autosave.make(controller, interval_s, content.rules.tick_hz)
+	ScreenKit.on(saver.written, func(err: Error) -> void:
+		if overlay != null:
+			overlay.show_reason(tr(&"ui.save.autosaved" if err == OK else &"ui.save.autosave_failed")))
+	add_child(saver)
 
 
 func is_built() -> bool:
@@ -79,6 +89,10 @@ func build_view() -> Error:
 	command = MatchCommandHost.new()   # APP-05: after the HUD, so it lies on top of what the HUD built
 	add_child(command)
 	command.bind(self)
+	spectator = SpectatorHost.new(self)
+	add_child(spectator)
+	if controller is OnlineMatchController:
+		add_child(InterestFeed.new(self))
 	return err
 
 

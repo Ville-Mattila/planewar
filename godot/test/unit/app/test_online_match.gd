@@ -9,10 +9,12 @@ var _mc: OnlineMatchController
 
 
 func before_test() -> void:
+	AppSavesBox.open("online")
 	_rig = AppOnlineRig.new()
 
 
 func after_test() -> void:
+	AppSavesBox.close()
 	_rig = null
 
 

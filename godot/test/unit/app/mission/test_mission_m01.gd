@@ -14,6 +14,7 @@ var _scale: float = 1.0
 
 
 func before_test() -> void:
+	AppSavesBox.open("m01")
 	MissionCatalog.dir = MissionCatalog.DEFAULT_DIR
 	CampaignProgress.path = PROGRESS
 	_scale = Engine.time_scale
@@ -40,6 +41,7 @@ func after_test() -> void:
 	CampaignProgress.path = CampaignProgress.DEFAULT_PATH
 	for p: String in [PATH, SETTINGS, PROGRESS]:
 		var _e: Error = DirAccess.remove_absolute(p)
+	AppSavesBox.close()
 
 
 func _screen() -> Control:

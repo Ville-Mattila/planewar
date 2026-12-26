@@ -50,7 +50,7 @@ func enter(args: Dictionary) -> void; func exit() -> void; func handle_back() ->
 class_name ScreenRoutes extends RefCounted    # UX-25's six static screens + boot / gates registered on a ScreenFlow
 static func register_all(flow: ScreenFlow, boot: BootFlow) -> void; static func args_for(id: StringName, boot: BootFlow) -> Dictionary; static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void
 static func start_skirmish(flow: ScreenFlow, screen: SetupScreen, players: int) -> bool
-static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func on_pause_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
+static func wire_settings(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func watch_replay(flow: ScreenFlow, screen: ReplaysScreen, index: int) -> bool; static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void; static func on_pause_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> bool; static func on_age_confirmed(flow: ScreenFlow, boot: BootFlow, band: StringName) -> bool
 ```
 
 ## Invariants

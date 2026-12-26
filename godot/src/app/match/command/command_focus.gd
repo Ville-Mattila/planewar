@@ -29,13 +29,15 @@ func holder() -> Holder:
 	return Holder.DRAWER if cmd.build.has_focus() else Holder.RTS
 
 
-## The Roster or the chooser is up (a pad's B must come to `close_top` then, not to the match).
+## The Roster, the chooser or the spectator's player list is up (a pad's B must come to `close_top` then, not to the match).
 func overlay_open() -> bool:
-	return cmd.host.ui_host.roster_panel.is_open or cmd.host.ui_host.chooser_view.chooser.open
+	return cmd.host.ui_host.roster_panel.is_open or cmd.host.ui_host.chooser_view.chooser.open or _watch_list_open()
 
 
 ## One step back inside what the holder owns; false when there is nothing (then Back means pause).
 func close_top() -> bool:
+	if cmd.host.spectator != null and cmd.host.spectator.close_list():   # UX-42: the player list closes alone
+		return true
 	match holder():
 		Holder.OVERLAY:
 			if cmd.host.ui_host.roster_panel.is_open:
@@ -52,8 +54,6 @@ func close_top() -> bool:
 		Holder.DRAWER:
 			return cmd.build.back()
 		Holder.SPECTATE:
-			if _close_watch_list():
-				return true
 			if cmd.selection.size() > 0:
 				cmd.selection.clear()
 				return true
@@ -66,13 +66,9 @@ func close_top() -> bool:
 	return false
 
 
-## UX-42: the spectator's player list closes first. Read by name: false where there is no spectator host.
-func _close_watch_list() -> bool:
-	var found: Variant = cmd.host.get(&"spectator")
-	if not (found is Object):
-		return false
-	var watcher: Object = found
-	return watcher.has_method(&"close_list") and watcher.call(&"close_list") == true
+func _watch_list_open() -> bool:
+	var s: SpectatorHost = cmd.host.spectator
+	return s != null and s.active and s.overlay.list_open
 
 
 ## DESELECT (Esc / B with a selection): an open order menu closes alone.

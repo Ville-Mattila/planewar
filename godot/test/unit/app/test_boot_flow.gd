@@ -12,8 +12,11 @@ var _next: StringName = &""
 var _next_args: Dictionary = {}
 var _failed: StringName = &""
 
+var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
 
 func before_test() -> void:
+	_app_settings = App.settings
+	Engine.time_scale = 1.0
 	App.offline_match = false   # MatchController suites leave it true; suite order varies per runner (TA-77)
 	_window = auto_free(Node.new()) as Node
 	add_child(_window)
@@ -36,9 +39,10 @@ func before_test() -> void:
 
 
 func after_test() -> void:
-	Saves.simulate_unavailable = false
+	App.settings = _app_settings
 	Engine.time_scale = 1.0
 	Engine.max_fps = 0
+	Saves.simulate_unavailable = false
 	var _e: Error = DirAccess.remove_absolute(PATH)
 	var _s: Error = DirAccess.remove_absolute(SETTINGS)
 

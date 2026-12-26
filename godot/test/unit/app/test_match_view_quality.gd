@@ -2,6 +2,21 @@ extends GdUnitTestSuite
 ## TA-31: MatchView builds the QualityManager's tier, publishes its live objects, and a downshift reaches them.
 
 
+var _scale: float = 1.0
+var _fps: int = 0
+
+
+func before_test() -> void:
+	_scale = Engine.time_scale
+	_fps = Engine.max_fps
+
+
+func after_test() -> void:
+	Engine.time_scale = _scale
+	Engine.max_fps = _fps
+	App.offline_match = false
+
+
 func test_match_view_follows_the_manager_and_a_downshift_lowers_the_live_rows() -> void:
 	var c: ContentSet = Ai16Kit.content()
 	var vp: SubViewport = auto_free(SubViewport.new()) as SubViewport

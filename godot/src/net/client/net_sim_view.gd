@@ -120,7 +120,7 @@ func on_team_message(b: PackedByteArray, at_tick: int) -> bool:
 	if b[0] == Protocol.PLAYER_STATUS:
 		if not PlayerStatusCodec.decode(b, _status_in):
 			return false
-		players.on_status(_status_in[0], _status_in[1], at_tick)
+		players.on_status(_status_in[0], _status_in[1], at_tick, _status_in[3])
 		return true
 	if not TeamStateCodec.decode(b, _team_in):
 		return false
@@ -334,7 +334,7 @@ func visible_ids(t: int) -> PackedInt32Array: return NetRosterQueries.visible_id
 
 func visible_to(t: int, id: int) -> bool:
 	var i: int = index_of(id)
-	return i >= 0 and t >= 0 and t < TEAMS and (t == team_id or roster.team_of(i) == t)
+	return i >= 0 and t >= 0 and t < TEAMS and (t == team_id or team_id == Protocol.SLOT_SPECTATOR or roster.team_of(i) == t)
 
 
 func visible_enemy_ships(t: int, out: PackedInt32Array) -> int: return NetRosterQueries.enemy_ships(self, t, out)

@@ -958,6 +958,9 @@ msgstr "Continue"
 msgid "ui.menu.item.coop"
 msgstr "Co-op"
 
+msgid "ui.menu.item.load"
+msgstr "Load game"
+
 msgid "ui.menu.item.online"
 msgstr "Play online"
 
@@ -987,6 +990,12 @@ msgstr "Connection to the match was lost."
 
 msgid "ui.menu.notice.refused"
 msgstr "The server refused the connection."
+
+msgid "ui.menu.notice.replay_damaged"
+msgstr "This replay is damaged; it cannot be played."
+
+msgid "ui.menu.notice.replay_version"
+msgstr "This replay is from another game version; it cannot be played."
 
 msgid "ui.menu.status.continue"
 msgstr "A saved match is available"
@@ -1696,6 +1705,24 @@ msgstr "GROUND UNITS"
 msgid "ui.remap.title"
 msgstr "CONTROLS"
 
+msgid "ui.replay.back"
+msgstr "-{n} s"
+
+msgid "ui.replay.ended"
+msgstr "Replay ended"
+
+msgid "ui.replay.forward"
+msgstr "+{n} s"
+
+msgid "ui.replay.pause"
+msgstr "Pause"
+
+msgid "ui.replay.play"
+msgstr "Play"
+
+msgid "ui.replay.title"
+msgstr "REPLAY"
+
 msgid "ui.replays.back"
 msgstr "Back"
 
@@ -1758,6 +1785,9 @@ msgstr "DEFEAT"
 
 msgid "ui.results.lobby"
 msgstr "Lobby"
+
+msgid "ui.results.match_over"
+msgstr "Match over"
 
 msgid "ui.results.menu"
 msgstr "Menu"
@@ -1855,6 +1885,9 @@ msgstr "disconnected"
 msgid "ui.roster.conn.eliminated"
 msgstr "eliminated"
 
+msgid "ui.roster.handover_asked"
+msgstr "Asked for control"
+
 msgid "ui.roster.pick_hint"
 msgstr "Fly this player's unit"
 
@@ -1873,8 +1906,56 @@ msgstr "That unit cannot be flown right now"
 msgid "ui.roster.who"
 msgstr "{name} (T{team})"
 
+msgid "ui.save.autosave"
+msgstr "Autosave"
+
+msgid "ui.save.autosave_failed"
+msgstr "Autosave failed; the earlier one is unchanged"
+
+msgid "ui.save.autosaved"
+msgstr "Game autosaved"
+
+msgid "ui.save.back"
+msgstr "Back"
+
+msgid "ui.save.confirm_load"
+msgstr "{slot}: press again to load (unsaved progress is lost)"
+
+msgid "ui.save.confirm_overwrite"
+msgstr "{slot}: press again to overwrite"
+
+msgid "ui.save.damaged"
+msgstr "This save is damaged; it cannot be loaded."
+
+msgid "ui.save.detail"
+msgstr "{slot}: {map}, {players} players, {time} played\n{when}"
+
+msgid "ui.save.empty"
+msgstr "{slot}: empty"
+
 msgid "ui.save.incompatible"
 msgstr "Saved by another game version; it cannot be loaded."
+
+msgid "ui.save.mission_changed"
+msgstr "The mission has changed since this save; it cannot be loaded."
+
+msgid "ui.save.older_copy"
+msgstr "This save was damaged. An older copy will be loaded."
+
+msgid "ui.save.quick"
+msgstr "Quick save"
+
+msgid "ui.save.saved"
+msgstr "Saved to {slot}."
+
+msgid "ui.save.slot"
+msgstr "Slot {n}"
+
+msgid "ui.save.title_load"
+msgstr "LOAD GAME"
+
+msgid "ui.save.title_save"
+msgstr "SAVE GAME"
 
 msgid "ui.settings.account.delete"
 msgstr "Delete account"
@@ -2361,6 +2442,39 @@ msgstr "Start"
 
 msgid "ui.setup.title"
 msgstr "Skirmish setup"
+
+msgid "ui.spectator.free"
+msgstr "Free camera"
+
+msgid "ui.spectator.free_camera"
+msgstr "Free camera"
+
+msgid "ui.spectator.hint.kbm"
+msgstr ", . previous and next    F free camera    P players"
+
+msgid "ui.spectator.hint.kbm_replay"
+msgstr ", . units    F free    P players    Space pause    J L seek    - + speed"
+
+msgid "ui.spectator.hint.pad"
+msgstr "LB RB previous and next    Y free camera    X players"
+
+msgid "ui.spectator.hint.pad_replay"
+msgstr "LB RB units    Y free    X players    A pause    D-pad seek and speed"
+
+msgid "ui.spectator.next"
+msgstr "Next"
+
+msgid "ui.spectator.players"
+msgstr "Players"
+
+msgid "ui.spectator.prev"
+msgstr "Previous"
+
+msgid "ui.spectator.target"
+msgstr "Watching {unit} - {player}"
+
+msgid "ui.spectator.title"
+msgstr "SPECTATING"
 
 msgid "ui.start.tap"
 msgstr "Tap to start"

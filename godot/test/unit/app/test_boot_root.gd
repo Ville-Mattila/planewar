@@ -7,10 +7,20 @@ const PATH: String = "user://test_boot_root.cfg"
 const SETTINGS: String = "user://test_boot_root_settings.cfg"
 const BUDGET_MS: int = 10000
 
+var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
+
+func before_test() -> void:
+	AppSavesBox.open("boot_root")
+	_app_settings = App.settings
+
 
 func after_test() -> void:
+	App.settings = _app_settings
+	Engine.time_scale = 1.0
+	Engine.max_fps = 0
 	var _e: Error = DirAccess.remove_absolute(PATH)
 	var _s: Error = DirAccess.remove_absolute(SETTINGS)
+	AppSavesBox.close()
 
 
 func _root(first_run: bool) -> BootRoot:

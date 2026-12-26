@@ -44,7 +44,7 @@ func set_resources(v: SimView, team: int, player: int) -> void
 func set_selection(text: String, can_possess: bool) -> void
 func refresh(cmd: MatchCommandHost) -> void
 func hint_text(cmd: MatchCommandHost) -> String
-func set_command_shown(on: bool) -> void
+func set_command_shown(on: bool) -> void;  func set_economy_shown(on: bool) -> void   # A-204: off while watching
 
 class_name CommandBuild extends Node
 const DRAWER_SCENE: String = "res://scenes/ui/production_drawer.tscn";  const REFRESH_S: float = 0.25

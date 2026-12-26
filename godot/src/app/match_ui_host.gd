@@ -14,6 +14,7 @@ class_name MatchUiHost extends Node
 
 signal pip_requested(pos: Vector3, seconds: float)
 signal toast(text: String)
+signal players_wanted             ## UX-42: the Roster was asked for while spectating (the overlay's list shows instead)
 
 const FEED_PERIOD_S: float = 0.25      ## 4 Hz
 const GHOST_EVERY_TICKS: int = 3
@@ -148,7 +149,7 @@ func _on_possession(id: int) -> void:
 
 
 func _on_death_cam_done(wreck: Vector3) -> void:
-	if _last_def < 0:
+	if _last_def < 0 or controller.spectating:
 		return
 	var team: int = controller.setup.slot_of(controller.local_slot()).team
 	chooser_view.unit_name = _def_name(_last_def)
@@ -267,10 +268,18 @@ func _on_intent(kind: StringName, _payload: Dictionary) -> void:
 
 ## Opens the Roster panel over the live match (06 s7.7); the lobby names are the camera rig's slot names.
 func open_roster() -> void:
+	if controller.spectating:
+		players_wanted.emit()
+		return
+	roster_panel.open(controller.view(), controller.local_slot(), rig.names, def_names())
+
+
+## Def ordinal -> display name, as the Roster and the spectator overlay show a unit.
+func def_names() -> Dictionary:
 	var defs: Dictionary = {}
 	for k: StringName in content.entity_index:
 		defs[content.entity_index[k]] = String(k).replace("_", " ").capitalize()
-	roster_panel.open(controller.view(), controller.local_slot(), rig.names, defs)
+	return defs
 
 
 func toggle_roster() -> void:
@@ -290,9 +299,21 @@ func on_pause_item(id: StringName) -> bool:
 
 func _on_roster_pick(entity: int) -> void:
 	_roster_from_chooser = false
-	var r: CommandResult = controller.possess(entity)
+	var v: SimView = controller.view()
+	var flown_by: int = v.possessor(entity)
+	var ask: bool = flown_by >= 0 and flown_by != controller.local_slot() \
+			and v.team(entity) == controller.setup.slot_of(controller.local_slot()).team
+	var r: CommandResult = controller.submit(CommandPayload.simple(controller.local_slot(), Command.Kind.REQUEST_POSSESS,
+			entity)) if ask else controller.possess(entity)
 	if r.code != CommandResult.Code.ACCEPTED:
 		toast.emit(tr(&"ui.roster.unavailable"))
+	elif ask:
+		toast.emit(tr(&"ui.roster.handover_asked"))
+
+
+## UX-15: the selection bar's pin button (UX-72) puts `entity`'s place on the PiP; 0 removes the pin.
+func pin_pip(entity: int) -> void:
+	pip_cam.pin(controller.view().pos(entity) if entity != 0 and controller.view().alive(entity) else Vector3.ZERO)
 
 
 func _on_roster_closed() -> void:
@@ -306,6 +327,8 @@ func _on_roster_closed() -> void:
 
 ## 06 s7.6: possesses the best own ship no human flies; 0 and a toast when there is none.
 func quick_fly() -> int:
+	if controller.spectating:
+		return 0
 	var v: SimView = controller.view()
 	var team: int = controller.setup.slot_of(controller.local_slot()).team
 	var core: int = _own_core()

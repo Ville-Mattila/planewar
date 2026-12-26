@@ -15,6 +15,7 @@ signal state_changed(state: int)
 
 const ACK_EVERY_TICKS: int = 3              ## SNAPSHOT_ACK 10/s when not possessing (04 s2.3)
 const PING_EVERY_TICKS: int = 30            ## PING 1/s
+const HINT_EVERY_MS: float = 200.0          ## INTEREST_HINT at most 5/s (04 s2.3)
 
 var state: int = State.CONNECTING
 var local_player: int = 0
@@ -58,6 +59,9 @@ var _clock_src: LocalClock = null
 var _clock_tick: int = 0                    # newest snapshot tick fed to the clock
 var _clock_new: int = 0                     # newest snapshot tick received: one clock sample per poll
 var _fresh: bool = false                    # set_pilot_input since the last tick
+var _hint: PackedByteArray = PackedByteArray()        # the latest INTEREST_HINT
+var _hint_sent: PackedByteArray = PackedByteArray()   # what this connection's server has
+var _hint_ms: float = -HINT_EVERY_MS
 
 
 func _init(transport: Transport, player: int) -> void:
@@ -190,10 +194,32 @@ func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void:
 	_set_state(State.ENDED)
 
 
+## True once PLAYER_STATUS marks the own slot TEAM_OUT (R0 A-209): this client only watches from here on.
+func team_out() -> bool:
+	var s: int = welcome.slot
+	return s >= 0 and s < NetPlayers.SLOTS and _view.players.team_out[s] != 0
+
+
 ## SPECTATE_FOLLOW (NET-26): the spectator camera follows `entity` (an EntityId); 0 = free camera.
 func spectate(entity: int) -> void:
-	if welcome.slot == Protocol.SLOT_SPECTATOR and (state == State.LOADING or state == State.PLAYING):
+	if (welcome.slot == Protocol.SLOT_SPECTATOR or team_out()) and (state == State.LOADING or state == State.PLAYING):
 		_send(Protocol.CH_CONTROL, SessionCodec.encode_spectate_follow(entity))
+
+
+## INTEREST_HINT (R0 A-212): where this client's camera looks, so the server sends tier A / B records and shots there.
+## Call as often as wanted; it goes out when a field changed, at most 5 times a second, and again after a WELCOME.
+## Values outside V-HINT are ignored.
+func set_interest_hint(camera_tier: int, focus_cell: int, altitude_m: int, radius_m: int) -> void:
+	var b: PackedByteArray = SessionCodec.encode_interest_hint(camera_tier, focus_cell, altitude_m, radius_m)
+	if not b.is_empty():
+		_hint = b
+
+
+func _send_hint(now: float) -> void:
+	if _hint != _hint_sent and now - _hint_ms >= HINT_EVERY_MS:
+		_hint_sent = _hint
+		_hint_ms = now
+		_send(Protocol.CH_CONTROL, _hint)
 
 
 ## A reconnect's WELCOME (04 s5.7): the server starts this connection from nothing, so the client does too.
@@ -204,6 +230,8 @@ func _reset_world() -> void:
 	_router = ClientRoute.new()
 	lobby = ClientLobby.new()                   # a lobby that closed while away never sends REVEALED again
 	_view.reset_state()
+	_hint_sent = PackedByteArray()
+	_hint_ms = -HINT_EVERY_MS
 	_loaded = false
 
 
@@ -228,6 +256,7 @@ func tick() -> void:
 			last_ack = decoder.store.complete_tick
 			acks_sent += 1
 			_send(Protocol.CH_INPUT, SessionCodec.encode_snapshot_ack(last_ack, keyframes.seq))
+		_send_hint(now)
 		if ticks % PING_EVERY_TICKS == 0:
 			_send(Protocol.CH_INPUT, SessionCodec.encode_ping(int(now) & 0xFFFFFFFF))
 	_view.sample(clock.render_tick())

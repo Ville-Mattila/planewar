@@ -20,8 +20,8 @@ func before_test() -> void:
 	CampaignProgress.path = PROGRESS
 	_scale = Engine.time_scale
 	_fps = Engine.max_fps
-	for p: String in [MatchSaves.QUICK, PROGRESS]:
-		var _r: Error = DirAccess.remove_absolute(p)
+	AppSavesBox.open("mission_flow")
+	var _r: Error = DirAccess.remove_absolute(PROGRESS)
 	var _s: Error = BootPrefs.new(PATH).complete_intro(&"18_plus")
 	_root = BootRoot.new()
 	_root.auto_run = false
@@ -43,8 +43,9 @@ func after_test() -> void:
 	App.offline_match = false
 	MissionCatalog.dir = MissionCatalog.DEFAULT_DIR
 	CampaignProgress.path = CampaignProgress.DEFAULT_PATH
-	for p: String in [PATH, SETTINGS, PROGRESS, MatchSaves.QUICK]:
+	for p: String in [PATH, SETTINGS, PROGRESS]:
 		var _e: Error = DirAccess.remove_absolute(p)
+	AppSavesBox.close()
 
 
 func _screen() -> Control:
@@ -184,8 +185,10 @@ func test_pause_save_menu_continue_keeps_the_mission() -> void:
 	var _p: bool = _root.flow.back()
 	var pause: PauseScreen = _screen() as PauseScreen
 	pause.item_chosen.emit(&"save")
-	assert_bool(MatchSaves.has()).is_true()
-	_p = _root.flow.back()
+	(_screen() as SaveLoadScreen).slot_chosen.emit(&"slot1")
+	assert_bool(MatchSaves.has(&"slot1")).is_true()
+	while _root.flow.current_id != ScreenId.PAUSE:
+		_p = _root.flow.back()
 	var _l: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"leave")
 	(_screen() as MainMenuScreen).item_chosen.emit(MenuModel.CONTINUE)
 	assert_bool(await _on(ScreenId.MATCH)).is_true()

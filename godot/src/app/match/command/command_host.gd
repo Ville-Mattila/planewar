@@ -370,6 +370,7 @@ func _process(delta: float) -> void:
 		host.orbit.follow(Vector3.RIGHT, false)   # only what this host switched on
 	_following = following
 	bar.set_command_shown(controller.possessed_id == 0)
+	bar.set_economy_shown(not watching)
 	_since_hud += delta
 	if _since_hud >= HUD_S:
 		_since_hud = 0.0

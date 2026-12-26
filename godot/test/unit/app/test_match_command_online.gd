@@ -11,6 +11,7 @@ var _rig: AppOnlineRig
 
 
 func before_test() -> void:
+	AppSavesBox.open("command_online")
 	var _s: Error = BootPrefs.new(PATH).complete_intro(&"18_plus")
 	_root = BootRoot.new()
 	_root.auto_run = false
@@ -45,6 +46,7 @@ func after_test() -> void:
 	App.offline_match = false
 	for p: String in [PATH, SETTINGS]:
 		var _e: Error = DirAccess.remove_absolute(p)
+	AppSavesBox.close()
 
 
 ## `n` server and client ticks per frame.

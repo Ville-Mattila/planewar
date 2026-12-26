@@ -12,6 +12,7 @@ const REPLAYS: StringName = &"replays"
 const SETTINGS: StringName = &"settings"
 const PROFILE: StringName = &"profile"
 const CONTINUE: StringName = &"continue"
+const LOAD: StringName = &"load"
 const ABOUT: StringName = &"about"
 const QUIT: StringName = &"quit"
 
@@ -27,11 +28,14 @@ static func state_for(signed_in: bool, reachable: bool, continue_available: bool
 	return State.SIGNED_IN if signed_in else State.GUEST
 
 
-## Item ids in menu order. Continue leads when a saved match exists; Quit is native only (06 s8 Navigation).
-static func items(continue_available: bool, native: bool) -> PackedStringArray:
+## Item ids in menu order. Continue leads when a saved match can be loaded, then Load game (UX-42) when a slot holds
+## anything, loadable or not; Quit is native only (06 s8 Navigation).
+static func items(continue_available: bool, native: bool, saves_available: bool = false) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	if continue_available:
 		var _c: bool = out.append(String(CONTINUE))
+	if saves_available:
+		var _l: bool = out.append(String(LOAD))
 	for id: StringName in [ONLINE, SKIRMISH, COOP, CAMPAIGN, REPLAYS, SETTINGS, PROFILE, ABOUT]:
 		var _i: bool = out.append(String(id))
 	if native:

@@ -25,13 +25,12 @@ static func record(stem: StringName, medal: StringName) -> Error:
 	var cfg: ConfigFile = _load()
 	cfg.set_value(SECTION, String(stem), String(medal))
 	var dir: Result = Saves.try_make_dir(path.get_base_dir())
-	var wr: Result = dir if not dir.ok else Saves.try_write_text(path, cfg.encode_to_text())
-	return OK if wr.ok else ERR_CANT_CREATE
+	return SafeFile.write(path, cfg.encode_to_text().to_utf8_buffer()) if dir.ok else ERR_CANT_CREATE
 
 
 static func _load() -> ConfigFile:
 	var cfg: ConfigFile = ConfigFile.new()
-	var rd: Result = Saves.try_read_text(path)
+	var rd: Result = Saves.try_read_text(SafeFile.pick(path))
 	if rd.ok:
 		var _e: Error = cfg.parse(str(rd.value))
 	return cfg

@@ -958,6 +958,9 @@ msgstr ""
 msgid "ui.menu.item.coop"
 msgstr ""
 
+msgid "ui.menu.item.load"
+msgstr ""
+
 msgid "ui.menu.item.online"
 msgstr ""
 
@@ -986,6 +989,12 @@ msgid "ui.menu.notice.lost"
 msgstr ""
 
 msgid "ui.menu.notice.refused"
+msgstr ""
+
+msgid "ui.menu.notice.replay_damaged"
+msgstr ""
+
+msgid "ui.menu.notice.replay_version"
 msgstr ""
 
 msgid "ui.menu.status.continue"
@@ -1696,6 +1705,24 @@ msgstr ""
 msgid "ui.remap.title"
 msgstr ""
 
+msgid "ui.replay.back"
+msgstr ""
+
+msgid "ui.replay.ended"
+msgstr ""
+
+msgid "ui.replay.forward"
+msgstr ""
+
+msgid "ui.replay.pause"
+msgstr ""
+
+msgid "ui.replay.play"
+msgstr ""
+
+msgid "ui.replay.title"
+msgstr ""
+
 msgid "ui.replays.back"
 msgstr ""
 
@@ -1757,6 +1784,9 @@ msgid "ui.results.defeat"
 msgstr ""
 
 msgid "ui.results.lobby"
+msgstr ""
+
+msgid "ui.results.match_over"
 msgstr ""
 
 msgid "ui.results.menu"
@@ -1855,6 +1885,9 @@ msgstr ""
 msgid "ui.roster.conn.eliminated"
 msgstr ""
 
+msgid "ui.roster.handover_asked"
+msgstr ""
+
 msgid "ui.roster.pick_hint"
 msgstr ""
 
@@ -1873,8 +1906,56 @@ msgstr ""
 msgid "ui.roster.who"
 msgstr ""
 
+msgid "ui.save.autosave"
+msgstr ""
+
+msgid "ui.save.autosave_failed"
+msgstr ""
+
+msgid "ui.save.autosaved"
+msgstr ""
+
+msgid "ui.save.back"
+msgstr ""
+
+msgid "ui.save.confirm_load"
+msgstr ""
+
+msgid "ui.save.confirm_overwrite"
+msgstr ""
+
+msgid "ui.save.damaged"
+msgstr "Tallennus on vioittunut, eikä sitä voi ladata."
+
+msgid "ui.save.detail"
+msgstr ""
+
+msgid "ui.save.empty"
+msgstr ""
+
 msgid "ui.save.incompatible"
 msgstr "Tallennettu toisella peliversiolla; sitä ei voi ladata."
+
+msgid "ui.save.mission_changed"
+msgstr "Tehtävä on muuttunut tallennuksen jälkeen, eikä sitä voi ladata."
+
+msgid "ui.save.older_copy"
+msgstr "Tämä tallennus oli vaurioitunut. Vanhempi kopio ladataan."
+
+msgid "ui.save.quick"
+msgstr ""
+
+msgid "ui.save.saved"
+msgstr ""
+
+msgid "ui.save.slot"
+msgstr ""
+
+msgid "ui.save.title_load"
+msgstr ""
+
+msgid "ui.save.title_save"
+msgstr ""
 
 msgid "ui.settings.account.delete"
 msgstr ""
@@ -2360,6 +2441,39 @@ msgid "ui.setup.start"
 msgstr ""
 
 msgid "ui.setup.title"
+msgstr ""
+
+msgid "ui.spectator.free"
+msgstr ""
+
+msgid "ui.spectator.free_camera"
+msgstr ""
+
+msgid "ui.spectator.hint.kbm"
+msgstr ""
+
+msgid "ui.spectator.hint.kbm_replay"
+msgstr ""
+
+msgid "ui.spectator.hint.pad"
+msgstr ""
+
+msgid "ui.spectator.hint.pad_replay"
+msgstr ""
+
+msgid "ui.spectator.next"
+msgstr ""
+
+msgid "ui.spectator.players"
+msgstr ""
+
+msgid "ui.spectator.prev"
+msgstr ""
+
+msgid "ui.spectator.target"
+msgstr ""
+
+msgid "ui.spectator.title"
 msgstr ""
 
 msgid "ui.start.tap"

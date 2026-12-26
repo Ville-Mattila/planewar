@@ -31,6 +31,7 @@ var storage_warning: bool = false
 var perf: PerfOverlay = null         ## TA-32: the performance overlay BootRoot mounts (F3, pause menu)
 var pause_host: MatchUiHost = null     ## UX-70: the running match's UI host; the pause menu's Players item opens its Roster
 var match_online: bool = false          ## APP-04: the running match is online (pause items)
+var match_replay: bool = false          ## UX-42: the running match is a replay (no Save / Load)
 var user_activated_override: int = -1   ## test seam: -1 detect, 0 / 1 force the web start-gate fact
 
 
@@ -79,8 +80,10 @@ func args_for(id: StringName) -> Dictionary:
 
 
 func menu_args() -> Dictionary:
+	var next: String = MatchSaves.newest_loadable(ContentDB.content_set())
 	return {
-		"signed_in": false, "reachable": true, "continue_available": MatchSaves.has(), "update_required": false,
+		"continue_note": String(MatchSaves.OLDER_COPY) if MatchSaves.older_copy(next) else "",
+		"signed_in": false, "reachable": true, "continue_available": not next.is_empty(), "saves_available": MatchSaves.any(), "update_required": false,
 		"native": not probe.is_web, "version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"content_hash": ContentDB.content_hash_hex().left(8), "git_sha": "",
 	}

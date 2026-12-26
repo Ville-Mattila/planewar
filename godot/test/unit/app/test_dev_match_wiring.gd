@@ -408,3 +408,25 @@ func test_a_roster_pick_possesses_the_unit() -> void:
 	_dev.ui_host.roster_panel.unit_picked.emit(id)
 	_dev.controller.tick_once()
 	assert_int(_dev.controller.possessed_id).is_equal(id)
+
+
+func test_a_roster_pick_of_a_teammates_flown_unit_asks_for_a_hand_over() -> void:
+	var id: int = _spawn_dart(0, 3, _core_dir(), 400.0)
+	assert_int(id).is_not_equal(0)
+	_dev.controller.world().add_player(3, 0, &"", PlayerTable.KIND_HUMAN)
+	assert_int(_dev.controller.world().apply_command(Command.possess(3, id)).code).is_equal(CommandResult.Code.ACCEPTED)
+	_dev.controller.tick_once()
+	var toasts: Array[String] = []
+	_dev.ui_host.toast.connect(func(t: String) -> void: toasts.append(t))
+	_dev.ui_host.open_roster()
+	_dev.ui_host.roster_panel.unit_picked.emit(id)
+	assert_array(toasts).contains([tr(&"ui.roster.handover_asked")])
+	assert_int(_dev.controller.view().possessor(id)).is_equal(3)      # theirs until they let go
+
+
+func test_the_pip_pin_takes_an_entitys_place_and_clears() -> void:
+	var id: int = _spawn_dart(0, 0, _core_dir(), 400.0)
+	_dev.ui_host.pin_pip(id)
+	assert_int(_dev.ui_host.pip_cam.target).is_equal(PipCamera.Target.PINNED)
+	_dev.ui_host.pin_pip(0)
+	assert_int(_dev.ui_host.pip_cam.target).is_not_equal(PipCamera.Target.PINNED)

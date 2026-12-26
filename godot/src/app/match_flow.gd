@@ -15,6 +15,8 @@ const NOTICE_LOST: StringName = &"ui.menu.notice.lost"
 const NOTICE_REFUSED: StringName = &"ui.menu.notice.refused"
 const NOTICE_SAVE_FAILED: StringName = &"ui.pause.notice.save_failed"
 const NOTICE_MATCH_OVER: StringName = &"ui.pause.notice.match_over"
+const NOTICE_REPLAY_DAMAGED: StringName = &"ui.menu.notice.replay_damaged"   # A-213
+const NOTICE_REPLAY_VERSION: StringName = &"ui.menu.notice.replay_version"
 
 var flow: ScreenFlow = null
 var boot: BootFlow = null
@@ -41,13 +43,14 @@ func setup(p_flow: ScreenFlow, p_boot: BootFlow) -> void:
 	boot = p_boot
 	flow.register(ScreenId.MATCH, func() -> FlowScreen: return MatchScreen.new())
 	ScreenKit.on(flow.screen_changed, _on_screen_changed)
-	ScreenKit.on(boot.pause_item, _on_pause_item)
 
 
 func _on_screen_changed(id: StringName, args: Dictionary) -> void:
 	if not KEEP.has(id):
 		close()
 		return
+	if host != null and host.spectator != null:
+		host.spectator.listening = id == ScreenId.MATCH
 	match id:
 		ScreenId.LOADING:
 			_begin(args)
@@ -57,6 +60,8 @@ func _on_screen_changed(id: StringName, args: Dictionary) -> void:
 			_pause_sim()
 		ScreenId.RECONNECTING:
 			_wire_reconnecting()
+		ScreenId.SAVE_LOAD:
+			_wire_save_load()
 
 
 ## Ends the match and frees everything it made.
@@ -68,6 +73,7 @@ func close() -> void:
 	if boot != null:
 		boot.pause_host = null
 		boot.match_online = false
+		boot.match_replay = false
 	if host != null:
 		host.controller.router.set_mode(InputRouter.Mode.MENU)
 		var online: OnlineMatchController = host.controller as OnlineMatchController
@@ -122,7 +128,10 @@ func end_with(mission: Dictionary) -> void:
 	_ending_s = end_delay_s if end_delay_s >= 0.0 else ScreenParams.param("match_end_delay_s")
 
 
-func _fail() -> void:
+func _fail(error: Error = FAILED) -> void:
+	if request != null and request.source == MatchRequest.Source.SAVED:   # Continue after the probe said it loads
+		leave(SaveMenu.refusal(request.save_path, error, ContentDB.content_set()))
+		return
 	leave(NOTICE_FIRST_RUN if _quiet else NOTICE_FAILED)
 
 
@@ -157,7 +166,7 @@ func _verify() -> void:
 	if _job == null:
 		var map: StringName = request.map_id()   # once: a save is read and unpacked for it
 		if map == &"":
-			if request.source == MatchRequest.Source.ONLINE:
+			if request.source == MatchRequest.Source.ONLINE or request.source == MatchRequest.Source.REPLAY:   # open says why
 				stage = Stage.OPEN
 			else:
 				_fail()
@@ -184,9 +193,13 @@ func _open() -> void:
 	var res: Result = host.open(request, ContentDB.content_set())
 	if not res.ok:
 		Log.warn(&"match", "start failed: %s" % res.message)
-		_fail()
+		if request.source == MatchRequest.Source.REPLAY:
+			leave(NOTICE_REPLAY_VERSION if res.error == ERR_FILE_UNRECOGNIZED else NOTICE_REPLAY_DAMAGED)
+		else:
+			_fail(res.error)
 		return
 	boot.match_online = host.controller is OnlineMatchController
+	boot.match_replay = host.controller is ReplayMatchController
 	if boot.settings != null:
 		host.controller.apply_settings(boot.settings.snapshot())
 	if boot.match_online:
@@ -195,6 +208,8 @@ func _open() -> void:
 		ScreenKit.on(online.match_resumed, _on_online_resumed)
 	else:
 		host.process_mode = Node.PROCESS_MODE_DISABLED   # no sim tick, no input until MATCH shows
+		if request.source != MatchRequest.Source.REPLAY:
+			host.add_autosave(ScreenParams.param("autosave_interval_s"))
 	stage = Stage.WAIT
 
 
@@ -235,6 +250,14 @@ func _progress(map01: float, warm01: float) -> void:
 	var loading: LoadingScreen = screen.inner as LoadingScreen if screen != null else null
 	if loading != null:
 		loading.model.set_progress(map01, warm01)
+
+
+## UX-42: the Save/Load screen over the paused match (`SaveMenu`).
+func _wire_save_load() -> void:
+	var screen: ScreenHost = flow.current as ScreenHost
+	var inner: SaveLoadScreen = screen.inner as SaveLoadScreen if screen != null else null
+	if inner != null and host != null:
+		SaveMenu.wire(flow, inner, host.controller, ContentDB.content_set(), _ending_s >= 0.0)
 
 
 # --- match -----------------------------------------------------------------------------------------------------------
@@ -303,33 +326,8 @@ func _add_perf_toggle() -> void:
 	screen.add_child(b)
 
 
-func _on_pause_item(id: StringName) -> void:
-	if host == null or boot.match_online:
-		return
-	if id == &"save":
-		_save()
-	elif id == &"load" and MatchSaves.has():
-		var _l: bool = launch(flow, MatchRequest.saved(MatchSaves.QUICK))
-
-
-## The pause menu's Save: closes the menu only when the game was written. An ended match is not saved (loading it
-## would never reach Results).
-func _save() -> void:
-	var over: bool = _ending_s >= 0.0
-	var err: Error = ERR_UNAVAILABLE if over else MatchSaves.write(host.controller)
-	Log.info(&"match", "quick save: %d" % err)
-	var screen: ScreenHost = flow.current as ScreenHost
-	if screen == null:
-		return
-	var pause: PauseScreen = screen.inner as PauseScreen
-	if err == OK:
-		var _b: bool = screen.pop_via(flow)
-	elif pause != null:
-		pause.show_notice(NOTICE_MATCH_OVER if over else NOTICE_SAVE_FAILED)
-
-
 func _on_ticked(_tick: int) -> void:
-	if boot.match_online or _ending_s >= 0.0 or host.mission_ui != null:   # a mission ends through `end_with`
+	if boot.match_online or _ending_s >= 0.0 or host.mission_ui != null or host.controller is ReplayMatchController:   # a mission ends through `end_with`
 		return
 	for e: SimEvent in host.controller.events():
 		if e.kind == SimEvent.Kind.MATCH_END:
@@ -356,7 +354,8 @@ func _results_args(result: Dictionary) -> Dictionary:
 	for m: MedalDef in ContentDB.medals:
 		medals.append(String(m.id))
 	var c: MatchController = host.controller
-	return {"result": result, "local_slot": c.local_slot(), "local_team": c.setup.slot_of(c.local_slot()).team,
+	return {"result": result, "local_slot": c.local_slot(),
+			"local_team": -1 if c.local_slot() == Protocol.SLOT_SPECTATOR else c.setup.slot_of(c.local_slot()).team,
 			"medal_order": medals, "offline_only": true}
 
 

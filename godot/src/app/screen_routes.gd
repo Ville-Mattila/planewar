@@ -10,14 +10,14 @@ const STATIC_SCENES: Dictionary[StringName, String] = {
 	ScreenId.CAMPAIGN: "campaign.tscn", ScreenId.BRIEFING: "briefing.tscn",
 	ScreenId.REPLAYS: "replays.tscn", ScreenId.ABOUT: "about.tscn", ScreenId.SETTINGS: "settings.tscn",
 	ScreenId.PAUSE: "pause.tscn", ScreenId.LOADING: "loading.tscn", ScreenId.RESULTS: "results.tscn",
-	ScreenId.RECONNECTING: "reconnecting.tscn",
+	ScreenId.RECONNECTING: "reconnecting.tscn", ScreenId.SAVE_LOAD: "save_load.tscn",
 }
 ## Main menu item id (MenuModel) -> screen it opens; items with no screen yet (online, quit...) are not listed.
 const MENU_TARGETS: Dictionary[StringName, StringName] = {
 	MenuModel.SKIRMISH: ScreenId.SETUP_SKIRMISH, MenuModel.COOP: ScreenId.SETUP_COOP,
 	MenuModel.CAMPAIGN: ScreenId.CAMPAIGN, MenuModel.REPLAYS: ScreenId.REPLAYS,
 	MenuModel.SETTINGS: ScreenId.SETTINGS, MenuModel.PROFILE: ScreenId.PROFILE,
-	MenuModel.ONLINE: ScreenId.ONLINE, MenuModel.ABOUT: ScreenId.ABOUT,
+	MenuModel.ONLINE: ScreenId.ONLINE, MenuModel.ABOUT: ScreenId.ABOUT, MenuModel.LOAD: ScreenId.SAVE_LOAD,
 }
 
 
@@ -46,6 +46,8 @@ static func args_for(id: StringName, boot: BootFlow) -> Dictionary:
 				"difficulty": StaticParams.text("default_difficulty")}
 		ScreenId.CAMPAIGN:
 			return MissionEntry.campaign_args(StaticParams.id_list("mission_ids"))
+		ScreenId.SAVE_LOAD:   # UX-42: the main menu's Load game; Pause passes its own
+			return SaveMenu.args(SaveMenu.LOAD, ContentDB.content_set(), false)
 		ScreenId.REPLAYS:
 			return {"entries": [], "protocol_version": Protocol.PROTOCOL_VERSION, "content_hash": ContentDB.content_hash_hex()}
 		ScreenId.ABOUT:
@@ -83,12 +85,17 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 			wire_settings(flow, boot, inner)
 		ScreenId.PAUSE:
 			wire_pause(flow, boot, inner)
+		ScreenId.SAVE_LOAD:
+			if boot.pause_host == null and inner is SaveLoadScreen:   # from the main menu; over a match `MatchFlow` wires it
+				SaveMenu.wire(flow, inner as SaveLoadScreen, null, ContentDB.content_set(), false)
 		ScreenId.SETUP_SKIRMISH:
 			ScreenKit.on(Signal(inner, &"start_requested"), func(players: int) -> void: var _s: bool = start_skirmish(flow, inner as SetupScreen, players))
 		ScreenId.RESULTS:
 			ScreenKit.on(Signal(inner, &"menu_requested"), func() -> void: var _r: bool = flow.go(ScreenId.MAIN_MENU, args_for(ScreenId.MAIN_MENU, boot)))
 		ScreenId.CAMPAIGN:
 			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, MissionEntry.briefing_args(m)))
+		ScreenId.REPLAYS:
+			ScreenKit.on(Signal(inner, &"replay_chosen"), func(index: int) -> void: var _v: bool = watch_replay(flow, inner as ReplaysScreen, index))
 		ScreenId.BRIEFING:
 			ScreenKit.on(Signal(inner, &"launch_requested"), func(m: StringName) -> void: var _l: bool = flow.go(ScreenId.LOADING,
 					{"mission": String(m), "mode": "campaign", "assists": Array((inner as BriefingScreen).assists_on)}))
@@ -110,13 +117,19 @@ static func start_skirmish(flow: ScreenFlow, screen: SetupScreen, players: int) 
 	return MatchFlow.launch(flow, MatchRequest.skirmish(setup))
 
 
+## UX-42: the replay viewer is the match screen over the chosen `.pwr`; an entry carries its `path` (NET-42 lists them).
+static func watch_replay(flow: ScreenFlow, screen: ReplaysScreen, index: int) -> bool:
+	var path: String = screen.entry_path(index)
+	return not path.is_empty() and MatchFlow.launch(flow, MatchRequest.replay(path))
+
+
 ## UX-70 (06 s8 Pause): the pause items, offline or online (`boot.match_online`). Resume pops to the match; Players
 ## pops and opens the Roster over the match through `boot.pause_host`; Settings and Leave follow the flow edges.
 static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void:
 	if inner.has_method(&"configure"):
-		var items: Array[PauseItem] = PauseModel.items(boot.match_online, true, PauseModel.SCOPE_IN_PROCESS, false)
+		var items: Array[PauseItem] = PauseModel.items(boot.match_online, not boot.match_replay, PauseModel.SCOPE_IN_PROCESS, false)
 		for it: PauseItem in items:
-			if it.id == &"load" and it.enabled and not MatchSaves.has():
+			if it.id == &"load" and it.enabled and not MatchSaves.any():
 				it.enabled = false
 				it.reason_key = &"ui.pause.reason.no_save_yet"
 		inner.call(&"configure", items)
@@ -136,6 +149,8 @@ static func on_pause_item(flow: ScreenFlow, boot: BootFlow, item: StringName) ->
 			return flow.go(ScreenId.SETTINGS, args_for(ScreenId.SETTINGS, boot))
 		&"leave":
 			return flow.go(ScreenId.MAIN_MENU, args_for(ScreenId.MAIN_MENU, boot))
+		&"save", &"load":
+			return flow.go(ScreenId.SAVE_LOAD, SaveMenu.args(String(item), ContentDB.content_set()))
 	boot.pause_item.emit(item)
 	return false
 
@@ -151,7 +166,7 @@ static func on_menu_item(flow: ScreenFlow, boot: BootFlow, item: StringName) -> 
 		flow.quit_requested.emit()
 		return true
 	if item == MenuModel.CONTINUE:
-		return MatchFlow.launch(flow, MatchRequest.saved(MatchSaves.QUICK))
+		return MatchFlow.launch(flow, MatchRequest.saved(MatchSaves.newest_loadable(ContentDB.content_set())))
 	if not MENU_TARGETS.has(item):
 		return false
 	var target: StringName = MENU_TARGETS[item]

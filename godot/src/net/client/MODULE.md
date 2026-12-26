@@ -33,12 +33,13 @@ func hello(content_hash: PackedByteArray, join_token: PackedByteArray, platform:
 func mark_loaded(map_hash: PackedByteArray) -> void    # LOADED: the app's call once its view is warm (net/lobby); kept while RECONNECTING
 func pick_doctrine(doctrine: int, lock: bool) -> void   # DOCTRINE_PICK (NET-46); doctrine indexes content.doctrines
 var lobby: ClientLobby                                 # NET-46: the doctrine pick (net/lobby); new after a reconnect WELCOME
-func pick_doctrine(doctrine: int, lock: bool) -> void  # DOCTRINE_PICK, in LOADING / PLAYING
 func tick() -> void                                    # 30 Hz: poll, route, clock, acks, ping, view().sample(render_tick()), input-lead feed, prediction.update + INPUT
 func view() -> NetSimView;  func render_tick() -> float;  func ack_tick() -> int;  func now_ms() -> float
 func send_command(cmd: Command) -> int;  func set_pilot_input(input: PilotInput) -> void
 # send_command: the seq its COMMAND_RESULT names (`command_results`.x), -1 when nothing was sent (ENDED, null, unencodable)
 func spectate(entity: int) -> void   # SPECTATE_FOLLOW (0 = free camera); a spectator also takes SNAPSHOT on CH_EVENTS (NET-26)
+func team_out() -> bool             # PLAYER_STATUS TEAM_OUT of the own slot (A-209): spectate only
+func set_interest_hint(camera_tier: int, focus_cell: int, altitude_m: int, radius_m: int) -> void   # INTEREST_HINT (A-212): sent on change, <= 5/s, again after a WELCOME
 func leave(reason: int = Protocol.LeaveReason.TO_MENU) -> void   # sends LEAVE when connected, then ENDED
 var reconnect: ClientReconnect                        # NET-20: retry loop, `net/reconnect/MODULE.md`
 func attach(transport: Transport) -> void             # NET-20: swap the transport (the old one is closed)
@@ -125,7 +126,7 @@ static func team_state(v: NetSimView, t: int, out: TeamStateView) -> TeamStateVi
 class_name NetPlayers extends RefCounted              # net/client/net_players.gd (NET-39): the player table (WELCOME, PLAYER_STATUS, POSSESSED)
 const SLOTS: int
 var listed: PackedByteArray; var kind: PackedInt32Array; var team: PackedInt32Array; var doctrine: PackedInt32Array; var status: PackedInt32Array; var status_tick: PackedInt32Array; var possessed: PackedInt32Array
-func _init() -> void;  func clear() -> void;  func set_welcome(w: WelcomeInfo) -> void;  func on_status(slot: int, value: int, at_tick: int) -> void;  func set_possessed(index: int, player: int) -> void
+func _init() -> void;  func clear() -> void;  func set_welcome(w: WelcomeInfo) -> void;  func on_status(slot: int, value: int, at_tick: int, flags: int = 0) -> void;  func set_possessed(index: int, player: int) -> void
 
 class_name NetDefReads extends RefCounted             # net/client/net_def_reads.gd: def-scaled reads moved out of NetSimView
 func _init() -> void;  func barrel_elevation(v: NetSimView, id: int) -> float;  func shield01(v: NetSimView, id: int) -> float
@@ -185,7 +186,7 @@ class_name SessionCodec                               # net/client/session_codec
 const HELLO_FIXED_BYTES: int; const TOKEN_MAX: int; const WELCOME_FIXED_BYTES: int; const MAP_ID_MAX: int; const CONFIG_MAX: int; const NAME_MAX: int; const PLAYERS_MAX: int   # 67 160 37 64 256 24 8
 const PONG_BYTES: int; const PING_BYTES: int; const ACK_BYTES: int; const MATCH_STATE_BYTES: int; const REFUSE_FIXED_BYTES: int; const REFUSE_TEXT_MAX: int; const MATCH_END_HEAD_BYTES: int   # 13 5 7 9 5 120 39
 static func encode_hello(content_hash: PackedByteArray, join_token: PackedByteArray, build: int, platform: int, input_class: int, role: int, session_id: int = 0, secret: PackedByteArray = PackedByteArray()) -> PackedByteArray
-static func encode_loaded(map_hash: PackedByteArray) -> PackedByteArray;  static func encode_spectate_follow(entity: int) -> PackedByteArray;  static func encode_ping(client_ms: int) -> PackedByteArray;  static func encode_snapshot_ack(ack_tick: int, keyframe_seq: int) -> PackedByteArray
+static func encode_interest_hint(camera_tier: int, focus_cell: int, altitude_m: int, radius_m: int) -> PackedByteArray;  static func encode_loaded(map_hash: PackedByteArray) -> PackedByteArray;  static func encode_spectate_follow(entity: int) -> PackedByteArray;  static func encode_ping(client_ms: int) -> PackedByteArray;  static func encode_snapshot_ack(ack_tick: int, keyframe_seq: int) -> PackedByteArray
 static func encode_pong(client_ms: int, server_tick: int, server_ms: int) -> PackedByteArray;  static func decode_pong(b: PackedByteArray, out: PackedInt64Array) -> bool
 static func encode_match_state(phase: int, tick: int, countdown_ticks: int, loaded_mask: int) -> PackedByteArray;  static func decode_match_state(b: PackedByteArray, out: PackedInt64Array) -> bool
 static func encode_refuse(reason: int, server_version: int, text: String) -> PackedByteArray;  static func decode_refuse(b: PackedByteArray, out: PackedInt64Array) -> bool
@@ -193,7 +194,6 @@ static func decode_match_end_head(b: PackedByteArray, out: PackedInt64Array) -> 
 static func encode_welcome(w: WelcomeInfo) -> PackedByteArray;  static func decode_welcome(b: PackedByteArray, out: WelcomeInfo) -> bool;  static func utf8_ok(b: PackedByteArray, from: int, to: int) -> bool
 static func utf8_clip(text: String, max_bytes: int) -> PackedByteArray   # NET-23: cut at a character boundary; every wire-text encoder
 ```
-
 ## Wire layout
 
 04 s2.3 rows, little-endian. HELLO: id, protocol_version u16, content_hash 32, join_token bytes8 (<= 160), client_build u32,

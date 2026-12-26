@@ -3,15 +3,16 @@ class_name MatchRequest extends RefCounted
 ## and hand it to `MatchFlow.launch`: LOADING and MATCH do the rest. A mission (APP-03, `MissionEntry.request`) is a
 ## `skirmish` request with its own `MatchSetup` and `mission`; the lobby (UX-26) is an `online` request.
 
-enum Source { NEW, SAVED, ONLINE }
+enum Source { NEW, SAVED, ONLINE, REPLAY }
 
 var source: Source = Source.NEW
 var setup: MatchSetup = null              ## NEW: the match to build
-var save_path: String = ""                ## SAVED: a `MatchSave` file
+var save_path: String = ""                ## SAVED: a `MatchSave` file; REPLAY (UX-42): a `.pwr`
 var transport: Transport = null           ## ONLINE: the first connection
 var connectors: Array[Callable] = []      ## ONLINE: each () -> Transport, the reconnect attempts (04 s5.7)
 var slot: int = 0                         ## ONLINE: player slot
 var join_token: PackedByteArray = PackedByteArray()   ## ONLINE: sent once, never logged; dropped by `open`
+var role: int = Protocol.Role.PLAYER      ## ONLINE: PLAYER, or SPECTATOR (UX-42; slot `Protocol.SLOT_SPECTATOR`)
 var debug_commands: bool = false          ## NEW: DEBUG_SPAWN / DEBUG_SET (dev and tests only)
 var mission: MissionSession = null        ## NEW: a campaign mission (APP-03); a save names its own
 var prepare: Callable = Callable()        ## Callable(MatchController) -> Result, after start / load / join, before the view
@@ -30,6 +31,13 @@ static func saved(path: String) -> MatchRequest:
 	return r
 
 
+static func replay(path: String) -> MatchRequest:
+	var r: MatchRequest = MatchRequest.new()
+	r.source = Source.REPLAY
+	r.save_path = path
+	return r
+
+
 static func online(p_transport: Transport, p_slot: int, token: PackedByteArray, p_connectors: Array[Callable] = []) -> MatchRequest:
 	var r: MatchRequest = MatchRequest.new()
 	r.source = Source.ONLINE
@@ -37,6 +45,13 @@ static func online(p_transport: Transport, p_slot: int, token: PackedByteArray, 
 	r.slot = p_slot
 	r.join_token = token
 	r.connectors = p_connectors
+	return r
+
+
+## UX-42: an online join that only watches (the token's role is SPECTATOR).
+static func watch(p_transport: Transport, token: PackedByteArray, p_connectors: Array[Callable] = []) -> MatchRequest:
+	var r: MatchRequest = online(p_transport, Protocol.SLOT_SPECTATOR, token, p_connectors)
+	r.role = Protocol.Role.SPECTATOR
 	return r
 
 
@@ -48,10 +63,17 @@ func map_id() -> StringName:
 		Source.SAVED:
 			var s: MatchSave = _read_save()
 			return s.setup.map_id if s != null else &""
+		Source.REPLAY:
+			var r: ReplayReader = ReplayReader.new()
+			var status: int = r.open(save_path)
+			var ok: bool = status == ReplayFormat.Status.OK or status == ReplayFormat.Status.RECOVERED
+			return StringName(r.header.map_id) if ok else &""
 	return &""
 
 
 func make_controller() -> MatchController:
+	if source == Source.REPLAY:
+		return ReplayMatchController.new()
 	if source == Source.ONLINE:
 		return OnlineMatchController.new()
 	var saved_one: MatchSave = _read_save() if source == Source.SAVED else null
@@ -75,8 +97,10 @@ func open(controller: MatchController, content: ContentSet) -> Result:
 		Source.SAVED:
 			res = controller.load_file(save_path, content)
 		Source.ONLINE:
-			res = (controller as OnlineMatchController).join(content, transport, slot, join_token, connectors)
+			res = (controller as OnlineMatchController).join(content, transport, slot, join_token, connectors, role)
 			join_token = PackedByteArray()
+		Source.REPLAY:
+			res = (controller as ReplayMatchController).open_replay(save_path, content)
 	if res.ok and prepare.is_valid():
 		res = prepare.call(controller)
 	return res

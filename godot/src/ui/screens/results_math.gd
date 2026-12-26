@@ -1,7 +1,7 @@
 class_name ResultsMath extends RefCounted
 ## Pure Results-screen logic (06 s8; UX-27): outcome state, row order, table cells, medal and pilot-time text.
 
-enum Outcome { VICTORY, DEFEAT, TIME_LIMIT }
+enum Outcome { VICTORY, DEFEAT, TIME_LIMIT, WATCHED }
 
 const COLUMNS: PackedStringArray = [
 	"name", "score_pilot", "score_commander", "kills", "manual_landings", "structures_destroyed", "sorties",
@@ -11,6 +11,8 @@ const COLUMNS: PackedStringArray = [
 
 ## TIME_LIMIT is the mode's `hard_end_s` (HARD_END_VALUE); otherwise the winner team decides.
 static func outcome(winner_team: int, end_reason: int, local_team: int) -> Outcome:
+	if local_team < 0:   # UX-42: an invited spectator had no side
+		return Outcome.WATCHED
 	if end_reason == Protocol.MatchEndReason.HARD_END_VALUE:
 		return Outcome.TIME_LIMIT
 	return Outcome.VICTORY if winner_team == local_team and local_team >= 0 else Outcome.DEFEAT

@@ -170,8 +170,11 @@ jobs:
           - { name: unit-sim-a, layer: unit, shard: "sim/combat+sim/steer+sim/docking" }
           - { name: unit-sim-b, layer: unit, shard: "sim/economy+sim/harvest+sim/salvage+sim/scoring+sim/production+sim/relay+sim/ground+sim/control+sim/orders+sim/vision" }
           - { name: unit-sim-c, layer: unit, shard: "rest:sim", dirs: "combat steer docking economy harvest salvage scoring production relay ground control orders vision" }
-          # unit-app = test/unit/app; unit-sim-ai = test/unit/sim_ai (TA-34); unit-rest = every other test/unit entry (TA-77).
-          - { name: unit-app, layer: unit, shard: "app" }
+          # unit-app-a/b/c = test/unit/app (UX-42 split it at the 15 min limit): a and b name heavy files, c is "rest:app"
+          # minus them (SHARD_DIRS must list a + b). unit-sim-ai = test/unit/sim_ai (TA-34); unit-rest = the rest (TA-77).
+          - { name: unit-app-a, layer: unit, shard: "app/test_match_command_rules.gd+app/test_match_flow.gd+app/test_dev_match_wiring.gd+app/test_online_match.gd" }
+          - { name: unit-app-b, layer: unit, shard: "app/mission+app/test_match_command_parts.gd+app/test_match_flow_online.gd+app/test_match_command_online.gd+app/test_match_saves.gd+app/test_mission_spawner.gd" }
+          - { name: unit-app-c, layer: unit, shard: "rest:app", dirs: "mission test_match_command_rules.gd test_match_flow.gd test_dev_match_wiring.gd test_online_match.gd test_match_command_parts.gd test_match_flow_online.gd test_match_command_online.gd test_match_saves.gd test_mission_spawner.gd" }
           - { name: unit-sim-ai, layer: unit, shard: "sim_ai" }
           - { name: unit-rest, layer: unit, shard: rest, dirs: "sim app sim_ai" }
           # TA-73/TA-77: test/sim/ai is four shards. sim-ai-a, -b and -d name heavy files; sim-ai-c is "rest:ai" minus

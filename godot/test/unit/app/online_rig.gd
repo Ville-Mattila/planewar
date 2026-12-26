@@ -19,15 +19,24 @@ static func setup_tiny() -> MatchSetup:
 	return s
 
 
-func _init() -> void:
-	var setup: MatchSetup = setup_tiny()
+## Three teams on Cradle: a team can be out while the match goes on.
+static func setup_three() -> MatchSetup:
+	var s: MatchSetup = setup_tiny()
+	s.map_id = &"cradle"      # tiny_test has two start slots only
+	var _c: MatchSetup = s.add(MatchSlot.make(2, 2, &"vanguard", PlayerTable.KIND_BOT, &"easy"))
+	return s
+
+
+func _init(p_setup: MatchSetup = null) -> void:
+	var setup: MatchSetup = p_setup if p_setup != null else setup_tiny()
 	world = MatchWorldBuilder.build_world(setup, content, true)
 	var driver: AiDriver = MatchWorldBuilder.make_driver(setup, content, world)
 	MatchWorldBuilder.register_kit_units(world, driver)
 	session = ServerSession.new(world, content, driver)
-	session.map_id = "tiny_test"
+	session.map_id = String(setup.map_id)
 	session.add_human_seat(0, 0)
-	session.add_bot(1, &"easy")
+	for k: int in range(1, setup.slots.size()):
+		session.add_bot(setup.slots[k].slot, &"easy")
 	session.add_transport(server)
 
 

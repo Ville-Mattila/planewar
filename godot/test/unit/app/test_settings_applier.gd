@@ -7,6 +7,7 @@ var _vol: float
 
 
 func before_test() -> void:
+	AppSavesBox.open("settings")
 	_fps = Engine.max_fps
 	_speed = Engine.time_scale
 	_vol = AudioServer.get_bus_volume_db(0)
@@ -16,6 +17,7 @@ func after_test() -> void:
 	Engine.max_fps = _fps
 	Engine.time_scale = _speed
 	AudioServer.set_bus_volume_db(0, _vol)
+	AppSavesBox.close()
 
 
 func test_volume_db_scales_on_top_of_the_bus_default() -> void:

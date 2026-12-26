@@ -167,6 +167,11 @@ func hint_text(cmd: MatchCommandHost) -> String:
 	return tr(StringName("ui.cmd.hint.%s%s" % [state, pad]))
 
 
+## UX-42 (R0 A-204): a player who only watches is shown no economy figures.
+func set_economy_shown(on: bool) -> void:
+	_top.visible = on
+
+
 ## The selection panel hides while the player flies; resources, toasts and the hint line stay.
 func set_command_shown(on: bool) -> void:
 	_flying = not on

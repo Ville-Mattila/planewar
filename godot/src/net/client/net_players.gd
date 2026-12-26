@@ -10,12 +10,13 @@ var team: PackedInt32Array = PackedInt32Array()
 var doctrine: PackedInt32Array = PackedInt32Array()  ## index into content.doctrines; DOCTRINE_HIDDEN = unknown / none
 var status: PackedInt32Array = PackedInt32Array()    ## Protocol.PlayerStatus, -1 none received
 var status_tick: PackedInt32Array = PackedInt32Array()   ## tick the status arrived
+var team_out: PackedByteArray = PackedByteArray()    ## 1 = PLAYER_STATUS flag TEAM_OUT (R0 A-209): the slot only watches
 var possessed: PackedInt32Array = PackedInt32Array() ## roster index of the possessed unit, -1 none
 
 
 func _init() -> void:
 	var _r: int = listed.resize(SLOTS) | kind.resize(SLOTS) | team.resize(SLOTS) | doctrine.resize(SLOTS)
-	_r = status.resize(SLOTS) | status_tick.resize(SLOTS) | possessed.resize(SLOTS)
+	_r = status.resize(SLOTS) | status_tick.resize(SLOTS) | possessed.resize(SLOTS) | team_out.resize(SLOTS)
 	clear()
 
 
@@ -27,6 +28,7 @@ func clear() -> void:
 	status.fill(-1)
 	status_tick.fill(-1)
 	possessed.fill(-1)
+	team_out.fill(0)
 
 
 func set_welcome(w: WelcomeInfo) -> void:
@@ -40,10 +42,11 @@ func set_welcome(w: WelcomeInfo) -> void:
 			doctrine[s] = w.player_doctrine[k]
 
 
-func on_status(slot: int, value: int, at_tick: int) -> void:
+func on_status(slot: int, value: int, at_tick: int, flags: int = 0) -> void:
 	if slot >= 0 and slot < SLOTS:
 		status[slot] = value
 		status_tick[slot] = at_tick
+		team_out[slot] = 1 if (flags & Protocol.PSTATUS_TEAM_OUT) != 0 else 0
 
 
 ## POSSESSED (`player` 0-7) or RELEASED (any other value) of roster index `index`.
