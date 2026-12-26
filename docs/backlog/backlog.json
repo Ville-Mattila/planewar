@@ -4713,8 +4713,11 @@
       "04 s9.3-9.4",
       " 04 NET-30"
     ],
-    "status": "todo",
-    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle"
+    "status": "done",
+    "acceptance_append": "; from NET-28 (#337): ServerMain gets the allocation intake (start_match exists, nothing calls it); heartbeat, result and abort bodies follow fixtures/fleet_payloads.json (chat message ids as decimal strings); the spool window stays shorter than FM_ENDED_KILL_AFTER_S (900 s); allocate carries chat_allowed and analytics_opt_out per player so that the token flags are right; from R0 A-207 (#341): the process stays up `spectator_delay_ticks` + 2 s after MATCH_END while a delayed spectator is connected, with a test; from NET-29 (#343): the agent checks PW_REPLAY_UPLOAD_TOKEN at start by the rule the match process uses (whitespace or control characters stop it with a clear message); a test that a replay is put back after a failed bundle",
+    "merged": "2026-12-26",
+    "pr": 351,
+    "notes": "match process talks to FleetManager: allocate, heartbeat, result and replay; a result is on disk from the tick the match ends (R0 A-215)"
   },
   {
     "id": "OPS-04",
@@ -4746,7 +4749,8 @@
       "OPS-02",
       "OPS-03",
       "NET-13",
-      "NET-12"
+      "NET-12",
+      "NET-74"
     ],
     "milestone": "M4",
     "acceptance": "S-BACKEND-1 scenario passes (04 s15.3): browser and native client in one match with WSS and ENet; result row with verified hash; a lone 1v1 ticket gets a vs-bot match after 120 s (Opus review)",
@@ -4757,7 +4761,7 @@
       " 04 NET-31"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job; R0 A-215 and #351 / #355: a match_result that arrives after a match_aborted for the same match must win in Nakama"
+    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job; R0 A-215 and #351 / #355: a match_result that arrives after a match_aborted for the same match must win in Nakama; from #351: Nakama sends chat_allowed and analytics_opt_out per player in the allocation; the build time of the world on the real host is measured (NET-74)"
   },
   {
     "id": "NET-32",
@@ -11003,6 +11007,43 @@
       "https://github.com/Ville-Mattila/planewar/pull/347#issuecomment-8075340105",
       "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8076501253",
       "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8076810875"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "NET-73",
+    "title": "net: ENet's own packet throttle stops snapshots for 3 to 6 s around a large KEYFRAME on a slow server",
+    "lane": "net",
+    "tier": "Opus",
+    "size_days": 1,
+    "depends_on": [
+      "NET-70"
+    ],
+    "milestone": "M4",
+    "acceptance": "Found in the review of NET-70 (#347), on main and branch alike: over real ENet at TARGET with 84-118 ms per server tick, ENet's peer throttle falls to 0 around a large KEYFRAME in 2 of 6 runs and unreliable SNAPSHOTs stop for 3.5 to 6 s; ENetTransport never calls throttle_configure. First commit: a probe that shows the throttle and the gap over real ENet with netem or an injected delay, repeatable. Then the smallest cure (throttle_configure, KEYFRAME parts spread over ticks, or both), measured against bufferbloat: no gap above 1 s in 20 runs on the slow server, the bytes and loss of a healthy TARGET link not worse, the governor still reacts to a really full link. WebSocket unchanged. Findings about ENet itself go into the PR, never upstream",
+    "docs": [
+      "docs/04-networking-and-backend.md s4",
+      "godot/src/net/enet/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/347#issuecomment-8080229450"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "NET-74",
+    "title": "server: the match process builds its world before the allocation, so that players join within a second (04 s8), not after about 8 s",
+    "lane": "server",
+    "tier": "Sonnet",
+    "size_days": 1.5,
+    "depends_on": [
+      "NET-30"
+    ],
+    "milestone": "M4",
+    "acceptance": "Measured in NET-30 (#351): the world is built after the allocate ACK and takes about 8 s with no heartbeat, 04 s8 wants under 1 s and FleetManager gives a match up after 15 s, which a loaded host can reach. The warm process prepares what does not depend on the match (content, terrain of each shipped map or of the map FleetManager names in the warm request, pools) before it reports WARM, and finishes the rest after the ACK in at most 1 s p95 here, with heartbeats in between; memory per warm process stated against the host budget of 04; the same sim hash as a cold build; a match on a map that was not prepared still works. If a different match between host and map assignment is needed, that is a contract question",
+    "docs": [
+      "docs/04-networking-and-backend.md s8",
+      "docs/04-networking-and-backend.md s9.3",
+      "godot/src/server/fleet/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/351"
     ],
     "status": "todo"
   },
