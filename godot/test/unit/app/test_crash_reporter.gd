@@ -7,8 +7,16 @@ const WAIT_MS: int = 5000
 
 var _server: TCPServer = null
 
+var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
+
+func before_test() -> void:
+	_app_settings = App.settings
+
 
 func after_test() -> void:
+	App.settings = _app_settings
+	Engine.time_scale = 1.0
+	Engine.max_fps = 0
 	if _server != null:
 		_server.stop()
 		_server = null

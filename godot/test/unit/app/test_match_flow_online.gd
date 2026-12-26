@@ -13,8 +13,10 @@ var _online: bool = true
 var _scale: float = 1.0
 var _fps: int = 0
 
+var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
 
 func before_test() -> void:
+	_app_settings = App.settings
 	_scale = Engine.time_scale
 	_fps = Engine.max_fps
 	_online = true
@@ -30,6 +32,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	App.settings = _app_settings
 	_root.match_flow.close()
 	_root.queue_free()
 	await get_tree().process_frame

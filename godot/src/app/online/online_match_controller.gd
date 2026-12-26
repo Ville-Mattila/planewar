@@ -48,7 +48,7 @@ func _init() -> void:
 ## Call once, before the first `advance`; the token is only sent, never kept or logged. `connectors` (each () ->
 ## Transport) are the reconnect attempts after a lost link; with none the session waits out the window.
 func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray,
-		connectors: Array[Callable] = []) -> Result:
+		connectors: Array[Callable] = [], role: int = Protocol.Role.PLAYER) -> Result:
 	if client != null or content == null or transport == null:
 		return Result.failure(ERR_UNCONFIGURED, "join needs content and a transport, once")
 	_content = content
@@ -59,7 +59,7 @@ func join(content: ContentSet, transport: Transport, player: int, join_token: Pa
 	for make: Callable in connectors:
 		client.reconnect.connectors.append(_reconnect_via.bind(make))
 	var input_class: int = Protocol.WireInputClass.TOUCH if DisplayServer.is_touchscreen_available() else Protocol.WireInputClass.POINTER
-	if not client.hello(content.content_hash, join_token, OnlineSetup.platform(), input_class, Protocol.Role.PLAYER):
+	if not client.hello(content.content_hash, join_token, OnlineSetup.platform(), input_class, role):
 		return Result.failure(ERR_INVALID_PARAMETER, "HELLO refused: content hash or token size")
 	var _a: int = transport.disconnected.connect(_on_lost)
 	assists = AssistContextFiller.new(content)
@@ -208,6 +208,9 @@ func possess(id: int) -> CommandResult:
 ## Commands go to the server; ACCEPTED means sent, not applied.
 func submit(cmd: Command) -> CommandResult:
 	var r: CommandResult = CommandResult.new()
+	if spectating:
+		r.code = CommandResult.Code.REJECTED_NO_RIGHTS
+		return r
 	if client == null or outcome != &"" or not _ready_to_play or client.state != ClientSession.State.PLAYING:
 		r.code = CommandResult.Code.REJECTED_PHASE
 		return r

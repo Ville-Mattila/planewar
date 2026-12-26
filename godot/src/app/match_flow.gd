@@ -67,6 +67,7 @@ func close() -> void:
 	if boot != null:
 		boot.pause_host = null
 		boot.match_online = false
+		boot.match_replay = false
 	if host != null:
 		host.controller.router.set_mode(InputRouter.Mode.MENU)
 		var online: OnlineMatchController = host.controller as OnlineMatchController
@@ -167,6 +168,7 @@ func _open() -> void:
 		leave(NOTICE_FAILED)
 		return
 	boot.match_online = host.controller is OnlineMatchController
+	boot.match_replay = host.controller is ReplayMatchController
 	if boot.settings != null:
 		host.controller.apply_settings(boot.settings.snapshot())
 	if boot.match_online:
@@ -175,7 +177,8 @@ func _open() -> void:
 		ScreenKit.on(online.match_resumed, _on_online_resumed)
 	else:
 		host.process_mode = Node.PROCESS_MODE_DISABLED   # no sim tick, no input until MATCH shows
-		host.add_autosave(ScreenParams.param("autosave_interval_s"))
+		if request.source != MatchRequest.Source.REPLAY:
+			host.add_autosave(ScreenParams.param("autosave_interval_s"))
 	stage = Stage.WAIT
 
 
@@ -255,8 +258,10 @@ func _pause_sim() -> void:
 		(host.controller as OnlineMatchController).set_overlay(true)
 
 
-## Back / Esc / pad B with the Roster open closes it instead of opening Pause (06 s7.7).
+## Back / Esc / pad B with the Roster or the spectator's player list open closes it instead of opening Pause (06 s7.7).
 func _close_overlay() -> bool:
+	if host != null and host.spectator != null and host.spectator.close_list():
+		return true
 	var panel: RosterPanel = host.ui_host.roster_panel if host != null and host.ui_host != null else null
 	if panel == null or not panel.is_open:
 		return false
@@ -284,7 +289,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_ticked(_tick: int) -> void:
-	if boot.match_online or _ending_s >= 0.0:
+	if boot.match_online or _ending_s >= 0.0 or host.controller is ReplayMatchController:
 		return
 	for e: SimEvent in host.controller.events():
 		if e.kind == SimEvent.Kind.MATCH_END:

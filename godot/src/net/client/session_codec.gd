@@ -20,6 +20,8 @@ const MATCH_STATE_BYTES: int = 9
 const REFUSE_FIXED_BYTES: int = 5          # id, reason, server_version u16, text len
 const REFUSE_TEXT_MAX: int = 120
 const MATCH_END_HEAD_BYTES: int = 39       # id, winner, reason, tick u32, result_hash 32
+const HINT_BYTES: int = 8
+const HINT_ALTITUDE_MAX: int = 14000
 
 
 static func encode_hello(content_hash: PackedByteArray, join_token: PackedByteArray, build: int, platform: int,
@@ -49,6 +51,22 @@ static func encode_hello(content_hash: PackedByteArray, join_token: PackedByteAr
 static func encode_spectate_follow(entity: int) -> PackedByteArray:
 	var b: PackedByteArray = PackedByteArray([Protocol.SPECTATE_FOLLOW, 0, 0, 0, 0])
 	b.encode_u32(1, entity & 0xFFFFFFFF)
+	return b
+
+
+## INTEREST_HINT (04 s2.3): camera tier u8, focus cell u16, altitude u16 m, radius u16 m. Empty outside V-HINT
+## (04 s11.3: tier 0-2, cell < 384, altitude <= 14000).
+static func encode_interest_hint(camera_tier: int, focus_cell: int, altitude_m: int, radius_m: int) -> PackedByteArray:
+	if camera_tier < 0 or camera_tier > 2 or focus_cell < 0 or focus_cell >= Codec.CELL_COUNT or altitude_m < 0 \
+			or altitude_m > HINT_ALTITUDE_MAX or radius_m < 0 or radius_m > 0xFFFF:
+		return PackedByteArray()
+	var b: PackedByteArray = PackedByteArray()
+	var _r: int = b.resize(HINT_BYTES)
+	b[0] = Protocol.INTEREST_HINT
+	b[1] = camera_tier
+	b.encode_u16(2, focus_cell)
+	b.encode_u16(4, altitude_m)
+	b.encode_u16(6, radius_m)
 	return b
 
 

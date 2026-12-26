@@ -6,5 +6,6 @@
   "default_difficulty": "normal",
   "replay_cap": 20,
   "assist_ids": ["auto_level", "aim_assist", "auto_throttle", "auto_dock", "bomb_release"],
-  "mission_ids": ["m1", "m2", "m3"]
+  "mission_ids": ["m1", "m2", "m3"],
+  "spectate_speeds": ["0.5", "1", "2", "4"]
 }

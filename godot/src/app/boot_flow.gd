@@ -30,6 +30,7 @@ var prewarm_ids: PackedStringArray = PackedStringArray()
 var storage_warning: bool = false
 var pause_host: MatchUiHost = null     ## UX-70: the running match's UI host; the pause menu's Players item opens its Roster
 var match_online: bool = false          ## APP-04: the running match is online (pause items)
+var match_replay: bool = false          ## UX-42: the running match is a replay (no Save / Load)
 var user_activated_override: int = -1   ## test seam: -1 detect, 0 / 1 force the web start-gate fact
 
 

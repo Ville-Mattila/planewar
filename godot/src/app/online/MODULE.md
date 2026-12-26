@@ -22,7 +22,7 @@ signal match_resumed                                       # PLAYING again after
 func winner_team() -> int                                  # MATCH_END winner, -1 before it
 const LOST: StringName; const REFUSED: StringName; const MATCH_END: StringName; const BAD_MAP: StringName; const GAVE_UP: StringName; const FALLBACK_DOCTRINE: StringName
 var client: ClientSession; var outcome: StringName; var reason: int
-func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray, connectors: Array[Callable] = []) -> Result   # once; the token is sent, not kept; connectors () -> Transport retry a lost link
+func join(content: ContentSet, transport: Transport, player: int, join_token: PackedByteArray, connectors: Array[Callable] = [], role: int = Protocol.Role.PLAYER) -> Result   # once; the token is sent, not kept; connectors () -> Transport retry a lost link
 func leave() -> void                                       # also on _exit_tree; closes the transport
 func advance(delta: float) -> void;  func tick_once() -> void
 func is_running() -> bool;  func start(_setup: MatchSetup, _content_set: ContentSet, _debug_commands: bool = false) -> Result
@@ -33,6 +33,9 @@ func is_paused() -> bool;  func set_paused(_on: bool) -> void
 func set_overlay(on: bool) -> void                        # a menu over the match: neutral input, the match runs on
 func save_bytes() -> PackedByteArray;  func save_file(_path: String) -> Error
 func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  func load_file(_path: String, content: ContentSet) -> Result
+class_name InterestFeed extends Node                       # UX-42 (A-212): the camera's INTEREST_HINT for every online client
+var match_host: MatchHost
+static func hint(tier: int, focus: Vector3, altitude: float) -> PackedInt32Array
 class_name OnlineSetup extends RefCounted
 static func platform() -> int;  static func from_welcome(w: WelcomeInfo, content: ContentSet) -> MatchSetup
 class_name NetEventAdapter extends RefCounted

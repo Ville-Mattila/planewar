@@ -262,7 +262,7 @@ signal replay_chosen(index: int)
 signal back_requested
 func state() -> ReplaysModel.ListState
 func row_button(index: int) -> Button
-func row_statuses() -> Array[ReplaysModel.RowStatus]
+func row_statuses() -> Array[ReplaysModel.RowStatus];  func entry_path(index: int) -> String
 func refresh() -> void
 class_name AboutScreen extends ScreenBase   # scenes/ui/screens/about.tscn; enter({version})
 signal back_requested

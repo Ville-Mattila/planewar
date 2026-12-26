@@ -42,7 +42,7 @@ static func all_ids() -> Array[StringName]:
 ## Pause items list (06:796); AGE_GATE->MAIN_MENU (the first-run age prompt still shows when no Mission 1 exists) and
 ## MAIN_MENU->ABOUT (the menu's About item, UX-25), SETTINGS->ACCOUNT and SETTINGS->PROFILE (the settings Account tab) are APP-01 additions.
 ## APP-04 adds SETUP_SKIRMISH->LOADING (offline has no lobby screen), MAIN_MENU->LOADING (Continue) and PAUSE->LOADING
-## (Load of the quick save, until UX-42's SAVE_LOAD screen).
+## (a load from Pause). UX-42 adds REPLAYS->LOADING: the replay viewer is the match screen, which loads its map.
 static func targets(from: StringName) -> Array[StringName]:
 	match from:
 		BOOT:
@@ -68,7 +68,7 @@ static func targets(from: StringName) -> Array[StringName]:
 		BRIEFING:
 			return [LOADING]
 		REPLAYS:
-			return [REPLAY_VIEWER]
+			return [REPLAY_VIEWER, LOADING]
 		LOBBY:
 			return [LOADING]
 		LOADING:

@@ -1339,6 +1339,24 @@ msgstr "GROUND UNITS"
 msgid "ui.remap.title"
 msgstr "CONTROLS"
 
+msgid "ui.replay.back"
+msgstr "-{n} s"
+
+msgid "ui.replay.ended"
+msgstr "Replay ended"
+
+msgid "ui.replay.forward"
+msgstr "+{n} s"
+
+msgid "ui.replay.pause"
+msgstr "Pause"
+
+msgid "ui.replay.play"
+msgstr "Play"
+
+msgid "ui.replay.title"
+msgstr "REPLAY"
+
 msgid "ui.replays.back"
 msgstr "Back"
 
@@ -1473,6 +1491,9 @@ msgstr "disconnected"
 
 msgid "ui.roster.conn.eliminated"
 msgstr "eliminated"
+
+msgid "ui.roster.handover_asked"
+msgstr "Asked for control"
 
 msgid "ui.roster.pick_hint"
 msgstr "Fly this player's unit"
@@ -2022,6 +2043,39 @@ msgstr "Start"
 
 msgid "ui.setup.title"
 msgstr "Skirmish setup"
+
+msgid "ui.spectator.free"
+msgstr "Free camera"
+
+msgid "ui.spectator.free_camera"
+msgstr "Free camera"
+
+msgid "ui.spectator.hint.kbm"
+msgstr ", . previous and next    F free camera    P players"
+
+msgid "ui.spectator.hint.kbm_replay"
+msgstr ", . units    F free    P players    Space pause    J L seek    [ ] speed"
+
+msgid "ui.spectator.hint.pad"
+msgstr "LB RB previous and next    Y free camera    X players"
+
+msgid "ui.spectator.hint.pad_replay"
+msgstr "LB RB units    Y free    X players    A pause    D-pad seek and speed"
+
+msgid "ui.spectator.next"
+msgstr "Next"
+
+msgid "ui.spectator.players"
+msgstr "Players"
+
+msgid "ui.spectator.prev"
+msgstr "Previous"
+
+msgid "ui.spectator.target"
+msgstr "Watching {unit} - {player}"
+
+msgid "ui.spectator.title"
+msgstr "SPECTATING"
 
 msgid "ui.start.tap"
 msgstr "Tap to start"

@@ -1,14 +1,11 @@
 class_name MatchController extends Node
-## The offline match (UX-39, R0 C1-01 / C2-23; 01 s9.3, 04 s7): builds the world from a MatchSetup, holds one
-## `ServerSession` with the shipped `AiDriver` and one bot per bot slot, and ticks it at `rules.tick_hz` on the main thread
-## (`_physics_process`; `offline_host.gd` and its Thread are TA-41). It owns the `InputRouter` (its own physics process is
-## off: this node polls gestures, samples and emits once per sim tick) and the `BindingStore` shared by the mappers.
-## Each tick: sample the router -> deliver the AssistStack output of the possessed entity as `Command.pilot` through
-## `SimWorld.apply_command` (the call `ServerIngress` makes for a peer) -> `ServerSession.tick()` -> follow possession
-## (router mode, assist context, render pose). `AssistContext` is refilled after every tick, so the next sample sees it.
-## Pause stops the accumulator and puts the router in MENU; save / load are `SimWorld.serialize` in a `MatchSave`.
-## `UX-54` / `UX-60` / `UX-65` read `view()`, `terrain()`, `events()`, `possessed_id`, `render_pose(alpha())`.
-## The online source (APP-02) is the subclass `OnlineMatchController`: the same calls over a `ClientSession`.
+## The offline match (UX-39, R0 C1-01 / C2-23; 01 s9.3, 04 s7): builds the world from a MatchSetup, holds one `ServerSession` with the
+## shipped `AiDriver` and one bot per bot slot, and ticks it at `rules.tick_hz` on the main thread (`_physics_process`; TA-41 has the Thread). It
+## owns the `InputRouter` (its own physics process is off: this node samples once per sim tick) and the `BindingStore` the mappers share. Each
+## tick: sample -> the AssistStack output of the possessed entity as `Command.pilot` through `SimWorld.apply_command` (what `ServerIngress`
+## does for a peer) -> `ServerSession.tick()` -> follow possession (router mode, assist context, render pose; the next sample sees it). Pause
+## stops the accumulator and puts the router in MENU; save / load are `SimWorld.serialize` in a `MatchSave`, written by `SafeFile` (UX-42).
+## The online source (APP-02) is `OnlineMatchController`, a replay (UX-42) `ReplayMatchController`: the same calls over a `ClientSession`.
 
 signal ticked(tick: int)
 signal possession_changed(id: int)
@@ -26,6 +23,8 @@ var render: LocalRenderPose = LocalRenderPose.new()
 var setup: MatchSetup = null
 var possessed_id: int = 0                 ## the local slot's possessed EntityId, 0 = commanding
 var last_error: String = ""
+var spectating: bool = false             ## UX-42: watching only (knocked out, spectator, replay): commands refused
+var all_seeing: SimView = null          ## UX-42: the unfogged view of a knocked-out offline player
 var hud_host: ChaseHudHost = null          ## UX-54: set by `attach_hud`
 
 var _content: ContentSet = null
@@ -107,6 +106,8 @@ func _adopt(p_setup: MatchSetup, content: ContentSet, w: SimWorld, d: AiDriver) 
 	_acc = 0.0
 	_pending = null
 	possessed_id = 0
+	spectating = false
+	all_seeing = null
 	render.reset()
 	if _paused:   # loading from the pause menu stays paused: resume continues in the loaded world
 		_mode_before_pause = InputRouter.Mode.RTS
@@ -136,7 +137,7 @@ func world() -> SimWorld:
 
 
 func view() -> SimView:
-	return _session.world().view()
+	return all_seeing if all_seeing != null else _session.world().view()
 
 
 func terrain() -> Terrain:
@@ -287,7 +288,7 @@ func _apply_mode() -> void:
 
 
 func _on_intent(kind: StringName, payload: Dictionary) -> void:
-	if not is_running():
+	if not is_running() or spectating:
 		return
 	if kind == Intents.POSSESS and payload.has(Intents.K_ENTITY):
 		var target: int = payload.get(Intents.K_ENTITY, 0)
@@ -312,6 +313,10 @@ func release() -> CommandResult:
 ## Any other Command of the local slot (orders, builds, production) into the sim, as `ServerIngress` does for a peer.
 func submit(cmd: Command) -> CommandResult:
 	cmd.player = setup.local_slot
+	if spectating:
+		var no: CommandResult = CommandResult.new()
+		no.code = CommandResult.Code.REJECTED_NO_RIGHTS
+		return no
 	return _session.world().apply_command(cmd)
 
 

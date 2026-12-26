@@ -92,6 +92,8 @@ static func wire(flow: ScreenFlow, boot: BootFlow, id: StringName) -> void:
 			ScreenKit.on(Signal(inner, &"menu_requested"), func() -> void: var _r: bool = flow.go(ScreenId.MAIN_MENU, args_for(ScreenId.MAIN_MENU, boot)))
 		ScreenId.CAMPAIGN:
 			ScreenKit.on(Signal(inner, &"mission_chosen"), func(m: StringName) -> void: var _c: bool = flow.go(ScreenId.BRIEFING, {"mission": String(m)}))
+		ScreenId.REPLAYS:
+			ScreenKit.on(Signal(inner, &"replay_chosen"), func(index: int) -> void: var _v: bool = watch_replay(flow, inner as ReplaysScreen, index))
 		ScreenId.BRIEFING:
 			ScreenKit.on(Signal(inner, &"launch_requested"), func(m: StringName) -> void: var _l: bool = flow.go(ScreenId.LOADING, {"mission": String(m), "mode": "campaign"}))
 
@@ -112,11 +114,17 @@ static func start_skirmish(flow: ScreenFlow, screen: SetupScreen, players: int) 
 	return MatchFlow.launch(flow, MatchRequest.skirmish(setup))
 
 
+## UX-42: the replay viewer is the match screen over the chosen `.pwr`; an entry carries its `path` (NET-42 lists them).
+static func watch_replay(flow: ScreenFlow, screen: ReplaysScreen, index: int) -> bool:
+	var path: String = screen.entry_path(index)
+	return not path.is_empty() and MatchFlow.launch(flow, MatchRequest.replay(path))
+
+
 ## UX-70 (06 s8 Pause): the pause items, offline or online (`boot.match_online`). Resume pops to the match; Players
 ## pops and opens the Roster over the match through `boot.pause_host`; Settings and Leave follow the flow edges.
 static func wire_pause(flow: ScreenFlow, boot: BootFlow, inner: Control) -> void:
 	if inner.has_method(&"configure"):
-		var items: Array[PauseItem] = PauseModel.items(boot.match_online, true, PauseModel.SCOPE_IN_PROCESS, false)
+		var items: Array[PauseItem] = PauseModel.items(boot.match_online, not boot.match_replay, PauseModel.SCOPE_IN_PROCESS, false)
 		for it: PauseItem in items:
 			if it.id == &"load" and it.enabled and not MatchSaves.any():
 				it.enabled = false

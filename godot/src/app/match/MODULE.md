@@ -21,14 +21,16 @@ second path: loading, warm-up, pause, results and teardown are all here.
 ## Public API
 
 ```gdscript
-# owns: godot/src/app/match_request.gd godot/src/app/match_host.gd godot/src/app/match_flow.gd godot/src/app/match_screen.gd godot/src/app/match_results.gd godot/src/app/match_saves.gd godot/src/app/skirmish_setup.gd godot/src/app/smoke_run.gd
+# owns: godot/src/app/match_request.gd godot/src/app/match_host.gd godot/src/app/match_flow.gd godot/src/app/match_screen.gd godot/src/app/match_results.gd godot/src/app/match_saves.gd godot/src/app/skirmish_setup.gd godot/src/app/smoke_run.gd godot/src/app/safe_file.gd godot/src/app/autosave.gd godot/src/app/save_menu.gd godot/src/app/all_seeing_view.gd godot/src/app/spectator_host.gd godot/src/app/replay_match_controller.gd
 class_name MatchRequest extends RefCounted        # one match from any source
-enum Source { NEW, SAVED, ONLINE }
+enum Source { NEW, SAVED, ONLINE, REPLAY }
 var source: Source; var setup: MatchSetup; var save_path: String; var transport: Transport; var connectors: Array[Callable]
-var slot: int; var join_token: PackedByteArray; var debug_commands: bool
+var slot: int; var join_token: PackedByteArray; var role: int; var debug_commands: bool
 var prepare: Callable                             # Callable(MatchController) -> Result, after start / load / join, before the view
 static func skirmish(p_setup: MatchSetup) -> MatchRequest;  static func saved(path: String) -> MatchRequest
 static func online(p_transport: Transport, p_slot: int, token: PackedByteArray, p_connectors: Array[Callable] = []) -> MatchRequest
+static func watch(p_transport: Transport, token: PackedByteArray, p_connectors: Array[Callable] = []) -> MatchRequest
+static func replay(path: String) -> MatchRequest
 func map_id() -> StringName                       # &"" online or for an unreadable save
 func make_controller() -> MatchController;  func open(controller: MatchController, content: ContentSet) -> Result
 class_name MatchFlow extends Node                 # BootRoot.match_flow
@@ -47,16 +49,74 @@ var controller: MatchController; var content: ContentSet; var match_view: MatchV
 var rig: CameraRig; var overlay: CameraOverlay; var quality: QualityManager; var ui_host: MatchUiHost; var hud_root: HudRoot; var flight_hud: DevFlightHud
 var reduced_motion: bool; var altitude_m: float; var focus_deg: float; var pip_2d: bool; var hud_visible: bool
 func open(request: MatchRequest, p_content: ContentSet) -> Result;  func build_view() -> Error;  func is_built() -> bool
-func set_hud_shown(on: bool) -> void;  func planet_settled() -> bool;  func core_dir() -> Vector3;  static func tangent(dir: Vector3) -> Vector3
+func set_hud_shown(on: bool) -> void;  func add_autosave(interval_s: float) -> void;  func planet_settled() -> bool;  func core_dir() -> Vector3;  static func tangent(dir: Vector3) -> Vector3
 class_name MatchScreen extends FlowScreen         # the MATCH screen: pause button; back / Esc / Android back = pause
 signal pause_requested
 var button: Button; var back_first: Callable       # () -> bool: an overlay (the Roster) closed instead of pausing
 func handle_back() -> bool
 class_name MatchResults extends RefCounted        # the Results screen's `result` dictionary
 static func offline(r: MatchResult, reason: int, setup: MatchSetup) -> Dictionary;  static func online(info: MatchEndInfo, setup: MatchSetup) -> Dictionary
-class_name MatchSaves extends RefCounted          # the quick save; UX-42 adds slots and autosave
-const DIR: String; const QUICK: String
-static func has(path: String = QUICK) -> bool;  static func write(controller: MatchController, path: String = QUICK) -> Error
+class_name MatchSaves extends RefCounted          # UX-42: autosave, three manual slots, the old quick save
+enum State { EMPTY, OK, INCOMPATIBLE, DAMAGED }
+const DEFAULT_DIR: String; const EXT: String; const AUTOSAVE: StringName; const QUICK: StringName; const MANUAL: Array[StringName]
+static var dir: String                             # tests point it elsewhere
+static func path(id: StringName) -> String;  static func has(id: StringName) -> bool;  static func ids() -> Array[StringName];  static func any() -> bool
+static func write(controller: MatchController, id: StringName) -> Error
+static func probe(id: StringName, content: ContentSet) -> Dictionary        # {state, map, players, tick, unix}
+static func newest_loadable(content: ContentSet) -> String                   # "" none: Continue is off
+static func trial(id: StringName, content: ContentSet) -> State              # deserializes into a throwaway world
+class_name SafeFile extends RefCounted             # write to <path>.tmp, check, rename over: a failed write keeps the old file
+const TMP_SUFFIX: String
+static var store: Callable                         # test seam
+static func write(path: String, bytes: PackedByteArray) -> Error
+class_name Autosave extends Node                   # offline only, on match time (screens.json autosave_interval_s) and on app pause
+signal written(err: Error)
+var interval_ticks: int
+static func make(p_controller: MatchController, interval_s: float, tick_hz: int) -> Autosave
+func save_now() -> bool
+class_name SaveMenu extends RefCounted             # the Save / Load screen's glue
+static func args(mode: String, content: ContentSet) -> Dictionary;  static func rows(mode: String, content: ContentSet) -> Array[Dictionary]
+static func wire(flow: ScreenFlow, screen: SaveLoadScreen, controller: MatchController, content: ContentSet, over: bool) -> void
+static func save(screen: SaveLoadScreen, controller: MatchController, content: ContentSet, id: StringName, over: bool) -> void
+static func load_slot(flow: ScreenFlow, screen: SaveLoadScreen, content: ContentSet, id: StringName) -> void
+class_name AllSeeingView extends SimView           # a SimView with no fog (every method delegated)
+var base: SimView
+func alive(id: int) -> bool;  func pos(id: int) -> Vector3;  func vel(id: int) -> Vector3;  func basis(id: int) -> Basis
+func def_id(id: int) -> int;  func owner(id: int) -> int;  func team(id: int) -> int;  func hp01(id: int) -> float
+func fuel01(id: int) -> float;  func ammo(id: int) -> int;  func bombs(id: int) -> int;  func control_state(id: int) -> int
+func possessor(id: int) -> int;  func ids_in_cell(cell: int) -> PackedInt32Array;  func ids_near(p: Vector3, p_radius: float, mask: int) -> PackedInt32Array;  func stockpile(p_team: int) -> Vector3
+func visible_to(t: int, id: int) -> bool;  func tick() -> int;  func visible_ids(_t: int) -> PackedInt32Array;  func visible_enemy_ships(p_team: int, out: PackedInt32Array) -> int
+func ships() -> PackedInt32Array;  func structures() -> PackedInt32Array;  func wrecks() -> PackedInt32Array;  func flags(id: int) -> int
+func radius(id: int) -> float;  func def_kind(id: int) -> int;  func cargo(id: int) -> float;  func cargo_kind(id: int) -> int
+func link(id: int) -> int;  func boost_state(id: int) -> int;  func boost_cooldown01(id: int) -> float;  func flip_cooldown01(id: int) -> float
+func rockets(id: int) -> int;  func dock_state(id: int) -> int;  func service_progress(id: int) -> Vector3;  func service_state(id: int) -> int
+func pad_queue(pad: int) -> PackedInt32Array;  func pad_occupant(pad: int) -> int;  func nearest_friendly_pad(id: int) -> int;  func order_head(id: int) -> OrderSpec
+func order_issuer(id: int) -> int;  func pending_order(id: int) -> OrderSpec;  func incoming_rockets(id: int) -> int;  func projectiles_near(p: Vector3, r: float, team_mask: int) -> PackedInt32Array
+func overlay(id: int) -> int;  func ai_tag(id: int) -> int;  func field_remaining(node: int) -> int;  func path_grid_version(face: int) -> int
+func stockpile_cap(p_team: int) -> Vector2i;  func power_balance(p_team: int) -> Vector2;  func unit_count(player: int) -> int;  func supply01(id: int) -> float
+func shield01(id: int) -> float;  func wreck_ore(id: int) -> float;  func wreck_life_s(id: int) -> float;  func production_queue(factory: int) -> PackedInt32Array
+func production_progress01(factory: int) -> float;  func tech_available(p_team: int, p_def_id: int) -> bool;  func auto_replenish_target(player: int, p_def_id: int) -> int;  func player_score(slot: int) -> Vector2i
+func landing_grade_last(id: int) -> int;  func barrel_elevation(id: int) -> float;  func team_owed(p_team: int) -> Vector2;  func team_state(p_team: int) -> TeamStateView
+func player_state(slot: int) -> PlayerStateView;  func terrain_height(dir: Vector3) -> float;  func match_arc() -> int;  func match_phase() -> int
+func match_clock_s() -> float;  func read_poses(ids: PackedInt32Array, p_pos: PackedVector3Array, rot: PackedVector4Array) -> int
+class_name SpectatorHost extends Node              # MatchHost.spectator: the overlay and the follow camera once only watching is left
+signal started
+const SCENE: String; const ROWS_PERIOD_S: float
+var match_host: MatchHost; var overlay: SpectatorOverlay; var active: bool; var following: int
+static func should_spectate(mc: MatchController) -> bool
+func step(by: int) -> void;  func pick_player(slot: int) -> void;  func follow_id(id: int) -> void
+func toggle_free() -> void;  func toggle_players() -> void;  func close_list() -> bool
+class_name ReplayMatchController extends MatchController   # a .pwr behind the same calls; commands refused
+var client: ClientSession; var reader: ReplayReader; var playing: bool; var speed: float; var playhead: float; var names: Dictionary
+func open_replay(path: String, content: ContentSet) -> Result   # ERR_FILE_UNRECOGNIZED other version, ERR_FILE_CORRUPT unreadable
+func advance(delta: float) -> void;  func tick_once() -> void;  func at_end() -> bool;  func toggle_play() -> void
+func cycle_speed(direction: int) -> void;  func seek_by(seconds: float) -> void;  func seek_to(target: float) -> void
+func position_s() -> float;  func length_s() -> float
+func is_running() -> bool;  func start(_setup: MatchSetup, _content_set: ContentSet, _debug_commands: bool = false) -> Result;  func session() -> ServerSession
+func world() -> SimWorld;  func view() -> SimView;  func terrain() -> Terrain
+func events() -> Array[SimEvent];  func tick() -> int;  func submit(_cmd: Command) -> CommandResult
+func is_paused() -> bool;  func set_paused(on: bool) -> void;  func save_bytes() -> PackedByteArray
+func save_file(_path: String) -> Error;  func load_bytes(_bytes: PackedByteArray, _content_set: ContentSet) -> Result;  func load_file(_path: String, content: ContentSet) -> Result
 class_name SkirmishSetup extends RefCounted
 const MODE: StringName; const DOCTRINE: StringName; const HEIGHT_FILE: String; const ASSIST_PREFIX: String
 static func maps() -> PackedStringArray;  static func difficulties(content: ContentSet) -> PackedStringArray
@@ -81,11 +141,16 @@ func begin(p_match_flow: MatchFlow) -> void
 - F5: nothing here is excluded from an export preset, and every shipped preset carries the maps the setup offers
   (`test_export_deps.gd`).
 
+- F6: a save is written beside the old one and renamed over it; a slot that cannot be loaded leaves the running match.
+- F7: once a player only watches (`SpectatorHost.should_spectate`), `MatchController.spectating` refuses every command.
+
 ## Test entry points
 
 - `godot/test/unit/app/test_match_flow.gd` (real BootRoot screens: setup -> LOADING -> MATCH -> pause / save / load /
   Continue -> Results -> menu, three matches leak no nodes, failures), `test_match_flow_online.gd` (LocalTransport),
   `test_export_deps.gd`
+- UX-42: `test_safe_file.gd`, `test_match_saves.gd`, `test_replay_viewer.gd`, `test_all_seeing_view.gd`,
+  `godot/test/net/client/test_interest_hint.gd`
 
 ## Open items
 

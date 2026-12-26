@@ -16,6 +16,7 @@ var rig: CameraRig = null
 var overlay: CameraOverlay = null
 var quality: QualityManager = null       ## set before `build_view` to share boot's; else one is made
 var ui_host: MatchUiHost = null
+var spectator: SpectatorHost = null     ## UX-42: takes over once there is only watching left
 var hud_root: HudRoot = null
 var flight_hud: DevFlightHud = null
 var reduced_motion: bool = false
@@ -83,6 +84,10 @@ func build_view() -> Error:
 	match_view.camera_hook = rig.step
 	var err: Error = match_view.bind(controller, content, camera)
 	_build_hud(world)
+	spectator = SpectatorHost.new(self)
+	add_child(spectator)
+	if controller is OnlineMatchController:
+		add_child(InterestFeed.new(self))
 	return err
 
 

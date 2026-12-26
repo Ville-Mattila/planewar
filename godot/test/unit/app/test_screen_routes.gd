@@ -9,8 +9,10 @@ var _host: Control
 var _flow: ScreenFlow
 var _boot: BootFlow
 
+var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
 
 func before_test() -> void:
+	_app_settings = App.settings
 	_host = auto_free(Control.new()) as Control
 	add_child(_host)
 	_flow = auto_free(ScreenFlow.new()) as ScreenFlow
@@ -26,6 +28,9 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	App.settings = _app_settings
+	Engine.time_scale = 1.0
+	Engine.max_fps = 0
 	var _e: Error = DirAccess.remove_absolute(PATH)
 	var _s: Error = DirAccess.remove_absolute(SETTINGS)
 

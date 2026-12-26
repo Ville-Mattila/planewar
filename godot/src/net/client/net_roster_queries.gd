@@ -23,7 +23,7 @@ static func visible_ids(v: NetSimView, t: int) -> PackedInt32Array:
 	if t < 0 or t >= NetSimView.TEAMS:
 		return out
 	for i: int in Roster.ENTITY_SLOTS:                  # projectiles are never visible_to (LocalSimView)
-		if v.live(i) and (t == v.team_id or v.roster.team_of(i) == t):
+		if v.live(i) and (t == v.team_id or v.team_id == Protocol.SLOT_SPECTATOR or v.roster.team_of(i) == t):
 			var _a: bool = out.push_back(v.id_at(i))
 	return out
 

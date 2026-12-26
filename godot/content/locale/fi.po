@@ -1339,6 +1339,24 @@ msgstr ""
 msgid "ui.remap.title"
 msgstr ""
 
+msgid "ui.replay.back"
+msgstr ""
+
+msgid "ui.replay.ended"
+msgstr ""
+
+msgid "ui.replay.forward"
+msgstr ""
+
+msgid "ui.replay.pause"
+msgstr ""
+
+msgid "ui.replay.play"
+msgstr ""
+
+msgid "ui.replay.title"
+msgstr ""
+
 msgid "ui.replays.back"
 msgstr ""
 
@@ -1472,6 +1490,9 @@ msgid "ui.roster.conn.disconnected"
 msgstr ""
 
 msgid "ui.roster.conn.eliminated"
+msgstr ""
+
+msgid "ui.roster.handover_asked"
 msgstr ""
 
 msgid "ui.roster.pick_hint"
@@ -2021,6 +2042,39 @@ msgid "ui.setup.start"
 msgstr ""
 
 msgid "ui.setup.title"
+msgstr ""
+
+msgid "ui.spectator.free"
+msgstr ""
+
+msgid "ui.spectator.free_camera"
+msgstr ""
+
+msgid "ui.spectator.hint.kbm"
+msgstr ""
+
+msgid "ui.spectator.hint.kbm_replay"
+msgstr ""
+
+msgid "ui.spectator.hint.pad"
+msgstr ""
+
+msgid "ui.spectator.hint.pad_replay"
+msgstr ""
+
+msgid "ui.spectator.next"
+msgstr ""
+
+msgid "ui.spectator.players"
+msgstr ""
+
+msgid "ui.spectator.prev"
+msgstr ""
+
+msgid "ui.spectator.target"
+msgstr ""
+
+msgid "ui.spectator.title"
 msgstr ""
 
 msgid "ui.start.tap"

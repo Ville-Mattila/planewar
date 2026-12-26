@@ -12,7 +12,7 @@ const KEY_DART: Key = KEY_F1
 const KEY_CRAWLER: Key = KEY_F2
 const KEY_RELEASE: Key = KEY_F3
 const KEY_QUICK_FLY: Key = KEY_F4
-const KEY_ROSTER: Key = KEY_F5   ## UX-70: the ROSTER intent until the input lane maps P (needs input)
+const KEY_ROSTER: Key = KEY_F5
 const KEY_CAPTURE: Key = KEY_F9
 const KEY_HUD: Key = KEY_F10
 

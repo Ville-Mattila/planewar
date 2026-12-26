@@ -68,6 +68,11 @@ func row_button(index: int) -> Button:
 	return _rows[index] if index >= 0 and index < _rows.size() else null
 
 
+## The `.pwr` of a shown entry, "" without one (an online entry is downloaded first, NET-42).
+func entry_path(index: int) -> String:
+	return str(_entries[index].get("path", "")) if index >= 0 and index < _entries.size() else ""
+
+
 ## Row status of every shown entry, in list order.
 func row_statuses() -> Array[ReplaysModel.RowStatus]:
 	var out: Array[ReplaysModel.RowStatus] = []

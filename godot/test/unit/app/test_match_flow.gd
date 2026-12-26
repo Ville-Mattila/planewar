@@ -12,8 +12,10 @@ var _root: BootRoot
 var _scale: float = 1.0
 var _fps: int = 0
 
+var _app_settings: SettingsStore      # booting sets App.settings; a leaked game_speed reaches other suites (UX-42)
 
 func before_test() -> void:
+	_app_settings = App.settings
 	_scale = Engine.time_scale
 	_fps = Engine.max_fps
 	MatchSaves.dir = SAVES
@@ -30,6 +32,7 @@ func before_test() -> void:
 
 
 func after_test() -> void:
+	App.settings = _app_settings
 	_root.match_flow.close()
 	_root.queue_free()
 	await get_tree().process_frame
@@ -329,3 +332,71 @@ func test_back_and_pad_b_close_the_roster_before_they_pause() -> void:
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
 	assert_bool(_root.flow.back()).is_true()
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+
+
+# --- UX-42 spectating ------------------------------------------------------------
+
+func _spectating() -> bool:
+	return _root.match_flow.host.spectator != null and _root.match_flow.host.spectator.active
+
+
+func test_a_replay_opens_in_the_match_screen_and_the_viewer_jumps_between_units() -> void:
+	var rig: AppReplayRig = AppReplayRig.new()
+	rig.record(self, 300)
+	rig.free_match()
+	_root.flow.go(ScreenId.REPLAYS)
+	var list: ReplaysScreen = _screen() as ReplaysScreen
+	var entries: Array[Dictionary] = [{"path": AppReplayRig.PATH, "map": "tiny_test", "status": ReplayFormat.Status.OK}]
+	list.enter({"entries": entries})
+	list.replay_chosen.emit(0)
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+	assert_bool(await _until(_spectating)).is_true()
+	var spec: SpectatorHost = _root.match_flow.host.spectator
+	assert_bool(spec.overlay.replay).is_true()
+	assert_bool(_root.match_flow.host.controller is ReplayMatchController).is_true()
+	assert_bool(_root.boot.match_replay).is_true()
+	var first: int = spec.following
+	assert_int(first).is_greater(0)
+	spec.overlay.step_requested.emit(1)
+	assert_int(spec.following).is_not_equal(first)
+	spec.overlay.free_requested.emit()
+	assert_int(spec.following).is_equal(0)
+	spec.overlay.players_requested.emit()
+	assert_bool(spec.overlay.list_open).is_true()
+	assert_int(spec.overlay.rows.size()).is_equal(2)
+	var _b: bool = _root.flow.back()                   # Back closes the list first
+	assert_bool(spec.overlay.list_open).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	spec.overlay.player_picked.emit(1)
+	assert_int(_controller().view().owner(spec.following)).is_equal(1)
+	_b = _root.flow.back()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+	for item: StringName in [&"save", &"load"]:
+		assert_bool((_screen() as PauseScreen).button_of(item).disabled).is_true()
+	(_screen() as PauseScreen).item_chosen.emit(&"leave")
+	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
+	assert_bool(_root.boot.match_replay).is_false()
+	assert_bool(MatchSaves.any()).is_false()
+	var _r: Error = DirAccess.remove_absolute(AppReplayRig.PATH)
+
+
+func test_a_knocked_out_player_keeps_watching_without_fog_or_commands() -> void:
+	var setup: MatchSetup = AppOnlineRig.setup_tiny()
+	setup.map_id = &"cradle"      # tiny_test has two start slots only
+	var _s: MatchSetup = setup.add(MatchSlot.make(2, 2, &"vanguard", PlayerTable.KIND_BOT, &"easy"))
+	var r: MatchRequest = MatchRequest.skirmish(setup)
+	r.debug_commands = true
+	assert_bool(MatchFlow.launch(_root.flow, r)).is_true()
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+	var mc: MatchController = _controller()
+	assert_bool(_spectating()).is_false()
+	for id: int in mc.world().view().structures():
+		if mc.world().view().team(id) == 0:
+			var _c: CommandResult = mc.world().apply_command(CommandPayload.debug_set(0, id, CommandPayload.SET_HP, 0.0))
+	assert_bool(await _until(_spectating)).is_true()
+	assert_bool(mc.spectating).is_true()
+	assert_bool(_root.match_flow.host.spectator.overlay.replay).is_false()
+	assert_int(mc.submit(Command.release(0)).code).is_equal(CommandResult.Code.REJECTED_NO_RIGHTS)
+	for id: int in mc.view().visible_ids(0):
+		assert_bool(mc.view().visible_to(0, id)).is_true()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))

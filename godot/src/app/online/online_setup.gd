@@ -22,4 +22,6 @@ static func from_welcome(w: WelcomeInfo, content: ContentSet) -> MatchSetup:
 		var doctrine: StringName = content.doctrines[d].id if d >= 0 and d < content.doctrines.size() \
 				else OnlineMatchController.FALLBACK_DOCTRINE
 		var _a: MatchSetup = s.add(MatchSlot.make(w.player_slot[k], w.player_team[k], doctrine, w.player_kind[k]))
+	if w.slot == Protocol.SLOT_SPECTATOR:   # UX-42: the HUD asks for the local slot's team
+		var _b: MatchSetup = s.add(MatchSlot.make(w.slot, 0, &"", PlayerTable.KIND_OPEN))
 	return s
