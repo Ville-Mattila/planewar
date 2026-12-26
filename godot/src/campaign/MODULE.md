@@ -105,14 +105,18 @@ from the pre-launch seeker while the shooter holds its trigger, so script the tr
   every required non-constraint objective is `DONE` (constraints PROTECT / NO_EVENT then settle `DONE`). Optional objectives never lose.
 - C4: any objective with `before_s` that is still pending after that second is `FAILED`.
 - C5 (C3-10): `assist: "economy"` objectives are completed by the same state tests; the option only turns the Adjutant on (one
-  `SET_ADJUTANT` Command, profile assist, economy + replenish + expand). A `pilot`-tagged DESTROY credits only kills by a unit the
-  player possessed, unless the Pilot-assist option is on (then any kill by the player's team). `assist_used()` is the medal-cap input.
+  `SET_ADJUTANT` Command, profile assist, economy + replenish + expand). A `pilot`-tagged DESTROY credits a kill by a unit the
+  player possessed, and (R0 A-221) a kill by any unit of the player's team on a victim that a unit possessed by the player hit
+  (a `HIT` with damage > 0) within the last `scoring.json` `assist.window_s`; one kill counts once; no other killer is credited.
+  With the Pilot-assist option on, any kill by the player's team counts. `assist_used()` is the medal-cap input; a shared kill is not one.
 - C6 (R0 A-185): `rules.sun_axis` is "x" or absent; any other value is the `sun_axis_unsupported` error in `MissionDef.errors`, and
   `MissionRuntime` then reports `LOST` with `load_error()` set. `sun_phase_deg`, `cold_trap_sunlit_mult` (and `sun_period_s`,
   `core_exposure_s`, `hard_end_s`) are `MissionDef` fields named as the `MatchRules` fields of GD-33; the host copies them.
 - C7: DEATH events are judged against the previous tick's `MissionSnapshot` (the view no longer knows a dead id). The snapshot is the
   union of every mission team's `visible_ids` plus `ships()` and `structures()`, so a victim or hauler an enemy team cannot be seen
-  by is still known through its own team's list.
+  by is still known through its own team's list. A `HIT`'s attacker is judged the same way (its possessor on the tick before), and
+  the tick's HITs are read before its DEATHs. The marks of A-221 (victim id -> tick of the player's last hit; kept only while a
+  `pilot` DESTROY is pending without the option; dropped at the victim's death or after the window) are saved state (C11).
 - C8: INCOME_RATE is a lower bound (positive stock increments per window; same-tick spending nets against income).
 - C9: ENEMY_DELIVERS needs `def` and never counts a structure (an Ice Extractor emptying its buffer is not a delivery).
 
