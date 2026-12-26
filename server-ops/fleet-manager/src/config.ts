@@ -28,6 +28,7 @@ export interface Config {
   joinKeys: JoinKeys;
   hosts: Map<string, HostConfig>;
   matchSchemaPath: string | URL;
+  crashDir?: string; // NET-41 crash reports; default "crash" beside the database
   allowTinyTest: boolean;
   retentionDays: number; // finished matches, results and report keys
   endedKillAfterS: number; // a process still listed this long after its result is killed
@@ -91,6 +92,7 @@ export function loadConfig(env: Env): Config {
     nakamaHttpKey: need(env, "FM_NAKAMA_HTTP_KEY"),
     joinKeys: loadJoinKeys(env),
     hosts,
+    crashDir: env.FM_CRASH_DIR || undefined,
     matchSchemaPath: env.FM_MATCH_SCHEMA || new URL("../../../tools/schemas/match_config.schema.json", import.meta.url),
     allowTinyTest: false,
     retentionDays,

@@ -143,6 +143,7 @@ class_name PauseScreen extends ScreenBase    # scenes/ui/screens/pause.tscn
 signal item_chosen(id: StringName)
 var items: Array[PauseItem]
 func configure(p_items: Array[PauseItem]) -> void
+var notice: Label; func show_notice(key: StringName) -> void   # APP-04: a line for an action that did not happen
 func button_of(id: StringName) -> Button
 class_name RemapModel extends RefCounted     # UX-09 remapping state; persists on every change
 var store: BindingStore; var device: StringName; var autosave: bool; var last_conflict: StringName
@@ -189,6 +190,7 @@ func refresh() -> void
 # UX-25 static screens (06 s8): pure models and thin scene scripts; numbers from content/ui/static_screens.json
 class_name StaticParams extends RefCounted   # reads res://content/ui/static_screens.json
 static func param(key: String) -> float
+static func text(key: String) -> String
 static func id_list(key: String) -> PackedStringArray
 static func int_of(d: Dictionary, key: String, fallback: int) -> int
 static func bool_of(d: Dictionary, key: String, fallback: bool) -> bool
@@ -231,9 +233,12 @@ func button_of(id: StringName) -> Button
 func status_text() -> String
 func footer_text() -> String
 func refresh() -> void
-class_name SetupScreen extends ScreenBase   # scenes/ui/screens/setup_skirmish.tscn; enter({caps, lite})
+class_name SetupScreen extends ScreenBase   # scenes/ui/screens/setup_skirmish.tscn; enter({caps, lite, maps, difficulties, difficulty})
 signal start_requested(players: int)
 signal back_requested
+const TEAMS: int                              # APP-04: the count steps by two (two equal teams)
+var players: int; var map_id: StringName; var difficulty: StringName   # read beside start_requested
+func map_button() -> Button; func difficulty_button() -> Button   # cycle the enter args' maps / difficulties
 func can_start() -> bool
 func count_text() -> String
 func start_button() -> Button

@@ -1,0 +1,261 @@
+extends GdUnitTestSuite
+## timing: runaway guards only (R0 B.17 A-97)
+## APP-04: menu -> Skirmish setup -> LOADING -> MATCH -> pause / save / load / Continue -> Results -> menu through the real
+## `BootRoot` screens, headless; no node survives a match.
+
+const PATH: String = "user://test_match_flow.cfg"
+const SETTINGS: String = "user://test_match_flow_settings.cfg"
+const FRAMES_MAX: int = 3000
+
+var _root: BootRoot
+var _scale: float = 1.0
+var _fps: int = 0
+
+
+func before_test() -> void:
+	_scale = Engine.time_scale
+	_fps = Engine.max_fps
+	var _r: Error = DirAccess.remove_absolute(MatchSaves.QUICK)
+	var _s: Error = BootPrefs.new(PATH).complete_intro(&"18_plus")
+	_root = BootRoot.new()
+	_root.auto_run = false
+	add_child(_root)
+	_root.boot.prefs = BootPrefs.new(PATH)
+	_root.boot.benchmark_enabled = false
+	_root.boot.settings_path = SETTINGS
+	await _root.boot.run(_root)
+	_root.match_flow.end_delay_s = 0.0
+
+
+func after_test() -> void:
+	_root.match_flow.close()
+	_root.queue_free()
+	await get_tree().process_frame
+	Engine.time_scale = _scale
+	Engine.max_fps = _fps
+	App.offline_match = false
+	for p: String in [PATH, SETTINGS, MatchSaves.QUICK]:
+		var _e: Error = DirAccess.remove_absolute(p)
+
+
+func _screen() -> Control:
+	var host: ScreenHost = _root.flow.current as ScreenHost
+	return host.inner if host != null else _root.flow.current
+
+
+func _until(cond: Callable) -> bool:
+	for _i: int in FRAMES_MAX:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _on(id: StringName) -> bool:
+	return await _until(func() -> bool: return _root.flow.current_id == id)
+
+
+func _tiny(debug: bool = true) -> MatchRequest:
+	var r: MatchRequest = MatchRequest.skirmish(AppOnlineRig.setup_tiny())
+	r.debug_commands = debug
+	return r
+
+
+func _controller() -> MatchController:
+	return _root.match_flow.host.controller
+
+
+func _start_tiny() -> bool:
+	if not MatchFlow.launch(_root.flow, _tiny()):
+		return false
+	return await _on(ScreenId.MATCH)
+
+
+## `launch` is taken from the menu only along a LOADING edge, so tests start from the main menu.
+func _to_menu() -> void:
+	var _s: bool = _root.flow.start(ScreenId.MAIN_MENU, ScreenRoutes.args_for(ScreenId.MAIN_MENU, _root.boot))
+
+
+func _win() -> void:
+	var w: SimWorld = _controller().world()
+	var core: int = _root.match_flow.host.content.entity_index[&"core"]
+	for id: int in w.view().structures():
+		if w.view().team(id) == 1 and w.view().def_id(id) == core:
+			var _r: CommandResult = w.apply_command(CommandPayload.debug_set(0, id, CommandPayload.SET_HP, 0.0))
+
+
+func test_the_setup_screen_starts_a_skirmish_that_waits_for_the_warm_view() -> void:
+	assert_bool(ScreenRoutes.on_menu_item(_root.flow, _root.boot, MenuModel.SKIRMISH)).is_true()
+	var setup: SetupScreen = _screen() as SetupScreen
+	assert_str(String(setup.map_id)).is_equal("cradle")
+	assert_str(String(setup.difficulty)).is_equal("normal")
+	setup.difficulty_button().pressed.emit()
+	assert_str(String(setup.difficulty)).is_equal("hard")
+	setup.map_button().pressed.emit()
+	assert_str(String(setup.map_id)).is_equal("anvil")
+	setup.start_button().pressed.emit()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.LOADING))
+	var loading: LoadingScreen = _screen() as LoadingScreen
+	assert_bool(await _until(func() -> bool: return _root.match_flow.stage == MatchFlow.Stage.WARM)).is_true()
+	assert_float(loading.model.map01).is_equal(1.0)
+	assert_int(_controller().tick()).is_equal(1)   # the sim waits for the view
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.LOADING))
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+	assert_int(_root.match_flow.warm_frames).is_greater_equal(int(ScreenParams.param("warm_frames")))
+	assert_bool(_root.match_flow.host.planet_settled()).is_true()
+	var mc: MatchController = _controller()
+	assert_str(String(mc.setup.map_id)).is_equal("anvil")
+	assert_int(mc.setup.slots.size()).is_equal(2)
+	assert_int(mc.setup.slot_of(2).kind).is_equal(PlayerTable.KIND_BOT)
+	assert_str(String(mc.setup.slot_of(2).difficulty)).is_equal("hard")
+	assert_object(_root.boot.pause_host).is_same(_root.match_flow.host.ui_host)
+	assert_bool(await _until(func() -> bool: return mc.tick() > 5)).is_true()
+
+
+func test_pause_quit_and_results_free_the_match_and_three_in_a_row_leak_nothing() -> void:
+	var nodes: PackedInt32Array = PackedInt32Array()
+	for i: int in 3:
+		_to_menu()
+		assert_bool(await _start_tiny()).is_true()
+		var mc: MatchController = _controller()
+		assert_bool(_root.flow.back()).is_true()   # Esc / Android back on the match screen
+		assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+		assert_bool(mc.is_paused()).is_true()
+		var tick: int = mc.tick()
+		await get_tree().create_timer(0.2).timeout
+		assert_int(mc.tick()).is_equal(tick)
+		var _r: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"resume")
+		assert_bool(mc.is_paused()).is_false()
+		if i == 1:   # quit
+			(_root.flow.current as MatchScreen).button.pressed.emit()
+			var _q: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"leave")
+		else:        # match end
+			_win()
+			assert_bool(await _on(ScreenId.RESULTS)).is_true()
+			var results: ResultsScreen = _screen() as ResultsScreen
+			assert_int(results.outcome()).is_equal(ResultsMath.Outcome.VICTORY)
+			assert_int(results.data.rows.size()).is_equal(2)
+			assert_str(results.data.rows[0].player_name).is_equal(tr(&"ui.match.name.you"))
+			results.menu_requested.emit()
+		assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MAIN_MENU))
+		assert_object(_root.match_flow.host).is_null()
+		assert_object(_root.boot.pause_host).is_null()
+		assert_float(Engine.time_scale).is_equal(1.0)
+		for _f: int in 3:
+			await get_tree().process_frame
+		var _n: bool = nodes.push_back(get_tree().get_node_count())
+	assert_int(nodes[1]).is_equal(nodes[0])
+	assert_int(nodes[2]).is_equal(nodes[0])
+
+
+func test_save_from_pause_then_load_and_continue_resume_the_saved_tick() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	assert_bool(await _until(func() -> bool: return _controller().tick() > 10)).is_true()
+	var _p: bool = _root.flow.back()
+	var pause: PauseScreen = _screen() as PauseScreen
+	assert_bool(pause.button_of(&"load").disabled).is_true()
+	var saved_tick: int = _controller().tick()
+	pause.item_chosen.emit(&"save")
+	assert_bool(MatchSaves.has()).is_true()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	assert_bool(await _until(func() -> bool: return _controller().tick() > saved_tick + 5)).is_true()
+	_p = _root.flow.back()
+	(_screen() as PauseScreen).item_chosen.emit(&"load")
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.LOADING))
+	assert_bool(await _until(func() -> bool: return _root.match_flow.stage == MatchFlow.Stage.WARM)).is_true()
+	assert_int(_controller().tick()).is_equal(saved_tick + 1)
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+	_p = _root.flow.back()
+	var _l: bool = ScreenRoutes.on_pause_item(_root.flow, _root.boot, &"leave")
+	var menu: MainMenuScreen = _screen() as MainMenuScreen
+	menu.item_chosen.emit(MenuModel.CONTINUE)
+	assert_bool(await _until(func() -> bool: return _root.match_flow.stage == MatchFlow.Stage.WARM)).is_true()
+	assert_int(_controller().tick()).is_equal(saved_tick + 1)
+	assert_bool(await _on(ScreenId.MATCH)).is_true()
+
+
+func test_failures_and_leaving_the_loading_screen_return_to_the_menu() -> void:
+	_to_menu()
+	assert_bool(MatchFlow.launch(_root.flow, _tiny())).is_true()
+	(_screen() as LoadingScreen).leave_requested.emit()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MAIN_MENU))
+	assert_object(_root.match_flow.host).is_null()
+	var f: FileAccess = FileAccess.open("user://test_match_flow_bad.pws", FileAccess.WRITE)
+	var _w: bool = f.store_string("junk")
+	f.close()
+	assert_bool(MatchFlow.launch(_root.flow, MatchRequest.saved("user://test_match_flow_bad.pws"))).is_true()
+	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
+	assert_str((_screen() as MainMenuScreen).status_text()).is_equal(tr(&"ui.menu.notice.load_failed"))
+	var _d: Error = DirAccess.remove_absolute("user://test_match_flow_bad.pws")
+	# a LOADING entry without a request (a mission briefing before APP-03) does not hang
+	var _b: bool = _root.flow.start(ScreenId.LOADING, {"mission": "m1"})
+	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
+
+
+func test_skirmish_setup_splits_the_layout_into_two_teams() -> void:
+	var content: ContentSet = ContentDB.content_set()
+	var s: MatchSetup = SkirmishSetup.build(content, 4, &"cradle", &"easy", 3)
+	assert_int(s.slots.size()).is_equal(4)
+	assert_int(s.local_slot).is_equal(0)
+	assert_array(Array(s.teams())).is_equal([0, 1])
+	assert_int(s.slot_of(2).team).is_equal(0)
+	assert_int(s.slot_of(4).team).is_equal(1)
+	assert_array(SkirmishSetup.build(content, 3, &"cradle", &"easy", 3).slots).is_empty()
+	assert_array(Array(SkirmishSetup.maps())).contains_exactly(["cradle", "anvil", "rimewater"])
+	assert_array(Array(SkirmishSetup.difficulties(content))).contains_exactly(["easy", "normal", "hard", "brutal"])
+
+
+func test_the_export_smoke_runs_a_skirmish_and_quits_zero() -> void:
+	_to_menu()
+	var codes: Array[int] = []
+	var smoke: SmokeRun = auto_free(SmokeRun.new()) as SmokeRun
+	smoke.quit = func(code: int) -> void: codes.append(code)
+	add_child(smoke)
+	smoke.begin(_root.match_flow)
+	assert_bool(await _until(func() -> bool: return not codes.is_empty())).is_true()
+	assert_array(codes).is_equal([0])
+
+
+func test_a_save_that_did_not_happen_keeps_the_pause_menu_and_says_so() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	var _d: Error = DirAccess.make_dir_recursive_absolute(MatchSaves.QUICK)   # the write fails: a directory is in the way
+	var _p: bool = _root.flow.back()
+	var pause: PauseScreen = _screen() as PauseScreen
+	pause.item_chosen.emit(&"save")
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+	assert_str(pause.notice.text).is_equal(tr(&"ui.pause.notice.save_failed"))
+
+
+func test_an_ended_match_is_not_saved() -> void:
+	_to_menu()
+	_root.match_flow.end_delay_s = 100.0
+	assert_bool(await _start_tiny()).is_true()
+	_win()
+	assert_bool(await _until(func() -> bool: return _root.match_flow._ending_s >= 0.0)).is_true()
+	var _p: bool = _root.flow.back()
+	var pause: PauseScreen = _screen() as PauseScreen
+	pause.item_chosen.emit(&"save")
+	assert_bool(MatchSaves.has()).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))
+	assert_str(pause.notice.text).is_equal(tr(&"ui.pause.notice.match_over"))
+
+
+func test_back_and_pad_b_close_the_roster_before_they_pause() -> void:
+	_to_menu()
+	assert_bool(await _start_tiny()).is_true()
+	var ui: MatchUiHost = _root.match_flow.host.ui_host
+	ui.open_roster()
+	assert_bool(_root.flow.back()).is_true()
+	assert_bool(ui.roster_panel.is_open).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	ui.open_roster()
+	var pad: InputEventJoypadButton = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_B
+	pad.pressed = true
+	_root.match_flow._unhandled_input(pad)
+	assert_bool(ui.roster_panel.is_open).is_false()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	assert_bool(_root.flow.back()).is_true()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.PAUSE))

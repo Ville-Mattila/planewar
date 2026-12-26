@@ -2861,7 +2861,7 @@
       " 05 AI-30"
     ],
     "status": "todo",
-    "acceptance_append": "; R0 B.23 A-118 (AI-17 review Q4): ai_tick gains a raid-over-a-base case (about 20 towers, 30 enemy ships inside range) and the TEST-04 A/B a tower scenario; from the numbers AI-30 decides whether the tower brain's first candidate pass needs a cap (for example nearest K by the near_built distance), filing a sim_ai follow-up if yes or recording the measurement and 'no cap' if no; no cap is required before AI-30; from AI-25 (#296) review: CI whole Commander think after the 5:00 hand-over is mean 383-447 us, p95 585-608 us against the 0.7 ms row (about 15 % headroom); about 300 us of that is AI-25's economy plus a per-think BuildPlanner reload, so cache the planner and report the Commander think p95 in ai_tick"
+    "acceptance_append": "; R0 B.23 A-118 (AI-17 review Q4): ai_tick gains a raid-over-a-base case (about 20 towers, 30 enemy ships inside range) and the TEST-04 A/B a tower scenario; from the numbers AI-30 decides whether the tower brain's first candidate pass needs a cap (for example nearest K by the near_built distance), filing a sim_ai follow-up if yes or recording the measurement and 'no cap' if no; no cap is required before AI-30; from AI-25 (#296) review: CI whole Commander think after the 5:00 hand-over is mean 383-447 us, p95 585-608 us against the 0.7 ms row (about 15 % headroom); about 300 us of that is AI-25's economy plus a per-think BuildPlanner reload, so cache the planner and report the Commander think p95 in ai_tick; from the reviews of BUG-8 (#353) and AI-60 (#349): a perf case with 336 towers (8 players), where all tracking at once is estimated at 8.4 / 13 ms p50 / p95 against the 6.0 ms row; P12 in sim/pathing/MODULE.md says that requests answered at once are outside the expansion budget; ai_driver.gd (400 lines) and sim_ai/MODULE.md (300) are full, so split before adding"
   },
   {
     "id": "AI-32",
@@ -4204,7 +4204,9 @@
       "TA-41",
       "GD-58",
       "AI-56",
-      "GD-59"
+      "GD-59",
+      "BUG-9",
+      "BUG-10"
     ],
     "milestone": "M3",
     "acceptance": ">= 90 % of BAL bands pass; changes recorded in a 02 revision",
@@ -4229,7 +4231,8 @@
       "TA-41",
       "HUM-07",
       "APP-05",
-      "UX-72"
+      "UX-72",
+      "BUG-10"
     ],
     "milestone": "M3",
     "acceptance": "Report with the 02 s18.4 metrics, top 10 issues filed as tasks; slice judged 'fun to fly, understandable to command' by the owner",
@@ -4752,7 +4755,7 @@
       " 04 NET-31"
     ],
     "status": "todo",
-    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job"
+    "acceptance_append": "; from NET-13 (#310): the web export smoke connects to the game server through Caddy with WebSocketTransport (wss), the NET-13 acceptance clause deferred here; from NET-28 (#337): allocate sends the content hash Nakama published and FleetManager filters hosts by it (04 s9.4); Nakama dedupes match_result on match_id and report_submit on report_id; CI type-checks server-ops TypeScript with tsc (typescript and @types/node, dev only, named in 04 first); a failed assertion in the fleet-manager relay client test closes its server in a finally instead of hanging the job; R0 A-215 and #351 / #355: a match_result that arrives after a match_aborted for the same match must win in Nakama"
   },
   {
     "id": "NET-32",
@@ -4867,7 +4870,8 @@
       " 01 ADR-13",
       " 04 NET-40"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-41 (#345): the scrub shared with crash reports also drops `dbPassword=`, `nicknames:`, `session = x` (with spaces), `android_id=` and `api_key=`, and keeps script lines in ui_tokens.gd and token_bucket.gd; CrashReporter._drop_request gets a null check; one CI test on Linux runs crash_probe.gd --mode=fault and scrubs its real output"
   },
   {
     "id": "NET-41",
@@ -4884,7 +4888,10 @@
       "R0 C2-24",
       " 04 NET-41"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 345,
+    "notes": "opt-in crash reports: scrubbed on client and server, sent at the next launch, deleted without consent"
   },
   {
     "id": "NET-42",
@@ -5088,7 +5095,7 @@
     "title": "Spectator overlay (follow target, free camera, player list, no consumables HUD) and pause-menu Save/Load (3 manual slots + autosave) for offline modes",
     "lane": "ui+app",
     "tier": "Sonnet",
-    "size_days": 1.5,
+    "size_days": 2,
     "depends_on": [
       "UX-27",
       "UX-39",
@@ -5102,7 +5109,7 @@
       " 06 UX-42"
     ],
     "status": "todo",
-    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open; from R0 A-204, A-209 (#341): scores come from the TEAM_DETAIL `players[]` rows; no economy figures are shown; the client enters SPECTATING without delay when its own slot carries `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` (R0 A-209), online and in offline skirmish, and returns to it after a reconnect; from APP-04 (#350): MatchRequest.online has no role and `join` always sends PLAYER, so add the spectator role; the PiP pin button waits for the selection bar of UX-72: here only PipCamera.pin and its call are ready"
+    "acceptance_append": "; from UX-70 (#313): set BootFlow.pause_host when the real match screen mounts a MatchUiHost (only tests set it today; dev_match is the only mount), and route a Roster pick of a teammate's flown unit through REQUEST_POSSESS hand-over instead of a plain POSSESS; drop the stale KEY_ROSTER comment in dev_match; from UX-15 (#315): a selection-bar pin button calls PipCamera.pin (it has no caller today), with a test; and fix the flaky app test_boot_flow.gd (seen on #309, #317): Engine.time_scale was 0.75 leaked from another suite's game_speed test, so every suite that sets Engine.time_scale or max_fps restores it in after_test; the test_boot_flow flake had two causes: TA-77 (#321) fixed the leaked App.offline_match; the Engine.time_scale 0.75 leak from test_match_view_quality (reproduced locally in NET-18 #318) is still open; from R0 A-204, A-209 (#341): scores come from the TEAM_DETAIL `players[]` rows; no economy figures are shown; the client enters SPECTATING without delay when its own slot carries `PLAYER_STATUS.flags` bit 2 `TEAM_OUT` (R0 A-209), online and in offline skirmish, and returns to it after a reconnect; from APP-04 (#350): MatchRequest.online has no role and `join` always sends PLAYER, so add the spectator role; the PiP pin button waits for the selection bar of UX-72: here only PipCamera.pin and its call are ready; R0 A-212: this task owns the INTEREST_HINT sender (ClientSession.set_interest_hint; grant for net/client), for every client whose camera moves freely, not only spectators; R0 A-213: a damaged replay or save (CORRUPT, TOO_SHORT, BAD_MAGIC) gets its own plain message"
   },
   {
     "id": "GD-29",
@@ -5547,7 +5554,8 @@
       " 01 ADR-13",
       " 06 UX-41"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from NET-41 (#345) and R0 A-214: crash reports are opt-in, off by default, never under 13; the privacy text names what they hold (log lines, build, platform)"
   },
   {
     "id": "DOC-02",
@@ -9832,6 +9840,48 @@
     "status": "todo"
   },
   {
+    "id": "BUG-9",
+    "title": "sim: the power figure every reader gets (HUD, bots, tower brains) ignores the moving sun and the Solar Plateau, so powered towers can stay OFFLINE",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 1,
+    "depends_on": [
+      "BUG-8"
+    ],
+    "milestone": "M3",
+    "acceptance": "TeamStats.power_balance (godot/src/sim/world/team_stats.gd:20) computes solar output with a fixed sun and without the Plateau bonus, while Economy (economy.gd:261-263) uses the moving sun and the Plateau. Measured in the BUG-8 review (#353): sim ratio 1.00 against view ratio 0.26, and a fully powered built tower never fires. First commit: failing tests for a moving-sun match and for a Solar Array on the Plateau with the fixed sun. Then one source: the view reads what Economy computed for the team (supply, demand), also right after a load, with no second formula left. Checked readers: TeamStateView and LOW_POWER, SimView.stockpile, CommanderHost, EconomyManager, tower autopilots, and online NetOwnReads.power_balance against the server's figure. Sim hashes unchanged with no bots, no towers and the fixed sun; changes in bot scenarios explained. Opus review",
+    "docs": [
+      "docs/02-game-design.md s8.4",
+      "docs/02-game-design.md s5.2",
+      "godot/src/sim/economy/MODULE.md",
+      "godot/src/sim/world/MODULE.md",
+      "godot/src/sim/view/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/353#issuecomment-8078509138"
+    ],
+    "status": "todo"
+  },
+  {
+    "id": "BUG-10",
+    "title": "sim: hitting the ground and diving too fast do no damage: C_TERRAIN contacts and over_dive_excess have no reader; barrel_elevation errors on wrecks",
+    "lane": "sim",
+    "tier": "Sonnet",
+    "size_days": 2,
+    "depends_on": [
+      "BUG-8",
+      "AI-59"
+    ],
+    "milestone": "M3",
+    "acceptance": "Found by GD-24 (#359) and confirmed in the code: Collision emits C_TERRAIN with class T_SCRAPE / T_DAMAGE / T_DESTROY, but Combat.step reads only HIT, GROUND and RAM and Touchdown only PAD; Kinematics writes over_dive_excess and nothing applies flight_common.overspeed_dps. Failing tests first. 02 s2.2: a terrain impact between terrain_damage_speed and terrain_kill_speed deals hp_max * excess / (kill - damage), above it the ship dies, a scrape costs nothing; one classified contact per episode (R0 A-30); no shield absorbs it; the death carries a terrain cause that BAL-13, the kill feed and the death camera can read, for possessed ships and autopilots alike. 03 s6: 10 HP/s flat while above v_dive_max (flight_common.overspeed_dps), with an own cause. Landings and crashes on a pad stay with Touchdown and are not charged twice. Second part: BarrelSlew.elevation_of (barrel_slew.gd:85) indexes `bound` (ENTITY_SLOTS) with a wreck slot, because a wreck keeps its unit's def: return the rest value for a slot outside the array, so that a server session with a wreck of a barrelled ground unit logs no SCRIPT ERROR (nightly shard soak_b-1, 1486 lines). Report in the PR: ship deaths by cause over 3 bot matches of 20 min before and after (BAL-13 expects terrain, ram and overspeed at 2-10 %), and any autopilot that flies into the ground now, as a finding for sim_ai. Tutorial missions 1-3 still win. Sim hashes change only from the first such contact on. Opus review",
+    "docs": [
+      "docs/02-game-design.md s2.2",
+      "docs/03-technical-architecture.md s6.1",
+      "docs/reviews/R0-resolution-register.md A-30",
+      "godot/src/sim/combat/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/359"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "GD-53",
     "title": "sim: test pin for basin vision (ADR-05 horizon rule on cradle slot 0; R0 B.33 A-159)",
     "lane": "sim+core",
@@ -10137,7 +10187,10 @@
       "godot/src/sim/pathing/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/334#issuecomment-7999331398"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 349,
+    "notes": "long routes no longer hold up the queue: instant answers leave the running search alone, unreachable goals proven at once"
   },
   {
     "id": "AI-50",
@@ -10728,7 +10781,10 @@
       "godot/src/ui/rts/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "done",
+    "merged": "2026-12-26",
+    "pr": 357,
+    "notes": "every Tactical / Commander intent of 06 s3.3 from mouse, keyboard and gamepad"
   },
   {
     "id": "UX-72",
@@ -10750,7 +10806,8 @@
       "godot/src/ui/rts/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from AI-60 (#349) and BUG-8 (#353): a unit waiting for a route says so (needs a replicated flag: agree it with net first); towers show their supply bar and an \"unsupplied\" hint; a failed order tells the player: ORDER_FAILED of an own unit shows its reason in plain words at the unit, and once per unit and order in the alert line (NO_AMMO, NO_PAD, UNREACHABLE, INVALID_TARGET); today nothing in ui, app or presentation reads the event (#360 review)"
   },
   {
     "id": "TA-77",
@@ -10859,6 +10916,30 @@
     "acceptance_append": "; from NET-26 (#340): drop the unused stride 3 and correct its line in R0 A-202; let claim_seat give a newcomer a seat nobody has used before one that is in its grace (test: match without tokens, another seat free); server/MODULE.md is at 299 of 300 lines, so move or shorten text there before adding any (spectator/MODULE.md already exists)"
   },
   {
+    "id": "NET-71",
+    "title": "Snapshot presence: an entity a link holds is in every delta base (R0 A-211, invariant K8)",
+    "lane": "net+server",
+    "tier": "Opus",
+    "size_days": 2,
+    "depends_on": [
+      "NET-70",
+      "NET-07",
+      "NET-08"
+    ],
+    "milestone": "M4",
+    "acceptance": "First commit: a failing link test on NET-70's base. At 1, 2 and 4 ticks one way, three client phases, a Dart built after the join and first seen in tier C is missing in 0 of 300 ticks once its first record's round trip is over (up to 282 of 300 today); the same for a unit that enters tier B, with the figure before the change reported. K8 as a contract test: every usable mirror frame holds the link's current A, B and C set, each entry under its current generation, less the entries waiting for the per-link cap or deferred by the packet cap; missing from the base means not present or an entry whose etick is before the first tick of the entity's current generation, and SnapshotCodec._plan applies the same test to every roster index in every tier (_born kept for the unit block as for projectiles); waiting entries go out longest wait first, then by roster index, the order applied by the feed before encode; none waits for ever while acks return. Reused slot: a unit dies and a new one takes its roster index after the quarantine, first listed in tier C, in tier B and in tier A, in the old occupant's cell and in another: counted from the arrival of the first FULL, in 0 of 300 ticks does the client's frame hold the old occupant's position, orientation, hp or flags for it (today: tier A 0, tier B 101, tier C 280 of 300). NetPose never shows a reused unit at the earlier occupant's pose, also while it waits for the per-link cap (the born gate covers projectiles only today; extend it to unit indices or choose another way; no wire change), and shows it within its first record's round trip otherwise. For tiers B and C the test fails on a rule that reads present alone; for tier A, where the DELTA already carries the right values, it asserts a FULL under the new generation. Replay files get a FULL for a reused slot (bytes change, layout does not). For the builder: snapshot_codec.gd is at its 400-line cap, and the feed needs one small public call for the test that _born holds privately. A link that never acknowledges: KB/s reported. 300 and 600 tier-C entities revealed in one tick: no A or B record deferred, the longest wait and the KB sent reported with the chosen cap, the per-link cap of new tier-C entries written into net/interest/MODULE.md. 04 s4.5 scene: KB/s per link before and after, inside the s4.6 table. Encode p95 for 8 clients before and after on one machine. No change to the wire, the decoder, PROTOCOL_VERSION or ClientSession.",
+    "docs": [
+      "docs/reviews/R0-resolution-register.md B.43 A-210, A-211",
+      "docs/04-networking-and-backend.md s3.4, s4.1, s4.3",
+      "godot/src/net/keyframe/MODULE.md",
+      "godot/src/net/interest/MODULE.md",
+      "https://github.com/Ville-Mattila/planewar/pull/347#issuecomment-8075340105",
+      "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8076501253",
+      "https://github.com/Ville-Mattila/planewar/pull/355#issuecomment-8076810875"
+    ],
+    "status": "todo"
+  },
+  {
     "id": "APP-02",
     "title": "app: play an online match in the real client: MatchController and MatchView run on ClientSession and NetSimView, with a dev connect entry",
     "lane": "app",
@@ -10943,7 +11024,7 @@
     "title": "app: a playable match with mouse and keyboard and gamepad: possess, release and Quick Fly, selection and orders, production drawer and placement mounted in the match MatchFlow starts",
     "lane": "app+ui+presentation",
     "tier": "Sonnet",
-    "size_days": 3,
+    "size_days": 4,
     "depends_on": [
       "APP-04",
       "UX-71",
@@ -10965,6 +11046,7 @@
       "godot/src/ui/hud/MODULE.md",
       "https://github.com/Ville-Mattila/planewar/pull/350#issuecomment-8075986660"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from UX-71 (#357), read both lists in https://github.com/Ville-Mattila/planewar/pull/357#issuecomment-8078170613 : keep rts_actions.placement_armed / drawer_focused / has_selection current and stay in Mode.RTS while placing (never Mode.PLACEMENT); POSSESS and orders carry a screen `pos`, so resolve entity and cell here; the drawer needs a public tab switch, and its build_armed signal must reach the BUILD_ARM camera dive; a press dropped by a mode change, focus loss or arming sends no end event, so the listener closes its own radial, ping wheel, box or paint circle and watches focus itself (write this into I16 of input/MODULE.md); BACK closes the drawer or overlay before it reaches ScreenFlow; with the Roster or the chooser open the router is in MENU mode; only MOUSE_FILTER_STOP blocks world clicks; focused buttons also take Space and Enter. GAMEPAD MENUS do not work on main, against 06 s3.4: ui_accept has no joypad button (grant: the [input] section of project.godot, joypad button 0 beside its three keys), ScreenFlow ignores joypad B and nothing calls flow.on_intent; test: main menu -> skirmish -> pause -> resume -> quit by gamepad events only"
   }
 ]

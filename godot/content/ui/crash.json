@@ -1,0 +1,7 @@
+{
+ "_doc": "docs/04 s9.3 POST /v1/crash, s12 'Client crashes' (NET-41, R0 C2-24). url is FleetManager's https://fleet.<domain>/v1/crash; empty = nothing is ever sent (set it with the deploy, NET-31). Plain http is accepted for 127.0.0.1 and localhost only. tail_max_bytes is the 04 s9.3 cap of log_tail.",
+ "url": "",
+ "timeout_s": 10,
+ "tail_max_bytes": 16384,
+ "line_max_chars": 1000
+}
