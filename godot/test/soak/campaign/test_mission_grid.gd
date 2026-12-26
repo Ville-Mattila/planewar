@@ -7,6 +7,8 @@ extends GdUnitTestSuite
 
 const SEEDS: Array[int] = [1, 2, 3, 4, 5]
 const OFFSETS_S: Array[float] = [0.0, 1.0, 10.0]
+const FLAK_SEEDS: Array[int] = [1, 2, 3, 4, 11, 42]
+const FLAK_BY_S: float = 600.0          ## R0 B.45 A-221: the second Bomber, from the Flak Battery alone
 const CLUMSY_CRASH: Dictionary = {"m01_landfall": &"uplink", "m02_two_kill_speeds": &"beacons", "m03_hands_off": &"hunt"}
 
 
@@ -20,6 +22,17 @@ func test_m2_is_won_on_every_seed_and_start_time(timeout := 1800000) -> void:
 
 func test_m3_is_won_on_every_seed_and_start_time(timeout := 1800000) -> void:
 	_grid("m03_hands_off")
+
+
+func test_m3_second_bomber_falls_to_the_flak_on_every_seed(timeout := 1800000) -> void:
+	for seed_no: int in FLAK_SEEDS:
+		var r: MissionRun = MissionRun.new()
+		assert_str(r.start("m03_hands_off", PackedStringArray(), seed_no)).is_equal("")
+		var failed: String = MissionPlays.new(r).play("m03_hands_off")
+		var at_s: float = r.objective(&"o_bomber_2").done_at_s
+		print("FLAK seed=%d second bomber at %.0f s, mission %.0f s %s" % [seed_no, at_s, r.seconds(), failed])
+		assert_str(failed).is_equal("")
+		assert_float(at_s).is_between(0.0, FLAK_BY_S)
 
 
 func _grid(id: String) -> void:

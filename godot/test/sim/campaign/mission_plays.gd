@@ -9,6 +9,7 @@ const LIMIT_S: float = 1200.0               ## a mission not won by then is give
 var r: MissionRun
 var pl: MissionPilot
 var _target: int = NONE
+var turret_at_s: float = 0.0               ## M3: the player takes the Autocannon no sooner than this
 
 
 func _init(mission_run: MissionRun) -> void:
@@ -162,7 +163,8 @@ func _nearest(def: StringName, owner: int) -> int:
 	return best
 
 
-func _m3() -> String:
+## M3 up to the raiders: release, build, queue, then the three kills from the Autocannon.
+func raid() -> String:
 	r.idle(2.0)
 	r.auto_possess = false
 	pl.beat(&"release")
@@ -182,11 +184,20 @@ func _m3() -> String:
 			break
 		r.tick()
 	pl.beat(&"raiders")
+	while r.seconds() < turret_at_s and r.running():
+		r.tick()
 	if r.units(&"autocannon_turret", r.slot).is_empty() or not _possess(r.units(&"autocannon_turret", r.slot)[0]):
 		return "possess the turret"
 	if not _from_tower(&"o_raiders", &"gun_turret", 700.0, 14.0, &"dart", PackedInt32Array([2])):
 		return "raiders"
 	_let_go()
+	return ""
+
+
+func _m3() -> String:
+	var failed: String = raid()
+	if failed != "":
+		return failed
 	pl.beat(&"bomber")
 	if not _hunt_bomber(&"o_bomber_1"):
 		return "bomber 1"
@@ -207,21 +218,19 @@ func _m3() -> String:
 	if not r.done(&"o_escort"):
 		return "escort"
 	pl.beat(&"flak")
-	if r.tagged(&"flak") != NONE and _possess(r.tagged(&"flak")):
-		var _f: bool = _from_tower(&"o_bomber_2", &"flak_gun", 1450.0, 20.0, &"bomber", PackedInt32Array([6, 4]))
-	if not r.done(&"o_bomber_2") and r.running():
-		_let_go()
-		if not _hunt_bomber(&"o_bomber_2"):
-			return "bomber 2"
+	if r.tagged(&"flak") == NONE or not _possess(r.tagged(&"flak")):
+		return "possess the flak"
+	if not _from_tower(&"o_bomber_2", &"flak_gun", 1450.0, 20.0, &"bomber", PackedInt32Array([6, 4])):
+		return "bomber 2"
 	r.tick()
 	return ""
 
 
 # Shoots from the possessed tower at the nearest of `owners`' `def` until the objective is done or the tower is gone.
 func _from_tower(oid: StringName, weapon: StringName, range_m: float, hit_m: float, def: StringName, owners: PackedInt32Array) -> bool:
-	for _i: int in 600 * MissionRun.HZ:
+	for _i: int in roundi(LIMIT_S) * MissionRun.HZ:
 		var tower: int = r.possessed()
-		if r.done(oid) or not r.running() or tower == NONE or r.seconds() >= LIMIT_S:
+		if r.done(oid) or not r.running() or tower == NONE or r.seconds() >= turret_at_s + LIMIT_S:
 			break
 		var near: int = NONE
 		var near_d: float = INF

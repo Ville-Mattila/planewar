@@ -70,6 +70,8 @@ func start(id: String, enabled_assists: PackedStringArray = PackedStringArray(),
 	MatchWorldBuilder.register_kit_units(w, d)
 	w.set_ai_hook(d)
 	sp.start_tags(director())
+	if ContentDB.scoring == null:
+		var _l: Result = ContentDB.load_all()     # as the app's boot has done before a match (A-221 reads scoring.json)
 	rt = MissionRuntime.new(mission, MissionSinkSpy.new())
 	rt.set_def_resolver(func(name: StringName) -> int: return content.entity_index.get(name, -1))
 	rt.set_features(sp.features())

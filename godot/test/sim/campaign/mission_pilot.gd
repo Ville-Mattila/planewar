@@ -5,6 +5,7 @@ class_name MissionPilot extends RefCounted
 const HZ: int = MissionRun.HZ
 const R: float = Sphere.PLANET_RADIUS
 
+const SERVICE_STALL_S: int = 10         ## nothing loaded for this long on a pad: nothing more is coming
 var run: MissionRun
 var cruise: float = 110.0
 var _integ: Vector2 = Vector2.ZERO
@@ -160,12 +161,24 @@ func refit() -> void:
 		var _t: bool = take_off()
 
 
-## Sits docked until service is over.
+## Sits docked until the ship is full again (fuel, hull, guns, bombs), or until nothing more is loaded for a while (no Ice
+## for it); returns at once when not on a pad. (`service_state` 1 only says "docked".)
 func wait_service(limit_s: float = 60.0) -> void:
+	var held: Vector2i = Vector2i(-1, -1)
+	var still: int = 0
 	for _i: int in roundi(limit_s * HZ):
 		var id: int = run.possessed()
-		if id != MissionRun.NONE and run.view().service_state(id) == 0:
-			return
+		if id != MissionRun.NONE:
+			var v: SimView = run.view()
+			if v.dock_state(id) != 2:
+				return
+			var load_now: Vector2i = Vector2i(v.ammo(id), v.bombs(id))
+			still = still + 1 if load_now == held else 0
+			held = load_now
+			var def: ShipDef = _ship(v.def_id(id))
+			var full: bool = load_now.x >= def.primary_ammo and load_now.y >= def.secondary_count
+			if v.fuel01(id) >= 0.99 and v.hp01(id) >= 0.99 and (full or still >= SERVICE_STALL_S * HZ):
+				return
 		run.tick()
 
 
@@ -276,13 +289,17 @@ func turret_tick(target: int, weapon: StringName, range_m: float, hit_m: float =
 
 func _flight(def_id: int) -> FlightGains:
 	if not _gains.has(def_id):
-		var def: ShipDef = null
-		for s: ShipDef in run.content.ships:
-			if run.def_id(s.id) == def_id:
-				def = s
+		var def: ShipDef = _ship(def_id)
 		_gains[def_id] = BridgeParams.from_autopilot(BridgeParams.autopilot_raw(run.content, def.autopilot), def,
 				run.content.rules, run.content.rules.tick_hz, run.content.flight_common).gains
 	return _gains[def_id]
+
+
+func _ship(def_id: int) -> ShipDef:
+	for s: ShipDef in run.content.ships:
+		if run.def_id(s.id) == def_id:
+			return s
+	return null
 
 
 func _muzzle(weapon: StringName) -> float:

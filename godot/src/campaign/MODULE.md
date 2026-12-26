@@ -27,6 +27,7 @@ func result() -> MissionRuntime.Result
 func set_assists(enabled: PackedStringArray) -> void                         # "economy", "pilot": only options the mission offers count; before the first tick
 func set_features(features: Dictionary) -> void                              # StringName -> Vector3 world position of a map feature
 func set_def_resolver(resolver: Callable) -> void                            # StringName -> int; default ContentDB.def_index
+func set_assist_window_s(seconds: float) -> void                              # A-221; default scoring.json assist.window_s
 func on_camera_tier(tier: StringName) -> void                                # ui reports "chase" / "tactical" / "commander" (CAMERA_TIER)
 func load_error() -> String
 func lost_by() -> StringName                                                 # fail kind or required objective id that lost the mission
@@ -53,11 +54,14 @@ func set_ratio(have: float, need: float) -> void
 class_name MissionContext extends RefCounted                                 # one tick's inputs for the evaluators
 var view: SimView; var events: Array[SimEvent]; var t_s: float; var dt_s: float; var tick_hz: int; var slot: int; var team: int
 var teams: PackedInt32Array; var features: Dictionary; var def_resolver: Callable; var camera_tier: StringName
-var tiers_seen: Dictionary; var pilot_assist: bool; var snap: MissionSnapshot; var stock: Vector3; var prev_stock: Vector3; var has_prev: bool
+var tiers_seen: Dictionary; var pilot_assist: bool; var window_ticks: int; var marks: Dictionary; var snap: MissionSnapshot; var stock: Vector3; var prev_stock: Vector3; var has_prev: bool
 func def_id_of(name: Variant) -> int;  func def_param(p: Dictionary, key: String) -> int;  func feature(name: Variant) -> Vector3
 func near(p: Dictionary, at: Vector3) -> bool;  func num(p: Dictionary, key: String, fallback: float) -> float
 func count_param(p: Dictionary) -> int;  func altitude(at: Vector3) -> float
 func owner_of(id: int) -> int;  func def_of_id(id: int) -> int;  func possessed_ships() -> PackedInt32Array
+class_name PilotMarks extends RefCounted                                      # A-221: the player's recent hits (victim id -> tick)
+static func read(states: Array[ObjectiveState], ctx: MissionContext) -> void;  static func covers(ctx: MissionContext, death: SimEvent) -> bool
+static func drop(states: Array[ObjectiveState], ctx: MissionContext) -> void
 class_name MissionSnapshot extends RefCounted                                # def / owner / team of live entities as of the previous tick, and `gone` for the dead
 var info: Dictionary; var poss: Dictionary; var cargo: Dictionary; var prev_cargo: Dictionary; var ids: PackedInt32Array; var gone: Dictionary
 func refresh(view: SimView, teams: PackedInt32Array) -> void
@@ -114,16 +118,18 @@ first bomb; M3's Bombers fly a loop east of the base, and the harvesters they ai
   every required non-constraint objective is `DONE` (constraints PROTECT / NO_EVENT then settle `DONE`). Optional objectives never lose.
 - C4: any objective with `before_s` that is still pending after that second is `FAILED`.
 - C5 (C3-10): `assist: "economy"` objectives are completed by the same state tests; the option only turns the Adjutant on (one
-  `SET_ADJUTANT` Command, profile assist, economy + replenish + expand). A `pilot`-tagged DESTROY credits only kills by a unit the
-  player possessed, unless the Pilot-assist option is on (then any kill by the player's team). `assist_used()` is the medal-cap input.
+  `SET_ADJUTANT` Command, profile assist, economy + replenish + expand). A `pilot`-tagged DESTROY credits a kill by a unit the
+  player possessed, and (R0 A-221) a kill by any unit of the player's team on a victim that a unit possessed by the player hit
+  (a `HIT` with damage > 0) within the last `scoring.json` `assist.window_s`; one kill counts once; no other killer is credited.
+  With the Pilot-assist option on, any kill by the player's team counts. `assist_used()` is the medal-cap input; a shared kill is not one.
 - C6 (R0 A-185): `rules.sun_axis` is "x" or absent; any other value is the `sun_axis_unsupported` error in `MissionDef.errors`, and
   `MissionRuntime` then reports `LOST` with `load_error()` set. `sun_phase_deg`, `cold_trap_sunlit_mult` (and `sun_period_s`,
   `core_exposure_s`, `hard_end_s`) are `MissionDef` fields named as the `MatchRules` fields of GD-33; the host copies them.
 - C7: DEATH events are judged against the previous tick's `MissionSnapshot` (the view no longer knows a dead id). The snapshot is the
   union of every mission team's `visible_ids` plus `ships()` and `structures()`, so a victim or hauler an enemy team cannot be seen
-  by is still known through its own team's list. What was last known of a dead id stays in `gone`, so a shot that outlives
-  its shooter is still credited (owner, team and possessing slot as of the shooter's last live tick).
-- C12: RELEASE counts only the player's own release (`ReleaseReason` PLAYER), never one by death, ceiling or handover.
+  by is still known through its own team's list. A `HIT`'s attacker is judged the same way (its possessor on the tick before), and
+  the tick's HITs are read before its DEATHs. The marks of A-221 (victim id -> tick of the player's last hit; kept only while a
+  `pilot` DESTROY is pending without the option; dropped at the victim's death or after the window) are saved state (C11).
 - C8: INCOME_RATE is a lower bound (positive stock increments per window; same-tick spending nets against income).
 - C9: ENEMY_DELIVERS needs `def` and never counts a structure (an Ice Extractor emptying its buffer is not a delivery).
 
@@ -131,6 +137,8 @@ first bomb; M3's Bombers fly a loop east of the base, and the harvesters they ai
   steps, so its SPAWN carries the tick before (sim S5).
 - C11: `deserialize` on a runtime of the same mission, then the same views and events, gives the same states and the same bytes
   as the uninterrupted run. The host saves after `on_tick` and before it places anything.
+- C13: what was last known of a dead id stays in `MissionSnapshot.gone`, so a shot that outlives its shooter is still
+  credited (owner, team and possessing slot as of the shooter's last live tick).
 
 ## Data owned
 
@@ -153,7 +161,9 @@ Not on a hot path: one call per tick on the host; O(live entities) for the snaps
 `godot/test/unit/campaign/test_mission_entities.gd`, `godot/test/unit/campaign/test_mission_places.gd`, `godot/test/unit/campaign/test_mission_state_io.gd` (GD-64; C10, C11)
 `tools/tests/test_mission_schema.py` (the mission schema under tools/schemas, checked by validate_content on the campaign content dir)
 (helpers: `scripted_sim_view.gd`, `mission_harness.gd`, `mission_sink_spy.gd`).
+`godot/test/unit/campaign/test_pilot_credit.gd` (A-221, C5, C7)
 `godot/test/unit/campaign/test_shipped_missions.gd` (every shipped file loads; bot scripts exist)
+`godot/test/sim/campaign/test_mission_m3_raid.gd` (the raid taken late)
 `godot/test/sim/campaign/test_missions.gd` (M1-M3 on the real sim with a scripted player, the fail conditions, flat ground
 under placed structures; helpers `mission_run.gd` host loop, `mission_pilot.gd` input-only pilot, `mission_plays.gd` beats)
 `godot/test/soak/campaign/test_mission_grid.gd` (nightly: each mission over 5 seeds x 3 start times, and a clumsy pilot).
