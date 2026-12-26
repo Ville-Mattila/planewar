@@ -619,6 +619,177 @@ msgstr ""
 msgid "ui.choose.title"
 msgstr ""
 
+msgid "ui.cmd.bar.clear"
+msgstr "Tyhjennä (Esc)"
+
+msgid "ui.cmd.bar.orders"
+msgstr "Käskyt (O)"
+
+msgid "ui.cmd.bar.possess"
+msgstr "Ohjaa (R)"
+
+msgid "ui.cmd.building"
+msgstr "Rakennetaan {name}"
+
+msgid "ui.cmd.drawer.close"
+msgstr "Piilota (B)"
+
+msgid "ui.cmd.drawer.open"
+msgstr "Rakenna (B)"
+
+msgid "ui.cmd.flying"
+msgstr "Ohjaat: {name}. R vapauttaa"
+
+msgid "ui.cmd.follow_off"
+msgstr "Kameran seuranta pois"
+
+msgid "ui.cmd.follow_on"
+msgstr "Kamera seuraa valintaa"
+
+msgid "ui.cmd.group_empty"
+msgstr "Ryhmä {n} on tyhjä (Ctrl+{n} asettaa)"
+
+msgid "ui.cmd.group_set"
+msgstr "Ryhmä {n}: {count} yksikköä"
+
+msgid "ui.cmd.hint.idle"
+msgstr "Valitse klikkaamalla tai vetämällä  -  B rakenna  -  N yksiköt  -  F lennä parasta alusta  -  Esc tauko"
+
+msgid "ui.cmd.hint.idle_pad"
+msgstr "A valitse (pidä maalataksesi)  -  Y ohjaa  -  LB rakenna  -  pidä Y lentääksesi  -  Start tauko"
+
+msgid "ui.cmd.hint.menu"
+msgstr "Klikkaa käskyä  -  Esc sulkee"
+
+msgid "ui.cmd.hint.menu_pad"
+msgstr "Osoita käsky vasemmalla sauvalla ja vapauta X  -  B sulkee"
+
+msgid "ui.cmd.hint.place"
+msgstr "Sijoita klikkaamalla (Shift sijoittaa lisää)  -  T käännä  -  oikea painike tai Esc peruu"
+
+msgid "ui.cmd.hint.place_pad"
+msgstr "A sijoita  -  RB käännä  -  B peru  -  vasen sauva liikuttaa maata"
+
+msgid "ui.cmd.hint.selected"
+msgstr "Oikea painike antaa käskyn  -  R ohjaa  -  Ctrl+1..9 ryhmä  -  Esc tyhjennä"
+
+msgid "ui.cmd.hint.selected_pad"
+msgstr "X käsky (pidä valikkoon)  -  Y ohjaa  -  pidä ristiohjain ryhmään  -  B tyhjennä"
+
+msgid "ui.cmd.holding"
+msgstr "Pysytään paikalla"
+
+msgid "ui.cmd.inspect"
+msgstr "{name} ei ole sinun"
+
+msgid "ui.cmd.no_alerts"
+msgstr "Ei hälytyksiä"
+
+msgid "ui.cmd.no_ground"
+msgstr "Siellä ei ole maata"
+
+msgid "ui.cmd.not_possessable"
+msgstr "{name} ei ole ohjattavissa"
+
+msgid "ui.cmd.order_none"
+msgstr "Valinta ei voi tehdä sitä"
+
+msgid "ui.cmd.ping"
+msgstr "Merkki"
+
+msgid "ui.cmd.place.how"
+msgstr "Sijoitus: liikuta hiirtä ja klikkaa"
+
+msgid "ui.cmd.place.ok"
+msgstr "Klikkaa rakentaaksesi"
+
+msgid "ui.cmd.place.pending"
+msgstr "Lähetetään"
+
+msgid "ui.cmd.place.too_high"
+msgstr "Zoomataan sijoitusta varten"
+
+msgid "ui.cmd.possess_none"
+msgstr "Osoita omaa yksikköä tai valitse se ja ota ohjaus"
+
+msgid "ui.cmd.queued"
+msgstr "{name} tilattu"
+
+msgid "ui.cmd.radial.follow"
+msgstr "Seuraa (V)"
+
+msgid "ui.cmd.radial.hold"
+msgstr "Pysy paikalla"
+
+msgid "ui.cmd.radial.move"
+msgstr "Siirry tähän"
+
+msgid "ui.cmd.radial.return"
+msgstr "Palaa"
+
+msgid "ui.cmd.rally_set"
+msgstr "Kokoontumispiste asetettu"
+
+msgid "ui.cmd.reject.already_possessed"
+msgstr "Joku muu ohjaa sitä"
+
+msgid "ui.cmd.reject.cap"
+msgstr "Raja saavutettu"
+
+msgid "ui.cmd.reject.cost"
+msgstr "Malmi tai jää ei riitä"
+
+msgid "ui.cmd.reject.dead"
+msgstr "Yksikkö on tuhoutunut"
+
+msgid "ui.cmd.reject.invalid_order"
+msgstr "Yksikkö ei voi toteuttaa käskyä"
+
+msgid "ui.cmd.reject.locked"
+msgstr "Alkuosuutesi on käytetty"
+
+msgid "ui.cmd.reject.malformed"
+msgstr "Käsky ei kelpaa"
+
+msgid "ui.cmd.reject.no_rights"
+msgstr "Et voi komentaa nyt"
+
+msgid "ui.cmd.reject.not_owner"
+msgstr "Se ei ole sinun"
+
+msgid "ui.cmd.reject.not_possessable"
+msgstr "Sitä ei voi ohjata"
+
+msgid "ui.cmd.reject.phase"
+msgstr "Ei onnistu juuri nyt"
+
+msgid "ui.cmd.reject.placement"
+msgstr "Sinne ei voi rakentaa"
+
+msgid "ui.cmd.reject.prereq"
+msgstr "Vaadittu rakennus puuttuu"
+
+msgid "ui.cmd.reject.rate"
+msgstr "Liian monta käskyä kerralla"
+
+msgid "ui.cmd.reject.uplink"
+msgstr "Ei yhteyttä yksikköön"
+
+msgid "ui.cmd.resources"
+msgstr "Malmi {ore}   Jää {ice}   Teho {power}%   Yksiköt {units}/{cap}   {clock}"
+
+msgid "ui.cmd.select_first"
+msgstr "Valitse ensin yksikkö: klikkaa tai vedä laatikko"
+
+msgid "ui.cmd.selected_many"
+msgstr "{n} valittu"
+
+msgid "ui.cmd.selected_one"
+msgstr "{name}  {hp}%"
+
+msgid "ui.cmd.unit_ready"
+msgstr "{name} on valmis: klikkaa ja paina R"
+
 msgid "ui.common.leave"
 msgstr ""
 
@@ -1020,6 +1191,9 @@ msgstr ""
 
 msgid "ui.pause.item.load"
 msgstr ""
+
+msgid "ui.pause.item.perf"
+msgstr "Suorituskykynäkymä (F3)"
 
 msgid "ui.pause.item.players"
 msgstr ""

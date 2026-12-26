@@ -34,7 +34,7 @@ class_name FlowScreen extends Control      # base of every hosted screen
 func enter(_args: Dictionary) -> void
 func exit() -> void
 func handle_back() -> bool
-func initial_focus() -> Control
+func initial_focus() -> Control;  func takes_pad_back() -> bool   # APP-05: joypad B is back here (MATCH: only with an overlay up)
 class_name ScreenFlow extends Node
 signal screen_changed(id: StringName, args: Dictionary)
 signal quit_requested
@@ -223,7 +223,7 @@ static func clear_of_structures(v: SimView, content: ContentSet, p: Vector3, mar
 class_name DevFlightHud extends Node            # UX-66: FlightInstruments under the HudRoot, FlightHudData.from_state from the possessed render pose each frame; visible only for a possessed ship
 var instruments: FlightInstruments; var controller: MatchController; var home_dir: Vector3
 func attach(root: HudRoot, mc: MatchController) -> void;  func refresh() -> void
-class_name DevMatch extends Node                # UX-66: the dev match; MatchController + MatchView (camera_hook = ChaseCameraDriver.step) + ChaseHud + DevFlightHud; keys P possess under cursor, F1 Dart, F2 Siege Crawler, F3 release, F4 Quick Fly, F9 ai_capture (user://captures/<tick>_<id>.json), F10 HUD switch
+class_name DevMatch extends Node                # UX-66: the dev match; MatchController + MatchView (camera_hook = ChaseCameraDriver.step) + ChaseHud + DevFlightHud; keys K possess under cursor, F1 Dart, F2 Siege Crawler, F6 release (F3 is the perf overlay), F4 Quick Fly, F9 ai_capture (user://captures/<tick>_<id>.json), F10 HUD switch
 var auto_start: bool; var host: MatchHost; var quality: QualityManager; var ui_host: MatchUiHost; var controller: MatchController; var match_view: MatchView; var rig: CameraRig; var chase: ChaseCameraDriver; var overlay: CameraOverlay; var hud_root: HudRoot; var flight_hud: DevFlightHud; var production: DevMatchProduction
 func start(o: DevMatchOptions, content: ContentSet = null) -> Result;  func on_key(code: Key) -> void;  func possess_nearest(def: StringName) -> int;  func nearest_own_of(def: StringName) -> int;  func entity_under_cursor() -> int;  func ai_capture(id: int) -> String
 class_name MatchSun extends RefCounted          # UX-69: the moving sun (MatchRules.sun_period_s / sun_phase_deg)
@@ -257,7 +257,7 @@ static func match_id() -> PackedByteArray;  static func sign(keys: JoinKeys, slo
 - `BOOT`, `START_GATE`, `AGE_GATE`, `LOADING`, `RESULTS` are never pushed; entering `MAIN_MENU`, `LOADING` or `RESULTS` clears the stack (no back from a match into Lobby/Briefing; Save/Load cycles stay bounded).
 - `back()` pops only when the reverse edge exists in `ScreenId.targets`; `go`/`back` change the stack only after the new screen showed.
 - `back()` asks `handle_back()` first, then pops; at an empty stack on `MAIN_MENU` it emits `quit_requested` (native only).
-- B on gamepad arrives only as `Intents.BACK`; keyboard Esc (`ui_cancel`, key events only, joypad events ignored so one press pops once) and `NOTIFICATION_WM_GO_BACK_REQUEST` all call `back()`; `quit_on_go_back` is false.
+- Joypad B calls `back()` in `ScreenFlow` when the screen `takes_pad_back()`; in a match the router takes it (`Intents.BACK`). Keyboard Esc (`ui_cancel`, key events only) and `NOTIFICATION_WM_GO_BACK_REQUEST` all call `back()`; `quit_on_go_back` is false.
 - `CameraIntentDriver` reacts to `Intents.CAM_*` and `BUILD_ARM` only while the router is in `RTS`; in any other mode intents are ignored, held pan stops and an open grab ends, so flight modes never move the orbit camera. `CAM_PAN_VEL` is a held stick deflection (|vel| <= 1); a larger vector is a touch fling already carried by `grab_end` and is ignored.
 - M1 (UX-39): one tick is `poll_gestures` -> `emit_rts_tick` -> `router.emit_tick` -> the possessed entity's input as `Command.pilot(local_slot, tick + 1)` through `SimWorld.apply_command` (what `ServerIngress` calls for a peer) -> `ServerSession.tick()` -> possession follow-up; the router's own `_physics_process` is off, so exactly one sample per sim tick. The controller creates no `DeviceMonitor`: the router owns it and class and glyphs are read through the router (Architect ruling PR #259).
 - M2: `AssistContext.valid` is true after every tick on which the local slot possesses a live ship, false otherwise; `hook_available` is `WreckHookPrompt.from_view` on the possessed ship every tick (false while invalid), its slot count the doctrine-resolved `tow_slots` via `WreckHookPrompt.tow_slots_of` (as the sim); `secondary_is_bomb` is read from the ship def's secondary weapon (`kind == bomb`) on every possess; `bomb_hit_predicted` is the 06 s6.3 predictor at 15 Hz (held between runs) and only while the secondary is a bomb; structure distance = `Blast.rect_distance` on `SimView.basis` (the CB4 rectangle, `WorldDefs.build_cell_m()`), ground unit = centre distance; `InputRouter.set_assist_profile` runs at start, on `input_class_changed` and on `apply_settings`.
@@ -285,7 +285,7 @@ static func match_id() -> PackedByteArray;  static func sign(keys: JoinKeys, slo
 - `godot/test/unit/app/test_match_controller.gd`, `test_match_controller_possess.gd`, `test_bomb_predictor.gd` (UX-39: start / pause / save / load / resume byte-identical, possession modes, AssistContext every tick, 14 m / 16 m predictor cases, render pose)
 - `godot/test/unit/app/test_quality_selector.gd`, `test_quality_downshift.gd`, `test_quality_benchmark.gd`, `test_quality_applier.gd`, `test_quality_manager.gd`, `test_match_view_quality.gd` (TA-31: p90 rule and ceilings, downshift timing, 2 s window and warm-up, every engine row per tier, selection / settings hook / downshift / live rows)
 - `godot/test/unit/app/test_match_controller_hud.gd` (UX-54: attach_hud, possess / release cycle through the host, load re-points the view, layout / profile)
-- `godot/test/unit/app/test_dev_match.gd` (UX-66: PRODUCE list, 300 ticks + possess a Dart by Intents.POSSESS, injected input moves it, F3 release -> AUTO, Siege Crawler GROUND, HUD switch, ai_capture)
+- `godot/test/unit/app/test_dev_match.gd` (UX-66: PRODUCE list, 300 ticks + possess a Dart by Intents.POSSESS, injected input moves it, F6 release -> AUTO, Siege Crawler GROUND, HUD switch, ai_capture)
 - `godot/test/unit/app/test_dev_match_wiring.gd` (UX-69: one event in, one effect out per hooked system; quality bound; tier budget; sun told to the bots)
 - `godot/test/unit/app/test_mission_spawner.gd` (GD-64: a fixture mission in host order; timed / after / respawn, 300-tick save-load, save on the placing tick)
 

@@ -29,6 +29,7 @@ func is_running() -> bool;  func start(_setup: MatchSetup, _content_set: Content
 func session() -> ServerSession;  func world() -> SimWorld;  func view() -> SimView;  func terrain() -> Terrain;  func events() -> Array[SimEvent]
 func tick() -> int;  func removed_is_death(id: int) -> bool;  func render_pose(a: float) -> Transform3D
 func possess(id: int) -> CommandResult;  func submit(cmd: Command) -> CommandResult      # ACCEPTED = sent
+func sent_seq() -> int                                      # APP-05: wire seq of the last submit(), matched in ClientSession.command_results
 func is_paused() -> bool;  func set_paused(_on: bool) -> void
 func set_overlay(on: bool) -> void                        # a menu over the match: neutral input, the match runs on
 func save_bytes() -> PackedByteArray;  func save_file(_path: String) -> Error

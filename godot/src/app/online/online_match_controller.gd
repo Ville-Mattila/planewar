@@ -205,6 +205,11 @@ func possess(id: int) -> CommandResult:
 	return r
 
 
+## The sequence number of the last Command sent; its COMMAND_RESULT carries it.
+func sent_seq() -> int:
+	return _sent_seq
+
+
 ## Commands go to the server; ACCEPTED means sent, not applied.
 func submit(cmd: Command) -> CommandResult:
 	var r: CommandResult = CommandResult.new()

@@ -44,13 +44,14 @@ func close() -> void                              # ends and frees the match (sc
 class_name MatchHost extends Node                 # everything one match owns; DevMatch builds on it too
 const MOUNT_SCENE: String; const HUD_SCENE: String
 var controller: MatchController; var content: ContentSet; var match_view: MatchView; var camera: Camera3D; var orbit: CameraIntentDriver
-var rig: CameraRig; var overlay: CameraOverlay; var quality: QualityManager; var ui_host: MatchUiHost; var hud_root: HudRoot; var flight_hud: DevFlightHud
+var rig: CameraRig; var overlay: CameraOverlay; var quality: QualityManager; var ui_host: MatchUiHost; var command: MatchCommandHost; var hud_root: HudRoot; var flight_hud: DevFlightHud
 var reduced_motion: bool; var altitude_m: float; var focus_deg: float; var pip_2d: bool; var hud_visible: bool
 func open(request: MatchRequest, p_content: ContentSet) -> Result;  func build_view() -> Error;  func is_built() -> bool
-func set_hud_shown(on: bool) -> void;  func planet_settled() -> bool;  func core_dir() -> Vector3;  static func tangent(dir: Vector3) -> Vector3
+func set_hud_shown(on: bool) -> void;  func add_hud_layer(c: Control, below_hud: bool = false) -> void;  func planet_settled() -> bool;  func core_dir() -> Vector3;  static func tangent(dir: Vector3) -> Vector3
 class_name MatchScreen extends FlowScreen         # the MATCH screen: pause button; back / Esc / Android back = pause
 signal pause_requested
-var button: Button; var back_first: Callable       # () -> bool: an overlay (the Roster) closed instead of pausing
+var button: Button; var back_first: Callable; var pad_back: Callable   # () -> bool: something closed instead of pausing; pad B is this screen's
+func takes_pad_back() -> bool
 func handle_back() -> bool
 class_name MatchResults extends RefCounted        # the Results screen's `result` dictionary
 static func offline(r: MatchResult, reason: int, setup: MatchSetup) -> Dictionary;  static func online(info: MatchEndInfo, setup: MatchSetup) -> Dictionary

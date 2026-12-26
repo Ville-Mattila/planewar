@@ -12,7 +12,8 @@ const LEGEND: String = "frame = wall time between frames (avg / worst of the las
 
 static func read(window: PerfOverlayWindow) -> Dictionary:
 	var static_raw: float = Performance.get_monitor(Performance.MEMORY_STATIC)
-	var fps: float = Performance.get_monitor(Performance.TIME_FPS) if window.windows_done > 0 else -1.0
+	# The window's own frames, not the engine counter, which lags a second and counts hidden-overlay time.
+	var fps: float = MS_PER_S / window.last_avg_ms if window.windows_done > 0 and window.last_avg_ms > 0.0 else -1.0
 	var d: Dictionary = {
 		"fps": fps,
 		"frame_avg_ms": window.last_avg_ms,

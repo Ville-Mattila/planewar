@@ -28,6 +28,7 @@ var benchmark_enabled: bool = true
 var prewarmed: int = 0                  ## effects spawned in the pre-warm window
 var prewarm_ids: PackedStringArray = PackedStringArray()
 var storage_warning: bool = false
+var perf: PerfOverlay = null         ## TA-32: the performance overlay BootRoot mounts (F3, pause menu)
 var pause_host: MatchUiHost = null     ## UX-70: the running match's UI host; the pause menu's Players item opens its Roster
 var match_online: bool = false          ## APP-04: the running match is online (pause items)
 var user_activated_override: int = -1   ## test seam: -1 detect, 0 / 1 force the web start-gate fact

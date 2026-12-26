@@ -16,6 +16,7 @@ var rig: CameraRig = null
 var overlay: CameraOverlay = null
 var quality: QualityManager = null       ## set before `build_view` to share boot's; else one is made
 var ui_host: MatchUiHost = null
+var command: MatchCommandHost = null     ## APP-05: selection, orders, building, possession
 var hud_root: HudRoot = null
 var flight_hud: DevFlightHud = null
 var reduced_motion: bool = false
@@ -98,7 +99,17 @@ func _build_hud(world: Node3D) -> void:
 	ui_host.quality = quality
 	ui_host.bind(controller, rig, hud_root, world, content)
 	ui_host.apply_prefs({"pip_2d": pip_2d})
+	command = MatchCommandHost.new()
+	add_child(command)
+	command.bind(self)
 	hud_root.visible = hud_visible
+
+
+## A full-canvas Control of the HUD (viewport coordinates), hidden with the HUD under the loading screen.
+func add_hud_layer(c: Control, below_hud: bool = false) -> void:
+	_layer.add_child(c)
+	if below_hud:
+		_layer.move_child(c, 0)
 
 
 ## The HUD shows while the match screen (or one over it) is up, and is hidden under the loading screen.

@@ -254,7 +254,7 @@ func test_back_and_pad_b_close_the_roster_before_they_pause() -> void:
 	var pad: InputEventJoypadButton = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_B
 	pad.pressed = true
-	_root.match_flow._unhandled_input(pad)
+	_root.flow._unhandled_input(pad)
 	assert_bool(ui.roster_panel.is_open).is_false()
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
 	assert_bool(_root.flow.back()).is_true()
