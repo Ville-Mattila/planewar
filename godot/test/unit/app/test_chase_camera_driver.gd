@@ -162,3 +162,21 @@ func test_rebinding_does_not_double_connect_possession_changed() -> void:
 	_drv.bind(_mc, _orbit, _cam, _c)
 	_drv.bind(_mc, _orbit, _cam, _c)
 	assert_int(_mc.possession_changed.get_connections().size()).is_equal(before)
+
+
+func test_a_dart_docked_at_the_core_is_seen_from_above_the_core_mesh() -> void:
+	var v: SimView = _mc.view()
+	var core: int = 0
+	for id: int in v.structures():
+		if v.team(id) == 0 and _c.structures[v.def_id(id) - DefRanges.STRUCTURE_BASE].id == &"core":
+			core = id
+	var up: Vector3 = v.pos(core).normalized()
+	var dart: int = _mc.world().spawn_placed(0, int(_c.entity_index[&"dart"]), v.pos(core), MatchHost.tangent(up), 0.0, core)
+	_mc.tick_once()
+	assert_int(_mc.possess(dart).code).is_equal(CommandResult.Code.ACCEPTED)
+	_mc.tick_once()
+	for i: int in 30:
+		_frame()
+	var roof: float = PlaceholderMeshes.mesh_for(DefRanges.K_STRUCTURE).get_aabb().end.y * _mc.view().radius(core)
+	var rel: Vector3 = _cam.global_position - _mc.view().pos(core)
+	assert_float(rel.dot(up)).is_greater(roof)
