@@ -107,7 +107,7 @@ before the first step and after each respawn (between `place_due` and `step`); `
 death, or back from rearming, gets its order; ask for one unit per step, or a lone replacement is never taken. A `wave`
 step's `route` is the warning a player gets: M2's armed Darts (after `o_beacons`) fly three legs in view, about 100 s to the
 first bomb; M3's Bombers fly a loop east of the base, and the harvesters they aim at mine apart. M3's wing Darts come after
-`o_raiders`, so the autopilot wing takes no raid kill (`pilot` counts only the player's own). M3's Flak Battery is an entity
+`o_raiders`, so the autopilot wing does not thin the raid before the player is in the turret. M3's Flak Battery is an entity
 `after: o_escort`. No target stays gone before its objective is done (`respawn_s`).
 
 ## Invariants
@@ -137,6 +137,7 @@ first bomb; M3's Bombers fly a loop east of the base, and the harvesters they ai
   steps, so its SPAWN carries the tick before (sim S5).
 - C11: `deserialize` on a runtime of the same mission, then the same views and events, gives the same states and the same bytes
   as the uninterrupted run. The host saves after `on_tick` and before it places anything.
+- C12: RELEASE counts only the player's own release (`ReleaseReason` PLAYER), never one by death, ceiling or handover.
 - C13: what was last known of a dead id stays in `MissionSnapshot.gone`, so a shot that outlives its shooter is still
   credited (owner, team and possessing slot as of the shooter's last live tick).
 
@@ -178,9 +179,8 @@ params and either-or keys; `tools/tests/test_mission_schema.py` compares the two
 
 ## Open items
 
-- Not scriptable (GD-30; needs new script steps or event kinds, Architect): M1 fuel set to 22 % and the forced dive; M2 a
-  harmless locking rocket for the flip prompt; M2 optional "no gun kill over 15 hits" (no objective counts hits) and
-  "Harvester undamaged" (`HARVESTER_ATTACKED` is never emitted). M2 therefore ships no optional objective.
+- Built by GD-66 (R0 B.45 A-222 to A-224): M1's fuel step and ring 2's minimum speed, M2's lock-only trainer. Not scriptable
+  yet: M2's two optional objectives (no objective kind counts hits; the sim never emits `HARVESTER_ATTACKED`).
 - GD-31 mission files; `ContentDB.missions` / `mission(id)` loader (content, N8) is not wired yet: `MissionDef.from_json` is the entry.
 - UX-36 (`OnboardingBridge`) consumes `objective_states()`; `app` calls `on_camera_tier`; AI-34 `ScriptedDirector` runs the `bots[].script` ids.
 - FEAT-37: SL-2 wingmen scoring `pilot` objectives (the credit rule here is the hook).
