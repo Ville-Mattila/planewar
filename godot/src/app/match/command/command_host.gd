@@ -26,6 +26,7 @@ var follow: bool = false
 var _since_hud: float = HUD_S
 var _last_mode: InputRouter.Mode = InputRouter.Mode.MENU
 var _overlay_menu: bool = false          ## this host put the router in MENU for the roster or chooser
+var _following: bool = false
 var _flown: int = 0                      ## the unit possessed last, selected again on release
 var _shift: bool = false
 
@@ -49,6 +50,7 @@ func bind(p_host: MatchHost) -> void:
 	add_child(combat)
 	combat.bind(controller, picker, content, root, host.rig.names)
 	build.bind(controller, picker, host.rig, root)
+	build.allowed_defs = CommandContext.allowed_defs_of(controller)
 	radial = CommandRadial.new()
 	host.add_hud_layer(radial)
 	bar = CommandBar.new()
@@ -355,10 +357,12 @@ func _process(delta: float) -> void:
 	build.allowed = controller.possessed_id == 0 and not controller.is_paused() and not overlay_open()
 	cursor.allowed = not controller.is_paused() and not overlay_open()
 	overlay.reticle = rts and controller.router.input_class() == InputClass.Kind.GAMEPAD
-	if follow and rts and selection.size() > 0:
+	var following: bool = follow and rts and selection.size() > 0
+	if following:
 		host.orbit.follow(selecting.centroid().normalized(), true)
-	elif not follow:
-		host.orbit.follow(Vector3.RIGHT, false)
+	elif _following:
+		host.orbit.follow(Vector3.RIGHT, false)   # only what this host switched on
+	_following = following
 	bar.set_command_shown(controller.possessed_id == 0)
 	_since_hud += delta
 	if _since_hud >= HUD_S:

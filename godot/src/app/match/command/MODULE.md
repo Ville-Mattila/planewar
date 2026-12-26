@@ -104,6 +104,7 @@ func ship() -> int
 class_name CommandContext extends RefCounted
 const PLAYER_SLOTS: int = 8
 static func from_view(v: SimView, player: int) -> DrawerContext
+static func allowed_defs_of(c: Object) -> PackedStringArray
 
 class_name CommandCursor extends Node
 var controller: MatchController = null

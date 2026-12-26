@@ -282,3 +282,25 @@ func test_a_right_click_on_an_enemy_attacks_it() -> void:
 	var head: OrderSpec = _mc().view().order_head(dart)
 	assert_object(head).is_not_null()
 	assert_int(head.kind).is_equal(OrderSpec.Kind.ATTACK)
+
+
+func test_a_mission_controller_names_what_may_be_built() -> void:
+	assert_array(Array(CommandContext.allowed_defs_of(_mc()))).is_empty()   # a skirmish: everything
+	var def: MissionDef = MissionDef.new()
+	def.rules = {"allowed_defs": ["pad", "dart"]}
+	var session: FakeSession = FakeSession.new()
+	session.def = def
+	var mc: FakeMissionController = auto_free(FakeMissionController.new())
+	mc.mission = session
+	assert_array(Array(CommandContext.allowed_defs_of(mc))).contains_exactly(["pad", "dart"])
+	def.rules = {"allowed_defs": null}
+	assert_array(Array(CommandContext.allowed_defs_of(mc))).is_empty()
+
+
+class FakeSession extends RefCounted:
+	var def: MissionDef = null
+
+
+class FakeMissionController extends Node:
+	var mission: FakeSession = null
+

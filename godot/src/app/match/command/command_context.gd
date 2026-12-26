@@ -30,3 +30,23 @@ static func from_view(v: SimView, player: int) -> DrawerContext:
 		if o != null:
 			c.set_player(slot, o.team, o.kind, o.connected, o.eliminated)
 	return c
+
+
+## A mission's `rules.allowed_defs` (empty = everything). Read by name: the mission controller is APP-03's.
+static func allowed_defs_of(c: Object) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var mission: Variant = c.get(&"mission")
+	if not (mission is Object):
+		return out
+	var session: Object = mission
+	var def: Variant = session.get(&"def")
+	if not (def is MissionDef):
+		return out
+	var mission_def: MissionDef = def
+	var listed: Variant = mission_def.rules.get("allowed_defs")
+	if listed is Array:
+		var ids: Array = listed
+		for id: Variant in ids:
+			var _a: bool = out.append(str(id))
+	return out
+
