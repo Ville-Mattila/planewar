@@ -7,6 +7,7 @@ signal main_menu_shown(ms_since_start: int)
 
 ## Screens opened from the pause menu keep the match's speed (B4).
 const SCREEN_LAYER: int = 10   ## above the match HUD
+const PERF_SCENE: String = "res://scenes/presentation/perf/perf_overlay.tscn"
 const PAUSE_SCREENS: Array[StringName] = [ScreenId.PAUSE, ScreenId.SETTINGS, ScreenId.SAVE_LOAD]
 
 var flow: ScreenFlow = null
@@ -39,6 +40,8 @@ func _ready() -> void:
 	boot = BootFlow.new()
 	add_child(boot)
 	ScreenRoutes.register_all(flow, boot)
+	boot.perf = (load(PERF_SCENE) as PackedScene).instantiate() as PerfOverlay   # TA-32: every build type, F3
+	add_child(boot.perf)
 	match_flow = MatchFlow.new()
 	add_child(match_flow)
 	match_flow.setup(flow, boot)

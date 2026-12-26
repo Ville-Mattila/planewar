@@ -251,8 +251,11 @@ func _enter_match() -> void:
 		host.controller.apply_settings(boot.settings.snapshot())   # changes made in the pause menu's Settings
 	boot.pause_host = host.ui_host
 	var screen: MatchScreen = flow.current as MatchScreen
-	screen.back_first = _close_overlay
+	screen.back_first = host.command.close_top   # Esc / Android back close the topmost thing first
+	screen.pad_back = host.command.overlay_open
 	ScreenKit.on(screen.pause_requested, _pause)
+	if not host.command.pause_requested.is_connected(_pause):
+		var _p: int = host.command.pause_requested.connect(_pause)
 	if not host.controller.ticked.is_connected(_on_ticked):
 		var _a: int = host.controller.ticked.connect(_on_ticked)
 	if host.mission_ui != null and not host.mission_ui.ended.is_connected(end_with):
@@ -264,36 +267,40 @@ func _pause_sim() -> void:
 	if host == null:
 		return
 	host.controller.set_paused(true)
+	_add_perf_toggle()
 	if boot.match_online:
 		(host.controller as OnlineMatchController).set_overlay(true)
-
-
-## Back / Esc / pad B with the Roster open closes it instead of opening Pause (06 s7.7).
-func _close_overlay() -> bool:
-	var panel: RosterPanel = host.ui_host.roster_panel if host != null and host.ui_host != null else null
-	if panel == null or not panel.is_open:
-		return false
-	panel.close()
-	return true
 
 
 func _pause() -> void:
 	var _g: bool = flow.go(ScreenId.PAUSE)
 
 
-## Start toggles the pause menu; B leaves it (the router emits no BACK intent for a pad yet).
+## Start toggles the pause menu; pad B reaches the screens through the router's BACK and `ScreenFlow`.
 func _unhandled_input(event: InputEvent) -> void:
 	var pad: InputEventJoypadButton = event as InputEventJoypadButton
-	if pad == null or not pad.pressed or host == null:
+	if pad == null or not pad.pressed or host == null or pad.button_index != JOY_BUTTON_START:
 		return
-	if flow.current_id == ScreenId.MATCH and pad.button_index == JOY_BUTTON_START:
+	if flow.current_id == ScreenId.MATCH:
 		_pause()
-	elif flow.current_id == ScreenId.PAUSE and (pad.button_index == JOY_BUTTON_START or pad.button_index == JOY_BUTTON_B):
+	elif flow.current_id == ScreenId.PAUSE:
 		var screen: ScreenHost = flow.current as ScreenHost
 		var _b: bool = screen.pop_via(flow)
-	elif not (flow.current_id == ScreenId.MATCH and pad.button_index == JOY_BUTTON_B and _close_overlay()):
+	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## TA-32: the keyboard-free twin of F3, a corner button of the pause menu.
+func _add_perf_toggle() -> void:
+	var screen: ScreenHost = flow.current as ScreenHost
+	if screen == null or boot.perf == null:
+		return
+	var b: Button = ScreenKit.button(tr(&"ui.pause.item.perf"))
+	b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, int(ScreenParams.param("match_pause_margin_du")))
+	b.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	ScreenKit.on(b.pressed, boot.perf.toggle)
+	screen.add_child(b)
 
 
 func _on_pause_item(id: StringName) -> void:

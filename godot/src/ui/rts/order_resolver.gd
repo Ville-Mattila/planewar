@@ -100,7 +100,7 @@ static func resolve_supply(player: int, target_id: int, ids: PackedInt32Array, q
 static func _spec(kind: int, haul: int, target_id: int, pos: Vector3, flags: int) -> OrderSpec:
 	var k: OrderSpec.Kind = kind as OrderSpec.Kind
 	var spec: OrderSpec
-	if k == OrderSpec.Kind.MOVE:
+	if k == OrderSpec.Kind.MOVE or k == OrderSpec.Kind.HARVEST_HERE:   # the Harvester takes the field nearest the point
 		spec = OrderSpec.make(k, 0, pos, flags)
 	else:
 		spec = OrderSpec.make(k, target_id, Vector3.ZERO, flags)

@@ -6,6 +6,7 @@ signal pause_requested
 
 var button: Button = null
 var back_first: Callable = Callable()   ## () -> bool: closed an overlay, so no pause
+var pad_back: Callable = Callable()     ## () -> bool: pad B is this screen's now (else the router has it)
 
 
 func _init() -> void:
@@ -20,6 +21,10 @@ func _ready() -> void:
 	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	ScreenKit.on(button.pressed, func() -> void: pause_requested.emit())
 	add_child(button)
+
+
+func takes_pad_back() -> bool:
+	return pad_back.is_valid() and pad_back.call() == true
 
 
 func handle_back() -> bool:

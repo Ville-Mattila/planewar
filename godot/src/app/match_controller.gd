@@ -46,7 +46,7 @@ var _tuning: Dictionary = {}               ## UX-62: plain snapshot of `assists.
 func _init() -> void:
 	router.name = "InputRouter"
 	add_child(router)
-	router.set_physics_process(false)
+	var _r: int = router.ready.connect(router.set_physics_process.bind(false))   # readiness turns it on: it eats RELEASE
 	var _a: int = bindings.load_file()
 	router.gamepad_mapper.bindings = bindings
 	router.kbm_mapper.bindings = bindings
@@ -242,6 +242,8 @@ func _deliver_pilot() -> void:
 	if possessed_id == 0 or _pending == null:
 		return
 	var w: SimWorld = _session.world()
+	if (_pending.buttons & PilotInput.RELEASE) != 0:   # offline twin of ClientSession: the sim ignores the bit (05 C9)
+		var _x: CommandResult = release()
 	var _r: CommandResult = w.apply_command(Command.pilot(setup.local_slot, w.tick() + 1, _pending))
 
 
