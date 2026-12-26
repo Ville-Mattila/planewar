@@ -14,6 +14,8 @@ run/main_scene.spike_flight="res://spikes/s_flight_1/flight_spike.tscn"
 ; REVIEW-01: the web_review preset (custom feature "review") boots the demo hub.
 run/main_scene.review="res://scenes/review/review_hub.tscn"
 config/version="0.1.0+0"
+; NET-30: a crashed match process keeps its last lines in the journal (04 s9.2; off by default in release builds).
+run/flush_stdout_on_print=true
 boot_splash/show_image=false
 
 [autoload]
@@ -41,7 +43,6 @@ gdscript/warnings/unused_parameter=2
 gdscript/warnings/shadowed_variable=2
 gdscript/warnings/integer_division=2
 gdscript/warnings/narrowing_conversion=2
-settings/stdout/flush_stdout_on_print=true
 
 [display]
 

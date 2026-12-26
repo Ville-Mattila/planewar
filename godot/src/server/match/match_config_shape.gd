@@ -119,4 +119,6 @@ static func _player_key_ok(name: String, v: Variant) -> bool:
 		return v is String and allowed.has(v)
 	if name == "display_name":
 		return v is String and str(v).length() <= NAME_CHARS_MAX
+	if name == "chat_allowed" or name == "analytics_opt_out":   # JoinToken flags, set by FleetManager
+		return v is bool
 	return name == "user_id" and v is String and is_uuid(str(v))
