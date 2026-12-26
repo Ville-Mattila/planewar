@@ -93,13 +93,13 @@ func test_quit_item_asks_the_flow_to_quit() -> void:
 	assert_int(quits[0]).is_equal(1)
 
 
-func test_age_prompt_confirm_stores_the_band_and_goes_to_the_menu_without_a_mission() -> void:
+func test_age_prompt_confirm_stores_the_band_and_loads_the_first_mission() -> void:
 	var _s: bool = _flow.start(ScreenId.AGE_GATE, {})
 	var gate: AgeGateScreen = _flow.current as AgeGateScreen
 	gate.now_year = 2026
 	gate.set_year_text("1990")
 	assert_bool(gate.confirm()).is_true()
-	assert_that(_flow.current_id).is_equal(ScreenId.MAIN_MENU)   # no m01 mission file shipped yet
+	assert_that(_flow.current_id).is_equal(ScreenId.LOADING)     # m01 ships, so a first run starts in it
 	assert_that(_boot.prefs.age_band()).is_equal(&"18_plus")
 	assert_bool(_boot.prefs.is_first_run()).is_false()
 

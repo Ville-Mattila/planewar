@@ -111,6 +111,34 @@ func test_pilot_tagged_destroy_needs_the_players_own_hands_unless_pilot_assist_i
 		assert_int(h.state().status).is_equal(DONE)
 
 
+# GD-30: a bomb lands after its Dart died; the kill still counts, also for a pilot objective the player flew it in.
+func test_destroy_credits_a_shot_that_outlives_its_shooter() -> void:
+	for tag: String in ["", "pilot"]:
+		var o: Dictionary = {"kind": "DESTROY", "params": {"def": "core"}}
+		if not tag.is_empty():
+			o["assist"] = tag
+		var h: MissionHarness = MissionHarness.make([o])
+		h.view.add(1, MissionHarness.DART, 0, 0)
+		h.view.set_field(1, "poss", 0)
+		h.view.add(2, MissionHarness.CORE, 1, 1)
+		h.step()
+		h.view.kill(1)
+		h.step(MissionHarness.ev(SimEvent.Kind.DEATH, 1, 0, 0))
+		h.step()
+		h.view.kill(2)
+		h.step(MissionHarness.ev(SimEvent.Kind.DEATH, 2, 1, 1))
+		assert_int(h.state().status).override_failure_message(tag).is_equal(DONE)
+
+
+func test_a_release_by_death_is_not_the_players_release() -> void:
+	var h: MissionHarness = MissionHarness.make([{"kind": "RELEASE"}])
+	h.view.add(6, MissionHarness.DART, 0, 0)
+	h.step(MissionHarness.ev(SimEvent.Kind.RELEASED, 6, 0, 0, Vector3.ZERO, 0.0, PackedByteArray([1])))
+	assert_int(h.state().status).is_equal(PENDING)
+	h.step(MissionHarness.ev(SimEvent.Kind.RELEASED, 6, 0, 0, Vector3.ZERO, 0.0, PackedByteArray([0])))
+	assert_int(h.state().status).is_equal(DONE)
+
+
 func test_build_counts_finished_structures_of_the_def_near_the_feature() -> void:
 	var h: MissionHarness = MissionHarness.make([{"kind": "BUILD", "params": {"def": "outpost", "near_feature": "relay_site", "radius_m": 600}}])
 	h.step(MissionHarness.ev(SimEvent.Kind.BUILD_DONE, 5, MissionHarness.CORE, 0, Vector3(500.0, 0.0, 0.0)))

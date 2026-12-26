@@ -2,6 +2,7 @@ class_name MissionSnapshot extends RefCounted
 ## What the runtime remembers about live entities between ticks (GD-29). A DEATH event names an id that the view no longer
 ## answers for, so def, owner and team are read from the previous tick's snapshot. Built only from `SimView` accessors:
 ## the union of every mission team's `visible_ids` (a team always sees its own units) plus the ship and structure lists.
+## A shot outlives its shooter (a bomb falls after its Dart died), so what was last known about a dead id is kept in `gone`.
 
 ## id -> Vector3i(def_id, owner, team)
 var info: Dictionary = {}
@@ -11,12 +12,18 @@ var poss: Dictionary = {}
 var cargo: Dictionary = {}
 var prev_cargo: Dictionary = {}
 var ids: PackedInt32Array = PackedInt32Array()
+## dead id -> Vector4i(def_id, owner, team, possessing slot or -1) as last seen alive
+var gone: Dictionary = {}
 
 
 func refresh(view: SimView, teams: PackedInt32Array) -> void:
 	var swap: Dictionary = prev_cargo
 	prev_cargo = cargo
 	cargo = swap
+	for id: int in ids:
+		if not view.alive(id):
+			var v: Vector3i = info[id]
+			gone[id] = Vector4i(v.x, v.y, v.z, possessor_of(id))
 	info.clear()
 	poss.clear()
 	cargo.clear()
@@ -45,7 +52,7 @@ func has(id: int) -> bool:
 	return info.has(id)
 
 
-## Def id of `id` as of the last refresh, -1 unknown.
+## Def id of `id` as of the last refresh or, once dead, as last seen; -1 unknown.
 func def_of(id: int) -> int:
 	return _field(id, 0)
 
@@ -59,6 +66,9 @@ func team_of(id: int) -> int:
 
 
 func possessor_of(id: int) -> int:
+	if gone.has(id):
+		var g: Vector4i = gone[id]
+		return g.w
 	var p: int = poss.get(id, -1)
 	return p
 
@@ -74,6 +84,9 @@ func count(def_id: int, team: int, owner: int) -> int:
 
 
 func _field(id: int, axis: int) -> int:
+	if gone.has(id):
+		var g: Vector4i = gone[id]
+		return g[axis]
 	if not info.has(id):
 		return -1
 	var v: Vector3i = info[id]

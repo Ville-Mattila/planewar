@@ -82,12 +82,25 @@ class MissionSchema(Tree):
     def test_required_param_per_kind(self) -> None:
         self.fails("del", ["objectives", 3, "params", "amount"], None, "amount")
 
+    def test_a_mission_needs_an_objective(self) -> None:
+        self.fails("set", ["objectives"], [], "/objectives")
+
+    def test_string_owner_is_player_only(self) -> None:
+        entry = {"id": "o_owner", "kind": "HAVE_UNITS", "params": {"def": "dart", "count": 1, "owner": "player"}}
+        self.patch(REL, "set", ["objectives", 0], entry)   # control
+        code, out = run(self.root)
+        self.assertEqual(code, 0, out)
+        self.fails("set", ["objectives", 0, "params", "owner"], "everyone", "/objectives/0")
+
     def test_enemy_delivers_requires_def(self) -> None:
         entry = {"kind": "ENEMY_DELIVERS", "params": {"def": "harvester", "count": 3}}
         self.patch(REL, "set", ["fail", 0], entry)   # control: with `def` it passes, so the failure below is the missing key
         code, out = run(self.root)
         self.assertEqual(code, 0, out)
         self.fails("del", ["fail", 0, "params", "def"], None, "/fail/0")
+
+
+EITHER_OF = {"REACH_GATES": [["features"], ["points"]], "NO_EVENT": [["event"], ["alert"]]}   # MissionDef._check_params
 
 
 class MirrorsMissionDef(unittest.TestCase):
@@ -108,11 +121,16 @@ class MirrorsMissionDef(unittest.TestCase):
         self.assertIsNotNone(body)
         required = {k: set(v.split()) for k, v in re.findall(r'"(\w+)": "([^"]*)"', body.group(1))}
         defs = json.loads((TOOLS / "schemas/mission.schema.json").read_text(encoding="utf-8"))["$defs"]
-        for group in ("objective", "fail_entry"):
-            for branch in defs[group]["oneOf"]:
+        for group, kinds in (("objective", "objective_kind"), ("fail_entry", "fail_kind")):
+            branches = defs[group]["oneOf"]
+            self.assertEqual([b["properties"]["kind"]["const"] for b in branches], defs[kinds]["enum"], f"{group}: one branch per kind")
+            for branch in branches:
                 kind = branch["properties"]["kind"]["const"]
-                got = set(branch["properties"]["params"].get("required", []))
-                self.assertEqual(got, required.get(kind, set()), kind)
+                params = branch["properties"].get("params", {})
+                self.assertEqual(set(params.get("required", [])), required.get(kind, set()), kind)
+                self.assertEqual("params" in branch["required"], bool(required.get(kind) or kind in EITHER_OF), f"{kind}: params itself")
+                either = [alt["required"] for alt in params.get("anyOf", [])]
+                self.assertEqual(either, EITHER_OF.get(kind, []), f"{kind}: either-or keys")
 
 
 if __name__ == "__main__":
