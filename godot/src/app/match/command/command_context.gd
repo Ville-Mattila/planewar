@@ -32,14 +32,20 @@ static func from_view(v: SimView, player: int) -> DrawerContext:
 	return c
 
 
-## A mission's `rules.allowed_defs` (empty = everything). Read by name: the mission controller is APP-03's.
-static func allowed_defs_of(c: Object) -> PackedStringArray:
-	var out: PackedStringArray = PackedStringArray()
+## The mission session of a mission controller, null otherwise. Read by name: that controller is APP-03's.
+static func mission_of(c: Object) -> Object:
 	var mission: Variant = c.get(&"mission")
 	if not (mission is Object):
-		return out
+		return null
 	var session: Object = mission
-	var def: Variant = session.get(&"def")
+	return session
+
+
+## A mission's `rules.allowed_defs` (empty = everything).
+static func allowed_defs_of(c: Object) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var session: Object = mission_of(c)
+	var def: Variant = session.get(&"def") if session != null else null
 	if not (def is MissionDef):
 		return out
 	var mission_def: MissionDef = def
@@ -50,3 +56,17 @@ static func allowed_defs_of(c: Object) -> PackedStringArray:
 			var _a: bool = out.append(str(id))
 	return out
 
+
+## True while the mission's onboarding card offers Skip: a button, so the pointer must be free.
+static func skip_offered(c: Object) -> bool:
+	var session: Object = mission_of(c)
+	var prompter: Variant = session.get(&"prompter") if session != null else null
+	if not (prompter is OnboardingPrompter):
+		return false
+	var p: OnboardingPrompter = prompter
+	return p.level() == OnboardingPrompter.Level.SKIP
+
+
+## du kept free at the right edge: the mission's objective panel lives there and grows downwards.
+static func side_reserve_du(c: Object) -> float:
+	return ScreenParams.param("mission_panel_w_du") if mission_of(c) != null else 0.0

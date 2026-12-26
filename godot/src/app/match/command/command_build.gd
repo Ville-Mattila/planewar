@@ -214,9 +214,11 @@ func _step_ghost() -> void:
 
 func _layout() -> void:
 	var size: Vector2 = DrawerLayout.size_du(drawer.profile)
-	drawer.position = Vector2(_root.size.x - size.x, DrawerLayout.top_du(drawer.profile) + MARGIN_DU)
+	var side: float = CommandContext.side_reserve_du(controller)   # a mission's objective panel
+	var right: float = _root.size.x - (side + MARGIN_DU if side > 0.0 else 0.0)
+	drawer.position = Vector2(right - size.x, DrawerLayout.top_du(drawer.profile) + MARGIN_DU)
 	handle.reset_size()
-	var x: float = (drawer.position.x - handle.size.x - MARGIN_DU) if drawer.visible else _root.size.x - handle.size.x
+	var x: float = (drawer.position.x - handle.size.x - MARGIN_DU) if drawer.visible else right - handle.size.x
 	handle.position = Vector2(x, drawer.position.y)
 
 

@@ -104,7 +104,10 @@ func ship() -> int
 class_name CommandContext extends RefCounted
 const PLAYER_SLOTS: int = 8
 static func from_view(v: SimView, player: int) -> DrawerContext
+static func mission_of(c: Object) -> Object
 static func allowed_defs_of(c: Object) -> PackedStringArray
+static func skip_offered(c: Object) -> bool
+static func side_reserve_du(c: Object) -> float
 
 class_name CommandCursor extends Node
 var controller: MatchController = null
@@ -112,6 +115,7 @@ var want: bool = false
 var needs_click: bool = false
 var allowed: bool = true
 var set_mode_hook: Callable = Callable()
+var get_mode_hook: Callable = Callable()
 func refresh() -> void
 
 class_name MatchCommandHost extends Node
@@ -239,7 +243,9 @@ func entity_name(id: int) -> String
   menu itself.
 - I5: nothing is drawn and no entity is projected while nothing is selected, placed, boxed or pinged (`CommandOverlay.busy`).
 - I6: the pointer is captured in FLIGHT / TURRET / GROUND for the pointer class only, and free in RTS, menus, pause, overlays
-  and after focus loss (on web until the next click) (06 line 854).
+  and after focus loss (on web until the next click) (06 line 854). `CommandCursor` alone decides it, from
+  the state of the frame, against the real mode; a mission's offered Skip frees the pointer too.
+- I8: with a mission the drawer and its handle leave `mission_panel_w_du` free at the right edge.
 - I7: offline placement preview is `Build.can_place` of the `LocalSimView`; online the client-side rules, and the server's
   CommandResult decides (the ghost waits as "pending").
 

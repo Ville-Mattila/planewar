@@ -297,6 +297,51 @@ func test_a_mission_controller_names_what_may_be_built() -> void:
 	assert_array(Array(CommandContext.allowed_defs_of(mc))).is_empty()
 
 
+func test_release_leaves_a_free_cursor_in_the_rts_view_whoever_else_wrote_the_mode() -> void:
+	var cursor: CommandCursor = _cmd().cursor
+	var real: Array[Input.MouseMode] = [Input.MOUSE_MODE_VISIBLE]
+	cursor.set_mode_hook = func(m: Input.MouseMode) -> void: real[0] = m
+	cursor.get_mode_hook = func() -> Input.MouseMode: return real[0]
+	var w: SimWorld = _mc().world()
+	var core: Vector3 = _mc().view().pos(_own(&"core"))
+	var frame: Basis = Sphere.tangent_frame(core.normalized())
+	var dart: int = w.spawn_placed(_mc().local_slot(), ContentDB.def_index(&"dart"),
+			(core + frame.x * 200.0).normalized() * (core.length() + 100.0), -frame.z, 100.0, 0)
+	_mc().tick_once()
+	_mc().router.set_match_input_class(-1)
+	var _p: CommandResult = _mc().possess(dart)
+	for _i: int in 3:
+		_mc().tick_once()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(real[0]).is_equal(Input.MOUSE_MODE_CAPTURED)
+	real[0] = Input.MOUSE_MODE_VISIBLE      # somebody else frees it mid-flight: the state wins
+	await get_tree().process_frame
+	assert_int(real[0]).is_equal(Input.MOUSE_MODE_CAPTURED)
+	var _r: CommandResult = _mc().release()
+	for _i: int in 3:
+		_mc().tick_once()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(_mc().router.current_mode()).is_equal(InputRouter.Mode.RTS)
+	assert_int(real[0]).is_equal(Input.MOUSE_MODE_VISIBLE)
+	real[0] = Input.MOUSE_MODE_CAPTURED     # a late "restore what was before": undone the next frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_int(real[0]).is_equal(Input.MOUSE_MODE_VISIBLE)
+
+
+func test_a_mission_keeps_the_right_edge_for_its_panel_and_names_its_skip() -> void:
+	assert_object(CommandContext.mission_of(_mc())).is_null()
+	assert_float(CommandContext.side_reserve_du(_mc())).is_equal(0.0)
+	assert_bool(CommandContext.skip_offered(_mc())).is_false()
+	var mc: FakeMissionController = auto_free(FakeMissionController.new())
+	mc.mission = FakeSession.new()
+	assert_object(CommandContext.mission_of(mc)).is_not_null()
+	assert_float(CommandContext.side_reserve_du(mc)).is_equal(ScreenParams.param("mission_panel_w_du"))
+	assert_bool(CommandContext.skip_offered(mc)).is_false()
+
+
 class FakeSession extends RefCounted:
 	var def: MissionDef = null
 
