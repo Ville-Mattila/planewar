@@ -25,7 +25,8 @@ var flying: PackedByteArray = PackedByteArray()            # 1 once `launch` pla
 var origin: PackedVector3Array = PackedVector3Array()      # world position at spawn_tick
 var velocity: PackedVector3Array = PackedVector3Array()    # world m/s, straight
 var team: PackedInt32Array = PackedInt32Array()            # the shooter's team at launch (it may leave the roster)
-var tested: PackedInt32Array = PackedInt32Array()          # last tick NetShots tested against the ground
+var tested: PackedInt32Array = PackedInt32Array()          # last tick NetGround found the shot above ground
+var sampled_to: PackedInt32Array = PackedInt32Array()      # NetGround samples every tick up to here
 var duplicates: int = 0
 var rejected: int = 0
 var late: int = 0                                           # batches dropped as older than the key memory
@@ -79,6 +80,7 @@ func _register(i: int) -> void:
 	var _b0: bool = velocity.append(Vector3.ZERO)
 	var _b1: bool = team.append(-1)
 	var _b2: bool = tested.append(_scratch.tick)
+	var _b3: bool = sampled_to.append(_scratch.tick)
 
 
 ## The tick of a remembered HIT that names a shot of (attacker, seed) spawned at `spawn`, else -1.
@@ -170,6 +172,7 @@ func _remove_at(i: int) -> void:
 	velocity.remove_at(i)
 	team.remove_at(i)
 	tested.remove_at(i)
+	sampled_to.remove_at(i)
 
 
 func _prune_keys() -> void:

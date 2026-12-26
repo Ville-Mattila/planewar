@@ -98,8 +98,10 @@ func production_queue(factory: int) -> PackedInt32Array;  func production_progre
 func field_remaining(node: int) -> int;  func player_score(slot: int) -> Vector2i;  func team_state(t: int) -> TeamStateView;  func player_state(slot: int) -> PlayerStateView
 # inherited SimView defaults (not received, 04 s5.6 / s3.7): overlay, cargo, cargo_kind, path_grid_version,
 #   landing_grade_last, team_owed (GD-57, A-169), match_arc, match_phase
+class_name NetGround extends RefCounted               # net/client/net_ground.gd (NET-67): Collision._ground's results, skipping segments above the block maxima
+var samples: int;  const BLOCK: int; const SEGMENT_M: float; const LONGEST: int;  func advance(terrain: Terrain, t: ShotTracker, i: int, to: int, pr: float, dt: float) -> void
 class_name NetShots extends RefCounted                # net/client/net_shots.gd (NET-67): launches shots at the render tick, ends them on the ground
-var tracker: ShotTracker;  const MAX_BURSTS: int;  func step(v: NetSimView) -> void;  func read(v: NetSimView, out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int;  func read_bursts(out_pos: PackedVector3Array) -> int
+var tracker: ShotTracker;  var ground: NetGround;  const MAX_BURSTS: int;  func step(v: NetSimView) -> void;  func read(v: NetSimView, out_pos: PackedVector3Array, out_vel: PackedVector3Array, out_info: PackedInt32Array) -> int;  func read_bursts(out_pos: PackedVector3Array) -> int
 class_name ClassFlags;  static func bit(defs: NetDefs, def_id: int, slot: int, cargo: float, sim_flags: int, dome_up: bool = false) -> int   # net/client/class_flags.gd (NET-63): flags bit 6 per def class; NET-66: a dome def = shield up
 
 class_name NetTow extends RefCounted                  # net/client/net_tow.gd (NET-63): wreck <-> ship pairs from the tow events, stamped and applied at the render tick
@@ -175,12 +177,10 @@ class_name TeamStateCodec                             # net/client/team_state_co
 const FIXED_BYTES: int; const MEMBER_BYTES: int; const MEMBERS_MAX: int; const FLAGS_MASK: int; const SLOTS: int   # 31 5 8 0x0F 8
 static func encode(w: TeamStateWire) -> PackedByteArray   # empty when out of range
 static func decode(b: PackedByteArray, out: TeamStateWire) -> bool;  static func valid(b: PackedByteArray) -> bool;  static func tick_of(b: PackedByteArray) -> int
-
 class_name WelcomeInfo extends RefCounted             # net/client/welcome_info.gd
 var conn_id: int; var slot: int; var team: int; var session_id: int; var secret: PackedByteArray; var tick: int; var server_ms: int; var map_id: String; var map_hash: PackedByteArray; var config: PackedByteArray
 var player_slot: PackedInt32Array; var player_team: PackedInt32Array; var player_kind: PackedInt32Array; var player_doctrine: PackedInt32Array; var player_input: PackedInt32Array; var player_name: PackedStringArray
 func add_player(p_slot: int, p_team: int, kind: int, doctrine: int, input_class: int, p_name: String) -> void;  func clear_players() -> void
-
 class_name SessionCodec                               # net/client/session_codec.gd; static
 const HELLO_FIXED_BYTES: int; const TOKEN_MAX: int; const WELCOME_FIXED_BYTES: int; const MAP_ID_MAX: int; const CONFIG_MAX: int; const NAME_MAX: int; const PLAYERS_MAX: int   # 67 160 37 64 256 24 8
 const PONG_BYTES: int; const PING_BYTES: int; const ACK_BYTES: int; const MATCH_STATE_BYTES: int; const REFUSE_FIXED_BYTES: int; const REFUSE_TEXT_MAX: int; const MATCH_END_HEAD_BYTES: int   # 13 5 7 9 5 120 39

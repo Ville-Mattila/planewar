@@ -10,6 +10,7 @@ class_name NetShots extends RefCounted
 const MAX_BURSTS: int = 64                  ## unread flak bursts kept (a view nobody draws)
 
 var tracker: ShotTracker = ShotTracker.new()
+var ground: NetGround = NetGround.new()
 var _bursts: PackedVector3Array = PackedVector3Array()
 var _due: PackedInt32Array = PackedInt32Array()
 
@@ -30,8 +31,10 @@ func step(v: NetSimView) -> void:
 			tracker.end_at(i, born + (v.defs.shot_life[slot] if known else 0))     # also for one never launched
 			if known and r >= float(born):
 				_launch(v, i, (r - float(born)) * dt)
-		if tracker.flying[i] != 0:
-			_ground(v, i, mini(floori(r), tracker.end_tick[i]), dt)
+		var to: int = mini(floori(r), tracker.end_tick[i])
+		if tracker.flying[i] != 0 and tracker.tested[i] < to:                # most are proven beyond this tick
+			var pr: float = v.defs.radius[v.defs.shot_def[tracker.weapon_slot[i]]]   # launched: it has a projectile
+			ground.advance(v.terrain, tracker, i, to, pr, dt)
 		var burst: int = tracker.burst_tick[i]
 		if burst >= 0:
 			due = due or r >= float(burst)
@@ -44,21 +47,6 @@ func step(v: NetSimView) -> void:
 	if ended:                                                    # most ticks remove nothing: no second walk
 		tracker.retire(r)
 		tracker.expire(floori(r), v.defs.shot_max_life)
-
-
-## Shots stopped by the ground (no HIT names them): as Collision._ground, each whole tick up to `to` once, at its
-## end-of-tick position, against the terrain plus the projectile's radius; no sample above the relief band.
-func _ground(v: NetSimView, i: int, to: int, dt: float) -> void:
-	var born: int = tracker.spawn_tick[i]
-	var pr: float = v.defs.radius[v.defs.shot_def[tracker.weapon_slot[i]]]   # launched, so the slot has a projectile
-	var lim: float = Sphere.PLANET_RADIUS + Sphere.RELIEF_MAX + pr
-	for t: int in range(tracker.tested[i] + 1, to + 1):
-		var p: Vector3 = tracker.origin[i] + tracker.velocity[i] * (float(t - born) * dt)
-		var at: float = p.length()
-		if at <= lim and at - Sphere.PLANET_RADIUS < v.terrain_height(p) + pr:
-			tracker.end_at(i, t)
-			break
-	tracker.tested[i] = maxi(tracker.tested[i], to)
 
 
 ## Records the burst of flying flak shell `i` once the render tick reaches `at` (its fuse, or an earlier HIT).

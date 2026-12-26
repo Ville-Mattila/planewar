@@ -58,7 +58,7 @@ class_name ShotTracker extends RefCounted                      # client: dedupe 
 const KEY_KEEP_TICKS: int; const MAX_LIVE: int; const HIT_KEEP_TICKS: int; const HIT_MEMORY: int
 var shooter: PackedInt32Array; var weapon_slot: PackedInt32Array; var seed_byte: PackedInt32Array; var yaw_q: PackedInt32Array
 var pitch_q: PackedInt32Array; var spawn_tick: PackedInt32Array; var burst_tick: PackedInt32Array; var duplicates: int; var rejected: int
-var end_tick: PackedInt32Array; var flying: PackedByteArray; var origin: PackedVector3Array; var velocity: PackedVector3Array; var team: PackedInt32Array; var tested: PackedInt32Array   # NET-67 flight, set by the view
+var end_tick: PackedInt32Array; var flying: PackedByteArray; var origin: PackedVector3Array; var velocity: PackedVector3Array; var team: PackedInt32Array; var tested: PackedInt32Array; var sampled_to: PackedInt32Array   # NET-67 flight, set by the view
 func launch(i: int, at: Vector3, v: Vector3, shooter_team: int) -> void;  func end_at(i: int, at_tick: int) -> void;  func retire(render_tick: float) -> void
 var late: int                                                 # batches dropped as older than the key memory (E7)
 func count() -> int;  func accept(bytes: PackedByteArray, _now_tick: int) -> int;  func take_due_bursts(now_tick: int, out: PackedInt32Array) -> void
