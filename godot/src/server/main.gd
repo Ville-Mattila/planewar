@@ -16,6 +16,7 @@ const _EXIT_NO_MATCH: int = 1              ## an acknowledged allocation could n
 var flags: ServerFlags = null
 var session: ServerSession = null
 var lifecycle: MatchLifecycle = null
+var telemetry: ServerTelemetry = null         ## JSON log, metrics push, match summary (NET-35, metrics/MODULE.md)
 
 var _intake: AllocListener = null
 var _host: FleetMatchHost = null
@@ -23,6 +24,8 @@ var _exit: Callable = _quit_clean          ## a test replaces it
 
 
 func _ready() -> void:
+	telemetry = ServerTelemetry.from_env()
+	telemetry.open()
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.is_empty():
 		args = ServerFlags.from_role(OS.get_cmdline_args())
@@ -110,8 +113,12 @@ func _physics_process(_delta: float) -> void:
 		session.tick()
 	if _host != null and lifecycle != null:
 		_host.client.poll()
-		if _host.client.finished():
-			_exit.call()
+	if session != null and telemetry != null:
+		if _host != null and lifecycle != null:
+			telemetry.replay_object = _host.client.replay.object_key    # opened at match start, "" = none
+		telemetry.poll(session, lifecycle, Time.get_ticks_msec())
+	if _host != null and lifecycle != null and _host.client.finished():
+		_exit.call()
 
 
 func _quit_clean() -> void:

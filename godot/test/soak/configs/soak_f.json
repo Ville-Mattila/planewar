@@ -1,0 +1,19 @@
+{
+	"_doc": "02 s18.1 SOAK-F: 4v4, 8 Normal bots, autopilot-only flight (the bots issue no command after 10:00), random Doctrines, cradle, 20 minutes; 2 matches a night.",
+	"name": "soak_f",
+	"map": "cradle",
+	"maps": ["cradle"],
+	"mode": "pvp_team",
+	"caps_profile": "standard",
+	"seed": 3500,
+	"minutes": 20,
+	"difficulty": "normal",
+	"doctrines": "random",
+	"slots": [0, 1, 2, 3, 4, 5, 6, 7],
+	"teams": [0, 0, 0, 0, 1, 1, 1, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "minutes",
+	"matches": 2,
+	"commands_until_s": 600
+}

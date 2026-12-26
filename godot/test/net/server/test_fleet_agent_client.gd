@@ -3,7 +3,7 @@ extends GdUnitTestSuite
 ## the 10-minute retry window and the spool, the spectator linger and the replay upload.
 
 const Lifecycle: GDScript = preload("res://test/net/server/test_match_lifecycle.gd")
-const ROOT: String = "user://net30_test"
+static var ROOT: String = "user://net30_test_%d" % OS.get_process_id()   # per process: parallel runs
 
 
 class Match:

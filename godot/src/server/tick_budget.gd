@@ -13,6 +13,7 @@ const NAMES: PackedStringArray = ["poll", "commands", "inputs", "sim", "interest
 const TOTAL: int = PHASE_COUNT              ## percentile / last index of the whole tick
 const WINDOW: int = 900                     ## 30 s of ticks per ring
 const NONE: int = -1
+const HIST_BUCKETS: int = 320               ## whole match: 10 us steps to 1 ms, then 100 us, 1 ms, 10 ms
 
 var ticks: int = 0
 var current: int = NONE
@@ -21,12 +22,14 @@ var _ring: PackedInt64Array = PackedInt64Array()     ## (PHASE_COUNT + 1) x WIND
 var _acc: PackedInt64Array = PackedInt64Array()      ## the running tick's per-phase time
 var _t0: int = 0
 var _mark: int = 0
+var _hist: PackedInt32Array = PackedInt32Array()     ## (PHASE_COUNT + 1) x HIST_BUCKETS
 
 
 func _init() -> void:
 	var _a: int = last_us.resize(PHASE_COUNT + 1)
 	var _b: int = _ring.resize((PHASE_COUNT + 1) * WINDOW)
 	var _c: int = _acc.resize(PHASE_COUNT + 1)
+	var _d: int = _hist.resize((PHASE_COUNT + 1) * HIST_BUCKETS)
 
 
 func begin() -> void:
@@ -51,6 +54,7 @@ func end() -> void:
 	for p: int in PHASE_COUNT + 1:
 		last_us[p] = _acc[p]
 		_ring[p * WINDOW + at] = _acc[p]
+		_hist[p * HIST_BUCKETS + _bucket(_acc[p])] += 1
 	ticks += 1
 	current = NONE
 
@@ -63,6 +67,53 @@ func percentile_us(phase: int, q: float) -> int:
 	var tmp: PackedInt64Array = _ring.slice(phase * WINDOW, phase * WINDOW + n)
 	tmp.sort()
 	return tmp[clampi(ceili(clampf(q, 0.0, 1.0) * float(n)) - 1, 0, n - 1)]
+
+
+## Several quantiles of `percentile_us` for one sort.
+func quantiles_us(phase: int, qs: PackedFloat64Array) -> PackedInt64Array:
+	var out: PackedInt64Array = PackedInt64Array()
+	var _r: int = out.resize(qs.size())
+	var n: int = mini(ticks, WINDOW)
+	if n == 0 or phase < 0 or phase > TOTAL:
+		return out
+	var tmp: PackedInt64Array = _ring.slice(phase * WINDOW, phase * WINDOW + n)
+	tmp.sort()
+	for i: int in qs.size():
+		out[i] = tmp[clampi(ceili(clampf(qs[i], 0.0, 1.0) * float(n)) - 1, 0, n - 1)]
+	return out
+
+
+## The `q` quantile over every tick of the match, to the histogram's resolution (the bucket's upper edge); 0 before any.
+func match_percentile_us(phase: int, q: float) -> int:
+	if ticks == 0 or phase < 0 or phase > TOTAL:
+		return 0
+	var rank: int = clampi(ceili(q * float(ticks)), 1, ticks)
+	var seen: int = 0
+	for b: int in HIST_BUCKETS:
+		seen += _hist[phase * HIST_BUCKETS + b]
+		if seen >= rank:
+			return _bucket_edge(b)
+	return _bucket_edge(HIST_BUCKETS - 1)
+
+
+static func _bucket(us: int) -> int:
+	if us < 1000:
+		return floori(float(us) * 0.1)
+	if us < 10000:
+		return 90 + floori(float(us) * 0.01)
+	if us < 100000:
+		return 180 + floori(float(us) * 0.001)
+	return mini(270 + floori(float(us) * 0.0001), HIST_BUCKETS - 1)
+
+
+static func _bucket_edge(b: int) -> int:
+	if b < 100:
+		return (b + 1) * 10
+	if b < 190:
+		return (b - 89) * 100
+	if b < 280:
+		return (b - 179) * 1000
+	return (b - 269) * 10000
 
 
 ## Phase timings: {"ticks": n, "<phase>": {"last_us", "p50_us", "p95_us", "max_us"}, ..., "total": {...}, "row12_p95_us"}.

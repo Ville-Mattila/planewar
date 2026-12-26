@@ -1,0 +1,18 @@
+{
+	"_doc": "02 s18.1 SOAK-E: 2v2 pvp_2v2 rules, 4 Hard bots, random Doctrines, all 3 maps, to the end (hard end 35:00); 3 matches a night.",
+	"name": "soak_e",
+	"map": "cradle",
+	"maps": ["cradle", "anvil", "rimewater"],
+	"mode": "pvp_2v2",
+	"caps_profile": "standard",
+	"seed": 3480,
+	"minutes": 36,
+	"difficulty": "hard",
+	"doctrines": "random",
+	"slots": [0, 2, 4, 6],
+	"teams": [0, 0, 1, 1],
+	"ai_offline": false,
+	"stall_tick_ms": 5000,
+	"stop": "match_end",
+	"matches": 3
+}

@@ -1,5 +1,5 @@
 // Stand-in for the headless match process in the FleetAgent tests (NET-29): the control port of 04 s9.2 plus
-// /test/* switches to crash, exit or hang it. It gives up after a minute so a broken test leaves nothing behind.
+// /test/* switches to crash, exit or hang it. It gives up after a minute (--lifetime-ms) so a broken test leaves nothing behind.
 import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -8,7 +8,8 @@ const env = process.env;
 console.log(`boot ${process.argv.slice(2).join(" ")} token=${env.PW_PROCESS_TOKEN}`);
 if (process.argv.includes("--boot-fail")) process.exit(3);
 if (process.argv.includes("--boot-exit0")) process.exit(0);
-setTimeout(() => process.exit(9), 60_000);
+const life = process.argv.find((a) => a.startsWith("--lifetime-ms="));
+setTimeout(() => process.exit(9), Number(life?.split("=")[1] ?? 60_000));
 
 const server = createServer((req, res) => {
   const chunks = [];
