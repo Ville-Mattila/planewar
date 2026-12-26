@@ -135,13 +135,15 @@ func test_the_fire_on_a_point_is_counted_from_the_release() -> void:
 		assert_int(kept - r.w.view().ammo(id)).is_greater_equal(4)   # 20 s of fire, not the two rounds of before
 
 
-# The stuck window stands still while a player has the unit: parked for 60 s it is not on strike when released.
+# The stuck window stands still while a player has the unit: taken over before it has moved 5 m and parked for 60 s, it is
+# not on strike when released.
 func test_a_parked_possessed_unit_is_not_stuck() -> void:
 	for def: StringName in [&"siege_crawler", &"harvester"]:
 		var r: OrderRig = OrderRig.make()
 		var id: int = r.unit(def, 0, 0.0)
 		r.order(id, K.MOVE, 0, r.at(700.0))
-		r.step(4 * HZ)
+		r.step(10)
+		assert_float(r.flat(id, r.at(0.0))).override_failure_message(def).is_less(5.0)
 		r.fly(id)
 		r.step(60 * HZ)
 		r.let_go()
