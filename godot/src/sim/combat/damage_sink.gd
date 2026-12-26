@@ -9,6 +9,9 @@ var _events: SimEvents
 var _applier: CommandApplier
 var _defs: WorldDefs
 var judge: MatchJudge = null   ## GD-20: told the damage dealt to finished enemy structures (the hard-end tie-break)
+## NET-67 (04 s3.6): pool index & 0xFF of the projectile `Combat` is applying, the seed PROJECTILE_BATCH sent for it;
+## -1 while none (ramming, a touchdown). HIT `extra` = [1 (part: a projectile's), seed], or empty.
+var projectile_seed: int = -1
 
 
 func _init(store: EntityStore, events: SimEvents, applier: CommandApplier, defs: WorldDefs) -> void:
@@ -30,7 +33,9 @@ func damage(s: int, amount: float, attacker: int, tick: int) -> bool:
 	_stamp(s, attacker, tick)
 	var had: float = _store.hp[s]
 	var left: float = had - amount
-	var _e: SimEvent = _events.emit(SimEvent.Kind.HIT, _store.id_of(s), attacker, _store.pos[s], amount, _store.team[s])
+	var e: SimEvent = _events.emit(SimEvent.Kind.HIT, _store.id_of(s), attacker, _store.pos[s], amount, _store.team[s])
+	if projectile_seed >= 0:
+		e.extra = PackedByteArray([1, projectile_seed])
 	if left <= 0.0:
 		_store.hp[s] = 0.0
 		_applier.kill_for(s, SimEvent.DeathCause.KILLED)
