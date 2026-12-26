@@ -19,6 +19,7 @@ var lifecycle: MatchLifecycle = null
 
 var _intake: AllocListener = null
 var _host: FleetMatchHost = null
+var _exit: Callable = _quit_clean          ## a test replaces it
 
 
 func _ready() -> void:
@@ -110,4 +111,8 @@ func _physics_process(_delta: float) -> void:
 	if _host != null and lifecycle != null:
 		_host.client.poll()
 		if _host.client.finished():
-			get_tree().quit(0)
+			_exit.call()
+
+
+func _quit_clean() -> void:
+	get_tree().quit(0)

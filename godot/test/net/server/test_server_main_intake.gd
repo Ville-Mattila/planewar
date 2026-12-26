@@ -5,6 +5,7 @@ extends GdUnitTestSuite
 
 const ROOT: String = "user://net30_main"
 const TOKEN: String = "test-process-token"
+const Client: GDScript = preload("res://test/net/server/test_fleet_agent_client.gd")
 
 var _main: ServerMain = null
 var _fleet: TCPServer = null
@@ -26,6 +27,7 @@ func after_test() -> void:
 		_main = null
 	if _fleet != null:
 		_fleet.stop()
+	Client._wipe(Client.ROOT)
 
 
 static func _free_port() -> int:
@@ -99,3 +101,21 @@ func test_the_process_takes_an_authorised_allocation_and_runs_the_fleet_client()
 	assert_object(_main.lifecycle).is_not_null()
 	assert_str(seen).starts_with("POST /v1/matches/%s/heartbeat " % fixture["match_id"]) \
 			.contains("Authorization: Bearer " + TOKEN)
+
+
+func test_the_process_exits_once_the_client_is_finished_and_not_before() -> void:
+	Client._wipe(Client.ROOT)
+	var m: Client.Match = Client._playing()
+	_main = ServerMain.new()
+	_main._host = FleetMatchHost.new(Client._env(), m.run.content, ServerFlags.parse(PackedStringArray()))
+	_main._host.client = m.client
+	_main.lifecycle = m.run.life
+	var exits: Array[bool] = []
+	_main._exit = func() -> void: exits.append(true)
+	assert_bool(m.until(Protocol.SessionPhase.REPORTED)).is_true()
+	_main._physics_process(0.0)
+	assert_array(exits).is_empty()                     # reported, but still lingering
+	m.step(70)
+	assert_bool(m.client.finished()).is_true()
+	_main._physics_process(0.0)
+	assert_array(exits).has_size(1)

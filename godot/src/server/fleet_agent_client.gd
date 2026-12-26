@@ -2,9 +2,9 @@ class_name FleetAgentClient extends RefCounted
 ## The match process's side of FleetManager after the allocation ACK (04 s9.3, s9.4; NET-30): a heartbeat every
 ## HEARTBEAT_MS until the outcome is settled, then the result POST (a match that reached PLAYING) or the abort POST,
 ## retried with backoff for SPOOL_WINDOW_MS. R0 A-215: a result is in the host's spool from the tick the match ends and
-## leaves it on a 2xx; whatever is still there when the process is gone is the FleetAgent's to deliver. FleetManager
-## takes a result once per match id. `poll` is called once per tick, after `MatchLifecycle.tick()`; `finished` says
-## when the process may exit.
+## leaves it on a 2xx; this process and the FleetAgent may both deliver it, at any time, and FleetManager takes a result
+## once per match id. `poll` is called once per tick, after `MatchLifecycle.tick()`; `finished` says when the process
+## may exit.
 
 enum Outcome { NONE, PENDING, DELIVERED, SPOOLED, DROPPED }
 
@@ -207,9 +207,12 @@ func _spool() -> bool:
 	var file: FileAccess = FileAccess.open(target + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
-	var written: bool = file.store_string(JSON.stringify(_body))
+	var text: String = JSON.stringify(_body)
+	var written: bool = file.store_string(text)
 	file.close()
-	return written and DirAccess.rename_absolute(target + ".tmp", target) == OK
+	if not written or FileAccess.get_file_as_string(target + ".tmp") != text:    # a full disk can show only at the close
+		return false
+	return DirAccess.rename_absolute(target + ".tmp", target) == OK
 
 
 func _settle(how: int) -> void:

@@ -181,7 +181,8 @@ only: match processes run as the agent's user, so they can read its state direct
   The agent never reads a `.json.tmp`.
 - Exit 0 after `REPORTED` or a reported abort. Any other exit is a crash. Flush stdout on every line, or a crash loses
   the last ones (Godot: `application/run/flush_stdout_on_print`, off by default in release builds).
-- An agent stop or a drain sends SIGTERM and SIGKILL 5 s later; no result is expected from a process stopped that way.
+- An agent stop or a drain sends SIGTERM and SIGKILL 5 s later. No result is expected from a process stopped that way
+  before its match has ended; from the end on, the result is in the spool.
 
 ### State directory
 

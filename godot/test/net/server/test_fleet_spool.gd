@@ -103,3 +103,16 @@ func test_a_spool_that_becomes_writable_is_written_at_the_next_failure() -> void
 	var _r: Error = DirAccess.remove_absolute(Client.ROOT + "/spool")
 	m.wait_s(5)
 	assert_bool(FileAccess.file_exists(Client._spool_file(m))).is_true()
+
+
+func test_a_refusal_writes_the_spool_that_could_not_be_written_at_the_end() -> void:
+	var _d: Error = DirAccess.make_dir_recursive_absolute(Client.ROOT)
+	var blocker: FileAccess = FileAccess.open(Client.ROOT + "/spool", FileAccess.WRITE)
+	blocker.close()
+	var m: Client.Match = Client._playing()
+	m.fleet.result_status = 409
+	assert_bool(m.until(Protocol.SessionPhase.ENDED)).is_true()     # posted, the answer not yet read
+	var _r: Error = DirAccess.remove_absolute(Client.ROOT + "/spool")
+	m.wait_s(1)
+	assert_int(m.client.outcome).is_equal(FleetAgentClient.Outcome.DROPPED)
+	assert_bool(FileAccess.file_exists(Client._spool_file(m))).is_true()
