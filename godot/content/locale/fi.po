@@ -1666,6 +1666,9 @@ msgstr ""
 msgid "ui.roster.who"
 msgstr ""
 
+msgid "ui.save.incompatible"
+msgstr "Tallennettu toisella peliversiolla; sitä ei voi ladata."
+
 msgid "ui.settings.account.delete"
 msgstr ""
 

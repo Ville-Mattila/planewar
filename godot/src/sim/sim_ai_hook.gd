@@ -20,6 +20,8 @@ func serialize() -> PackedByteArray:
 	return PackedByteArray()
 
 
-## Receives the bytes `serialize` produced, from `SimWorld.deserialize`.
-func deserialize(_bytes: PackedByteArray) -> void:
-	pass
+## Receives the bytes `serialize` produced, from `SimWorld.deserialize`, after every other check has passed (R0 B.41 A-198).
+## True: every byte accepted; wholly empty bytes are a fresh state. False: refused (cut, altered, another layout); the hook has
+## left itself as freshly constructed, all or nothing, and the save is not loaded (`SimSerialize.Status.HOOK_REFUSED`).
+func deserialize(_bytes: PackedByteArray) -> bool:
+	return true

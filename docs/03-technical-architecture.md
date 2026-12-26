@@ -53,6 +53,7 @@ config/name="PLANEWAR"                      ; codename only; replaced by the tit
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://scenes/app/boot.tscn"
 config/version="0.1.0+0"                    ; MAJOR.MINOR.PATCH+build, build number set by CI
+run/flush_stdout_on_print=true               ; systemd/Docker log friendliness (R2 s5.5)
 boot_splash/show_image=false
 
 [autoload]
@@ -77,7 +78,6 @@ gdscript/warnings/unused_parameter=2
 gdscript/warnings/shadowed_variable=2
 gdscript/warnings/integer_division=2
 gdscript/warnings/narrowing_conversion=2
-settings/stdout/flush_stdout_on_print=true   ; systemd/Docker log friendliness (R2 s5.5)
 
 [display]
 window/size/viewport_width=1280

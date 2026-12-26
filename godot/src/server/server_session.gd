@@ -30,6 +30,7 @@ var limits: LinkLimits
 var lobby: LobbyPhase = null                ## the matchmade LOBBY (MatchLifecycle sets it, NET-46)
 var reconnect: ReconnectFlow                    ## session secrets, grace timers, PLAYER_STATUS (NET-20, server/reconnect)
 var spectators: Spectators                      ## spectator admission and delay buffers (NET-26, server/spectator)
+var team_out: TeamOut = TeamOut.new()           ## defeated teams whose players watch in place (NET-70)
 var replay: ReplayWriter = null             ## opened by the caller (offline host / match process); null = no recording
 var tokens: JoinTokenVerifier = null        ## set by a matchmade process: HELLO needs a valid JoinToken (NET-27)
 var content_hash: PackedByteArray = PackedByteArray()   ## HELLO must match when set (empty: any)
@@ -39,6 +40,7 @@ var last_events: Array[SimEvent] = []       ## the tick's drained events (tests,
 var refused: int = 0
 var commands_applied: int = 0
 var commands_rejected: int = 0
+var stats: SessionStats = SessionStats.new()    ## the match's counters for metrics and the summary (NET-35)
 var seat_slot: PackedInt32Array = PackedInt32Array()     ## human seats in claim order (add_human_seat)
 var seat_team: PackedInt32Array = PackedInt32Array()
 var seat_key: PackedInt32Array = PackedInt32Array()      ## the peer holding the seat, 0 = free
@@ -195,6 +197,7 @@ func tick() -> void:
 	var fresh: bool = t > 0 and t != _last_tick
 	last_events = _world.drain_events()
 	_lifecycle(last_events)
+	team_out.track(self)
 	if fresh:
 		_feed(t)
 	else:
@@ -214,9 +217,11 @@ func _feed(t: int) -> void:
 		if p.is_playing():
 			feed.assign(p, t, possessed_of(p.link.slot))
 	budget.mark(TickBudget.Phase.INTEREST)
+	stats.snapshot_begin()
 	for p: ServerPeer in _peers:
 		if p.is_playing():
 			feed.send_world(p, _world, t, possessed_of(p.link.slot), _match_slots)
+	stats.snapshot_end()
 	budget.mark(TickBudget.Phase.SNAPSHOTS)
 	handoff.send(self, t)
 	feed.route(_peers, t, last_events)
@@ -248,10 +253,22 @@ func _housekeeping(now: int) -> void:
 				spectators.gone(self, p)
 			_release_seat(p)
 			validator().forget_connection(p.key)
+			stats.retire(p)
+			_log_left(p)
 			var _e: bool = _by_key.erase(p.key)
 			_peers.remove_at(k)
 		else:
 			k += 1
+
+
+func tick_hz() -> int:
+	return _content.rules.tick_hz
+
+
+func _log_left(p: ServerPeer) -> void:
+	var kicked: bool = p.link.close_reason == ClientLink.CloseReason.KICKED
+	ServerLog.event(Log.Level.WARN if kicked else Log.Level.INFO, &"peer_left", {"conn": p.link.conn, "slot": p.link.slot,
+			"reason": str(ClientLink.CloseReason.find_key(p.link.close_reason)).to_lower(), "strikes": p.link.strikes})
 
 
 ## Every peer's governor sees this tick's bytes: the only `Transport.stats` reader of the link (04 s4.2; NET-09 G4).
@@ -260,17 +277,25 @@ func _govern() -> void:
 		var was: int = p.governor.level
 		var level: int = p.governor.observe(p.wire(), p.link.conn)
 		if level != was:
-			Log.info(&"server", "governor: slot %d level %d -> %d (%d B/s)" % [p.link.slot, was, level, p.governor.rate_bps()])
+			ServerLog.event(Log.Level.WARN, &"governor", {"conn": p.link.conn, "slot": p.link.slot, "from": was, "level": level,
+					"bytes_per_s": p.governor.rate_bps()})
 
 
-## Seats the peer (first free human seat); NO_SEAT when the match is full. A seat in its reconnect grace is not free once its
-## player has sent LOADED: it is taken back by its secret or its user's token only.
+## Seats the peer at a free human seat, one nobody has used yet before any other; NO_SEAT when the match is full. A seat in
+## its reconnect grace is not free once its player has sent LOADED: it is taken back by its secret or its user's token only.
 func claim_seat(p: ServerPeer) -> int:
+	var seat: int = NO_SEAT
 	for i: int in seat_slot.size():
-		if seat_key[i] == 0 and not reconnect.held(seat_slot[i]):
-			seat_key[i] = p.key
-			return i
-	return NO_SEAT
+		if seat_key[i] != 0 or reconnect.held(seat_slot[i]):
+			continue
+		var unused: bool = reconnect.status[seat_slot[i]] == ReconnectFlow.NO_STATUS
+		if seat == NO_SEAT or unused:
+			seat = i
+		if unused:
+			break
+	if seat != NO_SEAT:
+		seat_key[seat] = p.key
+	return seat
 
 
 ## Seats the peer at the player slot its JoinToken names; NO_SEAT when that is no free human seat.

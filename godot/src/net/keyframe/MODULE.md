@@ -8,7 +8,7 @@ A change to "Public API", "Wire layout" or "Invariants" is a contract change: co
 
 | Field | Value |
 |---|---|
-| Responsibility | Server: build a KEYFRAME (every record a FULL, against nothing) for a client and reset that client's `BaselineStore` mirror to it; decide when one is due (join / reconnect, `REQUEST_KEYFRAME`, ack older than 32 ticks); pick the per-tick rolling-refresh FULLs of the client's C set. Client: validate and apply a KEYFRAME to a `SnapshotDecoder`. Not here: sending, `ENTITY_META` / `TEAM_DETAIL(FULL)` / `POSSESS_ACK` after it (ServerSession NET-15, reconnect NET-20), choosing the C set (`Interest`, NET-08), strike accounting for rate-limited requests (ClientLink NET-14). |
+| Responsibility | Server: build a KEYFRAME (every record a FULL, against nothing) for a client and reset that client's `BaselineStore` mirror to it; decide when one is due (join / reconnect, `REQUEST_KEYFRAME`, a stale ack, K1); pick the per-tick rolling-refresh FULLs of the client's C set. Client: validate and apply a KEYFRAME to a `SnapshotDecoder`. Not here: sending, `ENTITY_META` / `TEAM_DETAIL(FULL)` / `POSSESS_ACK` after it (ServerSession NET-15, reconnect NET-20), choosing the C set (`Interest`, NET-08), strike accounting for rate-limited requests (ClientLink NET-14). |
 | Lane owner tier | Sonnet against this file; Opus reviews |
 | May depend on | `core`, `content`; `net` (`Protocol`, `Codec`, `Roster`, `SnapshotCodec`, `SnapshotDecoder`, `BaselineStore`, `BaselineFrame`) |
 | Must never touch | Nodes, `await`, `Thread`, `WorkerThreadPool`; `sim` types; `server/`, `presentation`, `ui` |
@@ -64,7 +64,7 @@ roster's META first and no `TEAM_DETAIL(FULL)` after; the client treats both sco
 
 Order at the server: `poll` returns a scope -> META for the indices -> `encode` (store reset, mirror frame = keyframe) -> send on
 channel 3 -> no SNAPSHOT to that client in that tick (the KEYFRAME carries the tick's state) -> `RollingRefresh.note_full`.
-Until the client acks (its `complete_tick` is the keyframe tick), `base_for` is 0 and SNAPSHOTs are FULL-against-nothing, as at join.
+The delta base after it is invariant K7; a tick whose `base_for` is 0 sends no SNAPSHOT.
 
 Rolling refresh: each tick `pick` chooses `ceil(C_count / 300)` entries of the client's C set (`InterestClient.c_set`, ascending
 index), round-robin by roster index (a cursor survives set changes), skipping an entity refreshed < 150 ticks ago (only possible
@@ -73,8 +73,8 @@ when C_count < 150; a skipped entry still uses its slot); the result is `Snapsho
 ## Invariants
 
 - K1: no periodic keyframe: `poll` returns a scope only for join / reconnect (`start`), an accepted request, or a stale ack. Stale =
-  `tick - acked_tick >= 33` while the last keyframe has been acked (`acked_tick >= anchor_tick`): a client that never acks its keyframe
-  is not sent another (the channel is reliable); exactly one keyframe per stale episode.
+  `tick - acked_tick >= 33` while a tick newer than the last keyframe has been acknowledged (`acked_tick > anchor_tick`): a client
+  that has acknowledged nothing newer than its keyframe is not sent another for staleness; exactly one keyframe per stale episode.
 - K2: `decode` is total: never throws or reads past the end; validates header, count, gaps (strictly ascending, canonical), mask byte 0xFF,
   valid vec3q cell, exact length, roster membership, then applies; anything but OK changes nothing (the decoder's frames, receipts and
   `store` stay as they were). A `keyframe_seq` not newer (u16 wrap) than the last applied one is STALE.
@@ -86,6 +86,11 @@ when C_count < 150; a skipped entry still uses its slot); the result is `Snapsho
   R0 C1-15). The stream delta measured end to end is 1.97 KB/s: it adds the 0xFF escape gaps, the section-C count byte and the C-BLIP
   that follows a FULL (a FULL leaves the entry's blip unknown, so the next scheduled C tick re-sends it); 04 s4.3 / s4.6 do not count these.
 - K6: no allocation per entity in `encode` / `decode` / `pick` (scratch preallocated).
+- K7 (R0 B.43 A-210): from a KEYFRAME of tick K until the first acknowledged tick newer than K, every SNAPSHOT sent on that link
+  has `baseline_tick` = K (`BaselineStore.key_tick`), whatever its age; no SNAPSHOT of tick K or of a tick K + 32n is sent in that
+  time (it would overwrite K's ring slot); a joined link is never sent `baseline_tick` 0 (a tick with no base sends none, and its B
+  and C lists carry to the next); a SNAPSHOT whose base the client does not hold is `NO_BASELINE` and changes nothing. Replay files
+  keep base 0 (04 s13.1).
 
 ## Performance budget
 
@@ -97,9 +102,9 @@ message per join / reconnect / stale ack (22.8 KB at 1,200 entities), outside th
 ## Test entry points
 
 `test/unit/net/test_keyframe_codec.gd` (layout, sizes, scopes, malformed table, mutation sweep with re-encode, random bytes, STALE seq),
-`test/unit/net/test_keyframe_policy.gd` (33-tick gap exactly once, 32 none, no periodic, request rate limit, unacked keyframe),
+`test/unit/net/test_keyframe_policy.gd` (33-tick gap exactly once, 32 none, never stale before a newer ack, no periodic, request rate limit),
 `test/unit/net/test_rolling_refresh.gd` (per_tick, coverage within 300 ticks, skip rule, cursor), `test/net/test_keyframe_link.gd`
-(server + client over `LocalTransport` with loss: stale-ack reset, refresh bytes at 700 C), `test/perf/test_keyframe_perf.gd`.
+(server + client over `LocalTransport` with loss: stale-ack reset, refresh bytes at 700 C), `test/net/server/test_keyframe_base.gd` (K7), `test/perf/test_keyframe_perf.gd`.
 
 ## How to add X
 

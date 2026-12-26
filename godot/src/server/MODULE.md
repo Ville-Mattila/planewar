@@ -50,7 +50,7 @@ var conn: int; var transport: Transport; var limits: LinkLimits; var state: Stat
 var slot: int; var team: int; var session_id: int; var direct_view: bool; var strikes: int
 var hello: HelloMsg; var expected_map_hash: PackedByteArray; var loaded_map_hash: PackedByteArray
 var connected_ms: int; var welcomed_ms: int; var close_at_ms: int; var last_seq: int; var taken_seqs: PackedInt32Array
-var dropped_rate: int; var dropped_size: int; var dropped_channel: int; var dropped_state: int; var dropped_queue: int; var malformed: int; var packets_in: int
+var dropped_rate: int; var dropped_size: int; var dropped_channel: int; var dropped_state: int; var dropped_queue: int; var malformed: int; var packets_in: int; var bytes_in: int; var bytes_out_direct: int
 func _init(p_conn: int, p_transport: Transport, p_limits: LinkLimits, now_ms: int) -> void
 func on_packet(channel: int, bytes: PackedByteArray, now_ms: int) -> Verdict   # transport entry; never throws
 func take_commands() -> Array[Command];  func take_control() -> Array[PackedByteArray];  func take_inputs() -> Array[PackedByteArray]
@@ -63,10 +63,11 @@ func update(now_ms: int) -> void                      # HELLO / LOADED timeouts 
 func on_transport_closed() -> void;  func is_closed() -> bool
 class_name TickBudget extends RefCounted              # server/tick_budget.gd: per-phase wall time of ServerSession.tick() (04 s7, s14)
 enum Phase { POLL, COMMANDS, INPUTS, SIM, INTEREST, SNAPSHOTS, EVENTS, REPLAY, HOUSEKEEPING }
-const PHASE_COUNT: int; const NAMES: PackedStringArray; const TOTAL: int; const WINDOW: int; const NONE: int   # 9; phase names; 9 (whole tick); 900; -1
+const PHASE_COUNT: int; const NAMES: PackedStringArray; const TOTAL: int; const WINDOW: int; const NONE: int; const HIST_BUCKETS: int   # 9; phase names; 9 (whole tick); 900; -1; 320
 var ticks: int; var current: int; var last_us: PackedInt64Array   # current = the phase running now, NONE outside a tick
 func begin() -> void;  func mark(phase: int) -> void;  func end() -> void   # mark closes `phase` and makes phase + 1 current
 func percentile_us(phase: int, q: float) -> int       # nearest rank over the last WINDOW ticks; TOTAL = the tick
+func quantiles_us(phase: int, qs: PackedFloat64Array) -> PackedInt64Array;  func match_percentile_us(phase: int, q: float) -> int   # NET-35: one sort; whole match (histogram)
 func export() -> Dictionary                           # {"ticks", "<phase>" / "total": {last_us, p50_us, p95_us, max_us}, "row12_p95_us"}
 func line() -> String                                 # "TICK_BUDGET ticks=N poll=p50/p95 ... total=... row12_p95=..."
 
@@ -80,7 +81,7 @@ static func from_role(all_args: PackedStringArray) -> PackedStringArray   # the 
 class_name ServerMain extends Node                    # server/main.gd + main.tscn: the headless match process (04 s7)
 const EXIT_BAD_FLAGS: int;  const EXIT_NO_KEYS: int   # 2; 3
 static func refusal(s: ServerSession) -> String       # why `start` refuses `s` (no verifier / unusable keys); "" = none
-var flags: ServerFlags; var session: ServerSession; var lifecycle: MatchLifecycle
+var flags: ServerFlags; var session: ServerSession; var lifecycle: MatchLifecycle; var telemetry: ServerTelemetry   # metrics/MODULE.md (NET-35)
 func start(s: ServerSession, listeners: Array[Transport]) -> void   # then one session.tick() per _physics_process
 func start_match(m: MatchLifecycle, listeners: Array[Transport]) -> void   # `start`, then one m.tick() per _physics_process
 
@@ -90,8 +91,8 @@ var budget: TickBudget; var feed: ServerFeed; var phase: int; var limits: LinkLi
 var reconnect: ReconnectFlow                           # NET-20: secrets, grace, PLAYER_STATUS (reconnect/MODULE.md)
 var tokens: JoinTokenVerifier                         # null = no token (offline / listen); set = HELLO needs a JoinToken (token/MODULE.md)
 var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
-var refused: int; var commands_applied: int; var commands_rejected: int
-var spectators: Spectators                            # NET-26: admission, cap, delay buffers (spectator/MODULE.md)
+var refused: int; var commands_applied: int; var commands_rejected: int; var stats: SessionStats;  func tick_hz() -> int   # NET-35: metrics/MODULE.md
+var spectators: Spectators;  var team_out: TeamOut     # NET-26 spectators, NET-70 defeated teams' players (spectator/MODULE.md)
 var seat_slot: PackedInt32Array; var seat_team: PackedInt32Array; var seat_key: PackedInt32Array; var bot_slot: PackedInt32Array; var bot_tier: PackedInt32Array
 var handoff: HandoffFlow; var possessed: PackedInt32Array; var epoch: PackedInt32Array   # handoff/MODULE.md; per slot: possessed EntityId (0 none), possession epoch u16
 var slot_name: PackedStringArray                     # per slot: WELCOME players[].name of a human
@@ -99,14 +100,13 @@ var lobby: LobbyPhase;  func doctrine_index(slot: int) -> int   # NET-46: match/
 func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null) -> void   # set_ai_hook(driver) once
 func world() -> SimWorld;  func ai() -> AiDriver;  func peers() -> Array[ServerPeer];  func peer_of_slot(slot: int) -> ServerPeer
 func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now_ms() -> int;  func match_slots() -> PackedInt32Array
-func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void
+func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void   # with `_init`: supersede 01 s9.4 (R0 A-180)
 func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.add_bot (R0 A-181); bad slot / difficulty: Log.error, no change
 func drop_human_seat(slot: int) -> void               # removes an unclaimed human seat (slot filling)
-func claim_seat(p: ServerPeer) -> int                 # first free human seat no `reconnect.held`, or NO_SEAT
+func claim_seat(p: ServerPeer) -> int                 # a free seat no `reconnect.held`, never-used ones first, or NO_SEAT
 func claim_slot(p: ServerPeer, slot: int) -> int      # the seat of the token's slot, or NO_SEAT
 func tick() -> void
 func validator() -> ProtocolValidator                 # built on first use (NET-16)
-# `_init` / `add_transport` supersede 01 s9.4 (R0 A-180)
 
 class_name ServerIngress extends RefCounted           # server/server_ingress.gd: steps 2-3, static
 const HINT_BYTES: int; const REQUEST_BYTES: int; const LEAVE_BYTES: int   # 8; 2; 2
@@ -114,14 +114,14 @@ static func pump_link(s: ServerSession, p: ServerPeer, now_ms: int, tick: int) -
 static func pump_inputs(s: ServerSession, p: ServerPeer, sim_tick: int, now_ms: int) -> void   # INPUT, SNAPSHOT_ACK, PING; a fresh PILOT_INPUT for sim_tick
 
 class_name ServerPeer extends RefCounted              # server/server_peer.gd: one connection's net state
-var key: int; var link: ClientLink; var store: BaselineStore; var interest: InterestClient; var roster: Roster; var audience: EventAudience
+var key: int; var link: ClientLink; var store: BaselineStore; var interest: InterestClient; var roster: Roster; var audience: EventAudience; var team_out_due: bool; var team_out_keyframes: int   # NET-35
 var keyframes: KeyframePolicy; var refresh: RollingRefresh; var inputs: InputBuffer; var pilot: PilotBlock
 var governor: RateGovernor; var detail: TeamDetailSender; var replaced: bool; var reconnecting: bool; var quit: bool; var status_told: bool   # NET-20
 var acked_epoch: int; var joined: bool; var kf_scope: int; var kf_indices: PackedInt32Array; var c_live: PackedInt32Array; var refresh_out: PackedInt32Array
 var bytes_out: PackedInt64Array; var packets_out: PackedInt64Array; var max_unreliable: int; var snapshot_ticks: int; var keyframes_sent: int; var playing_since: int
 func _init(p_key: int, p_link: ClientLink) -> void;  func begin_play(slot: int, team: int, tick: int) -> void
 func send(channel: int, bytes: PackedByteArray) -> void;  func send_all(channel: int, list: Array[PackedByteArray]) -> void;  func is_playing() -> bool
-func wire() -> Transport                              # NET-26: under the delay buffer, what the governor reads
+func wire() -> Transport;  func watches() -> bool      # NET-26: under the delay buffer; spectator or `team_out` (NET-70)
 
 class_name ServerFeed extends RefCounted              # server/server_feed.gd: steps 5-6 (world -> wire)
 const TEAM_STATE_PERIOD: int; const DETAIL_PLAYER_BYTES: int; const DETAIL_HEAD_BYTES: int; const EARLY_NONE: int   # 15; 11; 12; 0xFFFF
@@ -224,8 +224,8 @@ ServerSession (NET-15; tests in parentheses):
 8. S8: `ReplayWriter.record_tick(codec, tick, Interest.all_ids, roster, events, shots)` with the tick's ShotHarvest buffer
    (NET-51: recordings carry FrameType.PROJECTILES).
 9. S9: HELLO: a version other than `Protocol.PROTOCOL_VERSION` -> REFUSE(VERSION); a set `content_hash` that differs ->
-   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; SPECTATOR -> `spectator/MODULE.md`; ADMIN or no free seat -> MATCH_FULL; else WELCOME with the
-   first free human seat. With `tokens` set the HELLO needs a valid JoinToken, which names the seat (`token/MODULE.md`).
+   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; SPECTATOR -> `spectator/MODULE.md`; ADMIN or no free seat -> MATCH_FULL; else WELCOME with a
+   free human seat (`claim_seat`). With `tokens` set the HELLO needs a valid JoinToken, which names the seat (`token/MODULE.md`).
 10. S10: `ServerMain.start` never ticks a session without a `tokens` verifier holding usable keys: `Log.error`, exit
     `EXIT_NO_KEYS`, no listener added; there is no bypass (`test_server_session_token.gd`). Offline and listen hosts do not use `ServerMain`.
 
@@ -257,7 +257,7 @@ stagger); no sim constant.
 
 ## Events emitted / consumed
 
-None (no signals; ServerSession polls `state`). Consumes `Transport.connected` / `disconnected` / `packet` (ServerSession
+None (no signals; ServerSession polls `state`). A defeated team's players watch in place (NET-70, `TeamOut`). Consumes `Transport.connected` / `disconnected` / `packet` (ServerSession
 creates, closes and feeds links) and drains `SimWorld.drain_events()` once per tick (POSSESSED / RELEASED keep the
 possession table, MATCH_END sets phase ENDED; everything is routed by EventRouter).
 

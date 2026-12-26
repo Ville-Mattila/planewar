@@ -22,6 +22,7 @@ class_name AttackRun extends RefCounted
 
 enum Step { NONE, ROUTE, RUN_IN, RELEASE, EGRESS, REATTACK, DONE }
 enum Band { LOW, DECK, HIGH }
+const F_RELEASED: int = 2        ## bflags: AI-59: a stick was released under this order (cleared with a new head)
 const F_ABORTED: int = 4         ## bflags: the run was aborted (no reattack)
 const F_RELEASING: int = 8       ## bflags: the stick is being released (FIRE2 held)
 const F_DIVING: int = 64         ## bflags: the Dart's R2 dive has begun
@@ -68,14 +69,14 @@ func begin(id: int, view: SimView, st: AiState, aim: Vector3, tick: int) -> void
 
 
 ## 05 s2.5 release mid-run (AI-14): after the SAFETY overlay the run is re-planned from where the ship is. No rounds
-## left: DONE (the order is complete; the brain asks for RETURN). In R1-R3: the IP route with the continue rule (within
+## left: DONE (`AttackHead` ends the order and asks for RETURN). In R1-R3: the IP route with the continue rule (within
 ## `ip_dist_m` and `continue_deg` of the nose: RUN_IN from here, no re-route), passes kept. EGRESS / REATTACK go on.
 func resume(id: int, view: SimView, st: AiState, tick: int) -> int:
 	var s: int = EntityId.slot(id)
 	var step: int = step_of(st, s)
 	if step == Step.NONE or step == Step.DONE or step == Step.EGRESS or step == Step.REATTACK:
 		return step
-	if rounds(id, view) <= 0:
+	if left(id, st.target[s], view, st) <= 0:
 		st.bflags[s] &= ~(F_RELEASING | F_DIVING)
 		return _set_step(st, s, Step.DONE, tick)
 	st.bflags[s] &= ~(F_RELEASING | F_DIVING)
@@ -86,6 +87,16 @@ func resume(id: int, view: SimView, st: AiState, tick: int) -> int:
 ## Rounds the run releases: rockets for a rocket run, else bombs.
 func rounds(id: int, view: SimView) -> int:
 	return view.rockets(id) if rockets else view.bombs(id)
+
+
+## AI-59: the rounds this run can still release on `target`: bombs; rockets less the marked bomber reserve; a rocket ship on
+## a ground point (0, nothing to lock) strafes it: gun rounds.
+func left(id: int, target: int, view: SimView, st: AiState) -> int:
+	if not rockets:
+		return view.bombs(id)
+	if target == 0:
+		return view.ammo(id)
+	return view.rockets(id) - (reserve_rounds if (st.fire_mask[EntityId.slot(id)] & FIRE_RESERVE) != 0 else 0)
 
 
 ## One think of the run on `target` (0: a ground point, `goal`). Writes `guidance_vel`; returns the step.
@@ -151,7 +162,7 @@ func act(id: int, view: SimView, st: AiState, out: PilotInput) -> void:
 	var centre: float = 0.5 * float(n - 1) * v.length() * prm.bomb_interval   # the stick straddles the aim point
 	if (miss - h * along).length() <= prm.release_tol and along <= centre + prm.release_tol:
 		st.wp[s] = maxi(view.bombs(id) - n, 0)
-		st.bflags[s] |= F_RELEASING
+		st.bflags[s] |= F_RELEASING | F_RELEASED
 		out.buttons |= PilotInput.FIRE2
 
 
@@ -161,8 +172,13 @@ func _stick(id: int, view: SimView, st: AiState) -> int:
 	var n: int = view.bombs(id)
 	if t == 0 or not view.alive(t) or prm.bomb_damage <= 0.0:
 		return n
-	var hp: float = view.hp01(t) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
+	var hp: float = _hp01(id, t, view) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
 	return clampi(ceili(hp / prm.bomb_damage), 1, n)
+
+
+# A target out of sight counts as whole: its damage is not known (R0 A-219: its place is).
+static func _hp01(id: int, t: int, view: SimView) -> float:
+	return view.hp01(t) if view.visible_to(view.team(id), t) else 1.0
 
 
 func _route(id: int, view: SimView, st: AiState, tick: int) -> void:
@@ -242,7 +258,7 @@ func _run_in(id: int, s: int, p: Vector3, v: Vector3, view: SimView, st: AiState
 		if view.hp01(id) < prm.abort_hp01:
 			st.bflags[s] |= F_ABORTED
 			return _egress(id, view, st, tick)
-	if rounds(id, view) <= 0:
+	if left(id, st.target[s], view, st) <= 0:
 		return _egress(id, view, st, tick)
 	if rockets:
 		return _rocket_run(id, s, p, view, st, tick)
@@ -274,6 +290,8 @@ func _rocket_run(id: int, s: int, p: Vector3, view: SimView, st: AiState, tick: 
 	var step: int = step_of(st, s)
 	var d: float = p.distance_to(st.goal[s])
 	if step == Step.RUN_IN:
+		if st.target[s] == 0:   # AI-59: a gun pass on a ground point, inside the gun's range
+			return step if d > prm.fire_range else _set_step(st, s, Step.RELEASE, tick)
 		if d > release_range:
 			return step
 		var keep: int = reserve_rounds if (st.fire_mask[s] & FIRE_RESERVE) != 0 else 0
@@ -282,7 +300,7 @@ func _rocket_run(id: int, s: int, p: Vector3, view: SimView, st: AiState, tick: 
 			return _egress(id, view, st, tick)
 		st.wp[s] = view.rockets(id) - n
 		return _set_step(st, s, Step.RELEASE, tick)
-	if view.rockets(id) <= st.wp[s] or d < breakaway:
+	if (st.target[s] != 0 and view.rockets(id) <= st.wp[s]) or d < breakaway:
 		return _egress(id, view, st, tick)
 	return step
 
@@ -292,7 +310,7 @@ func _salvo(id: int, view: SimView, st: AiState) -> int:
 	var t: int = st.target[EntityId.slot(id)]
 	if t == 0 or not view.alive(t) or round_damage <= 0.0:
 		return 1
-	var hp: float = view.hp01(t) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
+	var hp: float = _hp01(id, t, view) * prm.hp_by_def[clampi(view.def_id(t), 0, DefRanges.END - 1)]
 	return maxi(ceili(hp / round_damage), 1)
 
 
@@ -313,7 +331,7 @@ func _egress(id: int, view: SimView, st: AiState, tick: int) -> int:
 func _reattack(id: int, target: int, view: SimView, st: AiState, tick: int) -> int:
 	var s: int = EntityId.slot(id)
 	var alive: bool = target == 0 or view.alive(target)
-	if rounds(id, view) > 0 and alive and (st.bflags[s] & F_ABORTED) == 0 and st.passes[s] + 1 < prm.max_passes:
+	if left(id, target, view, st) > 0 and alive and (st.bflags[s] & F_ABORTED) == 0 and st.passes[s] + 1 < prm.max_passes:
 		st.passes[s] += 1
 		_route(id, view, st, tick)
 		return step_of(st, s)

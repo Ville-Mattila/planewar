@@ -158,12 +158,13 @@ func _form_orders(q: Squad, v: SimView, host: CommanderHost) -> bool:
 
 # Members back from refuelling (the RETURN completed at SERVICED: no order left, away from the rally point) MOVE to
 # the rally point; true when that order went out (FORM's clock restarts). A member whose MOVE completed (within the
-# arrival radius, inside `form_radius_m`) is not re-ordered.
+# arrival radius, inside `form_radius_m`) is not re-ordered; a ground member without an order could not get there (its MOVE failed,
+# AI-59): not ordered again, so it never holds FORM up.
 func _rejoin(q: Squad, v: SimView, host: CommanderHost) -> bool:
 	var _a: int = _ids.resize(0)
 	var r2: float = _prm.form_radius_m * _prm.form_radius_m
 	for id: int in q.members:
-		if v.order_head(id) == null and v.pos(id).distance_squared_to(q.rally) > r2:
+		if v.order_head(id) == null and v.def_kind(id) == EntityStore.K_SHIP and v.pos(id).distance_squared_to(q.rally) > r2:
 			var _c: bool = _ids.push_back(id)
 	return not _ids.is_empty() and _order(host, q.slot, _ids, OrderSpec.Kind.MOVE, 0, q.rally, _low(q))
 

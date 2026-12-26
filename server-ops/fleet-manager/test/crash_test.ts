@@ -9,7 +9,7 @@ import {
 } from "../src/crash.ts";
 import { sweep } from "../src/matches.ts";
 import { MAX_LINES, MAX_LINE_CHARS, scrubTail } from "../src/scrub.ts";
-import { matchRow } from "../src/service.ts";
+import { HEARTBEAT_LOST_MS, matchRow } from "../src/service.ts";
 import { F, Rig, config } from "./rig.ts";
 
 const REPORT = {
@@ -155,10 +155,11 @@ test("hostile tails are scrubbed in bounded time", () => {
 });
 
 crashScenario("a match stays alive while hostile reports pour in", async (rig) => {
-  // Real time runs ten times as fast for the service: a 1.5 s stall of the event loop loses the heartbeat.
+  // timing: runaway guards only (R0 B.17 A-97). The service runs on real time, so both the status below and the last
+  // assert hold the heartbeats to FleetManager's own 15 s limit; a tighter wall-clock bound fails on a loaded machine.
   const origin = performance.now();
   const start = rig.clock.ms;
-  rig.svc.now = () => start + (performance.now() - origin) * 10;
+  rig.svc.now = () => start + (performance.now() - origin);
   await rig.register("gh1");
   await rig.allocate();
   let slowest = 0;
@@ -184,7 +185,7 @@ crashScenario("a match stays alive while hostile reports pour in", async (rig) =
   await beat();
   sweep(rig.svc);
   assert.equal(matchRow(rig.svc, F.match_id)!.status, "ALLOCATED");
-  assert.ok(slowest < 1000, `slowest heartbeat ${Math.round(slowest)} ms`);
+  assert.ok(slowest < HEARTBEAT_LOST_MS, `slowest heartbeat ${Math.round(slowest)} ms`);
 });
 
 test("a full store drops the oldest report", async () => {

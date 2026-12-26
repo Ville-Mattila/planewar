@@ -24,8 +24,8 @@ class ThrustHook extends SimAiHook:
 	func serialize() -> PackedByteArray:
 		return PackedByteArray()
 
-	func deserialize(_bytes: PackedByteArray) -> void:
-		pass
+	func deserialize(_bytes: PackedByteArray) -> bool:
+		return true
 
 
 func before_test() -> void:

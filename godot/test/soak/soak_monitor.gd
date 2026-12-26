@@ -62,7 +62,7 @@ func non_finite_teams(w: SimWorld, teams: PackedInt32Array) -> String:
 	return ""
 
 
-## Call once per tick: peaks every tick, unit displacement every `MOVE_SAMPLE_TICKS`.
+## Call once per tick: peaks every tick, unit displacement every `SAMPLE_TICKS`.
 func observe(w: SimWorld) -> void:
 	var st: EntityStore = w.store()
 	peak_ships = maxi(peak_ships, st.ships.size())

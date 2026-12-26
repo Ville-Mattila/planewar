@@ -1,0 +1,1085 @@
+{
+ "uid": "planewar-match",
+ "title": "PLANEWAR match servers",
+ "schemaVersion": 39,
+ "version": 1,
+ "tags": [
+  "planewar"
+ ],
+ "refresh": "10s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Match processes",
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 0
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Tick p95 by phase",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_tick_ms{quantile=\"0.95\"}",
+     "legendFormat": "{{host}}/{{process}} {{phase}}"
+    }
+   ],
+   "id": 2,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 1
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Tick total p50 / p95 / p99",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_tick_ms{phase=\"total\"}",
+     "legendFormat": "{{host}}/{{process}} q{{quantile}}"
+    }
+   ],
+   "id": 3,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 1
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Entities and projectiles",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_entities",
+     "legendFormat": "{{host}}/{{process}} entities"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_projectiles",
+     "legendFormat": "{{host}}/{{process}} projectiles"
+    }
+   ],
+   "id": 4,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Clients per match",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "description": "pw_clients counts playing player links; spectators are left out.",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_clients",
+     "legendFormat": "{{host}}/{{process}}"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_match_info",
+     "legendFormat": "{{host}}/{{process}} {{match_id}}"
+    }
+   ],
+   "id": 5,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Bytes out per client",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "Bps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_bytes_out_per_s",
+     "legendFormat": "{{host}}/{{process}} slot {{slot}}"
+    }
+   ],
+   "id": 6,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 17
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Bytes in per client",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "Bps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_bytes_in_per_s",
+     "legendFormat": "{{host}}/{{process}} slot {{slot}}"
+    }
+   ],
+   "id": 7,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 17
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "RTT per client",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_rtt_ms",
+     "legendFormat": "{{host}}/{{process}} slot {{slot}}"
+    }
+   ],
+   "id": 8,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 25
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Packet loss per client",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "description": "ENet's resend rate for reliable packets, smoothed over tens of seconds. Reads far below the real packet loss; always 0 for WebSocket clients. Do not judge a connection by it: use RTT, stale-ack keyframes and the governor level.",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_loss_pct",
+     "legendFormat": "{{host}}/{{process}} slot {{slot}}"
+    }
+   ],
+   "id": 9,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 25
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Rate governor level (0 normal, 1 reduced, 2 critical)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_governor_level",
+     "legendFormat": "{{host}}/{{process}} slot {{slot}}"
+    }
+   ],
+   "id": 10,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 33
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Snapshot bytes by tier",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "Bps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "sum by (host, process, tier) (rate(pw_snapshot_bytes[1m]))",
+     "legendFormat": "{{host}}/{{process}} {{tier}}"
+    }
+   ],
+   "id": 11,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 33
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Keyframes sent (5 min)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "description": "join, stale_ack, request, and team_out: a defeated team's players switching to watch every team (no desync).",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "sum by (host, process, reason) (increase(pw_keyframes_total[5m]))",
+     "legendFormat": "{{host}}/{{process}} {{reason}}"
+    }
+   ],
+   "id": 12,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 41
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Commands per second",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "sum by (kind, result) (rate(pw_commands_total[1m]))",
+     "legendFormat": "{{kind}} {{result}}"
+    }
+   ],
+   "id": 13,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 41
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Strikes",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_strikes_total",
+     "legendFormat": "{{host}}/{{process}}"
+    }
+   ],
+   "id": 14,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 49
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Replay size",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "pw_replay_bytes",
+     "legendFormat": "{{host}}/{{process}}"
+    }
+   ],
+   "id": 15,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 49
+   }
+  },
+  {
+   "id": 16,
+   "type": "row",
+   "title": "Fleet",
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 57
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Warm and playing",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fm_warm",
+     "legendFormat": "warm"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fm_playing",
+     "legendFormat": "playing"
+    }
+   ],
+   "id": 17,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 58
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Pool per host",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fa_warm",
+     "legendFormat": "{{host}} warm"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fa_active",
+     "legendFormat": "{{host}} allocated"
+    },
+    {
+     "refId": "C",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fa_draining",
+     "legendFormat": "{{host}} draining"
+    }
+   ],
+   "id": 18,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 58
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Allocations per second",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "sum by (result) (rate(fm_allocations_total[5m]))",
+     "legendFormat": "{{result}}"
+    }
+   ],
+   "id": 19,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 66
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Allocation latency",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ms"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "rate(fm_allocation_latency_ms_sum[5m]) / rate(fm_allocation_latency_ms_count[5m])",
+     "legendFormat": "mean"
+    }
+   ],
+   "id": 20,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 66
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Results waiting",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fm_results_pending",
+     "legendFormat": "pending"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fm_dead_letter",
+     "legendFormat": "dead letter"
+    }
+   ],
+   "id": 21,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 74
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Hosts up",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fm_hosts_up",
+     "legendFormat": "up"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fm_host_up",
+     "legendFormat": "{{host}}"
+    }
+   ],
+   "id": 22,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 74
+   }
+  },
+  {
+   "id": 23,
+   "type": "row",
+   "title": "Hosts and operations",
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 82
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Disk used",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fa_disk_used_pct",
+     "legendFormat": "{{host}}"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "fm_disk_used_pct",
+     "legendFormat": "control"
+    }
+   ],
+   "id": 24,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 83
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Certificate days left",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "d"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "(fm_cert_expiry_timestamp_seconds - time()) / 86400",
+     "legendFormat": "{{domain}}"
+    }
+   ],
+   "id": 25,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 83
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Hours since the last log upload",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "h"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "(time() - fa_log_upload_last_success_timestamp_seconds) / 3600",
+     "legendFormat": "{{host}}"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "(time() - fm_log_upload_last_success_timestamp_seconds) / 3600",
+     "legendFormat": "control"
+    }
+   ],
+   "id": 26,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 91
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Days since the last restore drill",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "d"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "(time() - fm_restore_drill_last_success_timestamp_seconds) / 86400",
+     "legendFormat": "control"
+    }
+   ],
+   "id": 27,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 91
+   }
+  },
+  {
+   "id": 28,
+   "type": "row",
+   "title": "Nakama (its own endpoint, port 9100)",
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 99
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Sessions",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "nakama_sessions",
+     "legendFormat": "{{instance}}"
+    }
+   ],
+   "id": 29,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 100
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Matchmaker tickets",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "nakama_matchmaker_tickets",
+     "legendFormat": "all"
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "nakama_matchmaker_active_tickets",
+     "legendFormat": "active"
+    }
+   ],
+   "id": 30,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 100
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "RPC latency (mean)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "sum by (rpc_id) (rate(nakama_latency_sum{rpc_id!=\"\"}[5m])) / sum by (rpc_id) (rate(nakama_latency_count{rpc_id!=\"\"}[5m]))",
+     "legendFormat": "{{rpc_id}}"
+    }
+   ],
+   "id": 31,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 108
+   }
+  },
+  {
+   "id": 32,
+   "type": "row",
+   "title": "Game clients",
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 116
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Client crash reports per build and platform",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "planewar-prometheus"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "planewar-prometheus"
+     },
+     "expr": "sum by (platform, build) (increase(fm_crash_reports_total[1h]))",
+     "legendFormat": "{{platform}} {{build}}"
+    }
+   ],
+   "id": 33,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 117
+   }
+  },
+  {
+   "type": "text",
+   "title": "Client telemetry (no data source until NET-40)",
+   "options": {
+    "mode": "markdown",
+    "content": "Not a Prometheus series: opted-in clients send one row per match to the Nakama RPC `telemetry` (04 s14). NET-40 builds the RPC and its store; its panels replace this note.\n\nFields: `rtt_p50` / `rtt_p95`, `loss_pct`, `reconnects`, `reconcile_err_p95_m`, `hard_snaps`, `frames_p95_ms`, `transport_kind`, `fallback_used`, `platform`."
+   },
+   "id": 34,
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 117
+   }
+  }
+ ]
+}

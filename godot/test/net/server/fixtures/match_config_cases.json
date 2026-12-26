@@ -6,9 +6,12 @@
 {"name": "timers null", "set": {"core_exposure_s": null, "hard_end_s": null, "fill_after_s": null}},
 {"name": "every maximum", "set": {"core_exposure_s": 7200, "hard_end_s": 7200, "join_window_s": 600, "load_timeout_s": 600, "countdown_s": 60, "reconnect_grace_s": 600, "doctrine_pick_s": 600, "fill_after_s": 600, "rating_weight": 1, "spectator_delay_ticks": 3600, "spectators_max": 16}},
 {"name": "match id and players", "set": {"match_id": "3f2b8c1e-9a4d-4e6f-8b21-5c7d9e0a1b2c", "debug_commands": false, "ranked": true, "players": [{"slot": 0, "team": 0, "doctrine": 255, "display_name": "xxxxxxxxxxxxxxxxxxxxxxxx", "user_id": "00000001-9a4d-4e6f-8b21-5c7d9e0a1b2c", "adjutant": "off", "input_class": 2, "role": "player"}]}},
-{"name": "debug commands without a match id", "set": {"debug_commands": true, "ranked": false}}
+{"name": "debug commands without a match id", "set": {"debug_commands": true, "ranked": false}},
+{"name": "player token flags", "set": {"players": [{"slot": 0, "team": 0, "user_id": "00000001-9a4d-4e6f-8b21-5c7d9e0a1b2c", "chat_allowed": true, "analytics_opt_out": false}]}}
 ],
 "bad": [
+{"name": "chat_allowed not a bool", "set": {"players": [{"slot": 0, "team": 0, "user_id": "00000001-9a4d-4e6f-8b21-5c7d9e0a1b2c", "chat_allowed": 1}]}},
+{"name": "analytics_opt_out not a bool", "set": {"players": [{"slot": 0, "team": 0, "user_id": "00000001-9a4d-4e6f-8b21-5c7d9e0a1b2c", "analytics_opt_out": "no"}]}},
 {"name": "core_exposure_s string", "set": {"core_exposure_s": "1800"}},
 {"name": "core_exposure_s negative", "set": {"core_exposure_s": -5}},
 {"name": "core_exposure_s huge", "set": {"core_exposure_s": 1e+300}},

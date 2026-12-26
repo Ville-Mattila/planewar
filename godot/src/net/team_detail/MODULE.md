@@ -61,7 +61,7 @@ func on_docked(ship: int, pad: int) -> void;  func on_launched(ship: int, pad: i
 func partner(i: int) -> int                           # the DOCKED event pair of index i, -1 none
 
 class_name PlayerStatusCodec                          # static, total
-const BYTES: int; const SLOTS: int; const FLAGS_MASK: int                   # 6 8 3
+const BYTES: int; const SLOTS: int; const FLAGS_MASK: int                   # 6 8 7
 static func encode(slot: int, status: int, grace_ticks: int, flags: int) -> PackedByteArray   # empty when out of range
 static func decode(b: PackedByteArray, out: PackedInt32Array) -> bool       # [slot, status, grace_ticks, flags]
 ```

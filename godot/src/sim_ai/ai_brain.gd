@@ -2,6 +2,18 @@ class_name AiBrain extends RefCounted
 ## Class brain contract (05 s4.3): one instance per unit class, driven in batches by `AiDriver`. The base does nothing,
 ## which is also what scheduling-overhead perf tests use. Overrides keep all per-entity data in `AiState` arrays.
 
+const HEAD_ENDED: int = -2   ## `AiState.order_tick`: this brain ended the head; the next one is new whatever its issue tick
+
+
+## AI-59 (R0 B.41 A-199): the one way a brain ends the head order of `id`: `complete_head` (`reason` -1) or
+## `fail_head(reason)`, an OrderFail. True: it is popped, and the next think takes the next head as a new order even when it
+## was issued in the same tick (its order edge clears the arrival and run flags). False: the order stands (a lone MOVE, C4).
+static func end_head(id: int, st: AiState, sink: CommandSink, reason: int = -1) -> bool:
+	if sink == null or not (sink.complete_head(id) if reason < 0 else sink.fail_head(id, reason)):
+		return false
+	st.order_tick[EntityId.slot(id)] = HEAD_ENDED
+	return true
+
 
 ## Think slice for the `n` entity ids in `ids[0..n)` that are due this tick (scratch array: do not keep it).
 func think_batch(_ids: PackedInt32Array, _n: int, _view: SimView, _st: AiState, _sink: CommandSink, _tick: int) -> void:

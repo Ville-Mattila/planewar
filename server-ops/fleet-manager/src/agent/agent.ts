@@ -6,11 +6,13 @@ import { CrashBundles } from "./crash.ts";
 import { createAgentServer } from "./http.ts";
 import type { Journal } from "./journal.ts";
 import { Link } from "./link.ts";
+import { MetricsStore } from "./metrics.ts";
 import { Pool } from "./pool.ts";
 
 export interface Agent {
   pool: Pool;
   bundles: CrashBundles;
+  metrics: MetricsStore;
   server: Server;
   port: number;
   stop(): Promise<void>;
@@ -21,11 +23,16 @@ export async function startAgent(cfg: AgentConfig, journal: Journal,
   const bundles = new CrashBundles(cfg, journal, log);
   const pool = new Pool(cfg, journal, bundles, log);
   const link = new Link(cfg, pool, log);
-  const server = createAgentServer(cfg, pool);
+  const metrics = new MetricsStore(cfg, pool);
+  const server = createAgentServer(cfg, pool, metrics);
   await new Promise<void>((done, fail) => {
     server.once("error", fail);
     server.listen(cfg.port, cfg.bind, done);
   });
+  const port = (server.address() as AddressInfo).port;
+  // A wildcard bind is reached on loopback.
+  const here = cfg.bind === "0.0.0.0" || cfg.bind === "::" ? "127.0.0.1" : cfg.bind;
+  pool.metricsBase = `http://${here.includes(":") ? `[${here}]` : here}:${port}`;
   // The first register carries an empty pool: a restarted agent's old processes are gone, and a draining host must not
   // start warm ones. Without an answer the pool is filled anyway.
   await link.cycle();
@@ -47,11 +54,11 @@ export async function startAgent(cfg: AgentConfig, journal: Journal,
     void bundles.flush();
   }, cfg.registerMs);
   const houseTimer = setInterval(house, cfg.houseMs);
-  const port = (server.address() as AddressInfo).port;
   log("agent_started", { host: cfg.host, port, pool: pool.size });
   return {
     pool,
     bundles,
+    metrics,
     server,
     port,
     async stop() {

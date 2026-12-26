@@ -70,7 +70,7 @@ class Pilot extends SimAiHook:
 		b.put_var([id, possessed, input.thrust, input.pitch, input.yaw, input.roll, input.buttons])
 		return b.data_array
 
-	func deserialize(bytes: PackedByteArray) -> void:
+	func deserialize(bytes: PackedByteArray) -> bool:
 		var b: StreamPeerBuffer = StreamPeerBuffer.new()
 		b.data_array = bytes
 		var a: Array = b.get_var()
@@ -81,6 +81,7 @@ class Pilot extends SimAiHook:
 		input.yaw = a[4]
 		input.roll = a[5]
 		input.buttons = a[6]
+		return true
 
 	## One tick with the current input (possessed: queued as this player's PILOT_INPUT first).
 	func tick(w: SimWorld) -> void:

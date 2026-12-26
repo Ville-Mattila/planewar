@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { allocate, hostLoads, register } from "./allocator.ts";
 import { CRASH_PATH, crashMetrics, crashRoute, schedulePruning } from "./crash.ts";
 import { abort, heartbeat, report, result } from "./matches.ts";
+import { opsMetrics } from "./ops.ts";
 import { DRAIN, UUID } from "./requests.ts";
 import { schemaErrors } from "./schema.ts";
 import { LIVE, PHASE_PLAYING, matchRow, type Reply, type Service } from "./service.ts";
@@ -67,6 +68,7 @@ function metrics(svc: Service): string {
     `fm_results_pending ${count("SELECT COUNT(*) AS n FROM outbox WHERE rpc = 'match_result'")}`,
     `fm_dead_letter ${count("SELECT COUNT(*) AS n FROM dead_letter")}`,
     `fm_hosts_up ${up.length}`,
+    ...opsMetrics(svc),
     ...crashMetrics(svc),
     "",
   ].join("\n");
