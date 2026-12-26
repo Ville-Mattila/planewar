@@ -75,6 +75,9 @@ func build_view() -> Error:
 	match_view.camera_hook = rig.step
 	var err: Error = match_view.bind(controller, content, camera)
 	_build_hud(world)
+	command = MatchCommandHost.new()   # APP-05: after the HUD, so it lies on top of what the HUD built
+	add_child(command)
+	command.bind(self)
 	return err
 
 
@@ -99,9 +102,6 @@ func _build_hud(world: Node3D) -> void:
 	ui_host.quality = quality
 	ui_host.bind(controller, rig, hud_root, world, content)
 	ui_host.apply_prefs({"pip_2d": pip_2d})
-	command = MatchCommandHost.new()
-	add_child(command)
-	command.bind(self)
 	hud_root.visible = hud_visible
 
 
