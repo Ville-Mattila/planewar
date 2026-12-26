@@ -170,6 +170,72 @@ func have() -> int:
 	return _have
 
 
+## The state a mission save keeps (APP-03), JSON-safe. The mission and the sink are the host's to make again.
+func to_state() -> Dictionary:
+	var ratios: Dictionary = {}
+	for id: StringName in _ratio:
+		ratios[String(id)] = _ratio[id]
+	var seen: Array = []
+	for n: StringName in _seen:
+		seen.append(String(n))
+	var done: Array = []
+	for id: StringName in _done:
+		done.append(String(id))
+	return {"index": _index, "have": _have, "idle_s": _idle_s, "time_s": _time_s, "step_start_s": _step_start_s,
+			"level": int(_level), "ratio": ratios, "done": done, "seen": seen, "in_tower": _in_tower,
+			"was_in_tower": _was_in_tower, "finished": _finished, "note": String(note), "note_left_s": _note_left_s}
+
+
+## Takes `to_state` back on a new prompter of the same mission, without a funnel record; false and no change otherwise.
+func from_state(d: Dictionary) -> bool:
+	var i: int = _state_int(d, "index", -2)
+	var level_no: int = _state_int(d, "level", -1)
+	if i < -1 or i > _steps.size() or level_no < 0 or level_no > int(Level.SKIP) or not (d.get("ratio") is Dictionary) \
+			or not (d.get("done") is Array) or not (d.get("seen") is Array):
+		return false
+	_index = i
+	_have = _state_int(d, "have", 0)
+	_idle_s = _state_float(d, "idle_s")
+	_time_s = _state_float(d, "time_s")
+	_step_start_s = _state_float(d, "step_start_s")
+	_level = level_no as Level
+	_holding = false
+	_held_s = 0.0
+	_ratio.clear()
+	var ratios: Dictionary = d["ratio"]
+	for k: Variant in ratios:
+		_ratio[StringName(str(k))] = _state_float(ratios, k)
+	_done.clear()
+	var done_list: Array = d["done"]
+	var seen_list: Array = d["seen"]
+	for k: Variant in done_list:
+		_done[StringName(str(k))] = true
+	_seen.clear()
+	for k: Variant in seen_list:
+		_seen[StringName(str(k))] = true
+	_in_tower = d.get("in_tower") == true
+	_was_in_tower = d.get("was_in_tower") == true
+	_finished = d.get("finished") == true
+	note = StringName(str(d.get("note", "")))
+	_note_left_s = _state_float(d, "note_left_s")
+	changed.emit()
+	return true
+
+
+static func _state_float(d: Dictionary, key: Variant) -> float:
+	var v: Variant = d.get(key, 0.0)
+	if v is float:
+		return v
+	if v is int:
+		var n: int = v
+		return float(n)
+	return 0.0
+
+
+static func _state_int(d: Dictionary, key: String, fallback: int) -> int:
+	return roundi(_state_float(d, key)) if d.get(key) is float or d.get(key) is int else fallback
+
+
 func _level_for(idle: float) -> Level:
 	if idle >= OnboardingBeats.num("skip_s"):
 		return Level.SKIP

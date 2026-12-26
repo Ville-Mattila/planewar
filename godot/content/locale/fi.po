@@ -529,6 +529,12 @@ msgstr ""
 msgid "ui.boot.title"
 msgstr ""
 
+msgid "ui.briefing.assist.economy"
+msgstr ""
+
+msgid "ui.briefing.assist.pilot"
+msgstr ""
+
 msgid "ui.briefing.back"
 msgstr ""
 
@@ -739,6 +745,9 @@ msgstr ""
 msgid "ui.menu.item.skirmish"
 msgstr ""
 
+msgid "ui.menu.notice.first_mission_failed"
+msgstr ""
+
 msgid "ui.menu.notice.load_failed"
 msgstr ""
 
@@ -764,6 +773,120 @@ msgid "ui.menu.status.update_required"
 msgstr ""
 
 msgid "ui.menu.title"
+msgstr ""
+
+msgid "ui.mission.fail.ally_core_lost"
+msgstr ""
+
+msgid "ui.mission.fail.core_lost"
+msgstr ""
+
+msgid "ui.mission.fail.enemy_delivers"
+msgstr ""
+
+msgid "ui.mission.fail.entity_lost"
+msgstr ""
+
+msgid "ui.mission.fail.match_end"
+msgstr ""
+
+msgid "ui.mission.fail.power_below"
+msgstr ""
+
+msgid "ui.mission.fail.time_up"
+msgstr ""
+
+msgid "ui.mission.fail_line"
+msgstr ""
+
+msgid "ui.mission.fly_new"
+msgstr ""
+
+msgid "ui.mission.land.at"
+msgstr ""
+
+msgid "ui.mission.land.grade"
+msgstr ""
+
+msgid "ui.mission.land.manual"
+msgstr ""
+
+msgid "ui.mission.obj.build"
+msgstr ""
+
+msgid "ui.mission.obj.camera_tier"
+msgstr ""
+
+msgid "ui.mission.obj.capture"
+msgstr ""
+
+msgid "ui.mission.obj.climb_to"
+msgstr ""
+
+msgid "ui.mission.obj.destroy"
+msgstr ""
+
+msgid "ui.mission.obj.dock_in"
+msgstr ""
+
+msgid "ui.mission.obj.have_units"
+msgstr ""
+
+msgid "ui.mission.obj.hold"
+msgstr ""
+
+msgid "ui.mission.obj.income_rate"
+msgstr ""
+
+msgid "ui.mission.obj.land"
+msgstr ""
+
+msgid "ui.mission.obj.no_event"
+msgstr ""
+
+msgid "ui.mission.obj.order"
+msgstr ""
+
+msgid "ui.mission.obj.possess"
+msgstr ""
+
+msgid "ui.mission.obj.power_ratio"
+msgstr ""
+
+msgid "ui.mission.obj.produce"
+msgstr ""
+
+msgid "ui.mission.obj.protect"
+msgstr ""
+
+msgid "ui.mission.obj.reach_gates"
+msgstr ""
+
+msgid "ui.mission.obj.release"
+msgstr ""
+
+msgid "ui.mission.obj.stockpile"
+msgstr ""
+
+msgid "ui.mission.obj.survive_until"
+msgstr ""
+
+msgid "ui.mission.obj.take_off"
+msgstr ""
+
+msgid "ui.mission.obj.tow_salvage"
+msgstr ""
+
+msgid "ui.mission.optional"
+msgstr ""
+
+msgid "ui.mission.status.done"
+msgstr ""
+
+msgid "ui.mission.status.failed"
+msgstr ""
+
+msgid "ui.mission.status.open"
 msgstr ""
 
 msgid "ui.onboarding.invert_on"
@@ -1403,6 +1526,30 @@ msgid "ui.results.lobby"
 msgstr ""
 
 msgid "ui.results.menu"
+msgstr ""
+
+msgid "ui.results.mission_complete"
+msgstr ""
+
+msgid "ui.results.mission_failed"
+msgstr ""
+
+msgid "ui.results.mission_lost_by"
+msgstr ""
+
+msgid "ui.results.mission_medal.bronze"
+msgstr ""
+
+msgid "ui.results.mission_medal.gold"
+msgstr ""
+
+msgid "ui.results.mission_medal.silver"
+msgstr ""
+
+msgid "ui.results.mission_par"
+msgstr ""
+
+msgid "ui.results.mission_time"
 msgstr ""
 
 msgid "ui.results.reason.abandoned"

@@ -1,0 +1,23 @@
+{
+  "_doc": "APP-03 fixture: two gates, three landing goals that must read differently, an economy assist and the hidden pilot one.",
+  "id": "app03_gates",
+  "map": "tiny_test",
+  "player_slot": 0,
+  "teams": [[0]],
+  "rules": {"start_kit": []},
+  "assist_options": ["pilot", "economy"],
+  "objectives": [
+    {"id": "o_rings", "kind": "REACH_GATES", "params": {"features": ["ring_1", "ring_2"], "radius_m": 90}},
+    {"id": "o_dock", "kind": "LAND", "params": {"mode": "any", "near_feature": "home_core", "radius_m": 150}},
+    {"id": "opt_manual", "kind": "LAND", "params": {"mode": "manual", "near_feature": "survey_pad", "radius_m": 60}, "optional": true},
+    {"id": "opt_ace", "kind": "LAND", "params": {"min_grade": "ACE"}, "optional": true}
+  ],
+  "entities": [
+    {"tag": "home_core", "def": "core", "slot": 0, "place": {"slot": 0}},
+    {"tag": "survey_pad", "def": "pad", "slot": 0, "place": {"slot": 0, "bearing_deg": 90, "distance_m": 250}},
+    {"tag": "trainer", "def": "dart", "slot": 0, "place": {"slot": 0, "bearing_deg": 0, "distance_m": 300, "alt_m": 300}},
+    {"tag": "ring_1", "place": {"slot": 0, "bearing_deg": 340, "distance_m": 900, "alt_m": 350}},
+    {"tag": "ring_2", "place": {"slot": 0, "bearing_deg": 340, "distance_m": 1750, "alt_m": 120}}
+  ],
+  "fail": []
+}

@@ -132,10 +132,10 @@ var last_error: String;  func _init(mission: MissionDef, map_features: Dictionar
 func place_start(w: SimWorld) -> bool;  func place_due(w: SimWorld) -> void;  func after_tick(w: SimWorld, objectives: Array[ObjectiveState]) -> void   # before step 1; right before each step; last in each tick
 func start_tags(d: ScriptedDirector) -> void;  func resume_tags(d: ScriptedDirector) -> void;  func features() -> Dictionary;  func entity_id(i: int) -> int
 func save_state() -> Dictionary;  func restore(state: Dictionary) -> bool   # JSON-safe: ids, due flags, death ticks
-class_name MatchSave extends RefCounted      # UX-39: magic "PWMS", FORMAT 1, JSON header (setup, tick), SimWorld.serialize bytes
+class_name MatchSave extends RefCounted      # UX-39: magic "PWMS", FORMAT 1, JSON header (setup, tick, a mission's block: APP-03), SimWorld.serialize bytes
 const MAGIC: PackedByteArray; const FORMAT: int; const HEAD_BYTES: int
-var setup: MatchSetup; var tick: int; var world_bytes: PackedByteArray
-static func pack(p_setup: MatchSetup, p_tick: int, p_world: PackedByteArray) -> PackedByteArray;  static func unpack(bytes: PackedByteArray) -> MatchSave   # null on a short / foreign / other-FORMAT file
+var setup: MatchSetup; var tick: int; var world_bytes: PackedByteArray; var mission: Dictionary
+static func pack(p_setup: MatchSetup, p_tick: int, p_world: PackedByteArray, p_mission: Dictionary = {}) -> PackedByteArray;  static func unpack(bytes: PackedByteArray) -> MatchSave   # null on a short / foreign / other-FORMAT file
 class_name LocalRenderPose extends RefCounted   # UX-39: two-tick interpolation of the possessed pose until Prediction.render_state (NET-18)
 var has_pose: bool
 func reset() -> void;  func push(pos: Vector3, basis: Basis) -> void;  func sample(alpha: float) -> Transform3D

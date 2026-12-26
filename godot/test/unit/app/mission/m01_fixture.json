@@ -1,0 +1,21 @@
+{
+  "_doc": "APP-03 fixture: M1's onboarding id on tiny_test. A Core, a docked trainer Dart that comes back after 1 s and a turret.",
+  "id": "m01_landfall",
+  "map": "tiny_test",
+  "player_slot": 0,
+  "teams": [[0]],
+  "rules": {"start_kit": [], "start_ore": 500, "start_ice": 500},
+  "assist_options": ["pilot", "economy"],
+  "objectives": [
+    {"id": "o_release", "kind": "RELEASE"},
+    {"id": "o_camera", "kind": "CAMERA_TIER", "params": {"tier": "commander"}},
+    {"id": "opt_land", "kind": "LAND", "params": {"mode": "manual"}, "optional": true}
+  ],
+  "entities": [
+    {"tag": "home_core", "def": "core", "slot": 0, "place": {"slot": 0}},
+    {"tag": "trainer", "def": "dart", "slot": 0, "place": {"dock": "tag:home_core"}, "respawn_s": 1},
+    {"tag": "tower", "def": "autocannon_turret", "slot": 0, "place": {"slot": 0, "bearing_deg": 180, "distance_m": 100}}
+  ],
+  "fail": [{"kind": "CORE_LOST"}],
+  "medals": {"par_s": 600}
+}

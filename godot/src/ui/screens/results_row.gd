@@ -52,6 +52,13 @@ static func _int(d: Dictionary, key: String) -> int:
 	return 0
 
 
+static func _float(d: Dictionary, key: String) -> float:
+	var v: Variant = d.get(key, 0.0)
+	if v is float:
+		return v
+	return float(_int(d, key))
+
+
 static func _flag(d: Dictionary, key: String) -> bool:
 	var v: Variant = d.get(key, false)
 	if v is bool:
