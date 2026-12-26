@@ -206,10 +206,12 @@ func from_state(d: Dictionary) -> bool:
 	for k: Variant in ratios:
 		_ratio[StringName(str(k))] = _state_float(ratios, k)
 	_done.clear()
-	for k: Variant in d["done"] as Array:
+	var done_list: Array = d["done"]
+	var seen_list: Array = d["seen"]
+	for k: Variant in done_list:
 		_done[StringName(str(k))] = true
 	_seen.clear()
-	for k: Variant in d["seen"] as Array:
+	for k: Variant in seen_list:
 		_seen[StringName(str(k))] = true
 	_in_tower = d.get("in_tower") == true
 	_was_in_tower = d.get("was_in_tower") == true
