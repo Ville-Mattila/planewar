@@ -181,7 +181,7 @@ func _s2c(id: int) -> Array[PackedByteArray]:
 			return [PossessCodec.encode_result(3, Protocol.ResultCode.ACCEPTED, 0),
 					PossessCodec.encode_result(4, Protocol.ResultCode.REJECTED_PLACEMENT, 1)]
 		Protocol.PLAYER_STATUS:
-			return [PlayerStatusCodec.encode(3, Protocol.PlayerStatus.DISCONNECTED_GRACE, 900, 3)]
+			return [PlayerStatusCodec.encode(3, Protocol.PlayerStatus.DISCONNECTED_GRACE, 900, 7)]
 		Protocol.LOBBY_STATE:
 			var lobby: LobbyState = LobbyState.new()
 			lobby.revealed = true

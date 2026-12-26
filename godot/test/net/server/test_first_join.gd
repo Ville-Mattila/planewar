@@ -134,3 +134,19 @@ func test_a_first_welcome_lost_in_the_lobby_returns_by_the_pending_token() -> vo
 	assert_int(cs.refuse_reason).is_equal(-1)
 	assert_int(cs.welcome.slot).is_equal(2)
 	assert_int(run.rig.session.peers().size()).is_equal(1)
+
+
+func test_a_newcomer_without_a_token_gets_an_unused_seat_before_one_in_its_grace() -> void:
+	var r: ReconnectRig = ReconnectRig.new(WorldTestKit.world())
+	var _a: ClientSession = r.add_client(2, 1)
+	r.rig.session.add_human_seat(1, 1)
+	r.rig.load_at[0] = 1 << 30
+	_until_loading(r)
+	r.cut(0)                                                   # lost before LOADED: in grace, not held
+	r.rig.frozen[0] = 1
+	r.step(3)
+	assert_int(r.rig.session.reconnect.status[2]).is_equal(Protocol.PlayerStatus.DISCONNECTED_GRACE)
+	var b: ClientSession = r.hello_as(0, PackedByteArray(), PackedByteArray([1, 2, 3]))
+	assert_int(b.welcome.slot).is_equal(1)
+	var c: ClientSession = r.hello_as(0, PackedByteArray(), PackedByteArray([1, 2, 3]))
+	assert_int(c.welcome.slot).is_equal(2)                     # no unused seat left: the grace one is open

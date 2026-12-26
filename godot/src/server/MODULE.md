@@ -91,7 +91,7 @@ var reconnect: ReconnectFlow                           # NET-20: secrets, grace,
 var tokens: JoinTokenVerifier                         # null = no token (offline / listen); set = HELLO needs a JoinToken (token/MODULE.md)
 var content_hash: PackedByteArray; var map_id: String; var map_hash: PackedByteArray; var last_events: Array[SimEvent]   # content_hash empty = any HELLO hash
 var refused: int; var commands_applied: int; var commands_rejected: int
-var spectators: Spectators                            # NET-26: admission, cap, delay buffers (spectator/MODULE.md)
+var spectators: Spectators;  var team_out: TeamOut     # NET-26 spectators, NET-70 defeated teams' players (spectator/MODULE.md)
 var seat_slot: PackedInt32Array; var seat_team: PackedInt32Array; var seat_key: PackedInt32Array; var bot_slot: PackedInt32Array; var bot_tier: PackedInt32Array
 var handoff: HandoffFlow; var possessed: PackedInt32Array; var epoch: PackedInt32Array   # handoff/MODULE.md; per slot: possessed EntityId (0 none), possession epoch u16
 var slot_name: PackedStringArray                     # per slot: WELCOME players[].name of a human
@@ -99,14 +99,13 @@ var lobby: LobbyPhase;  func doctrine_index(slot: int) -> int   # NET-46: match/
 func _init(sim_world: SimWorld, content: ContentSet, driver: AiDriver = null, defs: NetDefs = null) -> void   # set_ai_hook(driver) once
 func world() -> SimWorld;  func ai() -> AiDriver;  func peers() -> Array[ServerPeer];  func peer_of_slot(slot: int) -> ServerPeer
 func epoch_of(slot: int) -> int;  func possessed_of(slot: int) -> int;  func now_ms() -> int;  func match_slots() -> PackedInt32Array
-func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void
+func add_transport(t: Transport) -> void;  func add_human_seat(slot: int, team: int) -> void   # with `_init`: supersede 01 s9.4 (R0 A-180)
 func add_bot(slot: int, difficulty: StringName) -> void   # forwards to AiDriver.add_bot (R0 A-181); bad slot / difficulty: Log.error, no change
 func drop_human_seat(slot: int) -> void               # removes an unclaimed human seat (slot filling)
-func claim_seat(p: ServerPeer) -> int                 # first free human seat no `reconnect.held`, or NO_SEAT
+func claim_seat(p: ServerPeer) -> int                 # a free seat no `reconnect.held`, never-used ones first, or NO_SEAT
 func claim_slot(p: ServerPeer, slot: int) -> int      # the seat of the token's slot, or NO_SEAT
 func tick() -> void
 func validator() -> ProtocolValidator                 # built on first use (NET-16)
-# `_init` / `add_transport` supersede 01 s9.4 (R0 A-180)
 
 class_name ServerIngress extends RefCounted           # server/server_ingress.gd: steps 2-3, static
 const HINT_BYTES: int; const REQUEST_BYTES: int; const LEAVE_BYTES: int   # 8; 2; 2
@@ -121,7 +120,7 @@ var acked_epoch: int; var joined: bool; var kf_scope: int; var kf_indices: Packe
 var bytes_out: PackedInt64Array; var packets_out: PackedInt64Array; var max_unreliable: int; var snapshot_ticks: int; var keyframes_sent: int; var playing_since: int
 func _init(p_key: int, p_link: ClientLink) -> void;  func begin_play(slot: int, team: int, tick: int) -> void
 func send(channel: int, bytes: PackedByteArray) -> void;  func send_all(channel: int, list: Array[PackedByteArray]) -> void;  func is_playing() -> bool
-func wire() -> Transport                              # NET-26: under the delay buffer, what the governor reads
+func wire() -> Transport;  func watches() -> bool      # NET-26: under the delay buffer; spectator or `team_out` (NET-70)
 
 class_name ServerFeed extends RefCounted              # server/server_feed.gd: steps 5-6 (world -> wire)
 const TEAM_STATE_PERIOD: int; const DETAIL_PLAYER_BYTES: int; const DETAIL_HEAD_BYTES: int; const EARLY_NONE: int   # 15; 11; 12; 0xFFFF
@@ -224,8 +223,8 @@ ServerSession (NET-15; tests in parentheses):
 8. S8: `ReplayWriter.record_tick(codec, tick, Interest.all_ids, roster, events, shots)` with the tick's ShotHarvest buffer
    (NET-51: recordings carry FrameType.PROJECTILES).
 9. S9: HELLO: a version other than `Protocol.PROTOCOL_VERSION` -> REFUSE(VERSION); a set `content_hash` that differs ->
-   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; SPECTATOR -> `spectator/MODULE.md`; ADMIN or no free seat -> MATCH_FULL; else WELCOME with the
-   first free human seat. With `tokens` set the HELLO needs a valid JoinToken, which names the seat (`token/MODULE.md`).
+   CONTENT_HASH; phase >= ENDED -> MATCH_ENDED; SPECTATOR -> `spectator/MODULE.md`; ADMIN or no free seat -> MATCH_FULL; else WELCOME with a
+   free human seat (`claim_seat`). With `tokens` set the HELLO needs a valid JoinToken, which names the seat (`token/MODULE.md`).
 10. S10: `ServerMain.start` never ticks a session without a `tokens` verifier holding usable keys: `Log.error`, exit
     `EXIT_NO_KEYS`, no listener added; there is no bypass (`test_server_session_token.gd`). Offline and listen hosts do not use `ServerMain`.
 
@@ -257,7 +256,7 @@ stagger); no sim constant.
 
 ## Events emitted / consumed
 
-None (no signals; ServerSession polls `state`). Consumes `Transport.connected` / `disconnected` / `packet` (ServerSession
+None (no signals; ServerSession polls `state`). A defeated team's players watch in place (NET-70, `TeamOut`). Consumes `Transport.connected` / `disconnected` / `packet` (ServerSession
 creates, closes and feeds links) and drains `SimWorld.drain_events()` once per tick (POSSESSED / RELEASED keep the
 possession table, MATCH_END sets phase ENDED; everything is routed by EventRouter).
 

@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## NET-07 KeyframePolicy (net/keyframe/MODULE.md K1, 04 s4.3): a keyframe on join / reconnect, on an accepted
 ## REQUEST_KEYFRAME (one per 5 s), and after an ack gap of 33 ticks (older than the 32-frame ring), exactly once per
-## episode; never periodically; never again for a keyframe the client has not acked.
+## episode; never periodically; never for staleness while nothing newer than the keyframe is acknowledged (A-210).
 
 var _p: KeyframePolicy
 var _store: BaselineStore
@@ -76,18 +76,34 @@ func test_ack_gap_of_32_is_not_stale_and_recovery_after_a_keyframe() -> void:
 	_p.start(1)
 	var _s: int = _p.poll(_store, 1)
 	_sent_keyframe(1)
-	_ack(1)
-	assert_int(_p.poll(_store, 33)).is_equal(KeyframePolicy.NONE)   # 33 - 1 = 32
-	assert_int(_p.poll(_store, 34)).is_equal(Protocol.KeyframeScope.ALL)
-	_sent_keyframe(34)
-	_ack(36)                                               # the client answers the keyframe
-	for t: int in range(37, 400):
+	_ack(4)                                                # a tick newer than the keyframe
+	assert_int(_p.poll(_store, 36)).is_equal(KeyframePolicy.NONE)   # 36 - 4 = 32
+	assert_int(_p.poll(_store, 37)).is_equal(Protocol.KeyframeScope.ALL)
+	_sent_keyframe(37)
+	_ack(39)                                               # the client answers the keyframe
+	for t: int in range(40, 400):
 		if t % 3 == 0:
 			_ack(t)
 		assert_int(_p.poll(_store, t)).is_equal(KeyframePolicy.NONE)
 	assert_int(_p.sent_stale).is_equal(1)
 	# A second silent episode after recovery is a second keyframe.
 	assert_int(_p.poll(_store, 399 + 33)).is_equal(Protocol.KeyframeScope.ALL)
+
+
+## K1 (R0 B.43 A-210): while only the keyframe's tick, or nothing, is acknowledged, that tick is still a base.
+func test_never_stale_until_a_tick_newer_than_the_keyframe_is_acked() -> void:
+	_p.start(10)
+	var _s: int = _p.poll(_store, 10)
+	_sent_keyframe(10)
+	for t: int in range(11, 500):
+		assert_int(_p.poll(_store, t)).is_equal(KeyframePolicy.NONE)
+	_store.ack(10)                                         # an ack of the keyframe itself
+	assert_int(_store.acked_tick).is_equal(10)
+	for t: int in range(500, 1000):
+		assert_int(_p.poll(_store, t)).is_equal(KeyframePolicy.NONE)
+	_ack(1000)
+	assert_int(_p.poll(_store, 1032)).is_equal(KeyframePolicy.NONE)
+	assert_int(_p.poll(_store, 1033)).is_equal(Protocol.KeyframeScope.ALL)
 
 
 func test_no_periodic_keyframe_in_a_long_healthy_session() -> void:

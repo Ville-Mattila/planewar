@@ -113,6 +113,7 @@ func encode(codec: SnapshotCodec, store: BaselineStore, at_tick: int, keyframe_s
 	tick = at_tick
 	scope = key_scope
 	store.reset()
+	store.key_tick = at_tick
 	var f: BaselineFrame = store.begin(at_tick, 0)
 	_fill(f, at_tick)
 	return _write()
