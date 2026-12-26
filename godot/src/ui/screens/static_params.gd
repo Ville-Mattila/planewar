@@ -13,6 +13,13 @@ static func param(key: String) -> float:
 	return v if v is float or v is int else 0.0
 
 
+## A string value of the file (default_difficulty); empty when the key is missing.
+static func text(key: String) -> String:
+	_load()
+	var v: Variant = _params.get(key, "")
+	return v if v is String else ""
+
+
 ## An id list from the file (assist_ids, mission_ids); empty when the key is missing.
 static func id_list(key: String) -> PackedStringArray:
 	_load()

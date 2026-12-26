@@ -6,12 +6,14 @@ class_name BootRoot extends Node
 signal main_menu_shown(ms_since_start: int)
 
 ## Screens opened from the pause menu keep the match's speed (B4).
+const SCREEN_LAYER: int = 10   ## above the match HUD
 const PAUSE_SCREENS: Array[StringName] = [ScreenId.PAUSE, ScreenId.SETTINGS, ScreenId.SAVE_LOAD]
 
 var flow: ScreenFlow = null
 var boot: BootFlow = null
 var marker_sink: Callable = Callable()   ## test seam: Callable(line: String); default is the web console
 var auto_run: bool = true
+var match_flow: MatchFlow = null         ## APP-04: runs the match behind the LOADING / MATCH / PAUSE / RESULTS screens
 var crash: CrashReporter = null   ## NET-41: null when `auto_run` is off (tests set their own)
 
 var _layer: CanvasLayer = null
@@ -25,9 +27,11 @@ func _ready() -> void:
 		crash.start_default()
 		crash.send_early()
 	_layer = CanvasLayer.new()
+	_layer.layer = SCREEN_LAYER
 	add_child(_layer)
 	_host = Control.new()
 	_host.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_host.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the match HUD lives on a lower layer
 	_layer.add_child(_host)
 	flow = ScreenFlow.new()
 	add_child(flow)
@@ -35,6 +39,9 @@ func _ready() -> void:
 	boot = BootFlow.new()
 	add_child(boot)
 	ScreenRoutes.register_all(flow, boot)
+	match_flow = MatchFlow.new()
+	add_child(match_flow)
+	match_flow.setup(flow, boot)
 	ScreenKit.on(flow.screen_changed, _on_screen_changed)
 	ScreenKit.on(flow.quit_requested, func() -> void: get_tree().quit())
 	ScreenKit.on(boot.progress, _on_progress)
@@ -62,6 +69,12 @@ func _crash_consent() -> bool:
 
 
 func _on_finished(next: StringName, args: Dictionary) -> void:
+	if Config.get_flag(SmokeRun.FLAG):
+		var _m: bool = flow.start(ScreenId.MAIN_MENU, boot.menu_args())
+		var smoke: SmokeRun = SmokeRun.new()
+		add_child(smoke)
+		smoke.begin(match_flow)
+		return
 	var ok: bool = flow.go(next, args)
 	Log.info(&"boot", "hand-off to %s: %s" % [next, "shown" if ok else "refused"])
 

@@ -17,6 +17,7 @@ var faces: PackedByteArray = PackedByteArray()          ## bit f: the route cros
 var strikes: PackedByteArray = PackedByteArray()        ## stuck strikes on the current destination (05 s5.7)
 var brake_run: PackedByteArray = PackedByteArray()      ## consecutive ticks BRAKE was driven (overlay or brain), saturating; RUN_UNKNOWN while not the AI's
 var stuck_pos: PackedVector3Array = PackedVector3Array() ## position at the start of the stuck window
+var dropped: PackedInt32Array = PackedInt32Array()      ## tickets of units unregistered in this step (AI-60); empty between steps, so not saved
 
 
 func resize(slots: int) -> void:
@@ -34,6 +35,17 @@ func clear(s: int) -> void:
 	strikes[s] = 0
 	brake_run[s] = 0
 	stuck_pos[s] = Vector3.ZERO
+
+
+## Releases the `dropped` tickets: a dead unit's search does not hold up the queue. The driver calls it every tick.
+func release_dropped(sink: CommandSink) -> void:
+	if dropped.is_empty():
+		return
+	var pa: Pathing = sink.pathing()
+	for ticket: int in dropped:
+		if pa != null:
+			pa.release(ticket)
+	dropped.clear()
 
 
 func write(b: StreamPeerBuffer, s: int) -> void:

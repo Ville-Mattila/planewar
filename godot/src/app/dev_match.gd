@@ -5,7 +5,6 @@ class_name DevMatch extends Node
 ## PRODUCE list of `content/ui/dev_match.json`. Dev keys: O possess the entity under the cursor, F1 nearest own Dart,
 ## F2 nearest own Siege Crawler, F3 release, F4 Quick Fly (UX-23), F5 Roster (UX-70), F9 ai_capture of the entity under the cursor, F10 HUD on / off (clean footage).
 
-const MOUNT_SCENE: String = "res://scenes/app/match.tscn"
 const CAPTURE_DIR: String = "user://captures"
 const WARMUP_FRAMES: int = 30
 const KEY_POSSESS: Key = KEY_O   ## P is the ROSTER intent (UX-70)
@@ -18,6 +17,7 @@ const KEY_CAPTURE: Key = KEY_F9
 const KEY_HUD: Key = KEY_F10
 
 var opts: DevMatchOptions = DevMatchOptions.new()
+var host: MatchHost = null
 var controller: MatchController = null
 var match_view: MatchView = null
 var camera: Camera3D = null
@@ -49,35 +49,52 @@ func _ready() -> void:
 		get_tree().quit(1)
 
 
-## Builds the match and every part around it; the Result carries the reason on failure.
+## Builds the match and every part around it; the Result carries the reason on failure. The match itself is the shipped
+## `MatchHost` with a `MatchRequest` (APP-04); only the dev production list, warp and staging are this entry's.
 func start(o: DevMatchOptions, content: ContentSet = null) -> Result:
 	opts = o
 	_content = content if content != null else _load_content()
 	if _content == null:
 		return Result.failure(ERR_UNCONFIGURED, "no content set")
-	controller = MatchController.new()
-	add_child(controller)
-	var res: Result = controller.start(o.to_setup(), _content, true)
+	var request: MatchRequest = MatchRequest.skirmish(o.to_setup())
+	request.debug_commands = true
+	request.prepare = _prepare
+	_make_host()
+	var res: Result = host.open(request, _content)
+	controller = host.controller
 	if not res.ok:
 		return res
-	var _n: int = production.queue_all(controller, _content)
-	for r: String in production.rejected:
-		Log.info(&"dev_match", "PRODUCE not queued: %s" % r)
-	for _i: int in o.warp_ticks:
-		controller.tick_once()
 	_build_view()
-	_build_hud()
 	_pending_possess = o.possess
 	if o.stage:
 		_stage_demo()
 	return Result.success()
 
 
+func _prepare(mc: MatchController) -> Result:
+	var _n: int = production.queue_all(mc, _content)
+	for r: String in production.rejected:
+		Log.info(&"dev_match", "PRODUCE not queued: %s" % r)
+	for _i: int in opts.warp_ticks:
+		mc.tick_once()
+	return Result.success()
+
+
+func _make_host() -> void:
+	host = MatchHost.new()
+	host.reduced_motion = opts.reduced
+	host.altitude_m = opts.altitude_m
+	host.focus_deg = opts.focus_deg
+	host.pip_2d = opts.pip_2d
+	host.hud_visible = opts.hud
+	add_child(host)
+
+
 ## `--stage=1` (screenshots): a damaged Dart beside the Core (smoke), an ALERT event (feed row) and a fog ghost.
 func _stage_demo() -> void:
 	var core: Vector3 = _core_dir()
 	var d: int = _content.entity_index[&"dart"]
-	var fwd: Vector3 = _tangent(core)
+	var fwd: Vector3 = MatchHost.tangent(core)
 	var at: Vector3 = (core + fwd * 0.012).normalized() * (Sphere.PLANET_RADIUS + 160.0)
 	var _r: CommandResult = controller.world().apply_command(CommandPayload.debug_spawn(0, d, 0, 0, at, Vector3.ZERO, fwd))
 	controller.tick_once()
@@ -101,76 +118,23 @@ func _load_content() -> ContentSet:
 	return ContentDB.content_set()
 
 
+## The host's view and HUD, with the dev entry's names for their parts.
 func _build_view() -> void:
-	var world: Node3D = (load(MOUNT_SCENE) as PackedScene).instantiate() as Node3D   # plain mount (UX-65)
-	add_child(world)
-	camera = Camera3D.new()
-	camera.far = CamMath.FAR_PLANE
-	world.add_child(camera)
-	camera.make_current()
-	quality = QualityManager.new()
-	add_child(quality)
-	var _q: Error = quality.setup(_content.quality_tiers, QualityProbe.detect(), get_viewport(), _content.quality_benchmark)
-	match_view = MatchView.new()
-	match_view.quality = quality
-	match_view.reduced_motion = opts.reduced
-	world.add_child(match_view)
-	var core_dir: Vector3 = _core_dir()
-	orbit = CameraIntentDriver.new()
-	orbit.camera = camera
-	orbit.core_dir = core_dir
-	add_child(orbit)
-	orbit.bind(controller.router)
-	var at: Vector3 = core_dir.rotated(Vector3.UP, deg_to_rad(opts.focus_deg))
-	orbit.controller.set_focus(at, _tangent(at), opts.altitude_m)
-	rig = CameraRig.new()
-	add_child(rig)
-	rig.bind(controller, orbit, camera, _content)   # owns the Chase driver and the UX-14 player; stepped by MatchView's camera_hook (03 s10.2 order)
+	var _e: Error = host.build_view()
+	match_view = host.match_view
+	camera = host.camera
+	orbit = host.orbit
+	rig = host.rig
 	chase = rig.driver
-	rig.reduced_motion = opts.reduced
-	match_view.camera_hook = rig.step
-	var _e: Error = match_view.bind(controller, _content, camera)
-
-
-func _build_hud() -> void:
-	var layer: CanvasLayer = CanvasLayer.new()
-	add_child(layer)
-	hud_root = (load("res://scenes/ui/hud_root.tscn") as PackedScene).instantiate() as HudRoot
-	layer.add_child(hud_root)
-	hud_root.refresh(get_window())
-	if not get_window().size_changed.is_connected(_on_window_resized):
-		var _a: int = get_window().size_changed.connect(_on_window_resized)
-	var _h: ChaseHudHost = controller.attach_hud(hud_root)
-	flight_hud = DevFlightHud.new()
-	add_child(flight_hud)
-	flight_hud.home_dir = _core_dir()
-	flight_hud.attach(hud_root, controller)
-	overlay = CameraOverlay.new()
-	layer.add_child(overlay)
-	overlay.bind(rig)
-	ui_host = MatchUiHost.new()
-	add_child(ui_host)
-	ui_host.quality = quality
-	ui_host.bind(controller, rig, hud_root, match_view, _content)
-	ui_host.apply_prefs({"pip_2d": opts.pip_2d})
-	hud_root.visible = opts.hud
-
-
-func _on_window_resized() -> void:
-	hud_root.refresh(get_window())
+	overlay = host.overlay
+	quality = host.quality
+	hud_root = host.hud_root
+	flight_hud = host.flight_hud
+	ui_host = host.ui_host
 
 
 func _core_dir() -> Vector3:
-	var core_def: int = _content.entity_index[&"core"]
-	var core: int = MatchQueries.own_structure(controller.view(), controller.local_slot(), core_def)
-	return controller.view().pos(core).normalized() if core != 0 else Vector3.RIGHT
-
-
-static func _tangent(dir: Vector3) -> Vector3:
-	var t: Vector3 = dir.cross(Vector3.UP)
-	if t.length_squared() < OrbitController.MIN_LEN2:
-		t = dir.cross(Vector3.BACK)
-	return t.normalized()
+	return host.core_dir()
 
 
 func _process(delta: float) -> void:
