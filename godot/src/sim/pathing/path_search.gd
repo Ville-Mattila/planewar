@@ -131,7 +131,8 @@ func found_cost() -> float:
 	return _g[goal]
 
 
-## Writes the found path start..goal into out[off ..]; returns the cell count, or -1 when longer than `cap`.
+## Writes the found path start..goal into out[off ..]; returns the cell count, -1 when longer than `cap`, or 0 when a
+## `set_weight` during the search blocked a cell on it (or beside an in-face diagonal step) after the search had passed.
 func write_path(out: PackedInt32Array, off: int, cap: int) -> int:
 	var n: int = 1
 	var c: int = goal
@@ -144,7 +145,13 @@ func write_path(out: PackedInt32Array, off: int, cap: int) -> int:
 	for k: int in n:
 		out[off + n - 1 - k] = c
 		if c != start:
-			c = _parent(c)
+			if blocks(weights[c]):
+				return 0
+			var d: int = _dir[c]
+			var f: int = c >> (SHIFT + SHIFT)
+			c = _parent(c)                       # nb = neighbours of the cell before
+			if d >= 4 and c >> (SHIFT + SHIFT) == f and (blocks(weights[nb[d & 1]]) or blocks(weights[nb[2 + ((d >> 1) & 1)]])):
+				return 0
 	return n
 
 

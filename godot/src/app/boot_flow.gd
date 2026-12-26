@@ -29,6 +29,7 @@ var prewarmed: int = 0                  ## effects spawned in the pre-warm windo
 var prewarm_ids: PackedStringArray = PackedStringArray()
 var storage_warning: bool = false
 var pause_host: MatchUiHost = null     ## UX-70: the running match's UI host; the pause menu's Players item opens its Roster
+var match_online: bool = false          ## APP-04: the running match is online (pause items)
 var user_activated_override: int = -1   ## test seam: -1 detect, 0 / 1 force the web start-gate fact
 
 
@@ -78,7 +79,7 @@ func args_for(id: StringName) -> Dictionary:
 
 func menu_args() -> Dictionary:
 	return {
-		"signed_in": false, "reachable": true, "continue_available": false, "update_required": false,
+		"signed_in": false, "reachable": true, "continue_available": MatchSaves.has(), "update_required": false,
 		"native": not probe.is_web, "version": str(ProjectSettings.get_setting("application/config/version", "")),
 		"content_hash": ContentDB.content_hash_hex().left(8), "git_sha": "",
 	}

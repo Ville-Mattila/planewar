@@ -664,6 +664,18 @@ msgstr "LOADING"
 msgid "ui.loading.waiting"
 msgstr "Waiting for players..."
 
+msgid "ui.match.name.bot"
+msgstr "Bot {n}"
+
+msgid "ui.match.name.player"
+msgstr "Player {n}"
+
+msgid "ui.match.name.you"
+msgstr "You"
+
+msgid "ui.match.pause"
+msgstr "Pause"
+
 msgid "ui.medal.feather_touch"
 msgstr "Feather Touch"
 
@@ -726,6 +738,15 @@ msgstr "Settings"
 
 msgid "ui.menu.item.skirmish"
 msgstr "Skirmish"
+
+msgid "ui.menu.notice.load_failed"
+msgstr "The match could not be started."
+
+msgid "ui.menu.notice.lost"
+msgstr "Connection to the match was lost."
+
+msgid "ui.menu.notice.refused"
+msgstr "The server refused the connection."
 
 msgid "ui.menu.status.continue"
 msgstr "A saved match is available"
@@ -1015,8 +1036,17 @@ msgstr "Settings"
 msgid "ui.pause.item.surrender"
 msgstr "Surrender"
 
+msgid "ui.pause.notice.match_over"
+msgstr "The match is over, so it was not saved."
+
+msgid "ui.pause.notice.save_failed"
+msgstr "Could not save the game."
+
 msgid "ui.pause.reason.no_save"
 msgstr "not in this mode"
+
+msgid "ui.pause.reason.no_save_yet"
+msgstr "no saved game"
 
 msgid "ui.pause.reason.offline"
 msgstr "online only"
@@ -1903,11 +1933,38 @@ msgstr "Back"
 msgid "ui.setup.cap_notice"
 msgstr "Web and mobile offline matches use the Lite limits: up to {slots} players, {units} units and {structures} structures per player, {projectiles} projectiles and {wrecks} wrecks."
 
+msgid "ui.setup.difficulty"
+msgstr "Bots: {name}"
+
+msgid "ui.setup.difficulty.brutal"
+msgstr "Brutal"
+
+msgid "ui.setup.difficulty.easy"
+msgstr "Easy"
+
+msgid "ui.setup.difficulty.hard"
+msgstr "Hard"
+
+msgid "ui.setup.difficulty.normal"
+msgstr "Normal"
+
 msgid "ui.setup.fewer"
 msgstr "Fewer"
 
 msgid "ui.setup.invalid.slots"
 msgstr "The player count is outside the allowed range."
+
+msgid "ui.setup.map"
+msgstr "Map: {name}"
+
+msgid "ui.setup.map.anvil"
+msgstr "Anvil"
+
+msgid "ui.setup.map.cradle"
+msgstr "Cradle"
+
+msgid "ui.setup.map.rimewater"
+msgstr "Rimewater"
 
 msgid "ui.setup.more"
 msgstr "More"
