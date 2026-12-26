@@ -102,6 +102,7 @@ static func from_view(v: SimView, player: int) -> DrawerContext
 static func mission_of(c: Object) -> Object
 static func allowed_defs_of(c: Object) -> PackedStringArray
 static func words(c: MatchController, key: String) -> String
+static func spectating(c: Object) -> bool
 static func skip_offered(c: Object) -> bool
 static func side_reserve_du(c: Object) -> float
 
@@ -131,6 +132,8 @@ var bar: CommandBar = null
 var cursor: CommandCursor = null
 var combat: CommandCombatHud = null
 var follow: bool = false
+var spectating_hook: Callable = Callable()
+func spectating() -> bool
 var outcomes: CommandOutcomes = CommandOutcomes.new()
 var focus: CommandFocus = CommandFocus.new()
 func bind(p_host: MatchHost) -> void
@@ -148,7 +151,8 @@ func bind(p_controller: MatchController) -> void
 func submit(cmd: Command, accepted: Callable = Callable(), failed: Callable = Callable()) -> bool
 
 class_name CommandFocus extends RefCounted
-enum Holder { PAUSE, FLIGHT, OVERLAY, PLACEMENT, MENU, DRAWER, RTS }
+enum Holder { PAUSE, FLIGHT, OVERLAY, PLACEMENT, MENU, DRAWER, RTS, SPECTATE }
+const WATCHING: Array[StringName]
 var cmd: MatchCommandHost = null
 func holder() -> Holder
 func overlay_open() -> bool
@@ -265,6 +269,8 @@ func entity_name(id: int) -> String
   topmost thing: Roster or chooser, placement, order menu, drawer, selection; only then the match pauses. In flight nothing
   of the command view is live or drawn, so the first Back pauses. An open order menu closes alone, keeps the ground point
   it was opened on, and its stick neither pans the camera nor ends Follow.
+- I9: while `spectating()` (`MatchController.spectating`, UX-42) selection may stay, but no order, build, produce,
+  possess or group intent acts and none is offered; its keys belong to the spectator overlay.
 - I4: a press dropped by a mode change or focus loss sends no end event, so the host closes its box, paint circle and order
   menu itself.
 - I5: nothing is drawn and no entity is projected while nothing is selected, placed, boxed or pinged (`CommandOverlay.busy`);

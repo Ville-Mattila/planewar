@@ -347,6 +347,39 @@ func test_the_pause_menus_overlay_button_toggles_the_performance_overlay() -> vo
 	assert_bool(_root.boot.perf.visible).is_not_equal(shown)
 
 
+# --- watching only ------------------------------------------------------------------------------------------------------
+
+func test_the_spectating_flag_is_read_by_name() -> void:
+	assert_bool(CommandContext.spectating(_mc())).is_false()
+	var watcher: FakeWatcher = auto_free(FakeWatcher.new())
+	assert_bool(CommandContext.spectating(watcher)).is_true()
+
+
+func test_while_watching_selection_stays_and_nothing_is_offered_or_sent() -> void:
+	var harvester: int = _own(&"harvester")
+	_cmd().selection.set_ids(PackedInt32Array([harvester]))
+	_cmd().build.arm(&"pad")
+	_cmd().spectating_hook = func() -> bool: return true
+	await get_tree().create_timer(0.5).timeout
+	assert_int(_cmd().selection.size()).is_equal(1)
+	assert_bool(_cmd().build.is_placing()).is_false()
+	assert_bool(_cmd().build.handle.visible or _cmd().build.drawer.visible).is_false()
+	assert_bool(_cmd().bar.possess_button.visible or _cmd().bar.orders_button.visible).is_false()
+	assert_str(_cmd().bar.hint.text).is_equal("")       # the spectator overlay has its own words
+	var at: Vector2 = _at(harvester)
+	_cmd().on_intent(Intents.ORDER_CONTEXT, {Intents.K_POS: at + Vector2(150.0, 0.0)})
+	_cmd().on_intent(Intents.ORDER_MENU, {Intents.K_POS: at, Intents.K_OPEN: true})
+	_cmd().on_intent(Intents.DRAWER, {Intents.K_OPEN: true})
+	_cmd().on_intent(Intents.POSSESS, {Intents.K_POS: at})
+	_cmd().on_intent(Intents.GROUP_ASSIGN, {Intents.K_SLOT: 0})
+	await _ticks()
+	assert_int(_cmd().orders.sent).is_equal(0)
+	assert_bool(_cmd().radial.is_open).is_false()
+	assert_int(_mc().possessed_id).is_equal(0)
+	assert_bool(_cmd().close_top()).is_true()            # Back still clears what is selected, then pauses
+	assert_bool(_cmd().close_top()).is_false()
+
+
 # --- pad words and touch -----------------------------------------------------------------------------------------------
 
 func test_a_pad_player_reads_pad_words() -> void:
@@ -379,3 +412,7 @@ func test_a_touch_player_can_cancel_a_building_and_is_not_offered_the_ship() -> 
 	assert_bool(_cmd().build.is_placing()).is_false()
 	await get_tree().create_timer(0.5).timeout
 	assert_bool(_cmd().bar.possess_button.visible).is_false()
+
+
+class FakeWatcher extends Node:
+	var spectating: bool = true

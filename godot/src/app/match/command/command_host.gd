@@ -22,6 +22,7 @@ var bar: CommandBar = null
 var cursor: CommandCursor = null
 var combat: CommandCombatHud = null
 var follow: bool = false
+var spectating_hook: Callable = Callable()   ## test seam: Callable() -> bool in place of the controller's flag
 var outcomes: CommandOutcomes = CommandOutcomes.new()
 var focus: CommandFocus = CommandFocus.new()
 
@@ -96,6 +97,13 @@ func refuse(text: String) -> void:
 		bar.refuse(text)
 
 
+## Watching only: selection may stay, nothing is commanded or offered.
+func spectating() -> bool:
+	if spectating_hook.is_valid():
+		return spectating_hook.call()
+	return CommandContext.spectating(controller)
+
+
 ## True while the player commands (RTS): intents here act only then.
 func commanding() -> bool:
 	return controller != null and controller.is_running() and controller.router.current_mode() == InputRouter.Mode.RTS
@@ -104,7 +112,7 @@ func commanding() -> bool:
 # --- intents ----------------------------------------------------------------------------------------------------------
 
 func on_intent(kind: StringName, payload: Dictionary) -> void:
-	if not commanding():
+	if not commanding() or (spectating() and not CommandFocus.WATCHING.has(kind)):
 		return
 	var pos: Vector2 = _vec(payload, Intents.K_POS)
 	var add: bool = payload.get(Intents.K_ADD, false) == true
@@ -348,7 +356,11 @@ func _process(delta: float) -> void:
 	var holder: CommandFocus.Holder = focus.holder()
 	host.orbit.pan_held = holder == CommandFocus.Holder.MENU or holder == CommandFocus.Holder.DRAWER
 	overlay.marks = controller.possessed_id == 0   # nothing of the command view is drawn over the flown ship
-	build.allowed = controller.possessed_id == 0 and not controller.is_paused() and not overlay_open()
+	var watching: bool = spectating()
+	if watching:
+		radial.close()
+		build.cancel()
+	build.allowed = not watching and controller.possessed_id == 0 and not controller.is_paused() and not overlay_open()
 	cursor.allowed = not controller.is_paused() and not overlay_open()
 	overlay.reticle = rts and controller.router.input_class() == InputClass.Kind.GAMEPAD
 	var following: bool = follow and rts and selection.size() > 0

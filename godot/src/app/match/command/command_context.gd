@@ -41,6 +41,11 @@ static func words(c: MatchController, key: String) -> String:
 	return text if text != String(own) else String(TranslationServer.translate(StringName(key)))
 
 
+## UX-42 `MatchController.spectating` (knocked out, spectator, replay), read by name: false where there is none.
+static func spectating(c: Object) -> bool:
+	return c.get(&"spectating") == true
+
+
 ## The mission session of a mission controller, null otherwise. Read by name: that controller is APP-03's.
 static func mission_of(c: Object) -> Object:
 	var mission: Variant = c.get(&"mission")

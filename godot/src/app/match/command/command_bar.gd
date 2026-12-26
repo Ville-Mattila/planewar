@@ -138,7 +138,9 @@ func refresh(cmd: MatchCommandHost) -> void:
 	elif selection.size() > 1:
 		text = tr(&"ui.cmd.selected_many").format({"n": selection.size()})
 	set_selection(text if controller.possessed_id == 0 else "", can)
-	possess_button.visible = controller.router.input_class() != InputClass.Kind.TOUCH   # touch cannot fly yet (UX-06)
+	var watching: bool = cmd.spectating()
+	possess_button.visible = not watching and controller.router.input_class() != InputClass.Kind.TOUCH   # touch: UX-06
+	orders_button.visible = not watching
 	possess_button.text = CommandContext.words(controller, "ui.cmd.bar.possess")
 	orders_button.text = CommandContext.words(controller, "ui.cmd.bar.orders")
 	clear_button.text = CommandContext.words(controller, "ui.cmd.bar.clear")
@@ -148,7 +150,7 @@ func refresh(cmd: MatchCommandHost) -> void:
 ## What can be done now, in one line, in the words of the active device.
 func hint_text(cmd: MatchCommandHost) -> String:
 	var kind: int = cmd.controller.router.input_class()
-	if kind == InputClass.Kind.TOUCH:
+	if kind == InputClass.Kind.TOUCH or cmd.spectating():
 		return ""
 	if cmd.controller.possessed_id != 0:
 		if cmd.cursor.want and cmd.cursor.needs_click:
