@@ -400,3 +400,17 @@ func test_a_knocked_out_player_keeps_watching_without_fog_or_commands() -> void:
 	for id: int in mc.view().visible_ids(0):
 		assert_bool(mc.view().visible_to(0, id)).is_true()
 	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+
+
+func test_a_damaged_replay_returns_to_the_menu_with_its_own_message() -> void:
+	var path: String = "user://test_match_flow_bad.pwr"
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	var _w: bool = f.store_string("junk")
+	f.close()
+	var _g: bool = _root.flow.go(ScreenId.REPLAYS)
+	var list: ReplaysScreen = _screen() as ReplaysScreen
+	list.enter({"entries": [{"path": path}]})
+	list.replay_chosen.emit(0)
+	assert_bool(await _on(ScreenId.MAIN_MENU)).is_true()
+	assert_str((_screen() as MainMenuScreen)._notice).is_equal(String(MatchFlow.NOTICE_REPLAY_DAMAGED))
+	var _r: Error = DirAccess.remove_absolute(path)

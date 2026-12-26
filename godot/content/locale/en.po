@@ -748,6 +748,12 @@ msgstr "Connection to the match was lost."
 msgid "ui.menu.notice.refused"
 msgstr "The server refused the connection."
 
+msgid "ui.menu.notice.replay_damaged"
+msgstr "This replay is damaged; it cannot be played."
+
+msgid "ui.menu.notice.replay_version"
+msgstr "This replay is from another game version; it cannot be played."
+
 msgid "ui.menu.status.continue"
 msgstr "A saved match is available"
 
@@ -1419,6 +1425,9 @@ msgstr "DEFEAT"
 
 msgid "ui.results.lobby"
 msgstr "Lobby"
+
+msgid "ui.results.match_over"
+msgstr "Match over"
 
 msgid "ui.results.menu"
 msgstr "Menu"

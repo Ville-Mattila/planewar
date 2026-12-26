@@ -113,3 +113,11 @@ func test_team_out_marks_the_client_and_a_spectator_view_has_no_fog() -> void:
 	var v: NetSimView = t.client(0).view()
 	for id: int in v.visible_ids(0):
 		assert_bool(v.visible_to(0, id)).is_true()
+
+
+func test_the_feed_names_the_cell_and_altitude_of_the_camera() -> void:
+	var h: PackedInt32Array = InterestFeed.hint(2, Vector3(3.0, 0.0, 0.0), 2500.7)
+	assert_array(Array(h)).is_equal([2, Sphere.cell_of(Vector3.RIGHT, Sphere.GRID_INTEREST), 2500, 2500])
+	assert_int(InterestFeed.hint(0, Vector3.UP, 1.0e9)[2]).is_equal(SessionCodec.HINT_ALTITUDE_MAX)
+	assert_int(InterestFeed.hint(0, Vector3.UP, -5.0)[2]).is_equal(0)
+	assert_array(Array(InterestFeed.hint(1, Vector3.ZERO, 100.0))).is_empty()

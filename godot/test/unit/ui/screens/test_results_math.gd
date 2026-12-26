@@ -71,6 +71,7 @@ func test_outcome_states() -> void:
 	assert_int(ResultsMath.outcome(1, 2, 0)).is_equal(ResultsMath.Outcome.DEFEAT)   # surrender
 	assert_int(ResultsMath.outcome(1, Protocol.MatchEndReason.HARD_END_VALUE, 0)).is_equal(ResultsMath.Outcome.TIME_LIMIT)
 	assert_int(ResultsMath.outcome(-1, 0, 0)).is_equal(ResultsMath.Outcome.DEFEAT)
+	assert_int(ResultsMath.outcome(0, 0, -1)).is_equal(ResultsMath.Outcome.WATCHED)   # UX-42 invited spectator
 	assert_bool(ResultsMath.local_won(1, 1)).is_true()
 	assert_bool(ResultsMath.local_won(-1, -1)).is_false()
 

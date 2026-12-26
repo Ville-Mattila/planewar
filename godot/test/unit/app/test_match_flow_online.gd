@@ -222,3 +222,43 @@ func test_the_results_rows_come_from_the_decoded_match_end() -> void:
 	assert_int(data.rows[0].team).is_equal(1)
 	assert_int(data.rows[0].kills).is_equal(4)
 	assert_str(data.rows[0].player_name).is_equal(tr(&"ui.match.name.bot").format({"n": 2}))
+
+
+# --- UX-42 invited spectator ------------------------------------------------------
+
+func _spectator_peer() -> ServerPeer:
+	for p: ServerPeer in _rig.session.peers():
+		if p.spectating:
+			return p
+	return null
+
+
+func test_an_invited_spectator_watches_and_the_server_learns_where_it_looks() -> void:
+	var request: MatchRequest = MatchRequest.watch(_rig.server.connect_client(), PackedByteArray(), [_connect])
+	assert_bool(MatchFlow.launch(_root.flow, request)).is_true()
+	for _i: int in FRAMES_MAX:
+		if _root.match_flow.host != null:
+			break
+		await get_tree().process_frame
+	_rig.mc = _root.match_flow.host.controller as OnlineMatchController
+	_rig.mc.set_process(false)
+	for _i: int in 700:                        # an unverified spectator is 10 s behind (SP4)
+		if _root.flow.current_id == ScreenId.MATCH:
+			break
+		await _step()
+	assert_str(String(_root.flow.current_id)).is_equal(String(ScreenId.MATCH))
+	var host: MatchHost = _root.match_flow.host
+	assert_bool(await _until(func() -> bool: return host.spectator.active)).is_true()
+	var mc: OnlineMatchController = _rig.mc
+	assert_bool(mc.spectating).is_true()
+	assert_int(mc.local_slot()).is_equal(Protocol.SLOT_SPECTATOR)
+	assert_int(mc.submit(Command.release(0)).code).is_equal(CommandResult.Code.REJECTED_NO_RIGHTS)
+	for _i: int in 30:
+		await _step()
+	var peer: ServerPeer = _spectator_peer()
+	assert_int(peer.interest.focus_cell).is_greater_equal(0)
+	host.spectator.follow_id(0)
+	var want: PackedInt32Array = InterestFeed.hint(host.rig.tier, host.orbit.controller.d_f, host.orbit.controller.altitude())
+	for _i: int in 30:
+		await _step()
+	assert_int(peer.interest.camera_tier).is_equal(want[0])

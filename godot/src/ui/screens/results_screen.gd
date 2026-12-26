@@ -83,6 +83,8 @@ func outcome_key() -> StringName:
 	match outcome():
 		ResultsMath.Outcome.VICTORY:
 			return &"ui.results.victory"
+		ResultsMath.Outcome.WATCHED:
+			return &"ui.results.match_over"
 		ResultsMath.Outcome.TIME_LIMIT:
 			return &"ui.results.time_limit_win" if ResultsMath.local_won(data.winner_team, local_team) \
 					else &"ui.results.time_limit_loss"

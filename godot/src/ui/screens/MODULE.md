@@ -117,7 +117,7 @@ static func from_dict(d: Dictionary) -> ResultsData
 func team_ids() -> PackedInt32Array
 func value_of(team: int) -> int
 class_name ResultsMath extends RefCounted
-enum Outcome { VICTORY, DEFEAT, TIME_LIMIT }
+enum Outcome { VICTORY, DEFEAT, TIME_LIMIT, WATCHED }
 const COLUMNS: PackedStringArray
 static func outcome(winner_team: int, end_reason: int, local_team: int) -> Outcome
 static func local_won(winner_team: int, local_team: int) -> bool

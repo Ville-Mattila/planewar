@@ -621,5 +621,8 @@
   "ui.replay.pause": "Pause",
   "ui.replay.back": "-{n} s",
   "ui.replay.forward": "+{n} s",
-  "ui.replay.ended": "Replay ended"
+  "ui.replay.ended": "Replay ended",
+  "ui.results.match_over": "Match over",
+  "ui.menu.notice.replay_damaged": "This replay is damaged; it cannot be played.",
+  "ui.menu.notice.replay_version": "This replay is from another game version; it cannot be played."
 }

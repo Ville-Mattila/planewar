@@ -748,6 +748,12 @@ msgstr ""
 msgid "ui.menu.notice.refused"
 msgstr ""
 
+msgid "ui.menu.notice.replay_damaged"
+msgstr ""
+
+msgid "ui.menu.notice.replay_version"
+msgstr ""
+
 msgid "ui.menu.status.continue"
 msgstr ""
 
@@ -1418,6 +1424,9 @@ msgid "ui.results.defeat"
 msgstr ""
 
 msgid "ui.results.lobby"
+msgstr ""
+
+msgid "ui.results.match_over"
 msgstr ""
 
 msgid "ui.results.menu"

@@ -14,6 +14,8 @@ const NOTICE_LOST: StringName = &"ui.menu.notice.lost"
 const NOTICE_REFUSED: StringName = &"ui.menu.notice.refused"
 const NOTICE_SAVE_FAILED: StringName = &"ui.pause.notice.save_failed"
 const NOTICE_MATCH_OVER: StringName = &"ui.pause.notice.match_over"
+const NOTICE_REPLAY_DAMAGED: StringName = &"ui.menu.notice.replay_damaged"   # A-213
+const NOTICE_REPLAY_VERSION: StringName = &"ui.menu.notice.replay_version"
 
 var flow: ScreenFlow = null
 var boot: BootFlow = null
@@ -138,7 +140,7 @@ func _verify() -> void:
 	if _job == null:
 		var map: StringName = request.map_id()   # once: a save is read and unpacked for it
 		if map == &"":
-			if request.source == MatchRequest.Source.ONLINE:
+			if request.source == MatchRequest.Source.ONLINE or request.source == MatchRequest.Source.REPLAY:   # open says why
 				stage = Stage.OPEN
 			else:
 				leave(NOTICE_FAILED)
@@ -165,7 +167,10 @@ func _open() -> void:
 	var res: Result = host.open(request, ContentDB.content_set())
 	if not res.ok:
 		Log.warn(&"match", "start failed: %s" % res.message)
-		leave(NOTICE_FAILED)
+		var notice: StringName = NOTICE_FAILED
+		if request.source == MatchRequest.Source.REPLAY:
+			notice = NOTICE_REPLAY_VERSION if res.error == ERR_FILE_UNRECOGNIZED else NOTICE_REPLAY_DAMAGED
+		leave(notice)
 		return
 	boot.match_online = host.controller is OnlineMatchController
 	boot.match_replay = host.controller is ReplayMatchController
@@ -316,7 +321,8 @@ func _results_args(result: Dictionary) -> Dictionary:
 	for m: MedalDef in ContentDB.medals:
 		medals.append(String(m.id))
 	var c: MatchController = host.controller
-	return {"result": result, "local_slot": c.local_slot(), "local_team": c.setup.slot_of(c.local_slot()).team,
+	return {"result": result, "local_slot": c.local_slot(),
+			"local_team": -1 if c.local_slot() == Protocol.SLOT_SPECTATOR else c.setup.slot_of(c.local_slot()).team,
 			"medal_order": medals, "offline_only": true}
 
 

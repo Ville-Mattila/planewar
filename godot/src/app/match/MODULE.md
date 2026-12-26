@@ -37,6 +37,7 @@ class_name MatchFlow extends Node                 # BootRoot.match_flow
 enum Stage { IDLE, SHOWN, VERIFY, OPEN, WAIT, WARM, PLAY }
 const KEEP: Array[StringName]; const NOTICE_FAILED: StringName; const NOTICE_LOST: StringName; const NOTICE_REFUSED: StringName
 const NOTICE_SAVE_FAILED: StringName; const NOTICE_MATCH_OVER: StringName   # shown on the pause menu, which stays open
+const NOTICE_REPLAY_DAMAGED: StringName; const NOTICE_REPLAY_VERSION: StringName   # main menu (A-213)
 var flow: ScreenFlow; var boot: BootFlow; var host: MatchHost; var stage: Stage; var request: MatchRequest; var warm_frames: int
 var end_delay_s: float                            # test seam: >= 0 replaces screens.json match_end_delay_s
 static func launch(p_flow: ScreenFlow, p_request: MatchRequest) -> bool   # -> LOADING; false without that edge
