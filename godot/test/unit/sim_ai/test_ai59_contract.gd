@@ -49,6 +49,24 @@ func test_the_attack_verdict() -> void:
 	assert_int(AttackHead.verdict(foe, 0, false, 0, 900, v, 5000)).is_equal(AttackHead.DONE)     # dead before unseen
 
 
+# R0 A-219: for a unit that can travel a structure is not lost by being unseen; for a tower, and for a target that can move, it is.
+func test_the_verdict_on_a_structure() -> void:
+	var w: SimWorld = Ai16Kit.world(59)
+	var fixed: int = Ai16Kit.put(w, &"refinery", DartKit.FOE, 0.0)
+	var foe: int = Ai16Kit.put(w, &"harvester", DartKit.FOE, 300.0)
+	var v: SimView = w.view()
+	var bad: int = ControlMachine.OrderFail.INVALID_TARGET
+	assert_bool(AttackHead.fixed(fixed, v)).is_true()
+	assert_bool(AttackHead.fixed(foe, v)).is_false()
+	assert_int(AttackHead.verdict(fixed, 0, false, 0, 900, v, 50000, true)).is_equal(AttackHead.OPEN)
+	assert_int(AttackHead.verdict(fixed, 0, false, 0, 900, v, 50000)).is_equal(bad)
+	assert_int(AttackHead.verdict(foe, 0, false, 0, 900, v, 50000, true)).is_equal(bad)
+	assert_int(AttackHead.verdict(fixed, DartKit.FOE, true, 0, 900, v, 0, true)).is_equal(bad)   # captured
+	w._applier.kill(EntityId.slot(fixed))
+	Ai16Kit.step(w)
+	assert_int(AttackHead.verdict(fixed, 0, false, 0, 900, v, 50000, true)).is_equal(AttackHead.DONE)
+
+
 func test_mark_seen_restarts_the_clock() -> void:
 	var st: AiState = AiState.new()
 	AttackHead.mark_seen(st, 4, 123)

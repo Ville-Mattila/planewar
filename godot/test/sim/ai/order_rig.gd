@@ -10,6 +10,7 @@ var w: SimWorld
 var d: AiDriver
 var done: Dictionary = {}     ## unit id -> Array[int] of completed order kinds, in order
 var failed: Dictionary = {}   ## unit id -> Array[int] of OrderFail reasons, in order
+var bombs: PackedVector3Array = PackedVector3Array()   ## where bombs went off
 
 
 static func content() -> ContentSet:
@@ -26,12 +27,26 @@ static func new_driver(t: Terrain) -> AiDriver:
 	return dr
 
 
-static func make(seed_value: int = 59) -> OrderRig:
+## `height`: metres of the level ground above the datum.
+static func make(seed_value: int = 59, height: float = 0.0) -> OrderRig:
 	var r: OrderRig = OrderRig.new()
 	r.w = Ai16Kit.world(seed_value)
+	if height != 0.0:
+		_level(r.w.terrain(), height)
 	r.d = new_driver(r.w.terrain())
 	r.w.set_ai_hook(r.d)
 	return r
+
+
+static func _level(t: Terrain, height: float) -> void:
+	var texels: int = Terrain.FACE_COUNT * 4
+	var h: PackedByteArray = PackedByteArray()
+	var zero: PackedByteArray = PackedByteArray()
+	var _e: int = h.resize(texels * 2) | zero.resize(texels)
+	var u: float = float(Terrain.U16_MAX) * (height - Sphere.RELIEF_MIN) / (Sphere.RELIEF_MAX - Sphere.RELIEF_MIN)
+	for k: int in texels:
+		h.encode_u16(k * 2, roundi(u))
+	t._install(2, h, zero, zero.duplicate(), "")
 
 
 ## The world of `r` saved and loaded into a fresh driver.
@@ -72,6 +87,8 @@ func step(n: int = 1) -> void:
 				_note(done, e.a, int(e.value))
 			elif e.kind == SimEvent.Kind.ORDER_FAILED:
 				_note(failed, e.a, e.extra[0])
+			elif e.kind == SimEvent.Kind.BOMB_IMPACT:
+				var _b: bool = bombs.push_back(e.pos)
 
 
 ## Steps until `cond` (no arguments) holds; the ticks taken, or -1.
@@ -81,6 +98,17 @@ func until(cond: Callable, max_ticks: int) -> int:
 			return k
 		step()
 	return -1
+
+
+## `t` was attacked: it lost HP, or a bomb went off on it. (A bomb on the roof of a big structure does no damage: `Blast.edge_distance`
+## counts its height over the ground against the 20 m blast radius; needs sim.)
+func attacked(t: int) -> bool:
+	if w.view().hp01(t) < 1.0:
+		return true
+	for p: Vector3 in bombs:
+		if p.distance_to(w.view().pos(t)) <= w.view().radius(t) + 2.0:
+			return true
+	return false
 
 
 func fly(id: int) -> void:
