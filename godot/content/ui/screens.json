@@ -17,5 +17,9 @@
   "warm_frames": 30,
   "warm_frames_max": 900,
   "match_end_delay_s": 3,
-  "match_pause_margin_du": 8
+  "match_pause_margin_du": 8,
+  "mission_panel_w_du": 220,
+  "mission_panel_y_du": 56,
+  "mission_dialogue_s": 8,
+  "mission_beat_hold_s": 15
 }
