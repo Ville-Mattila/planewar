@@ -102,7 +102,7 @@ before the first step and after each respawn (between `place_due` and `step`); `
 `register_kit_units`. Repeated steps in a script (`build_orders.json`, mode `replace`) are how a unit placed again after a
 death, or back from rearming, gets its order; ask for one unit per step, or a lone replacement is never taken. A `wave`
 step's `route` is the warning a player gets: M2's armed Darts (after `o_beacons`) fly three legs in view, about 100 s to the
-first bomb; M3's Bombers fly a loop far east, and the harvesters they aim at mine apart. M3's wing Darts come after
+first bomb; M3's Bombers fly a loop east of the base, and the harvesters they aim at mine apart. M3's wing Darts come after
 `o_raiders`, so the autopilot wing takes no raid kill (`pilot` counts only the player's own). M3's Flak Battery is an entity
 `after: o_escort`. No target stays gone before its objective is done (`respawn_s`).
 

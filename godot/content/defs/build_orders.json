@@ -255,7 +255,7 @@
       "id": "m03_marrow_bomber",
       "status": "core",
       "tags": [],
-      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M3: the Bomber flies a warning loop far east of the base (about 100 s), then runs at the convoy Harvester (the attack run flies its high band over the Autocannon), and again after each rearm. Both Bomber slots use it.",
+      "_doc": "Campaign script (05 s7.10) of 02 s16.2 M3: the Bomber flies a warning loop east of the base, then runs at the convoy Harvester (the attack run flies its high band over the Autocannon), and again after each rearm. Both Bomber slots use it.",
       "doctrine": null,
       "mode": "replace",
       "reactive": false,

@@ -56,7 +56,7 @@ func test_m2_is_lost_when_the_armed_darts_are_left_alone_after_a_long_warning() 
 
 func test_m3_is_completed_by_the_scripted_player() -> void:
 	var r: MissionRun = _wins("m03_hands_off")
-	assert_float(r.seconds()).is_less_equal(900.0)
+	assert_float(r.seconds()).is_less_equal(1200.0)          # 02: M1-M3 inside a median first session of 25 min
 
 
 func _start_debug(id: String) -> MissionRun:
