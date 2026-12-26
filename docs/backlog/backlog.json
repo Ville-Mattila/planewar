@@ -10246,8 +10246,11 @@
       "godot/src/sim_ai/MODULE.md",
       "godot/src/sim/control/MODULE.md"
     ],
-    "status": "todo",
-    "acceptance_append": "; the R0 A-198 build, contract tests first, with a grant for sim/sim_ai_hook.gd, sim/serialize.gd, load_bytes in app/match_controller.gd, the Save/Load line and the twelve test files that override deserialize -> void: the optional Adjutant section becomes announced in the bytes (count or presence bit, with the `SimSerialize.FORMAT` bump) so that a legally absent section is told from a cut one; AI bytes cut by 5, cut inside each section in turn, or altered give null with `HOOK_REFUSED` and, through `MatchController.load_file`, `ok = false` with the running world byte-identical; a save without hook bytes loads; one locale key (EN + FI) on the Save/Load screen, screenshot. The smallest form is to always write the Adjutant section length, 0 = none (AiDriver.FORMAT 3 -> 4); ai_driver.gd is at its 400-line limit, so move something out first"
+    "status": "done",
+    "acceptance_append": "; the R0 A-198 build, contract tests first, with a grant for sim/sim_ai_hook.gd, sim/serialize.gd, load_bytes in app/match_controller.gd, the Save/Load line and the twelve test files that override deserialize -> void: the optional Adjutant section becomes announced in the bytes (count or presence bit, with the `SimSerialize.FORMAT` bump) so that a legally absent section is told from a cut one; AI bytes cut by 5, cut inside each section in turn, or altered give null with `HOOK_REFUSED` and, through `MatchController.load_file`, `ok = false` with the running world byte-identical; a save without hook bytes loads; one locale key (EN + FI) on the Save/Load screen, screenshot. The smallest form is to always write the Adjutant section length, 0 = none (AiDriver.FORMAT 3 -> 4); ai_driver.gd is at its 400-line limit, so move something out first",
+    "merged": "2026-12-26",
+    "pr": 354,
+    "notes": "MOVE and ATTACK orders end, queued orders follow, a lone MOVE holds its place; attacks on structures out of sight (R0 A-219); save format 22"
   },
   {
     "id": "AI-60",
@@ -10278,7 +10281,7 @@
     "title": "A ship's MOVE or ATTACK beyond its fuel range fails UNREACHABLE at the second forced return (R0 A-220)",
     "lane": "sim_ai",
     "tier": "Opus",
-    "size_days": 1,
+    "size_days": 1.5,
     "depends_on": [
       "AI-59"
     ],
@@ -10291,7 +10294,8 @@
       "https://github.com/Ville-Mattila/planewar/pull/354#issuecomment-8078624255",
       "https://github.com/Ville-Mattila/planewar/pull/360#issuecomment-8078932593"
     ],
-    "status": "todo"
+    "status": "todo",
+    "acceptance_append": "; from the review of #354: a bomb run on some steep ground points never ends (4 of 6 hand-picked points still flying after 20 min with the queue waiting): UNREACHABLE after a few runs without a drop; tests for a lone MOVE that arrived and then got stuck (Crawler, Harvester) and for an unseen target counting as undamaged; 05 line 304 still says \"planned: AI-59\"; one Bomber on cradle crept at about 1 m/s in its RETURN until its fuel was gone: reproduce it and find the cause, or say that it does not recur"
   },
   {
     "id": "AI-62",
