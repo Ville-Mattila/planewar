@@ -1,8 +1,8 @@
 class_name KeyframePolicy extends RefCounted
 ## When a client gets a KEYFRAME (04 s4.3): on join / reconnect (`start`), on an accepted REQUEST_KEYFRAME (one per 5 s),
-## and when its ack is older than the 32-frame baseline ring (a gap of 33 ticks). Never periodically. A stale-ack
-## keyframe is sent once per episode: while the last keyframe is unacked the (reliable) channel is trusted and no
-## further stale keyframe is sent. One instance per client; the caller resets the BaselineStore through
+## and when a tick newer than the last keyframe has been acked and that ack is 33 ticks old (older than the 32-frame
+## ring). Never periodically. Until such a tick is acked the keyframe stays the delta base (K7), so no further stale
+## keyframe is sent. One instance per client; the caller resets the BaselineStore through
 ## KeyframeCodec.encode and sends no SNAPSHOT to the client in the keyframe's tick.
 
 const STALE_TICKS: int = BaselineStore.DEPTH + 1
@@ -51,7 +51,7 @@ func poll(store: BaselineStore, tick: int) -> int:
 		return NONE
 	var scope: int = _pending
 	var stale: bool = false
-	if scope == NONE and anchor_tick > 0 and store.acked_tick >= anchor_tick and tick - store.acked_tick >= STALE_TICKS:
+	if scope == NONE and anchor_tick > 0 and store.acked_tick > anchor_tick and tick - store.acked_tick >= STALE_TICKS:
 		scope = Protocol.KeyframeScope.ALL
 		stale = true
 	if scope == NONE:

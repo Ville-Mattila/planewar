@@ -96,7 +96,7 @@ static func place(world: SimWorld, map_id: String, slot: int) -> bool   # true a
 
 10. M10: `from_dict` and `validate` refuse what the schema refuses (`MatchConfigShape`; one case table,
     `test/net/server/fixtures/match_config_cases.json`, runs against both), plus: `debug_commands` with `ranked` or a
-    `match_id`, and `tiny_test` outside debug builds. Only role `player` is seated.
+    `match_id`, `tiny_test` outside debug builds, and a `pvp_*` mode with more than two teams (no spectator delay is ruled for it, R0 A-209 (3)). Only role `player` is seated.
 11. M11: every player entry has a UUID `user_id` that no other has (case-insensitive; NET-28). The schema holds the
     presence and the format, the parser and `validate` also the uniqueness.
 
@@ -122,6 +122,5 @@ LOBBY phase (NET-46; `test/net/server/test_lobby.gd`):
 
 ## Open items
 
-- needs NET-30: allocation intake (`ServerMain.start_match`), heartbeat, result
-  POST (`server-ops/fleet-manager`, fields in `test/net/server/fixtures/fleet_payloads.json`), replay upload; the replay's owner calls `ReplayWriter.finish(result_hash, result.tick)`.
+- The allocation intake, heartbeat, result POST and replay are `../fleet/MODULE.md` (NET-30).
 - WELCOME `config` (04 s2.3, the serialized `MatchConfig`) is still sent empty (the client accepts that).

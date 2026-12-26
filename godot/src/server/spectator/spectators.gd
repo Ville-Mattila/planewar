@@ -86,12 +86,18 @@ func join(s: ServerSession, p: ServerPeer, tick: int) -> void:
 	if s.tokens != null:
 		s.tokens.burn(p.nonce)
 	p.begin_play(p.link.slot, p.link.team, tick)
+	watch(p)
+	p.link.start_playing()
+
+
+## The all-seeing view of `p`'s interest and audience (also a defeated team's player, NET-70). Visibility only: the
+## link's team, BaselineStore and records are untouched.
+static func watch(p: ServerPeer) -> void:
 	p.interest.spectator = true
 	p.interest.team = -1                    # "no team" to every Interest.visible call, the keyframe's and refresh's too
 	p.interest.c_cap = Roster.CAPACITY
 	p.audience.all_seeing = true
 	p.audience.near = p.interest            # shots of tier A / B shooters only (A-202 (3a))
-	p.link.start_playing()
 
 
 ## A spectator link is being dropped: a quitter or a kicked one forfeits its token (04 s5.7, s11.3).
@@ -138,7 +144,7 @@ static func is_own_control(id: int) -> bool:
 
 
 static func follow(p: ServerPeer, b: PackedByteArray) -> void:
-	if p.spectating and b.size() == FOLLOW_BYTES:
+	if p.watches() and b.size() == FOLLOW_BYTES:
 		p.follow_id = b.decode_u32(1)
 
 

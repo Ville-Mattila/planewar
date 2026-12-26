@@ -166,6 +166,8 @@ func validate(content: ContentSet) -> PackedStringArray:
 	if team_count < 1 or team_count > PlayerTable.TEAMS:
 		var _g: bool = out.push_back("team_count %d" % team_count)
 	_validate_players(out, content)
+	if String(mode).begins_with("pvp_") and team_count > 2:     # eliminated players would watch live (R0 A-209 (3))
+		var _t: bool = out.push_back("%s with %d teams needs a ruling on the spectator delay" % [mode, team_count])
 	var rank: int = ADJUTANT_RANKS.find(String(adjutant_policy))
 	if rank < 0 or (m != null and rank > _max_rank(m)):
 		var _h: bool = out.push_back("adjutant_policy %s is not allowed in %s" % [adjutant_policy, mode])

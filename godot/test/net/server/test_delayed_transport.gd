@@ -92,7 +92,7 @@ func test_above_the_cap_snapshots_are_due_on_an_even_stride() -> void:
 		d.advance()
 		if d.snapshot_due():
 			due.append(d.tick)
-	assert_int(d.stride).is_equal(DelayedTransport.MIN_STRIDE)
+	assert_int(d.stride).is_equal(DelayedTransport.CAP_STRIDE)
 	for i: int in range(1, due.size()):
 		assert_int(due[i] - due[i - 1]).is_equal(2)
 
