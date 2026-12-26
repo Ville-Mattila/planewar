@@ -28,8 +28,8 @@ class Hook extends SimAiHook:
 	func serialize() -> PackedByteArray:
 		return inner.serialize()
 
-	func deserialize(bytes: PackedByteArray) -> void:
-		inner.deserialize(bytes)
+	func deserialize(bytes: PackedByteArray) -> bool:
+		return inner.deserialize(bytes)
 
 
 var w: SimWorld

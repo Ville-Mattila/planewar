@@ -42,6 +42,9 @@ var rules: RulesDef = null
 var loft_iters: int = 1            ## A-161: secant steps of one solve after the first guess (SiegeAim.loft)
 var solve_step_ticks: int = 1      ## A-161: predict_impact steps of the lofted solve, in ticks
 var relocate_tries: int = 1        ## A-161: ring candidates CrawlerBrain._relocate tries
+var arrival_m: float = 0.0         ## AI-59: order_rules arrival_radius_ground_m (a MOVE has arrived this close to its point)
+var ghost_ticks: int = 0           ## AI-59: order_rules ghost_timeout_s (an ATTACK target unseen this long)
+var gun_ticks: int = 0             ## AI-59: order_rules attack_gun_duration_s (an ATTACK on a ground point)
 
 
 ## `ap` = the `ap_crawler` dictionary; null on a bad `follow` block, a bad `siege` key, a band outside the weapon's
@@ -69,7 +72,12 @@ static func from_content(c: ContentSet, ap: Dictionary, def: GroundUnitDef) -> C
 	var hi: float = deg_to_rad(def.barrel_max_deg)
 	if rate <= 0.0 or c.ground_common == null or c.ground_common.ground_turn_rate_dps <= 0.0:
 		return null
+	if not GroundParams.has_orders(c):
+		return null
 	var p: CrawlerParams = CrawlerParams.new()
+	p.arrival_m = GroundParams.order_num(c, "arrival_radius_ground_m")
+	p.ghost_ticks = roundi(GroundParams.order_num(c, "ghost_timeout_s") * float(c.rules.tick_hz))
+	p.gun_ticks = roundi(GroundParams.order_num(c, "attack_gun_duration_s") * float(c.rules.tick_hz))
 	p.ground = g
 	p.tick_hz = c.rules.tick_hz
 	p.dt = 1.0 / float(p.tick_hz)

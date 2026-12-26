@@ -64,13 +64,9 @@ static func probe(id: StringName, content: ContentSet) -> Dictionary:
 
 
 static func _world_state(s: MatchSave, content: ContentSet) -> State:
-	match SimSerialize.check_content(s.world_bytes, content):
-		SimSerialize.Status.OLD_FORMAT, SimSerialize.Status.NEWER_FORMAT, SimSerialize.Status.CONTENT_MISMATCH:
-			return State.INCOMPATIBLE
-		SimSerialize.Status.OK:
-			pass
-		_:
-			return State.DAMAGED
+	var header: SimSerialize.Status = SimSerialize.check_content(s.world_bytes, content)
+	if header != SimSerialize.Status.OK:
+		return State.INCOMPATIBLE if header in MatchController.OTHER_VERSION else State.DAMAGED
 	if SimSerialize.unpack(s.world_bytes).is_empty():   # the body fails its size or SHA-256
 		return State.DAMAGED
 	if not DirAccess.dir_exists_absolute(MatchWorldBuilder.map_dir(s.setup)):
@@ -100,6 +96,8 @@ static func trial(id: StringName, content: ContentSet) -> State:
 	if ground.load_map(MatchWorldBuilder.map_dir(s.setup)) != OK:
 		return State.INCOMPATIBLE
 	var driver: AiDriver = AiSession.make(content, ground, MatchWorldBuilder.map_dir(s.setup), Rng.new(s.setup.seed_value), s.setup.teams())
-	if driver == null or SimWorld.deserialize(s.world_bytes, content, driver) == null:
+	if driver == null:
 		return State.DAMAGED
+	if SimWorld.deserialize(s.world_bytes, content, driver) == null:   # AI-59: a refused AI section is another version
+		return State.INCOMPATIBLE if SimSerialize.last_status in MatchController.OTHER_VERSION else State.DAMAGED
 	return State.OK

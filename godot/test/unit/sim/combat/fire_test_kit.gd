@@ -34,12 +34,13 @@ class TriggerHook extends SimAiHook:
 		b.put_var(buttons)
 		return b.data_array
 
-	func deserialize(bytes: PackedByteArray) -> void:
+	func deserialize(bytes: PackedByteArray) -> bool:
 		var b: StreamPeerBuffer = StreamPeerBuffer.new()
 		b.data_array = bytes
 		if bytes.size() > 0:
 			ids = b.get_var()
 			buttons = b.get_var()
+		return true
 
 
 static func hook(w: SimWorld) -> TriggerHook:

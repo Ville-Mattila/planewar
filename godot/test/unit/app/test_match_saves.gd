@@ -87,6 +87,9 @@ func test_damaged_and_foreign_and_other_version_files_are_told_apart() -> void:
 	older.encode_u32(4, SimSerialize.FORMAT - 1)
 	_put(&"slot1", MatchSave.pack(s.setup, s.tick, older))
 	assert_int(_state(&"slot1")).is_equal(MatchSaves.State.INCOMPATIBLE)
+	assert_int(MatchSaves.trial(&"slot1", Ai16Kit.content())).is_equal(MatchSaves.State.INCOMPATIBLE)
+	var other: MatchController = auto_free(MatchController.new()) as MatchController
+	assert_int(other.load_file(MatchSaves.path(&"slot1"), Ai16Kit.content()).error).is_equal(ERR_FILE_UNRECOGNIZED)
 
 
 func test_continue_takes_the_newest_save_that_loads() -> void:

@@ -4,6 +4,7 @@ class_name AiBots extends RefCounted
 ## `bot_profiles.json` ids that resolve to a tier. S4: the slots and tiers (`write` / `read`); the ids are session configuration.
 
 const STAGGER: int = 4                  ## bot k thinks when (tick + 4k) % P == 0
+const ROW_BYTES: int = 5                ## slot i32, tier u8
 
 var slot: PackedInt32Array = PackedInt32Array()
 var tier: PackedInt32Array = PackedInt32Array()
@@ -59,7 +60,15 @@ func write(b: StreamPeerBuffer) -> void:
 		b.put_u8(tier[i])
 
 
-func read(b: StreamPeerBuffer) -> void:
-	for _i: int in b.get_u32():
+## False on a table cut short or a tier without a period.
+func read(b: StreamPeerBuffer) -> bool:
+	var n: int = b.get_u32() if b.get_available_bytes() >= 4 else -1
+	if n < 0 or n * ROW_BYTES > b.get_available_bytes():
+		return false
+	for _i: int in n:
 		var _a: bool = slot.append(b.get_32())
-		var _b: bool = tier.append(b.get_u8())
+		var t: int = b.get_u8()
+		var _b: bool = tier.append(t)
+		if t >= _periods.size():
+			return false
+	return true

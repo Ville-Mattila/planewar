@@ -14,6 +14,9 @@ signal possess_rejected(id: int, result: CommandResult)   ## UX-67: the sim refu
 signal paused_changed(on: bool)
 
 const MAX_CATCH_UP: int = 4   ## sim ticks per frame after a stall; the rest of the debt is dropped, never replayed
+## The refusals the Save/Load entry words as "Saved by another game version" (`ui.save.incompatible`, R0 A-198).
+const OTHER_VERSION: Array[SimSerialize.Status] = [SimSerialize.Status.OLD_FORMAT, SimSerialize.Status.NEWER_FORMAT,
+	SimSerialize.Status.CONTENT_MISMATCH, SimSerialize.Status.HOOK_REFUSED]
 const CHASE_HUD_SCENE: String = "res://scenes/ui/chase_hud.tscn"
 
 var router: InputRouter = InputRouter.new()
@@ -65,7 +68,8 @@ func start(p_setup: MatchSetup, content: ContentSet, debug_commands: bool = fals
 	return Result.success()
 
 
-## Same session, other world: the bytes of `save_bytes()`; the Result says why a file is refused.
+## Same session, other world: the bytes of `save_bytes()`; the Result says why a file is refused. ERR_FILE_UNRECOGNIZED: saved by
+## another version, the Save/Load entry shows `ui.save.incompatible` (R0 B.41 A-198).
 func load_bytes(bytes: PackedByteArray, content: ContentSet) -> Result:
 	var s: MatchSave = MatchSave.unpack(bytes)
 	if s == null:
@@ -75,8 +79,11 @@ func load_bytes(bytes: PackedByteArray, content: ContentSet) -> Result:
 	if d == null:
 		return Result.failure(ERR_CANT_CREATE, "AiSession.make: %s" % AiSession.last_error)
 	var w: SimWorld = SimWorld.deserialize(s.world_bytes, content, d)
-	if w == null:
-		return Result.failure(ERR_FILE_CORRUPT, "world bytes refused: status %d" % SimSerialize.check_content(s.world_bytes, content))
+	if w == null:   # the running match (or none) is untouched: only a loaded world is adopted
+		var st: SimSerialize.Status = SimSerialize.last_status
+		var why: String = "world bytes refused: %s" % str(SimSerialize.Status.find_key(st))
+		Log.warn(&"app", why)
+		return Result.failure(ERR_FILE_UNRECOGNIZED if st in OTHER_VERSION else ERR_FILE_CORRUPT, why)
 	_adopt(s.setup, content, w, d)
 	return Result.success()
 

@@ -6,12 +6,11 @@ class_name DartBrain extends AiBrain
 ## `max_alt_m`). Act (every tick): every `pull_up_check_ticks` (staggered by slot) the 05 s5.3 trigger (the 1.0 s ballistic
 ## re-sample below 0 OR the visible clearance below `FlightController.pull_up_loss`, R0 B.15 A-89) starts PULL_UP
 ## (`Assist.pull_up`); otherwise the mode's controller into one reused PilotInput and `sink.drive`. The mode is the HUD tag
-## (`set_ai_tag`, 05 s6.1). An ATTACK whose run is over flies its AUTO patrol under it (`B_RUN_DONE`).
+## (`set_ai_tag`, 05 s6.1). A MOVE, ATTACK or ESCORT that is over ends its head (`AiBrain.end_head`, AI-59).
 ## AI-14: the base of the Lancer, Bomber and Scout brains (`_dispatch`, `_on_home`, `_weapons` are their hooks); an
 ## entity seen POSSESSED or in an overlay at act is marked `B_RESUMED`: its first think re-plans a running AttackRun (05 s2.5).
 
 const B_RTB_SENT: int = 1        ## bflags: the RTB rule's system RETURN was submitted for this head
-const B_RUN_DONE: int = DartModes.B_RUN_DONE   ## bflags: the head ATTACK is over (target dead, no bombs, passes flown)
 const DOCKED_STATE: int = 2      ## SimView.dock_state DOCKED
 const SEP_PHASES: int = 3        ## separation refresh every SEP_PHASES thinks (A-84 lever 2; closing pairs every think)
 const B_RESUMED: int = 128       ## AI-14 bflags: possessed or in an overlay since the last think (05 s2.5 re-plan)
@@ -119,7 +118,7 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 	DockedMode.clear(st, s)
 	var head: OrderSpec = view.order_head(id)
 	var kind: int = head.kind if head != null else -1
-	_order_edge(id, s, head, st)
+	_order_edge(id, s, head, st, tick)
 	var m: int = st.mode[s]
 	if kind != OrderSpec.Kind.RETURN or m != AiTag.Tag.RETURN:
 		_sense(id, s, view, st)
@@ -150,11 +149,13 @@ func _think(id: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -
 		st.bflags[s] &= ~B_RESUMED
 		if m == AiTag.Tag.BOMB:
 			var _rs: int = modes.run.resume(id, view, st, tick)   # 05 s2.5: re-plan the run from here
+		if kind == OrderSpec.Kind.ATTACK:
+			AttackHead.released(st, s, head, tick)
 	var choices: int = modes.stats_choices
+	modes.attack.wants_return = false
 	m = _dispatch(id, s, m, head, kind, view, st, tick)
-	if kind == OrderSpec.Kind.ATTACK and AttackRun.step_of(st, s) == AttackRun.Step.DONE \
-			and (view.bombs(id) == 0 or _return_after_attack()) and (st.bflags[s] & B_RTB_SENT) == 0:
-		_send_rtb(id, s, view, st, sink)   # 05 s6.2 BOMB: run done -> RETURN if bombs = 0 (Bomber: always, s6.4)
+	if modes.attack.wants_return and (st.bflags[s] & B_RTB_SENT) == 0:
+		_send_rtb(id, s, view, st, sink)   # 05 s6.2 BOMB: nothing left -> RETURN (Bomber: always, s6.4), in the same think
 	if not _self_flown(m, s, st) and m != AiTag.Tag.ENGAGE:
 		_shape(id, s, m, view, st, modes.stats_choices != choices, tick)
 	_mode(id, s, m, st, sink, tick)
@@ -166,16 +167,16 @@ func _dispatch(id: int, s: int, m: int, head: OrderSpec, kind: int, view: SimVie
 		return modes.think_return(id, s, m, head, view, st, tick)
 	if kind == OrderSpec.Kind.ESCORT:
 		return modes.think_escort(id, s, m, head, view, st, tick)
-	if kind == OrderSpec.Kind.ATTACK and (st.bflags[s] & B_RUN_DONE) == 0:
+	if kind == OrderSpec.Kind.ATTACK:
 		return modes.think_attack(id, s, m, head, view, st, tick)
 	if kind == OrderSpec.Kind.MOVE:
 		return modes.think_move(id, s, head, view, st)
 	return modes.think_patrol(id, s, m, head, kind, view, st, tick)
 
 
-# A new head order (issue tick changed): sub-machine state reset; the escort slot is dropped when leaving ESCORT
+# A new head order (issue tick changed, or HEAD_ENDED): sub-machine state reset; the escort slot is dropped when leaving ESCORT
 # (EscortPilot's release rule); an ATTACK on an entity makes it the target.
-func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
+func _order_edge(id: int, s: int, head: OrderSpec, st: AiState, tick: int) -> void:
 	var issue: int = head.issue_tick if head != null else -1
 	if issue == st.order_tick[s]:
 		return
@@ -188,6 +189,8 @@ func _order_edge(id: int, s: int, head: OrderSpec, st: AiState) -> void:
 	st.passes[s] = 0
 	st.wp[s] = 0
 	st.bflags[s] = 0
+	if head != null and head.kind == OrderSpec.Kind.ATTACK:
+		AttackHead.mark_seen(st, s, tick)
 	st.set_target(s, head.target if head != null and (head.kind == OrderSpec.Kind.ATTACK or head.kind == OrderSpec.Kind.HAUL) else 0)
 	if _order_bound(st.mode[s]):
 		st.mode[s] = AiTag.Tag.PATROL
@@ -310,10 +313,6 @@ func _self_flown(m: int, _s: int, _st: AiState) -> bool: return m == AiTag.Tag.R
 func _no_pull_up(m: int, s: int, st: AiState) -> bool: return _self_flown(m, s, st)
 
 
-## AI-14 hook: true when a finished ATTACK is always followed by RETURN (the Bomber, 05 s6.4); the Dart only without bombs.
-func _return_after_attack() -> bool: return false
-
-
 # Guidance.pull_up_due with the counters: one pull_up_loss per check while sinking.
 func _pull_up_due(b: Basis, p: Vector3, v: Vector3, up: Vector3, visible: float) -> bool:
 	stats_checks += 1
@@ -339,9 +338,11 @@ func _enter_pull_up(id: int, s: int, m: int, st: AiState, sink: CommandSink, tic
 func _think_docked(id: int, s: int, view: SimView, st: AiState, sink: CommandSink, tick: int) -> void:
 	if st.land_phase[s] != LandingController.Phase.DONE:
 		modes.landing.release(id, st)   # AI-27: docked, the landing is over: no pad claim outlives it
-	if not DockedMode.leaves_launch_pad(id, s, view, st, _docked_needs_order(), prm.auto_launch_fuel01, _launch_pads):
+	if not DockedMode.leaves_launch_pad(id, s, view, st, _docked_needs_order(), prm.auto_launch_fuel01, _launch_pads) \
+			or DockedMode.attack_over(id, view, st, sink):
 		_mode(id, s, AiTag.Tag.DOCKED, st, sink, tick)
 		return
+	st.order_tick[s] = HEAD_ENDED   # off the pad the head is a new one: Docking popped the RETURN (A-167), maybe of the same tick
 	st.home[s] = view.pos(id)
 	st.ground_h[s] = st.home[s].length() - Sphere.PLANET_RADIUS   # the pad: AGL 0, so the launch stays on the normal
 	_mode(id, s, AiTag.Tag.LAUNCH, st, sink, tick)

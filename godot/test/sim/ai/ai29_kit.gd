@@ -64,8 +64,8 @@ class Hook extends SimAiHook:
 	func serialize() -> PackedByteArray:
 		return driver.serialize()
 
-	func deserialize(bytes: PackedByteArray) -> void:
-		driver.deserialize(bytes)
+	func deserialize(bytes: PackedByteArray) -> bool:
+		return driver.deserialize(bytes)
 
 
 static func content() -> ContentSet:
